@@ -634,6 +634,7 @@ static void CompleteAuthSession(AuthFsm *authFsm, int32_t result)
             NotifyNormalizeRequestFail(authFsm->authSeq, result);
         }
         AuthManagerSetAuthFailed(authFsm->authSeq, &authFsm->info, result);
+        DelAuthPreLinkById(authFsm->info.requestId);
     }
 
     StopAuthFsm(authFsm);

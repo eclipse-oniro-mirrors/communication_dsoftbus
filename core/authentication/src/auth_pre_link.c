@@ -21,11 +21,14 @@
 #include "auth_log.h"
 #include "g_enhance_lnn_func_pack.h"
 #include "softbus_adapter_mem.h"
+#include "softbus_adapter_timer.h"
 #include "softbus_def.h"
 
 
 #define AUTH_GEN_CERT_PARA_EXPIRE_TIME 500
 #define AUTH_GEN_CERT_PARA_TIME 10
+#define AUTH_PRE_LINK_MAX_COUNT 32
+#define AUTH_PRE_LINK_EXPIRE_TIME_MS (60 * 1000)
 
 static SoftBusList g_authPreLinkList;
 static SoftBusList g_authGenCertParallelList;
@@ -250,29 +253,69 @@ int32_t InitAuthPreLinkList(void)
     return SOFTBUS_OK;
 }
 
+static AuthPreLinkNode *FindAuthPreLinkNodeLocked(uint32_t requestId)
+{
+    AuthPreLinkNode *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, &g_authPreLinkList.list, AuthPreLinkNode, node) {
+        if (item->requestId == requestId && item->connAddr.type == CONNECTION_ADDR_SESSION_WITH_KEY) {
+            return item;
+        }
+    }
+    return NULL;
+}
+
+static void DeleteAuthPreLinkNodeLocked(AuthPreLinkNode *item)
+{
+    ListDelete(&item->node);
+    if (g_authPreLinkList.cnt > 0) {
+        g_authPreLinkList.cnt--;
+    }
+    SoftBusFree(item);
+}
+
+static void RemoveExpiredAuthPreLinkNodesLocked(void)
+{
+    uint64_t now = SoftBusGetTimeMs();
+    AuthPreLinkNode *item = NULL;
+    AuthPreLinkNode *next = NULL;
+    LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_authPreLinkList.list, AuthPreLinkNode, node) {
+        if (item->createTime <= now && (now - item->createTime) >= AUTH_PRE_LINK_EXPIRE_TIME_MS) {
+            AUTH_LOGW(AUTH_CONN, "purge expired pre link node, requestId=%{public}u", item->requestId);
+            DeleteAuthPreLinkNodeLocked(item);
+        }
+    }
+}
+
+static void RemoveOldestAuthPreLinkNodeLocked(void)
+{
+    AuthPreLinkNode *item = NULL;
+    AuthPreLinkNode *oldest = NULL;
+    LIST_FOR_EACH_ENTRY(item, &g_authPreLinkList.list, AuthPreLinkNode, node) {
+        if (oldest == NULL || item->createTime <= oldest->createTime) {
+            oldest = item;
+        }
+    }
+    if (oldest == NULL) {
+        return;
+    }
+    AUTH_LOGW(AUTH_CONN, "remove oldest pre link node, requestId=%{public}u", oldest->requestId);
+    DeleteAuthPreLinkNodeLocked(oldest);
+}
+
 SOFTBUS_VISIBILITY bool IsAuthPreLinkNodeExist(uint32_t requestId)
 {
     if (AuthPreLinkLock() != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return false;
     }
-    AuthPreLinkNode *item = NULL;
-    LIST_FOR_EACH_ENTRY(item, &g_authPreLinkList.list, AuthPreLinkNode, node) {
-        if (item->requestId == requestId && item->connAddr.type == CONNECTION_ADDR_SESSION_WITH_KEY) {
-            AuthPreLinkUnlock();
-            return true;
-        }
-    }
+    RemoveExpiredAuthPreLinkNodesLocked();
+    AuthPreLinkNode *item = FindAuthPreLinkNodeLocked(requestId);
     AuthPreLinkUnlock();
-    return false;
+    return item != NULL;
 }
 
 SOFTBUS_VISIBILITY int32_t AddToAuthPreLinkList(uint32_t requestId, int32_t fd, ConnectionAddr *connAddr)
 {
-    if (IsAuthPreLinkNodeExist(requestId)) {
-        AUTH_LOGE(AUTH_CONN, "auth pre link exists");
-        return SOFTBUS_ALREADY_EXISTED;
-    }
     AuthPreLinkNode *item = (AuthPreLinkNode *)SoftBusCalloc(sizeof(AuthPreLinkNode));
     if (item == NULL) {
         AUTH_LOGE(AUTH_CONN, "item malloc fail");
@@ -287,15 +330,27 @@ SOFTBUS_VISIBILITY int32_t AddToAuthPreLinkList(uint32_t requestId, int32_t fd, 
     item->fd = fd;
     item->requestId = requestId;
     item->connAddr.type = CONNECTION_ADDR_SESSION_WITH_KEY;
+    item->createTime = SoftBusGetTimeMs();
     if (AuthPreLinkLock() != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         SoftBusFree(item);
         return SOFTBUS_LOCK_ERR;
     }
+    RemoveExpiredAuthPreLinkNodesLocked();
+    if (FindAuthPreLinkNodeLocked(requestId) != NULL) {
+        AuthPreLinkUnlock();
+        SoftBusFree(item);
+        AUTH_LOGE(AUTH_CONN, "auth pre link exists, requestId=%{public}u", requestId);
+        return SOFTBUS_ALREADY_EXISTED;
+    }
+    if (g_authPreLinkList.cnt >= AUTH_PRE_LINK_MAX_COUNT) {
+        AUTH_LOGW(AUTH_CONN, "auth pre link list is full, cnt=%{public}u", g_authPreLinkList.cnt);
+        RemoveOldestAuthPreLinkNodeLocked();
+    }
     ListAdd(&g_authPreLinkList.list, &item->node);
     g_authPreLinkList.cnt++;
     AuthPreLinkUnlock();
-    AUTH_LOGI(AUTH_CONN, "create new auth reuse key node, requestId=%{public}d, fd=%{public}u", requestId, fd);
+    AUTH_LOGI(AUTH_CONN, "create new auth reuse key node, requestId=%{public}u, fd=%{public}d", requestId, fd);
     return SOFTBUS_OK;
 }
 
@@ -306,30 +361,31 @@ SOFTBUS_VISIBILITY int32_t FindAuthPreLinkNodeById(uint32_t requestId, AuthPreLi
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return SOFTBUS_LOCK_ERR;
     }
-    AuthPreLinkNode *item = NULL;
-    LIST_FOR_EACH_ENTRY(item, &g_authPreLinkList.list, AuthPreLinkNode, node) {
-        if (item->requestId == requestId && item->connAddr.type == CONNECTION_ADDR_SESSION_WITH_KEY) {
-            if (memcpy_s(reuseNode, sizeof(AuthPreLinkNode), item, sizeof(AuthPreLinkNode)) != EOK) {
-                AUTH_LOGE(AUTH_CONN, "copy AuthPreLinkNode fail");
-                AuthPreLinkUnlock();
-                return SOFTBUS_MEM_ERR;
-            }
-            AuthPreLinkUnlock();
-            return SOFTBUS_OK;
-        }
+    RemoveExpiredAuthPreLinkNodesLocked();
+    AuthPreLinkNode *item = FindAuthPreLinkNodeLocked(requestId);
+    if (item == NULL) {
+        AuthPreLinkUnlock();
+        return SOFTBUS_NOT_FIND;
+    }
+    if (memcpy_s(reuseNode, sizeof(AuthPreLinkNode), item, sizeof(AuthPreLinkNode)) != EOK) {
+        AUTH_LOGE(AUTH_CONN, "copy AuthPreLinkNode fail");
+        AuthPreLinkUnlock();
+        return SOFTBUS_MEM_ERR;
     }
     AuthPreLinkUnlock();
-    return SOFTBUS_NOT_FIND;
+    return SOFTBUS_OK;
 }
 
 int32_t FindAuthPreLinkNodeByUuid(const char *uuid, AuthPreLinkNode *preLinkNode)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(uuid != NULL, SOFTBUS_INVALID_PARAM, AUTH_CONN, "uuid is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(preLinkNode != NULL, SOFTBUS_INVALID_PARAM, AUTH_CONN, "preLinkNode is NULL");
+    AUTH_CHECK_AND_RETURN_RET_LOGE(uuid[0] != '\0', SOFTBUS_INVALID_PARAM, AUTH_CONN, "uuid is empty");
     if (AuthPreLinkLock() != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return SOFTBUS_LOCK_ERR;
     }
+    RemoveExpiredAuthPreLinkNodesLocked();
     AuthPreLinkNode *item = NULL;
     LIST_FOR_EACH_ENTRY(item, &g_authPreLinkList.list, AuthPreLinkNode, node) {
         if (memcmp(item->uuid, uuid, UUID_BUF_LEN) == 0) {
@@ -353,20 +409,19 @@ int32_t UpdateAuthPreLinkUuidById(uint32_t requestId, const char *uuid)
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return SOFTBUS_LOCK_ERR;
     }
-    AuthPreLinkNode *item = NULL;
-    LIST_FOR_EACH_ENTRY(item, &g_authPreLinkList.list, AuthPreLinkNode, node) {
-        if (item->requestId == requestId && item->connAddr.type == CONNECTION_ADDR_SESSION_WITH_KEY) {
-            if (memcpy_s(item->uuid, UUID_BUF_LEN, uuid, UUID_BUF_LEN) != EOK) {
-                AUTH_LOGE(AUTH_CONN, "memcpy uuid fail");
-                AuthPreLinkUnlock();
-                return SOFTBUS_MEM_ERR;
-            }
-            AuthPreLinkUnlock();
-            return SOFTBUS_OK;
-        }
+    AuthPreLinkNode *item = FindAuthPreLinkNodeLocked(requestId);
+    if (item == NULL) {
+        AUTH_LOGW(AUTH_CONN, "pre link node vanished before uuid update, requestId=%{public}u", requestId);
+        AuthPreLinkUnlock();
+        return SOFTBUS_NOT_FIND;
+    }
+    if (memcpy_s(item->uuid, UUID_BUF_LEN, uuid, UUID_BUF_LEN) != EOK) {
+        AUTH_LOGE(AUTH_CONN, "memcpy uuid fail");
+        AuthPreLinkUnlock();
+        return SOFTBUS_MEM_ERR;
     }
     AuthPreLinkUnlock();
-    return SOFTBUS_NOT_FIND;
+    return SOFTBUS_OK;
 }
 
 SOFTBUS_VISIBILITY void DelAuthPreLinkById(uint32_t requestId)
@@ -375,16 +430,10 @@ SOFTBUS_VISIBILITY void DelAuthPreLinkById(uint32_t requestId)
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return;
     }
-    AuthPreLinkNode *item = NULL;
-    AuthPreLinkNode *next = NULL;
-    LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_authPreLinkList.list, AuthPreLinkNode, node) {
-        if (item->requestId == requestId) {
-            ListDelete(&item->node);
-            g_authPreLinkList.cnt--;
-            SoftBusFree(item);
-            AuthPreLinkUnlock();
-            return;
-        }
+    AuthPreLinkNode *item = FindAuthPreLinkNodeLocked(requestId);
+    if (item != NULL) {
+        AUTH_LOGI(AUTH_CONN, "delete pre link node, requestId=%{public}u", requestId);
+        DeleteAuthPreLinkNodeLocked(item);
     }
     AuthPreLinkUnlock();
 }
@@ -392,6 +441,7 @@ SOFTBUS_VISIBILITY void DelAuthPreLinkById(uint32_t requestId)
 void DelAuthPreLinkByUuid(const char *uuid)
 {
     AUTH_CHECK_AND_RETURN_LOGE(uuid != NULL, AUTH_CONN, "uuid is NULL");
+    AUTH_CHECK_AND_RETURN_LOGE(uuid[0] != '\0', AUTH_CONN, "uuid is empty");
     if (AuthPreLinkLock() != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return;
@@ -400,11 +450,8 @@ void DelAuthPreLinkByUuid(const char *uuid)
     AuthPreLinkNode *next = NULL;
     LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_authPreLinkList.list, AuthPreLinkNode, node) {
         if (memcmp(item->uuid, uuid, UUID_BUF_LEN) == 0) {
-            ListDelete(&item->node);
-            g_authPreLinkList.cnt--;
-            SoftBusFree(item);
-            AuthPreLinkUnlock();
-            return;
+            AUTH_LOGI(AUTH_CONN, "delete pre link node by uuid, requestId=%{public}u", item->requestId);
+            DeleteAuthPreLinkNodeLocked(item);
         }
     }
     AuthPreLinkUnlock();
@@ -418,10 +465,11 @@ void DeinitAuthPreLinkList(void)
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return;
     }
+    if (g_authPreLinkList.cnt > 0) {
+        AUTH_LOGW(AUTH_CONN, "deinit with residual pre link nodes, cnt=%{public}u", g_authPreLinkList.cnt);
+    }
     LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_authPreLinkList.list, AuthPreLinkNode, node) {
-        ListDelete(&item->node);
-        g_authPreLinkList.cnt--;
-        SoftBusFree(item);
+        DeleteAuthPreLinkNodeLocked(item);
     }
     g_isInitAuthPreLinkList = false;
     AuthPreLinkUnlock();

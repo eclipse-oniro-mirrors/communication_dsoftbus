@@ -30,6 +30,7 @@ extern "C" {
 typedef struct {
     int32_t fd;
     uint32_t requestId;
+    uint64_t createTime;
     ListNode node;
     ConnectionAddr connAddr;
     char uuid[UUID_BUF_LEN];

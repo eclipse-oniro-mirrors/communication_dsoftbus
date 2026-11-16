@@ -2096,12 +2096,25 @@ static void UnPackAuthPreLinkNode(JsonObj *obj, AuthSessionInfo *info)
 {
     bool isPreLinkNode = false;
     (void)JSON_GetBoolFromOject(obj, AUTH_PRELINK_NODE, &isPreLinkNode);
-    if (isPreLinkNode) {
-        if (IsAuthPreLinkNodeExist(info->requestId)) {
-            AUTH_LOGI(AUTH_FSM, "has prelink node");
-        } else if (AddToAuthPreLinkList(info->requestId, GetFd(info->connId), NULL) != SOFTBUS_OK) {
-            AUTH_LOGE(AUTH_FSM, "add auth pre link node fail");
-        }
+    if (!isPreLinkNode) {
+        return;
+    }
+    if (info->connInfo.type != AUTH_LINK_TYPE_SESSION_KEY || !info->isServer) {
+        AUTH_LOGW(AUTH_FSM, "invalid prelink flag, connType=%{public}d, isServer=%{public}d",
+            info->connInfo.type, info->isServer);
+        return;
+    }
+    int32_t fd = GetFd(info->connId);
+    if (fd < 0) {
+        AUTH_LOGW(AUTH_FSM, "invalid prelink fd=%{public}d, requestId=%{public}u", fd, info->requestId);
+        return;
+    }
+    int32_t ret = AddToAuthPreLinkList(info->requestId, fd, NULL);
+    if (ret == SOFTBUS_OK) {
+        AUTH_LOGI(AUTH_FSM, "add prelink node by peer, requestId=%{public}u", info->requestId);
+    } else {
+        AUTH_LOGW(AUTH_FSM, "add auth pre link node fail, ret=%{public}d, requestId=%{public}u",
+            ret, info->requestId);
     }
 }
 
