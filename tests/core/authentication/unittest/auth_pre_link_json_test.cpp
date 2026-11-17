@@ -176,7 +176,8 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_005, TestSize.Level
     ASSERT_NE(msg, nullptr);
     AuthSessionJsonInterfaceMock mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(TEST_FD));
-    EXPECT_CALL(mock, AddToAuthPreLinkList(555, TEST_FD, nullptr)).WillOnce(Return(SOFTBUS_INVALID_NUM));
+    EXPECT_CALL(mock, AddToAuthPreLinkList(555, TEST_FD, nullptr))
+        .WillOnce(Return(SOFTBUS_AUTH_PRE_LINK_INSTANCE_FULL));
     int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
     EXPECT_EQ(ret, SOFTBUS_OK);
     JSON_Free(msg);

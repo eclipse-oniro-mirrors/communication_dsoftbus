@@ -68,6 +68,17 @@ static void BackdateAuthPreLinkNode(uint32_t requestId, uint64_t backdateMs)
     }
 }
 
+static void FutureDateAuthPreLinkNode(uint32_t requestId, uint64_t advanceMs)
+{
+    AuthPreLinkNode *item = nullptr;
+    LIST_FOR_EACH_ENTRY(item, &g_authPreLinkList.list, AuthPreLinkNode, node) {
+        if (item->requestId == requestId) {
+            item->createTime += advanceMs;
+            break;
+        }
+    }
+}
+
 
 /*
  * @tc.name: ADD_AUTH_GEN_CER_PARA_NODE_TEST_001
@@ -346,8 +357,8 @@ HWTEST_F(AuthPreLinkTest, ADD_TO_AUTH_PRE_LINK_LIST_TEST_001, TestSize.Level1)
 
 /*
  * @tc.name: ADD_TO_AUTH_PRE_LINK_LIST_TEST_002
- * @tc.desc: Verify that AddToAuthPreLinkList evicts the oldest node when the list reaches
- *           the upper limit.
+ * @tc.desc: Verify that AddToAuthPreLinkList rejects the new node and keeps all valid
+ *           entries, including the oldest unexpired one, when the list reaches the upper limit.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
@@ -362,48 +373,15 @@ HWTEST_F(AuthPreLinkTest, ADD_TO_AUTH_PRE_LINK_LIST_TEST_002, TestSize.Level1)
         EXPECT_EQ(ret, SOFTBUS_OK);
     }
     EXPECT_EQ(g_authPreLinkList.cnt, AUTH_PRE_LINK_MAX_COUNT);
+    BackdateAuthPreLinkNode(baseId, 30000); /* oldest but not expired */
     int32_t ret = AddToAuthPreLinkList(baseId + AUTH_PRE_LINK_MAX_COUNT, TEST_FD, &connAddr);
-    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(ret, SOFTBUS_AUTH_PRE_LINK_INSTANCE_FULL);
     EXPECT_EQ(g_authPreLinkList.cnt, AUTH_PRE_LINK_MAX_COUNT);
-    EXPECT_EQ(IsAuthPreLinkNodeExist(baseId), false);
-    EXPECT_EQ(IsAuthPreLinkNodeExist(baseId + AUTH_PRE_LINK_MAX_COUNT), true);
-    for (int32_t i = 1; i <= AUTH_PRE_LINK_MAX_COUNT; i++) {
-        EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(baseId + i));
-    }
-    EXPECT_EQ(g_authPreLinkList.cnt, 0);
-}
-
-/*
- * @tc.name: ADD_TO_AUTH_PRE_LINK_LIST_TEST_004
- * @tc.desc: Verify that eviction picks the node with the earliest createTime instead of the
- *           first inserted one.
- * @tc.type: FUNC
- * @tc.level: Level1
- * @tc.require:
- */
-HWTEST_F(AuthPreLinkTest, ADD_TO_AUTH_PRE_LINK_LIST_TEST_004, TestSize.Level1)
-{
-    ConnectionAddr connAddr;
-    (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
-    uint32_t baseId = 8000;
-    for (int32_t i = 0; i < AUTH_PRE_LINK_MAX_COUNT; i++) {
-        int32_t ret = AddToAuthPreLinkList(baseId + i, TEST_FD, &connAddr);
-        EXPECT_EQ(ret, SOFTBUS_OK);
-    }
-    uint32_t backdatedId = baseId + 16;
-    BackdateAuthPreLinkNode(backdatedId, 30000); /* oldest but not expired */
-    int32_t ret = AddToAuthPreLinkList(baseId + AUTH_PRE_LINK_MAX_COUNT, TEST_FD, &connAddr);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    EXPECT_EQ(g_authPreLinkList.cnt, AUTH_PRE_LINK_MAX_COUNT);
-    EXPECT_EQ(IsAuthPreLinkNodeExist(backdatedId), false);
     EXPECT_EQ(IsAuthPreLinkNodeExist(baseId), true);
+    EXPECT_EQ(IsAuthPreLinkNodeExist(baseId + AUTH_PRE_LINK_MAX_COUNT), false);
     for (int32_t i = 0; i < AUTH_PRE_LINK_MAX_COUNT; i++) {
-        if (i == 16) {
-            continue;
-        }
         EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(baseId + i));
     }
-    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(baseId + AUTH_PRE_LINK_MAX_COUNT));
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
 }
 
@@ -454,6 +432,29 @@ HWTEST_F(AuthPreLinkTest, IS_AUTH_PRE_LINK_NODE_EXIST_TEST_002, TestSize.Level1)
 }
 
 /*
+ * @tc.name: IS_AUTH_PRE_LINK_NODE_EXIST_TEST_003
+ * @tc.desc: Verify that a future-dated node (clock skew) is not purged on read paths.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthPreLinkTest, IS_AUTH_PRE_LINK_NODE_EXIST_TEST_003, TestSize.Level1)
+{
+    uint32_t requestId = 9600;
+    ConnectionAddr connAddr;
+    (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
+    int32_t ret = AddToAuthPreLinkList(requestId, TEST_FD, &connAddr);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(g_authPreLinkList.cnt, 1);
+    FutureDateAuthPreLinkNode(requestId, AUTH_PRE_LINK_EXPIRE_TIME_MS + 1000);
+    EXPECT_EQ(IsAuthPreLinkNodeExist(requestId + 1), false);
+    EXPECT_EQ(IsAuthPreLinkNodeExist(requestId), true);
+    EXPECT_EQ(g_authPreLinkList.cnt, 1);
+    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(requestId));
+    EXPECT_EQ(g_authPreLinkList.cnt, 0);
+}
+
+/*
  * @tc.name: DEL_AUTH_PRE_LINK_BY_ID_TEST_001
  * @tc.desc: Verify that DelAuthPreLinkById is a no-op when the node does not exist and list
  *           cnt does not underflow.
@@ -470,6 +471,26 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_ID_TEST_001, TestSize.Level1)
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(requestId));
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
+    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(requestId));
+    EXPECT_EQ(g_authPreLinkList.cnt, 0);
+}
+
+/*
+ * @tc.name: DEL_AUTH_PRE_LINK_BY_ID_TEST_002
+ * @tc.desc: Verify that DeleteAuthPreLinkNodeLocked guards cnt against underflow when cnt
+ *           is out of sync with the node list.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_ID_TEST_002, TestSize.Level1)
+{
+    uint32_t requestId = 9500;
+    ConnectionAddr connAddr;
+    (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
+    int32_t ret = AddToAuthPreLinkList(requestId, TEST_FD, &connAddr);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    g_authPreLinkList.cnt = 0; /* simulate cnt out of sync with list */
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(requestId));
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
 }
@@ -493,8 +514,8 @@ HWTEST_F(AuthPreLinkTest, FIND_AUTH_PRE_LINK_NODE_BY_UUID_TEST_002, TestSize.Lev
     (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
     ret = AddToAuthPreLinkList(requestId, TEST_FD, &connAddr);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = FindAuthPreLinkNodeByUuid("", &node);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = FindAuthPreLinkNodeByUuid(TEST_UUID, &node);
+    EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(requestId));
 }
 
@@ -510,7 +531,7 @@ HWTEST_F(AuthPreLinkTest, FIND_AUTH_PRE_LINK_NODE_BY_UUID_TEST_003, TestSize.Lev
     uint32_t requestId = 9100;
     int32_t ret = AddToAuthPreLinkList(requestId, TEST_FD, nullptr);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = UpdateAuthPreLinkUuidById(requestId, (char *)TEST_UUID);
+    ret = UpdateAuthPreLinkUuidById(requestId, TEST_UUID);
     EXPECT_EQ(ret, SOFTBUS_OK);
     BackdateAuthPreLinkNode(requestId, AUTH_PRE_LINK_EXPIRE_TIME_MS + 1000);
     AuthPreLinkNode node;
@@ -534,7 +555,7 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_UUID_TEST_001, TestSize.Level1)
     (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
     int32_t ret = AddToAuthPreLinkList(requestId, TEST_FD, &connAddr);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = UpdateAuthPreLinkUuidById(requestId, (char *)TEST_UUID);
+    ret = UpdateAuthPreLinkUuidById(requestId, TEST_UUID);
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(nullptr));
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(""));
@@ -562,9 +583,9 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_UUID_TEST_002, TestSize.Level1)
     EXPECT_EQ(ret, SOFTBUS_OK);
     ret = AddToAuthPreLinkList(requestId2, TEST_FD, &connAddr);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = UpdateAuthPreLinkUuidById(requestId1, (char *)TEST_UUID);
+    ret = UpdateAuthPreLinkUuidById(requestId1, TEST_UUID);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = UpdateAuthPreLinkUuidById(requestId2, (char *)TEST_UUID);
+    ret = UpdateAuthPreLinkUuidById(requestId2, TEST_UUID);
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_EQ(g_authPreLinkList.cnt, 2);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(TEST_UUID));
@@ -592,9 +613,9 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_UUID_TEST_003, TestSize.Level1)
     EXPECT_EQ(ret, SOFTBUS_OK);
     ret = AddToAuthPreLinkList(requestId2, TEST_FD, &connAddr);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = UpdateAuthPreLinkUuidById(requestId1, (char *)TEST_UUID);
+    ret = UpdateAuthPreLinkUuidById(requestId1, TEST_UUID);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = UpdateAuthPreLinkUuidById(requestId2, (char *)otherUuid);
+    ret = UpdateAuthPreLinkUuidById(requestId2, otherUuid);
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(TEST_UUID));
     EXPECT_EQ(g_authPreLinkList.cnt, 1);
@@ -602,6 +623,49 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_UUID_TEST_003, TestSize.Level1)
     EXPECT_EQ(IsAuthPreLinkNodeExist(requestId2), true);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(requestId2));
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
+}
+
+/*
+ * @tc.name: DEINIT_AUTH_PRE_LINK_LIST_TEST_001
+ * @tc.desc: Verify that DeinitAuthPreLinkList sweeps residual nodes and exits safely when
+ *           the lock is unavailable (list already deinitialized).
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthPreLinkTest, DEINIT_AUTH_PRE_LINK_LIST_TEST_001, TestSize.Level1)
+{
+    uint32_t requestId = 9700;
+    ConnectionAddr connAddr;
+    (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
+    int32_t ret = AddToAuthPreLinkList(requestId, TEST_FD, &connAddr);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    DeinitAuthPreLinkList();
+    EXPECT_EQ(g_authPreLinkList.cnt, 0);
+    EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
+}
+
+/*
+ * @tc.name: AUTH_PRE_LINK_LOCK_FAIL_TEST_001
+ * @tc.desc: Verify that all pre link interfaces exit safely when the lock is unavailable.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthPreLinkTest, AUTH_PRE_LINK_LOCK_FAIL_TEST_001, TestSize.Level1)
+{
+    EXPECT_EQ(g_authPreLinkList.cnt, 0);
+    EXPECT_EQ(IsAuthPreLinkNodeExist(1), false);
+    EXPECT_EQ(AddToAuthPreLinkList(1, TEST_FD, nullptr), SOFTBUS_LOCK_ERR);
+    AuthPreLinkNode node;
+    (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(AuthPreLinkNode));
+    EXPECT_EQ(FindAuthPreLinkNodeById(1, &node), SOFTBUS_LOCK_ERR);
+    EXPECT_EQ(FindAuthPreLinkNodeByUuid(TEST_UUID, &node), SOFTBUS_LOCK_ERR);
+    EXPECT_EQ(UpdateAuthPreLinkUuidById(1, TEST_UUID), SOFTBUS_LOCK_ERR);
+    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(1));
+    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(TEST_UUID));
+    EXPECT_EQ(InitAuthPreLinkList(), SOFTBUS_OK);
+    EXPECT_EQ(InitAuthPreLinkList(), SOFTBUS_OK);
 }
 
 } // namespace OHOS

@@ -2113,8 +2113,7 @@ static void UnPackAuthPreLinkNode(JsonObj *obj, AuthSessionInfo *info)
     if (ret == SOFTBUS_OK) {
         AUTH_LOGI(AUTH_FSM, "add prelink node by peer, requestId=%{public}u", info->requestId);
     } else {
-        AUTH_LOGW(AUTH_FSM, "add auth pre link node fail, ret=%{public}d, requestId=%{public}u",
-            ret, info->requestId);
+        AUTH_LOGW(AUTH_FSM, "add auth pre link node fail, ret=%{public}d, requestId=%{public}u", ret, info->requestId);
     }
 }
 

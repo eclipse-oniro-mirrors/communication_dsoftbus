@@ -280,26 +280,10 @@ static void RemoveExpiredAuthPreLinkNodesLocked(void)
     AuthPreLinkNode *next = NULL;
     LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_authPreLinkList.list, AuthPreLinkNode, node) {
         if (item->createTime <= now && (now - item->createTime) >= AUTH_PRE_LINK_EXPIRE_TIME_MS) {
-            AUTH_LOGW(AUTH_CONN, "purge expired pre link node, requestId=%{public}u", item->requestId);
+            AUTH_LOGI(AUTH_CONN, "remove expired pre link node, requestId=%{public}u", item->requestId);
             DeleteAuthPreLinkNodeLocked(item);
         }
     }
-}
-
-static void RemoveOldestAuthPreLinkNodeLocked(void)
-{
-    AuthPreLinkNode *item = NULL;
-    AuthPreLinkNode *oldest = NULL;
-    LIST_FOR_EACH_ENTRY(item, &g_authPreLinkList.list, AuthPreLinkNode, node) {
-        if (oldest == NULL || item->createTime <= oldest->createTime) {
-            oldest = item;
-        }
-    }
-    if (oldest == NULL) {
-        return;
-    }
-    AUTH_LOGW(AUTH_CONN, "remove oldest pre link node, requestId=%{public}u", oldest->requestId);
-    DeleteAuthPreLinkNodeLocked(oldest);
 }
 
 SOFTBUS_VISIBILITY bool IsAuthPreLinkNodeExist(uint32_t requestId)
@@ -309,9 +293,9 @@ SOFTBUS_VISIBILITY bool IsAuthPreLinkNodeExist(uint32_t requestId)
         return false;
     }
     RemoveExpiredAuthPreLinkNodesLocked();
-    AuthPreLinkNode *item = FindAuthPreLinkNodeLocked(requestId);
+    bool isExist = FindAuthPreLinkNodeLocked(requestId) != NULL;
     AuthPreLinkUnlock();
-    return item != NULL;
+    return isExist;
 }
 
 SOFTBUS_VISIBILITY int32_t AddToAuthPreLinkList(uint32_t requestId, int32_t fd, ConnectionAddr *connAddr)
@@ -344,8 +328,11 @@ SOFTBUS_VISIBILITY int32_t AddToAuthPreLinkList(uint32_t requestId, int32_t fd, 
         return SOFTBUS_ALREADY_EXISTED;
     }
     if (g_authPreLinkList.cnt >= AUTH_PRE_LINK_MAX_COUNT) {
-        AUTH_LOGW(AUTH_CONN, "auth pre link list is full, cnt=%{public}u", g_authPreLinkList.cnt);
-        RemoveOldestAuthPreLinkNodeLocked();
+        AUTH_LOGW(AUTH_CONN, "auth pre link list is full, cnt=%{public}u, requestId=%{public}u",
+            g_authPreLinkList.cnt, requestId);
+        AuthPreLinkUnlock();
+        SoftBusFree(item);
+        return SOFTBUS_AUTH_PRE_LINK_INSTANCE_FULL;
     }
     ListAdd(&g_authPreLinkList.list, &item->node);
     g_authPreLinkList.cnt++;
