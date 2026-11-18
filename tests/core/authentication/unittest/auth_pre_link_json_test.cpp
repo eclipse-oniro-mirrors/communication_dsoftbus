@@ -17,7 +17,7 @@
 #include <securec.h>
 
 #include "auth_session_json.c"
-#include "auth_session_json_mock.h"
+#include "auth_pre_link_json_mock.h"
 #include "softbus_adapter_errcode.h"
 
 namespace OHOS {
@@ -62,7 +62,7 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_001, TestSize.Level
     ASSERT_NE(obj, nullptr);
     char *msg = JSON_PrintUnformatted(obj);
     ASSERT_NE(msg, nullptr);
-    AuthSessionJsonInterfaceMock mock;
+    AuthPreLinkJsonInterfaceMock mock;
     EXPECT_CALL(mock, GetFd(_)).Times(0);
     EXPECT_CALL(mock, AddToAuthPreLinkList(_, _, _)).Times(0);
     int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
@@ -90,7 +90,7 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_002, TestSize.Level
     ASSERT_NE(obj, nullptr);
     char *msg = JSON_PrintUnformatted(obj);
     ASSERT_NE(msg, nullptr);
-    AuthSessionJsonInterfaceMock mock;
+    AuthPreLinkJsonInterfaceMock mock;
     EXPECT_CALL(mock, GetFd(_)).Times(0);
     EXPECT_CALL(mock, AddToAuthPreLinkList(_, _, _)).Times(0);
     int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
@@ -118,7 +118,7 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_003, TestSize.Level
     ASSERT_NE(obj, nullptr);
     char *msg = JSON_PrintUnformatted(obj);
     ASSERT_NE(msg, nullptr);
-    AuthSessionJsonInterfaceMock mock;
+    AuthPreLinkJsonInterfaceMock mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(-1));
     EXPECT_CALL(mock, AddToAuthPreLinkList(_, _, _)).Times(0);
     int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
@@ -146,7 +146,7 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_004, TestSize.Level
     ASSERT_NE(obj, nullptr);
     char *msg = JSON_PrintUnformatted(obj);
     ASSERT_NE(msg, nullptr);
-    AuthSessionJsonInterfaceMock mock;
+    AuthPreLinkJsonInterfaceMock mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(TEST_FD));
     EXPECT_CALL(mock, AddToAuthPreLinkList(555, TEST_FD, nullptr)).WillOnce(Return(SOFTBUS_OK));
     int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
@@ -174,7 +174,7 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_005, TestSize.Level
     ASSERT_NE(obj, nullptr);
     char *msg = JSON_PrintUnformatted(obj);
     ASSERT_NE(msg, nullptr);
-    AuthSessionJsonInterfaceMock mock;
+    AuthPreLinkJsonInterfaceMock mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(TEST_FD));
     EXPECT_CALL(mock, AddToAuthPreLinkList(555, TEST_FD, nullptr))
         .WillOnce(Return(SOFTBUS_AUTH_PRE_LINK_INSTANCE_FULL));
