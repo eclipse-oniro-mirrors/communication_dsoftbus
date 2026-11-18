@@ -2282,7 +2282,6 @@ ohos_unittest("AuthPreLinkJsonTest") {
     "$dsoftbus_root_path/core/bus_center/utils/include",
     "$dsoftbus_root_path/core/common/include",
     "$dsoftbus_root_path/core/connection/interface",
-    "$dsoftbus_root_path/core/connection/wifi_direct_cpp",
     "$dsoftbus_root_path/core/discovery/interface",
     "$dsoftbus_root_path/core/discovery/manager/include",
     "$dsoftbus_root_path/core/frame/common/include",
@@ -2295,6 +2294,7 @@ ohos_unittest("AuthPreLinkJsonTest") {
     "$dsoftbus_root_path/core/common:softbus_utils",
     "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/dfx:softbus_dfx",
+    "$dsoftbus_root_path/sdk:softbus_client",
     "$dsoftbus_root_path/tests/sdk/common:softbus_access_token_test",
   ]
 
@@ -2304,7 +2304,6 @@ ohos_unittest("AuthPreLinkJsonTest") {
       "cJSON:cjson",
       "c_utils:utils",
       "device_auth:deviceauth_sdk",
-      "dsoftbus:softbus_client",
       "googletest:gmock",
       "googletest:gtest_main",
       "hilog:libhilog",
@@ -2314,7 +2313,6 @@ ohos_unittest("AuthPreLinkJsonTest") {
       "bounds_checking_function:libsec_shared",
       "cJSON:cjson",
       "c_utils:utils",
-      "dsoftbus:softbus_client",
       "googletest:gmock",
       "googletest:gtest_main",
       "hilog:libhilog",
