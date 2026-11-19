@@ -2257,12 +2257,14 @@ ohos_unittest("AuthPreLinkJsonTest") {
   }
   sources = [
     "$dsoftbus_root_path/core/authentication/src/auth_common.c",
+    "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func_pack.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "unittest/auth_pre_link_json_mock.cpp",
     "unittest/auth_pre_link_json_test.cpp",
+    "unittest/auth_session_json_deps_stub.cpp",
   ]
 
   include_dirs = [
@@ -2292,7 +2294,6 @@ ohos_unittest("AuthPreLinkJsonTest") {
   deps = [
     "$dsoftbus_root_path/adapter:softbus_adapter",
     "$dsoftbus_root_path/core/common:softbus_utils",
-    "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/dfx:softbus_dfx",
     "$dsoftbus_root_path/sdk:softbus_client",
     "$dsoftbus_root_path/tests/sdk/common:softbus_access_token_test",

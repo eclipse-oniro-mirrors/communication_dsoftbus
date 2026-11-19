@@ -14,7 +14,6 @@
  */
 
 #include "auth_pre_link_json_mock.h"
-
 #include "softbus_error_code.h"
 
 namespace OHOS {
@@ -35,12 +34,6 @@ static AuthPreLinkJsonInterfaceMock *GetInterface()
     return reinterpret_cast<AuthPreLinkJsonInterfaceMock *>(g_authPreLinkJsonInterface);
 }
 
-/*
- * GetFd and AddToAuthPreLinkList dispatch to the gmock instance.
- * FindAuthPreLinkNodeById stays an inert stub: the real one lives in the same
- * archive member (auth_pre_link.o) as AddToAuthPreLinkList, so letting the
- * linker resolve it would pull that member in and clash with the mock above.
- */
 extern "C" {
 int32_t GetFd(uint64_t connId)
 {
