@@ -314,8 +314,8 @@ HWTEST_F(LNNConnectionFsmMockTest, AUTH_STATE_PROCESS_TEST_004, TestSize.Level1)
     EXPECT_TRUE(ret1);
     /* the failed join must have removed its pre-link node */
     EXPECT_FALSE(IsAuthPreLinkNodeExist(REQUEST_ID));
-    DeinitAuthPreLinkList();
-    DestroyConnFsm(connFsm);
+    EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
+    EXPECT_NO_FATAL_FAILURE(DestroyConnFsm(connFsm));
 }
 
 /*
