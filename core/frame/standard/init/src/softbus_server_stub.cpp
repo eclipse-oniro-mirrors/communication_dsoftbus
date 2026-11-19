@@ -727,13 +727,6 @@ int32_t SoftBusServerStub::RemoveSessionServerInner(MessageParcel &data, Message
             return SOFTBUS_PERMISSION_DENIED;
         }
     }
-    if (!CheckNameContainServiceId(sessionName)) {
-        if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
-            COMM_LOGE(COMM_SVC, "RemoveSessionServerInner check perm failed");
-            retReply = SOFTBUS_PERMISSION_DENIED;
-            goto EXIT;
-        }
-    }
 
     if (!CheckUidAndPid(sessionName, callingUid, callingPid)) {
         COMM_LOGE(COMM_SVC, "Check Uid and Pid failed!");

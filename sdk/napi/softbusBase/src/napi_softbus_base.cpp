@@ -22,6 +22,7 @@
 #include "securec.h"
 #include "softbus_error_code.h"
 #include "softbus_communicator.h"
+#include "trans_type.h"
 
 namespace Communication {
 namespace OHOS::Softbus {
@@ -443,29 +444,11 @@ void ExportPerceptionFunctions(napi_env env, napi_value exports)
 }
 
 EXTERN_C_START
-static napi_value Init(napi_env env, napi_value exports)
-{
-    COMM_LOGI(COMM_SDK, "[DBG] Init ENTRY — exporting perception functions");
-    napi_property_descriptor desc[] = {
-        DECLARE_NAPI_FUNCTION("startPerceptionAdv", NapiStartPerceptionAdv),
-        DECLARE_NAPI_FUNCTION("setPerceptionAdvHighFreq", NapiSetPerceptionAdvHighFreq),
-        DECLARE_NAPI_FUNCTION("stopPerceptionAdv", NapiStopPerceptionAdv),
-        DECLARE_NAPI_FUNCTION("startPerceptionScan", NapiStartPerceptionScan),
-        DECLARE_NAPI_FUNCTION("stopPerceptionScan", NapiStopPerceptionScan),
-        DECLARE_NAPI_FUNCTION("getPerceptionDeviceList", NapiGetPerceptionDeviceList),
-    };
-    napi_status status = napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
-    if (status != napi_ok) {
-        COMM_LOGE(COMM_SDK, "[DBG] Init perception napi_define_properties FAILED status=%{public}d", (int)status);
-        return nullptr;
-    }
-    COMM_LOGI(COMM_SDK, "[DBG] Init perception exported OK");
-    (void)napi_set_named_property(env, exports, "PerceptionType", CreatePerceptionTypeEnum(env));
-    (void)napi_set_named_property(env, exports, "PerceptionCycle", CreatePerceptionCycleEnum(env));
+using namespace ::OHOS::DistributedSchedule;
+struct FuncEntry { const char *name; napi_callback cb; };
 
-    // ---- 内联导出所有 socket 函数（不走 RegisterNodeModule） ----
-    using namespace ::OHOS::DistributedSchedule;
-    struct FuncEntry { const char *name; napi_callback cb; };
+static void ExportSocketFunctions(napi_env env, napi_value exports)
+{
     static FuncEntry funcs[] = {
         { "createSocket", SoftbusCommunicator::NAPI_Global_InitSocket },
         { "listen",       SoftbusCommunicator::Listen },
@@ -486,31 +469,43 @@ static napi_value Init(napi_env env, napi_value exports)
             napi_set_named_property(env, exports, funcs[i].name, fn);
         }
     }
+}
 
-    // ---- 内联导出 QosType 枚举 ----
-    {
-        napi_value obj = nullptr;
-        napi_create_object(env, &obj);
-        napi_value v = nullptr;
-        napi_create_int32(env, 0, &v); napi_set_named_property(env, obj, "QOS_TYPE_MIN_BW", v);
-        napi_create_int32(env, 1, &v); napi_set_named_property(env, obj, "QOS_TYPE_MAX_WAIT_TIMEOUT", v);
-        napi_create_int32(env, 2, &v); napi_set_named_property(env, obj, "QOS_TYPE_MIN_LATENCY", v);
-        napi_create_int32(env, 3, &v); napi_set_named_property(env, obj, "QOS_TYPE_MAX_IDLE_TIMEOUT", v);
-        napi_create_int32(env, 4, &v); napi_set_named_property(env, obj, "QOS_TYPE_REUSE_BE", v);
-        napi_set_named_property(env, exports, "QosType", obj);
-    }
+static void ExportQosTypeEnum(napi_env env, napi_value exports)
+{
+    napi_value obj = nullptr;
+    napi_create_object(env, &obj);
+    napi_value v = nullptr;
+    napi_create_int32(env, QOS_TYPE_MIN_BW, &v);
+    napi_set_named_property(env, obj, "QOS_TYPE_MIN_BW", v);
+    napi_create_int32(env, QOS_TYPE_MAX_WAIT_TIMEOUT, &v);
+    napi_set_named_property(env, obj, "QOS_TYPE_MAX_WAIT_TIMEOUT", v);
+    napi_create_int32(env, QOS_TYPE_MIN_LATENCY, &v);
+    napi_set_named_property(env, obj, "QOS_TYPE_MIN_LATENCY", v);
+    napi_create_int32(env, QOS_TYPE_MAX_IDLE_TIMEOUT, &v);
+    napi_set_named_property(env, obj, "QOS_TYPE_MAX_IDLE_TIMEOUT", v);
+    napi_create_int32(env, QOS_TYPE_REUSE_BE, &v);
+    napi_set_named_property(env, obj, "QOS_TYPE_REUSE_BE", v);
+    napi_set_named_property(env, exports, "QosType", obj);
+}
 
-    // ---- 内联导出 TransDataType 枚举 ----
-    {
-        napi_value obj = nullptr;
-        napi_create_object(env, &obj);
-        napi_value v = nullptr;
-        napi_create_int32(env, 2, &v); napi_set_named_property(env, obj, "DATA_TYPE_BYTES", v);
-        napi_set_named_property(env, exports, "TransDataType", obj);
-    }
+static void ExportTransDataTypeEnum(napi_env env, napi_value exports)
+{
+    napi_value obj = nullptr;
+    napi_create_object(env, &obj);
+    napi_value v = nullptr;
+    napi_create_int32(env, DATA_TYPE_BYTES, &v);
+    napi_set_named_property(env, obj, "DATA_TYPE_BYTES", v);
+    napi_set_named_property(env, exports, "TransDataType", obj);
+}
 
-    // ---- 内联导出 SocketInfo / ConnectionConfig 构造（如需要可补充） ----
-
+static napi_value Init(napi_env env, napi_value exports)
+{
+    COMM_LOGI(COMM_SDK, "[DBG] Init ENTRY — exporting perception functions");
+    ExportPerceptionFunctions(env, exports);
+    ExportSocketFunctions(env, exports);
+    ExportQosTypeEnum(env, exports);
+    ExportTransDataTypeEnum(env, exports);
     COMM_LOGI(COMM_SDK, "[DBG] Init DONE — perception + socket APIs all exported inline");
     return exports;
 }

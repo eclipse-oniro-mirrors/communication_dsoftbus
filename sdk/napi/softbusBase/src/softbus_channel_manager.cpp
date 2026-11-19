@@ -158,81 +158,82 @@ bool SoftbusChannelManager::RegisterEventCallback(CallbackEventType type, std::s
     TRANS_LOGI(TRANS_SDK, "RegisterEventCallback end");
     return true;
 }
-void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type, napi_value target)
+void SoftbusChannelManager::UnregisterAllTypes()
 {
-    TRANS_LOGI(TRANS_SDK, "UNRegisterEventCallback begin type=%d", static_cast<int>(type));
-
-    // G.FUD.05: branch helpers as in-function lambdas (no header declaration needed).
-    auto unregisterAllTypes = [this]() {
-        std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            for (auto &vec : listeners_.listeners) {
-                for (auto &listener : vec) {
-                    toDelete.push_back(listener);
-                }
-                vec.clear();
-            }
-            TRANS_LOGI(TRANS_SDK, "DEFAULT: collected %zu listeners", toDelete.size());
-        }
-        toDelete.clear();
-        TRANS_LOGI(TRANS_SDK, "DEFAULT: all listeners destroyed");
-    };
-
-    auto unregisterAllOfType = [this](size_t idx) {
-        std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            auto &vec = listeners_.listeners[idx];
+    std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (auto &vec : listeners_.listeners) {
             for (auto &listener : vec) {
                 toDelete.push_back(listener);
             }
             vec.clear();
-            TRANS_LOGI(TRANS_SDK, "Cleared all listeners for event type: %{public}zu", idx);
         }
-        toDelete.clear();
-        TRANS_LOGI(TRANS_SDK, "All listeners destroyed for event type");
-    };
+        TRANS_LOGI(TRANS_SDK, "DEFAULT: collected %zu listeners", toDelete.size());
+    }
+    toDelete.clear();
+    TRANS_LOGI(TRANS_SDK, "DEFAULT: all listeners destroyed");
+}
 
-    auto unregisterMatching = [this](size_t idx, napi_value target) {
-        std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            auto &vec = listeners_.listeners[idx];
-            TRANS_LOGI(TRANS_SDK, "Before erase: vec size=%zu", vec.size());
-            for (auto &listener : vec) {
-                napi_value stored = nullptr;
-                CallbackContext ctx = listener->GetCallbackCtx();
-                if (napi_get_reference_value(ctx.env, ctx.callbackRef, &stored) != napi_ok) {
-                    continue;
-                }
-                bool equal = false;
-                napi_strict_equals(ctx.env, stored, target, &equal);
-                if (equal) {
-                    toDelete.push_back(listener);
-                }
-            }
-            vec.erase(std::remove_if(vec.begin(),
-                                     vec.end(),
-                                     [&](const std::shared_ptr<NapiSoftbusListener> &listener) {
-                                         napi_value stored = nullptr;
-                                         CallbackContext ctx = listener->GetCallbackCtx();
-                                         if (napi_get_reference_value(ctx.env, ctx.callbackRef, &stored) != napi_ok) {
-                                             return false;
-                                         }
-                                         bool equal = false;
-                                         napi_strict_equals(ctx.env, stored, target, &equal);
-                                         return equal;
-                                     }),
-                      vec.end());
-            TRANS_LOGI(TRANS_SDK, "After erase: vec size=%zu, removed=%zu", vec.size(), toDelete.size());
+void SoftbusChannelManager::UnregisterAllOfType(size_t idx)
+{
+    std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto &vec = listeners_.listeners[idx];
+        for (auto &listener : vec) {
+            toDelete.push_back(listener);
         }
-        toDelete.clear();
-        TRANS_LOGI(TRANS_SDK, "Matched listeners destroyed");
-    };
+        vec.clear();
+        TRANS_LOGI(TRANS_SDK, "Cleared all listeners for event type: %{public}zu", idx);
+    }
+    toDelete.clear();
+    TRANS_LOGI(TRANS_SDK, "All listeners destroyed for event type");
+}
+
+bool SoftbusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener,
+                                               napi_value target)
+{
+    napi_value stored = nullptr;
+    CallbackContext ctx = listener->GetCallbackCtx();
+    if (napi_get_reference_value(ctx.env, ctx.callbackRef, &stored) != napi_ok) {
+        return false;
+    }
+    bool equal = false;
+    napi_strict_equals(ctx.env, stored, target, &equal);
+    return equal;
+}
+
+void SoftbusChannelManager::UnregisterMatching(size_t idx, napi_value target)
+{
+    std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto &vec = listeners_.listeners[idx];
+        TRANS_LOGI(TRANS_SDK, "Before erase: vec size=%zu", vec.size());
+        for (auto &listener : vec) {
+            if (IsListenerMatching(listener, target)) {
+                toDelete.push_back(listener);
+            }
+        }
+        vec.erase(std::remove_if(vec.begin(),
+                                 vec.end(),
+                                 [&](const std::shared_ptr<NapiSoftbusListener> &listener) {
+                                     return IsListenerMatching(listener, target);
+                                 }),
+                  vec.end());
+        TRANS_LOGI(TRANS_SDK, "After erase: vec size=%zu, removed=%zu", vec.size(), toDelete.size());
+    }
+    toDelete.clear();
+    TRANS_LOGI(TRANS_SDK, "Matched listeners destroyed");
+}
+
+void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type, napi_value target)
+{
+    TRANS_LOGI(TRANS_SDK, "UNRegisterEventCallback begin type=%d", static_cast<int>(type));
 
     if (type == CallbackEventType::DEFAULT) {
-        unregisterAllTypes();
+        UnregisterAllTypes();
         return;
     }
     auto idx = static_cast<size_t>(type);
@@ -240,10 +241,10 @@ void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type, napi
         return;
     }
     if (target == nullptr) {
-        unregisterAllOfType(idx);
+        UnregisterAllOfType(idx);
         return;
     }
-    unregisterMatching(idx, target);
+    UnregisterMatching(idx, target);
 }
 
 void SoftbusChannelManager::DumpRegisteredCallbacks()

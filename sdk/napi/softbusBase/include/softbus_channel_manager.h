@@ -53,6 +53,12 @@ public:
 
     void UnregisterEventCallback(CallbackEventType type, napi_value target);
 
+    void UnregisterAllTypes();
+    void UnregisterAllOfType(size_t idx);
+    void UnregisterMatching(size_t idx, napi_value target);
+
+    static bool IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener, napi_value target);
+
     void NotifyListeners(const SoftbusCallbackInfo &callbackInfo);
     void DumpRegisteredCallbacks();
 

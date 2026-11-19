@@ -38,19 +38,25 @@
 namespace OHOS {
 namespace DistributedSchedule {
 
+using EventCallbackView = ::taihe::callback_view<
+    void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)>;
+using EventCallbackOpt = ::taihe::optional_view<::taihe::callback<
+    void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)>>;
+using ConnectionConfigView = ::taihe::array_view<
+    ::ohos::distributed::softbusBase::ConnectionConfig>;
+
 // ============================================================================
 // Internal data structures
 // ============================================================================
-static constexpr size_t kEventTypeCount = 3;
-// G.CNS.02: named constant for ANI local scope capacity (was magic number 16).
-static constexpr size_t kAniLocalScopeCapacity = 16;
-// G.CNS.02: taihe enum default key (uninitialized/zero) — fallback to DATA_TYPE_BYTES.
-static constexpr int32_t kTaiheEnumDefaultKey = 0;
-static constexpr int32_t kDefaultDataTypeBytes = 2;  // TransDataType::DATA_TYPE_BYTES
+static constexpr size_t K_EVENT_TYPE_COUNT = 3;
+static constexpr size_t K_ANI_LOCAL_SCOPE_CAPACITY = 16;
+static constexpr int32_t K_TAIHE_ENUM_DEFAULT_KEY = 0;
+static constexpr int32_t K_DEFAULT_DATA_TYPE_BYTES = 2;  // TransDataType::DATA_TYPE_BYTES
 
 class SoftbusChannelManager {
 public:
-    static SoftbusChannelManager& GetInstance() {
+    static SoftbusChannelManager& GetInstance()
+    {
         static SoftbusChannelManager instance;
         return instance;
     }
@@ -76,7 +82,7 @@ private:
 
     void NotifyListeners(const SoftbusCallbackInfo &callbackInfo);
     std::mutex mutex_;
-    std::array<std::vector<std::function<void(const SoftbusCallbackInfo&)>>, kEventTypeCount> listeners_;
+    std::array<std::vector<std::function<void(const SoftbusCallbackInfo&)>>, K_EVENT_TYPE_COUNT> listeners_;
 };
 
 // ============================================================================
@@ -92,7 +98,8 @@ static void SetBusinessError(int32_t errCode)
     taihe::set_business_error(bizCode, errMsg.c_str());
 }
 
-static bool IsSystemApp() {
+static bool IsSystemApp()
+{
     static bool isSystemApp = []() {
         uint64_t tokenId = OHOS::IPCSkeleton::GetSelfTokenID();
         return OHOS::Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(tokenId);
@@ -100,7 +107,8 @@ static bool IsSystemApp() {
     return isSystemApp;
 }
 
-static void ReleaseSocketInfo(SocketInfo &socketInfo) {
+static void ReleaseSocketInfo(SocketInfo &socketInfo)
+{
     if (socketInfo.peerNetworkId != nullptr) {
         delete[] socketInfo.peerNetworkId;
         socketInfo.peerNetworkId = nullptr;
@@ -120,10 +128,14 @@ static void ReleaseSocketInfo(SocketInfo &socketInfo) {
 }
 
 static SocketInfo ConvertToInternalSocketInfo(
-    const ::ohos::distributed::softbusBase::SocketInfo& info) {
+    const ::ohos::distributed::softbusBase::SocketInfo& info)
+{
     SocketInfo native{};
-    TRANS_LOGI(TRANS_SDK, "ConvertToInternalSocketInfo# enter: name=%{public}s, peerName=%{public}s, packageName=%{public}s, dataType_key=%{public}d",
-        info.name.c_str(), info.peerName.c_str(), info.packageName.c_str(), static_cast<int>(info.dataType.get_key()));
+    TRANS_LOGI(TRANS_SDK,
+        "ConvertToInternalSocketInfo# enter: name=%{public}s, peerName=%{public}s, "
+        "packageName=%{public}s, dataType_key=%{public}d",
+        info.name.c_str(), info.peerName.c_str(), info.packageName.c_str(),
+        static_cast<int>(info.dataType.get_key()));
     auto copyStr = [](const ::taihe::string& src) -> char* {
         if (src.empty()) {
             return nullptr;
@@ -140,13 +152,15 @@ static SocketInfo ConvertToInternalSocketInfo(
     native.peerNetworkId = info.peerNetworkId.has_value() ? copyStr(info.peerNetworkId.value()) : nullptr;
     native.pkgName = copyStr(info.packageName);
     int32_t dtKey = static_cast<int>(info.dataType.get_key());
-    native.dataType = static_cast<TransDataType>(dtKey == kTaiheEnumDefaultKey ? kDefaultDataTypeBytes : dtKey);
+    native.dataType = static_cast<TransDataType>(dtKey == K_TAIHE_ENUM_DEFAULT_KEY ? K_DEFAULT_DATA_TYPE_BYTES : dtKey);
     TRANS_LOGI(TRANS_SDK, "ConvertToInternalSocketInfo# done: dataType=%{public}d, peerNetworkId=%{public}s",
         static_cast<int>(native.dataType), native.peerNetworkId != nullptr ? "set" : "NULL");
     return native;
 }
 
-static std::vector<QosTV> ConvertConnectionConfig(::taihe::array_view<::ohos::distributed::softbusBase::ConnectionConfig> connectionConfig) {
+static std::vector<QosTV> ConvertConnectionConfig(
+    ::taihe::array_view<::ohos::distributed::softbusBase::ConnectionConfig> connectionConfig)
+{
     std::vector<QosTV> qosList;
     qosList.reserve(connectionConfig.size());
     for (const auto& opt : connectionConfig) {
@@ -162,7 +176,8 @@ static std::vector<QosTV> ConvertConnectionConfig(::taihe::array_view<::ohos::di
 // TaiHe adaptation: convert callback_view to std::function
 // ============================================================================
 static std::function<void(const SoftbusCallbackInfo&)> MakeCppCallback(
-    ::taihe::callback_view<void(const ::ohos::distributed::softbusBase::EventCallbackInfo&)> callback) {
+    ::taihe::callback_view<void(const ::ohos::distributed::softbusBase::EventCallbackInfo&)> callback)
+{
     auto cb = std::make_shared<::taihe::callback<
         void(const ::ohos::distributed::softbusBase::EventCallbackInfo&)>>(callback);
     return [cb](const SoftbusCallbackInfo& info) {
@@ -206,7 +221,7 @@ static std::function<void(const SoftbusCallbackInfo&)> MakeCppCallback(
             return;
         }
 
-        env->CreateLocalScope(kAniLocalScopeCapacity);
+        env->CreateLocalScope(K_ANI_LOCAL_SCOPE_CAPACITY);
 
         (*cb)(taiheInfo);
 
@@ -224,7 +239,8 @@ static ISocketListener channelManagerListener = {
     .OnBytes = SoftbusChannelManager::OnBytes,
 };
 
-void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackInfo) {
+void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackInfo)
+{
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(callbackInfo.eventType);
     for (auto& cb : listeners_[idx]) {
@@ -232,34 +248,39 @@ void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackI
     }
 }
 
-int32_t SoftbusChannelManager::InitSocket(SocketInfo info) {
+int32_t SoftbusChannelManager::InitSocket(SocketInfo info)
+{
     TRANS_LOGI(TRANS_SDK, "start  ZWJ Taihe create server socket");
     int32_t socket = ::Socket(info);
     TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", socket);
     return socket;
 }
 
-int32_t SoftbusChannelManager::Listen(int32_t socketId, std::vector<QosTV> qosTVs) {
+int32_t SoftbusChannelManager::Listen(int32_t socketId, std::vector<QosTV> qosTVs)
+{
     TRANS_LOGI(TRANS_SDK, "start listen server socket");
     int32_t ret = ::Listen(socketId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
     TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", ret);
     return ret;
 }
 
-int32_t SoftbusChannelManager::Bind(int32_t socketId, std::vector<QosTV> qosTVs) {
+int32_t SoftbusChannelManager::Bind(int32_t socketId, std::vector<QosTV> qosTVs)
+{
     TRANS_LOGI(TRANS_SDK, "start bind server socket");
     int32_t ret = ::Bind(socketId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
     TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", ret);
     return ret;
 }
 
-void SoftbusChannelManager::Close(int32_t socketId) {
+void SoftbusChannelManager::Close(int32_t socketId)
+{
     TRANS_LOGI(TRANS_SDK, "start close server socket");
     ::Shutdown(socketId);
     TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", socketId);
 }
 
-void SoftbusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info) {
+void SoftbusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info)
+{
     if (socketId <= 0) {
         TRANS_LOGI(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
@@ -269,7 +290,8 @@ void SoftbusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info) {
     SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
 }
 
-void SoftbusChannelManager::OnBytes(int32_t socketId, const void* data, const uint32_t dataLen) {
+void SoftbusChannelManager::OnBytes(int32_t socketId, const void* data, const uint32_t dataLen)
+{
     if (socketId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
@@ -279,7 +301,8 @@ void SoftbusChannelManager::OnBytes(int32_t socketId, const void* data, const ui
     SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
 }
 
-void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason) {
+void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
+{
     if (socketId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
@@ -289,7 +312,8 @@ void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason) {
 }
 
 void SoftbusChannelManager::RegisterEventCallback(CallbackEventType type,
-                                                  std::function<void(const SoftbusCallbackInfo&)> callback) {
+                                                  std::function<void(const SoftbusCallbackInfo&)> callback)
+{
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
     listeners_[idx].push_back(callback);
@@ -297,7 +321,8 @@ void SoftbusChannelManager::RegisterEventCallback(CallbackEventType type,
                idx, listeners_[idx].size());
 }
 
-void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type) {
+void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type)
+{
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
     listeners_[idx].clear();
@@ -307,7 +332,8 @@ void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type) {
 // ============================================================================
 // TaiHe API implementation
 // ============================================================================
-int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info) {
+int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info)  // NOLINT(readability-identifier-naming)
+{
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
         return SOFTBUSBASE_NOT_SYSTEM_APP;
@@ -323,8 +349,9 @@ int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info) {
     return socketId;
 }
 
-int32_t connect(int32_t socketId, ::taihe::array_view<::ohos::distributed::softbusBase::ConnectionConfig> connectionConfig,
-                ::taihe::optional_view<::taihe::array<uint8_t>> userData) {
+int32_t connect(int32_t socketId, ConnectionConfigView connectionConfig,  // NOLINT(readability-identifier-naming)
+                ::taihe::optional_view<::taihe::array<uint8_t>> userData)
+{
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
         return SOFTBUSBASE_NOT_SYSTEM_APP;
@@ -340,7 +367,8 @@ int32_t connect(int32_t socketId, ::taihe::array_view<::ohos::distributed::softb
     return ret;
 }
 
-void listen(int32_t socketId, ::taihe::array_view<::ohos::distributed::softbusBase::ConnectionConfig> connectionConfig) {
+void listen(int32_t socketId, ConnectionConfigView connectionConfig)  // NOLINT(readability-identifier-naming)
+{
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
         return;
@@ -353,7 +381,8 @@ void listen(int32_t socketId, ::taihe::array_view<::ohos::distributed::softbusBa
     }
 }
 
-int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data) {
+int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data)  // NOLINT(readability-identifier-naming)
+{
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
         return SOFTBUSBASE_NOT_SYSTEM_APP;
@@ -367,11 +396,13 @@ int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data) {
     return ret;
 }
 
-void close(int32_t socketId) {
+void close(int32_t socketId)  // NOLINT(readability-identifier-naming)
+{
     SoftbusChannelManager::GetInstance().Close(socketId);
 }
 
-void onConnect(int32_t socket, ::taihe::callback_view<void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)> callback) {
+void onConnect(int32_t socket, EventCallbackView callback)  // NOLINT(readability-identifier-naming)
+{
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
         return;
@@ -381,12 +412,14 @@ void onConnect(int32_t socket, ::taihe::callback_view<void(::ohos::distributed::
         .RegisterEventCallback(CallbackEventType::ON_BIND, cppFunc);
 }
 
-void offConnect(int32_t socket, ::taihe::optional_view<::taihe::callback<void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)>> callback) {
+void offConnect(int32_t socket, EventCallbackOpt callback)  // NOLINT(readability-identifier-naming)
+{
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_BIND);
 }
 
-void onBytes(int32_t socket, ::taihe::callback_view<void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)> callback) {
+void onBytes(int32_t socket, EventCallbackView callback)  // NOLINT(readability-identifier-naming)
+{
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
         return;
@@ -396,12 +429,14 @@ void onBytes(int32_t socket, ::taihe::callback_view<void(::ohos::distributed::so
         .RegisterEventCallback(CallbackEventType::ON_BYTES, cppFunc);
 }
 
-void offBytes(int32_t socket, ::taihe::optional_view<::taihe::callback<void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)>> callback) {
+void offBytes(int32_t socket, EventCallbackOpt callback)  // NOLINT(readability-identifier-naming)
+{
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_BYTES);
 }
 
-void onClose(int32_t socket, ::taihe::callback_view<void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)> callback) {
+void onClose(int32_t socket, EventCallbackView callback)  // NOLINT(readability-identifier-naming)
+{
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
         return;
@@ -411,7 +446,8 @@ void onClose(int32_t socket, ::taihe::callback_view<void(::ohos::distributed::so
         .RegisterEventCallback(CallbackEventType::ON_CLOSE, cppFunc);
 }
 
-void offClose(int32_t socket, ::taihe::optional_view<::taihe::callback<void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)>> callback) {
+void offClose(int32_t socket, EventCallbackOpt callback)  // NOLINT(readability-identifier-naming)
+{
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_CLOSE);
 }

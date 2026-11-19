@@ -502,9 +502,8 @@ napi_value SoftbusCommunicator::OffClose(napi_env env, napi_callback_info info)
     return undefined;
 }
 
-bool ParseSocketInfoTwo(napi_env env, napi_value args, SocketInfo &socketInfo)
+bool ParsePeerNetworkId(napi_env env, napi_value args, SocketInfo &socketInfo)
 {
-    // Parse peerNetworkId
     napi_status status;
     napi_value peerNetworkIdVal;
     status = napi_get_named_property(env, args, "peerNetworkId", &peerNetworkIdVal);
@@ -524,8 +523,12 @@ bool ParseSocketInfoTwo(napi_env env, napi_value args, SocketInfo &socketInfo)
         socketInfo.peerNetworkId = nullptr;
         TRANS_LOGE(TRANS_SDK, "socketInfo.peerNetworkId = NULL");
     }
+    return true;
+}
 
-    // Parse packageName
+bool ParsePackageName(napi_env env, napi_value args, SocketInfo &socketInfo)
+{
+    napi_status status;
     napi_value packageNameVal;
     status = napi_get_named_property(env, args, "packageName", &packageNameVal);
     if (status != napi_ok) {
@@ -539,7 +542,12 @@ bool ParseSocketInfoTwo(napi_env env, napi_value args, SocketInfo &socketInfo)
     socketInfo.pkgName = new char[packageNameLen + 1];
     napi_get_value_string_utf8(env, packageNameVal, socketInfo.pkgName, packageNameLen + 1, nullptr);
     TRANS_LOGI(TRANS_SDK, "socketInfo.pkgName :[%{public}s]", socketInfo.pkgName);
-    // Parse dataType
+    return true;
+}
+
+bool ParseDataType(napi_env env, napi_value args, SocketInfo &socketInfo)
+{
+    napi_status status;
     napi_value dataTypeVal;
     status = napi_get_named_property(env, args, "dataType", &dataTypeVal);
     if (status != napi_ok) {
@@ -560,6 +568,17 @@ bool ParseSocketInfoTwo(napi_env env, napi_value args, SocketInfo &socketInfo)
     socketInfo.dataType = static_cast<::TransDataType>(dataType);
     TRANS_LOGI(TRANS_SDK, "socketInfo.dataType :[%{public}d]", socketInfo.dataType);
     return true;
+}
+
+bool ParseSocketInfoTwo(napi_env env, napi_value args, SocketInfo &socketInfo)
+{
+    if (!ParsePeerNetworkId(env, args, socketInfo)) {
+        return false;
+    }
+    if (!ParsePackageName(env, args, socketInfo)) {
+        return false;
+    }
+    return ParseDataType(env, args, socketInfo);
 }
 
 bool ParseSocketInfo(napi_env env, napi_value args, SocketInfo &socketInfo)
