@@ -2268,6 +2268,7 @@ ohos_unittest("AuthPreLinkJsonTest") {
     "$dsoftbus_root_path/core/authentication/src/auth_identity_service_adapter.c",
     "$dsoftbus_root_path/core/authentication/src/auth_interface.c",
     "$dsoftbus_root_path/core/authentication/src/auth_manager.c",
+    "$dsoftbus_root_path/core/authentication/src/auth_request.c",
     "$dsoftbus_root_path/core/authentication/src/auth_session_key.c",
     "$dsoftbus_root_path/core/authentication/src/auth_session_message.c",
     "$dsoftbus_root_path/core/authentication/src/virtual/auth_hichain_system_ability_monitor_virtual.c",
