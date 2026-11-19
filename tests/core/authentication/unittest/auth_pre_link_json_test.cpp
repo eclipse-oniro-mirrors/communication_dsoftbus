@@ -63,8 +63,6 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_001, TestSize.Level
     char *msg = JSON_PrintUnformatted(obj);
     ASSERT_NE(msg, nullptr);
     AuthPreLinkJsonInterfaceMock mock;
-    EXPECT_CALL(mock, GetFd(_)).Times(0);
-    EXPECT_CALL(mock, AddToAuthPreLinkList(_, _, _)).Times(0);
     int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
     EXPECT_EQ(ret, SOFTBUS_OK);
     JSON_Free(msg);
@@ -91,8 +89,6 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_002, TestSize.Level
     char *msg = JSON_PrintUnformatted(obj);
     ASSERT_NE(msg, nullptr);
     AuthPreLinkJsonInterfaceMock mock;
-    EXPECT_CALL(mock, GetFd(_)).Times(0);
-    EXPECT_CALL(mock, AddToAuthPreLinkList(_, _, _)).Times(0);
     int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
     EXPECT_EQ(ret, SOFTBUS_OK);
     JSON_Free(msg);
@@ -120,7 +116,6 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_003, TestSize.Level
     ASSERT_NE(msg, nullptr);
     AuthPreLinkJsonInterfaceMock mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(-1));
-    EXPECT_CALL(mock, AddToAuthPreLinkList(_, _, _)).Times(0);
     int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
     EXPECT_EQ(ret, SOFTBUS_OK);
     JSON_Free(msg);

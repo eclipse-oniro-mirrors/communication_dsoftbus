@@ -14,7 +14,6 @@
  */
 
 #include "auth_pre_link_json_mock.h"
-#include "softbus_error_code.h"
 
 namespace OHOS {
 void *g_authPreLinkJsonInterface;
@@ -43,13 +42,6 @@ int32_t GetFd(uint64_t connId)
 int32_t AddToAuthPreLinkList(uint32_t requestId, int32_t fd, ConnectionAddr *connAddr)
 {
     return GetInterface()->AddToAuthPreLinkList(requestId, fd, connAddr);
-}
-
-int32_t FindAuthPreLinkNodeById(uint32_t requestId, AuthPreLinkNode *reuseNode)
-{
-    (void)requestId;
-    (void)reuseNode;
-    return SOFTBUS_NOT_FIND;
 }
 }
 } // namespace OHOS
