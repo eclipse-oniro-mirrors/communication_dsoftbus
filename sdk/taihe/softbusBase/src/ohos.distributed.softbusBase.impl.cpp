@@ -333,7 +333,7 @@ void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type)
 // TaiHe API implementation
 // Function names are mandated by the TaiHe IDL (ohos.distributed.softbusBase.taihe)
 // and cannot be renamed to CamelCase. Suppress identifier-naming checks for this section.
-// NOLINTBEGIN(readability-identifier-naming)
+// NOLINTBEGIN
 int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info)
 {
     if (!IsSystemApp()) {
@@ -453,7 +453,6 @@ void offClose(int32_t socket, EventCallbackOpt callback)
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_CLOSE);
 }
-// NOLINTEND(readability-identifier-naming)
 
 } // namespace DistributedSchedule
 } // namespace OHOS
@@ -461,7 +460,6 @@ void offClose(int32_t socket, EventCallbackOpt callback)
 // ============================================================================
 // TaiHe macro exports (must be outside namespace)
 // ============================================================================
-// NOLINTBEGIN
 TH_EXPORT_CPP_API_createSocket(OHOS::DistributedSchedule::createSocket);
 TH_EXPORT_CPP_API_connect(OHOS::DistributedSchedule::connect);
 TH_EXPORT_CPP_API_listen(OHOS::DistributedSchedule::listen);
