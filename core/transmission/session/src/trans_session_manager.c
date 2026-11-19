@@ -306,6 +306,73 @@ void TransDelItemByPackageName(const char *pkgName, int32_t pid)
     TRANS_LOGI(TRANS_CTRL, "del pkgName=%{public}s", pkgName);
 }
 
+int32_t SetIsSoftbusAccess(const char *sessionName, bool isSoftbusBaseAccess)
+{
+    if (sessionName == NULL) {
+        TRANS_LOGE(TRANS_CTRL, "param error");
+        return SOFTBUS_INVALID_PARAM;
+    }
+
+    if (g_sessionServerList == NULL) {
+        TRANS_LOGE(TRANS_CTRL, "session server list not init");
+        return SOFTBUS_NO_INIT;
+    }
+
+    SessionServer *pos = NULL;
+    SessionServer *tmp = NULL;
+    if (SoftBusMutexLock(&g_sessionServerList->lock) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_CTRL, "lock mutex failed");
+        return SOFTBUS_LOCK_ERR;
+    }
+
+    LIST_FOR_EACH_ENTRY_SAFE(pos, tmp, &g_sessionServerList->list, SessionServer, node) {
+        if (strcmp(pos->sessionName, sessionName) == 0) {
+            pos->isSoftbusBaseAccess = isSoftbusBaseAccess;
+            (void)SoftBusMutexUnlock(&g_sessionServerList->lock);
+            return SOFTBUS_OK;
+        }
+    }
+
+    (void)SoftBusMutexUnlock(&g_sessionServerList->lock);
+    char *tmpName = NULL;
+    Anonymize(sessionName, &tmpName);
+    TRANS_LOGE(TRANS_CTRL, "not found sessionName=%{public}s.", AnonymizeWrapper(tmpName));
+    AnonymizeFree(tmpName);
+    return SOFTBUS_TRANS_SESSION_NAME_NO_EXIST;
+}
+
+bool IsSoftbusAccess(const char *sessionName)
+{
+    if (sessionName == NULL) {
+        TRANS_LOGE(TRANS_CTRL, "param error");
+        return false;
+    }
+    if (g_sessionServerList == NULL) {
+        TRANS_LOGE(TRANS_CTRL, "session server list not init");
+        return false;
+    }
+
+    SessionServer *pos = NULL;
+    SessionServer *tmp = NULL;
+    if (SoftBusMutexLock(&g_sessionServerList->lock) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_CTRL, "lock mutex failed");
+        return false;
+    }
+    LIST_FOR_EACH_ENTRY_SAFE(pos, tmp, &g_sessionServerList->list, SessionServer, node) {
+        if (strcmp(pos->sessionName, sessionName) == 0 && pos->isSoftbusBaseAccess == true) {
+            (void)SoftBusMutexUnlock(&g_sessionServerList->lock);
+            return true;
+        }
+    }
+
+    (void)SoftBusMutexUnlock(&g_sessionServerList->lock);
+    char *tmpName = NULL;
+    Anonymize(sessionName, &tmpName);
+    TRANS_LOGE(TRANS_CTRL, "not found sessionName=%{public}s.", AnonymizeWrapper(tmpName));
+    AnonymizeFree(tmpName);
+    return false;
+}
+
 SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetPkgNameBySessionName(
     const char *sessionName, char *pkgName, uint16_t len)
 {

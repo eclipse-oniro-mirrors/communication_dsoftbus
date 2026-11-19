@@ -125,6 +125,15 @@ SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckIsNormalApp(uint64_t fullTokenId, const c
     return false;
 }
 
+SOFTBUS_SYMBOL_EXPORT bool CheckSoftbusBasePermission(uint64_t tokenId)
+{
+    if (!OHOS::Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(tokenId)) {
+        return false;
+    }
+    return AccessTokenKit::VerifyAccessToken((AccessTokenID)tokenId, OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) ==
+           Security::AccessToken::PERMISSION_GRANTED;
+}
+
 SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool SoftBusCheckIsAccessAndRecordAccessToken(uint64_t tokenId,
     const char *permission)
 {

@@ -141,6 +141,18 @@ int32_t SoftBusServerStub::CheckChannelPermission(int32_t channelId, int32_t cha
 
     pid_t callingUid = OHOS::IPCSkeleton::GetCallingAppUid();
     pid_t callingPid = OHOS::IPCSkeleton::GetCallingPid();
+    if (!IsSoftbusAccess(sessionName)) {
+        if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_OPEN) != SOFTBUS_OK) {
+            COMM_LOGE(COMM_SVC, "OpenSession no permission");
+            return SOFTBUS_PERMISSION_DENIED;
+        }
+    } else {
+        uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
+        if (CheckSoftbusBasePermission(callingFullTokenId)) {
+            COMM_LOGE(COMM_SVC, "OpenSession no permission");
+            return SOFTBUS_PERMISSION_DENIED;
+        }
+    }
     if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_OPEN) != SOFTBUS_OK) {
         return SOFTBUS_PERMISSION_DENIED;
     }
@@ -617,6 +629,7 @@ int32_t SoftBusServerStub::CreateSessionServerInner(MessageParcel &data, Message
 {
     COMM_LOGD(COMM_SVC, "enter");
     int32_t retReply;
+    bool isSoftbusBaseAccess = false;
     pid_t callingUid = OHOS::IPCSkeleton::GetCallingAppUid();
     pid_t callingPid = OHOS::IPCSkeleton::GetCallingPid();
 #ifdef SUPPORT_BUNDLENAME
@@ -643,6 +656,18 @@ int32_t SoftBusServerStub::CreateSessionServerInner(MessageParcel &data, Message
             goto EXIT;
         }
     } else {
+        if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
+            retReply = SOFTBUS_PERMISSION_DENIED;
+            goto EXIT;
+        }
+    }
+    isSoftbusBaseAccess = CheckSoftbusBasePermission(callingFullTokenId);
+    if (!isSoftbusBaseAccess && CheckNameContainServiceId(sessionName)) {
+        if (!CheckPkgPidUidServiceId(pkgName, callingPid, callingUid)) {
+            retReply = SOFTBUS_PERMISSION_DENIED;
+            goto EXIT;
+        }
+    } else if (!isSoftbusBaseAccess) {
         if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
             retReply = SOFTBUS_PERMISSION_DENIED;
             goto EXIT;
@@ -687,6 +712,21 @@ int32_t SoftBusServerStub::RemoveSessionServerInner(MessageParcel &data, Message
     }
     callingUid = OHOS::IPCSkeleton::GetCallingAppUid();
     callingPid = OHOS::IPCSkeleton::GetCallingPid();
+    if (!IsSoftbusAccess(sessionName)) {
+        if (!CheckNameContainServiceId(sessionName)) {
+            if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
+                COMM_LOGE(COMM_SVC, "RemoveSessionServerInner check perm failed");
+                retReply = SOFTBUS_PERMISSION_DENIED;
+                goto EXIT;
+            }
+        }
+    } else {
+        uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
+        if (CheckSoftbusBasePermission(callingFullTokenId)) {
+            COMM_LOGE(COMM_SVC, "OpenSession no permission");
+            return SOFTBUS_PERMISSION_DENIED;
+        }
+    }
     if (!CheckNameContainServiceId(sessionName)) {
         if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
             COMM_LOGE(COMM_SVC, "RemoveSessionServerInner check perm failed");

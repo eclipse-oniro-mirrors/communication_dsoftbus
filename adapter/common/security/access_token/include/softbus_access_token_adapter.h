@@ -54,6 +54,7 @@ bool SoftBusCheckIsCollabApp(uint64_t fullTokenId, const char *sessionName);
 bool SoftBusCheckIsAccess(void);
 bool SoftBusSaCanUseDeviceKey(uint64_t tokenId);
 int32_t SoftBusGetNativeProcessName(uint64_t tokenId, char *processName, int32_t processNameLen);
+bool CheckSoftbusBasePermission(uint64_t tokenId);
 #ifdef __cplusplus
 #if __cplusplus
 }

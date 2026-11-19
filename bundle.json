@@ -160,7 +160,8 @@
         "fwk_group":[
           "//foundation/communication/dsoftbus/sdk:softbus_client",
           "//foundation/communication/dsoftbus/br_proxy/group:br_proxy",
-          "//foundation/communication/dsoftbus/br_proxy/taihe:proxychannelmanager_taihe"
+          "//foundation/communication/dsoftbus/br_proxy/taihe:proxychannelmanager_taihe",
+          "//foundation/communication/dsoftbus/sdk/taihe/softbusBase:softbus_taihe"
         ],
         "service_group":[
           "//foundation/communication/dsoftbus/core:softbus_server",
