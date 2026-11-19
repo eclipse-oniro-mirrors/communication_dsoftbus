@@ -215,7 +215,7 @@ HWTEST_F(AuthSessionFsmTest, HANDLE_COMMON_MSG_PRE_LINK_CLEAN_TEST_001, TestSize
     EXPECT_FALSE(IsAuthPreLinkNodeExist(authFsm.info.requestId));
     EXPECT_NO_FATAL_FAILURE(HandleCommonMsg(&authFsm, FSM_MSG_DEVICE_DISCONNECTED, nullptr));
     EXPECT_FALSE(IsAuthPreLinkNodeExist(authFsm.info.requestId));
-    DeinitAuthPreLinkList();
+    EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
 }
 
 /*
