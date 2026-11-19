@@ -668,5 +668,4 @@ HWTEST_F(AuthPreLinkTest, AUTH_PRE_LINK_LOCK_FAIL_TEST_001, TestSize.Level1)
     EXPECT_EQ(InitAuthPreLinkList(), SOFTBUS_OK);
     EXPECT_EQ(InitAuthPreLinkList(), SOFTBUS_OK);
 }
-
 } // namespace OHOS
