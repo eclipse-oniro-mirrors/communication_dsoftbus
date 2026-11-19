@@ -331,8 +331,10 @@ void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type)
 
 // ============================================================================
 // TaiHe API implementation
-// ============================================================================
-int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info)  // NOLINT(readability-identifier-naming)
+// Function names are mandated by the TaiHe IDL (ohos.distributed.softbusBase.taihe)
+// and cannot be renamed to CamelCase. Suppress identifier-naming checks for this section.
+// NOLINTBEGIN(readability-identifier-naming)
+int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info)
 {
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
@@ -349,7 +351,7 @@ int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info)  
     return socketId;
 }
 
-int32_t connect(int32_t socketId, ConnectionConfigView connectionConfig,  // NOLINT(readability-identifier-naming)
+int32_t connect(int32_t socketId, ConnectionConfigView connectionConfig,
                 ::taihe::optional_view<::taihe::array<uint8_t>> userData)
 {
     if (!IsSystemApp()) {
@@ -367,7 +369,7 @@ int32_t connect(int32_t socketId, ConnectionConfigView connectionConfig,  // NOL
     return ret;
 }
 
-void listen(int32_t socketId, ConnectionConfigView connectionConfig)  // NOLINT(readability-identifier-naming)
+void listen(int32_t socketId, ConnectionConfigView connectionConfig)
 {
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
@@ -381,7 +383,7 @@ void listen(int32_t socketId, ConnectionConfigView connectionConfig)  // NOLINT(
     }
 }
 
-int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data)  // NOLINT(readability-identifier-naming)
+int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data)
 {
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
@@ -396,12 +398,12 @@ int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data)  // NOLIN
     return ret;
 }
 
-void close(int32_t socketId)  // NOLINT(readability-identifier-naming)
+void close(int32_t socketId)
 {
     SoftbusChannelManager::GetInstance().Close(socketId);
 }
 
-void onConnect(int32_t socket, EventCallbackView callback)  // NOLINT(readability-identifier-naming)
+void onConnect(int32_t socket, EventCallbackView callback)
 {
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
@@ -412,13 +414,13 @@ void onConnect(int32_t socket, EventCallbackView callback)  // NOLINT(readabilit
         .RegisterEventCallback(CallbackEventType::ON_BIND, cppFunc);
 }
 
-void offConnect(int32_t socket, EventCallbackOpt callback)  // NOLINT(readability-identifier-naming)
+void offConnect(int32_t socket, EventCallbackOpt callback)
 {
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_BIND);
 }
 
-void onBytes(int32_t socket, EventCallbackView callback)  // NOLINT(readability-identifier-naming)
+void onBytes(int32_t socket, EventCallbackView callback)
 {
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
@@ -429,13 +431,13 @@ void onBytes(int32_t socket, EventCallbackView callback)  // NOLINT(readability-
         .RegisterEventCallback(CallbackEventType::ON_BYTES, cppFunc);
 }
 
-void offBytes(int32_t socket, EventCallbackOpt callback)  // NOLINT(readability-identifier-naming)
+void offBytes(int32_t socket, EventCallbackOpt callback)
 {
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_BYTES);
 }
 
-void onClose(int32_t socket, EventCallbackView callback)  // NOLINT(readability-identifier-naming)
+void onClose(int32_t socket, EventCallbackView callback)
 {
     if (!IsSystemApp()) {
         SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
@@ -446,11 +448,12 @@ void onClose(int32_t socket, EventCallbackView callback)  // NOLINT(readability-
         .RegisterEventCallback(CallbackEventType::ON_CLOSE, cppFunc);
 }
 
-void offClose(int32_t socket, EventCallbackOpt callback)  // NOLINT(readability-identifier-naming)
+void offClose(int32_t socket, EventCallbackOpt callback)
 {
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_CLOSE);
 }
+// NOLINTEND(readability-identifier-naming)
 
 } // namespace DistributedSchedule
 } // namespace OHOS

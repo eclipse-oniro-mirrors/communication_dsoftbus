@@ -675,7 +675,8 @@ napi_value SoftbusCommunicator::NAPI_Global_InitSocket(napi_env env, napi_callba
         CreateBusinessError(env, SOFTBUSBASE_INVALID_PARAMS, "Failed to parse SocketInfo", true);
         return nullptr;
     }
-    TRANS_LOGI(TRANS_SDK, "[DBG] createSocket ParseSocketInfo OK, name=%{public}s, pkgName=%{public}s, peerName=%{public}s",
+    TRANS_LOGI(TRANS_SDK,
+        "[DBG] createSocket ParseSocketInfo OK, name=%{public}s, pkgName=%{public}s, peerName=%{public}s",
                socketInfo.name != nullptr ? socketInfo.name : "(null)",
                socketInfo.pkgName != nullptr ? socketInfo.pkgName : "(null)",
                socketInfo.peerName != nullptr ? socketInfo.peerName : "(null)");
@@ -808,6 +809,28 @@ napi_value SoftbusCommunicator::Listen(napi_env env, napi_callback_info info)
     return nullptr;
 }
 
+static bool ParseUserDataArg(napi_env env, size_t argc, napi_value *argv)
+{
+    if (argc < ARG_COUNT_THREE || argv[ARG_INDEX_TWO] == nullptr) {
+        return true;
+    }
+    bool isArrayBuffer = false;
+    if (napi_is_arraybuffer(env, argv[ARG_INDEX_TWO], &isArrayBuffer) != napi_ok || !isArrayBuffer) {
+        TRANS_LOGE(TRANS_SDK, "JsToUserData: input is not an ArrayBuffer");
+        CreateBusinessError(env, SOFTBUSBASE_INVALID_PARAMS, "Third argument must be an ArrayBuffer", true);
+        return false;
+    }
+    void *data = nullptr;
+    size_t byteLength = 0;
+    if (napi_get_arraybuffer_info(env, argv[ARG_INDEX_TWO], &data, &byteLength) != napi_ok) {
+        TRANS_LOGE(TRANS_SDK, "JsToUserData: failed to get arraybuffer info");
+        CreateBusinessError(env, SOFTBUSBASE_INVALID_PARAMS, "Failed to get ArrayBuffer info", true);
+        return false;
+    }
+    TRANS_LOGI(TRANS_SDK, "parse NAPI_Global_Bind userdata completed");
+    return true;
+}
+
 napi_value SoftbusCommunicator::NAPI_Global_Bind(napi_env env, napi_callback_info info)
 {
     TRANS_LOGI(TRANS_SDK, "[DBG] connect ENTRY");
@@ -828,7 +851,6 @@ napi_value SoftbusCommunicator::NAPI_Global_Bind(napi_env env, napi_callback_inf
         return nullptr;
     }
 
-    // Validate parameter type (must be number)
     napi_valuetype argType;
     napi_typeof(env, argv[ARG_INDEX_ZERO], &argType);
     if (argType != napi_number) {
@@ -836,7 +858,6 @@ napi_value SoftbusCommunicator::NAPI_Global_Bind(napi_env env, napi_callback_inf
         return nullptr;
     }
 
-    // Convert TS number to C++ int32_t (socket ID)
     int32_t socketId;
     napi_get_value_int32(env, argv[ARG_INDEX_ZERO], &socketId);
     TRANS_LOGI(TRANS_SDK, "NAPI_Global_Bind socketId :[%{public}d]", socketId);
@@ -848,23 +869,8 @@ napi_value SoftbusCommunicator::NAPI_Global_Bind(napi_env env, napi_callback_inf
     }
     TRANS_LOGI(TRANS_SDK, "NAPI_Global_Bind qosCount: [%{public}zu] (matches array length)", qosTVs.size());
 
-    // Parse optional userData (ArrayBuffer), third argument is optional
-    if (argc >= ARG_COUNT_THREE && argv[ARG_INDEX_TWO] != nullptr) {
-        bool isArrayBuffer = false;
-        if (napi_is_arraybuffer(env, argv[ARG_INDEX_TWO], &isArrayBuffer) != napi_ok || !isArrayBuffer) {
-            TRANS_LOGE(TRANS_SDK, "JsToUserData: input is not an ArrayBuffer");
-            CreateBusinessError(env, SOFTBUSBASE_INVALID_PARAMS, "Third argument must be an ArrayBuffer", true);
-            return nullptr;
-        }
-
-        void *data = nullptr;
-        size_t byteLength = 0;
-        if (napi_get_arraybuffer_info(env, argv[ARG_INDEX_TWO], &data, &byteLength) != napi_ok) {
-            TRANS_LOGE(TRANS_SDK, "JsToUserData: failed to get arraybuffer info");
-            CreateBusinessError(env, SOFTBUSBASE_INVALID_PARAMS, "Failed to get ArrayBuffer info", true);
-            return nullptr;
-        }
-        TRANS_LOGI(TRANS_SDK, "parse NAPI_Global_Bind userdata completed");
+    if (!ParseUserDataArg(env, argc, argv)) {
+        return nullptr;
     }
 
     return ConnectAsync(env, socketId, qosTVs);
@@ -1232,13 +1238,15 @@ void ExportFunctions(napi_env env, napi_value exports)
         napi_value fn = nullptr;
         napi_status s = napi_create_function(env, funcs[i].name, NAPI_AUTO_LENGTH, funcs[i].cb, nullptr, &fn);
         if (s != napi_ok) {
-            TRANS_LOGE(TRANS_SDK, "[DBG] ExportFunctions napi_create_function FAILED i=%{public}zu name=%{public}s status=%{public}d",
+            TRANS_LOGE(TRANS_SDK,
+                "[DBG] ExportFunctions napi_create_function FAILED i=%{public}zu name=%{public}s status=%{public}d",
                        i, funcs[i].name, (int)s);
             continue;
         }
         s = napi_set_named_property(env, exports, funcs[i].name, fn);
         if (s != napi_ok) {
-            TRANS_LOGE(TRANS_SDK, "[DBG] ExportFunctions napi_set_named_property FAILED i=%{public}zu name=%{public}s status=%{public}d",
+            TRANS_LOGE(TRANS_SDK,
+                "[DBG] ExportFunctions napi_set_named_property FAILED i=%{public}zu name=%{public}s status=%{public}d",
                        i, funcs[i].name, (int)s);
         } else {
             TRANS_LOGI(TRANS_SDK, "[DBG] ExportFunctions exported [%{public}zu] %{public}s OK", i, funcs[i].name);

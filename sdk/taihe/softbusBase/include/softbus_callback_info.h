@@ -117,26 +117,26 @@ inline int32_t MapToBusinessError(int32_t underlyingErr)
     return static_cast<int32_t>(SOFTBUSBASE_INTERNAL);
 }
 
-// G.FUD.06: data-driven lookup table replaces 30-line inline switch.
+static const std::unordered_map<int32_t, std::string> BUSINESS_ERROR_MSG_MAP = {
+    {201, "Permission denied"},
+    {202, "Not system app"},
+    {203, "Enterprise policy restricted"},
+    {401, "Parameter error"},
+    {2000004, "Socket resource limit"},
+    {801, "Capability not supported"},
+    {2005001, "Remote session not created"},
+    {2005002, "Operation cancelled"},
+    {2005003, "Data too long"},
+    {2005004, "Send failed"},
+    {2000001, "Internal error"},
+    {2000002, "Caller error"},
+    {2000003, "Temporary error, can retry"},
+};
+
 inline std::string GetBusinessErrorMessage(int32_t code)
 {
-    static const std::unordered_map<int32_t, std::string> MSG_MAP = {
-        {201, "Permission denied"},
-        {202, "Not system app"},
-        {203, "Enterprise policy restricted"},
-        {401, "Parameter error"},
-        {2000004, "Socket resource limit"},
-        {801, "Capability not supported"},
-        {2005001, "Remote session not created"},
-        {2005002, "Operation cancelled"},
-        {2005003, "Data too long"},
-        {2005004, "Send failed"},
-        {2000001, "Internal error"},
-        {2000002, "Caller error"},
-        {2000003, "Temporary error, can retry"},
-    };
-    auto it = MSG_MAP.find(code);
-    return (it != MSG_MAP.end()) ? it->second : "Internal error";
+    auto it = BUSINESS_ERROR_MSG_MAP.find(code);
+    return (it != BUSINESS_ERROR_MSG_MAP.end()) ? it->second : "Internal error";
 }
 
 inline bool IsSoftBusError(int32_t errCode)
