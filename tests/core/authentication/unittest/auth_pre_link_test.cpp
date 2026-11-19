@@ -246,7 +246,7 @@ HWTEST_F(AuthPreLinkTest, FIND_AUTH_PRE_LINK_NODE_BY_ID_TEST_001, TestSize.Level
 {
     uint32_t requestId = 1;
     AuthPreLinkNode node;
-    (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(ConnectionAddr));
+    (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(AuthPreLinkNode));
     int32_t ret = FindAuthPreLinkNodeById(requestId, &node);
     EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
     ConnectionAddr connAddr;
@@ -290,7 +290,7 @@ HWTEST_F(AuthPreLinkTest, FIND_AUTH_PRE_LINK_NODE_BY_UUID_TEST_001, TestSize.Lev
 {
     uint32_t requestId = 1;
     AuthPreLinkNode node;
-    (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(ConnectionAddr));
+    (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(AuthPreLinkNode));
     int32_t ret = FindAuthPreLinkNodeByUuid(nullptr, &node);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     ret = FindAuthPreLinkNodeByUuid(TEST_UUID, nullptr);
@@ -640,7 +640,7 @@ HWTEST_F(AuthPreLinkTest, DEINIT_AUTH_PRE_LINK_LIST_TEST_001, TestSize.Level1)
     (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
     int32_t ret = AddToAuthPreLinkList(requestId, TEST_FD, &connAddr);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    DeinitAuthPreLinkList();
+    EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
     EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
 }
@@ -654,6 +654,7 @@ HWTEST_F(AuthPreLinkTest, DEINIT_AUTH_PRE_LINK_LIST_TEST_001, TestSize.Level1)
  */
 HWTEST_F(AuthPreLinkTest, AUTH_PRE_LINK_LOCK_FAIL_TEST_001, TestSize.Level1)
 {
+    EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
     EXPECT_EQ(IsAuthPreLinkNodeExist(1), false);
     EXPECT_EQ(AddToAuthPreLinkList(1, TEST_FD, nullptr), SOFTBUS_LOCK_ERR);
