@@ -1,0 +1,88 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+@!namespace("@ohos.distributed.softbusBase", "softbusBase")
+
+@!sts_inject("""
+static { loadLibraryWithPermissionCheck("softbusbase_taihe_native.z", "@ohos.distributed.softbusBase") }
+""")
+@!sts_inject_into_module("import { Callback } from '@ohos.base';")
+
+
+
+enum TransDataType: i32 {
+    DATA_TYPE_BYTES = 2,
+}
+
+struct SocketInfo {
+    name: String;
+    peerName: String;
+    peerNetworkId: Optional<String>;
+    packageName: String;
+    dataType: TransDataType;
+}
+
+struct EventCallbackInfo {
+    socketId: i32;
+    peerSocketInfo: Optional<PeerSocketInfo>;
+    data: Optional<@arraybuffer Array<u8>>;
+}
+
+struct PeerSocketInfo {
+    name: String;
+    networkId: String;
+    packageName: String;
+    dataType: TransDataType;
+}
+
+enum QosType: i32 {
+    QOS_TYPE_MIN_BW = 0,
+    QOS_TYPE_MAX_WAIT_TIMEOUT = 1,
+    QOS_TYPE_MIN_LATENCY = 2,
+    QOS_TYPE_MAX_IDLE_TIMEOUT = 6,
+    QOS_TYPE_REUSE_BE = 9,
+}
+
+struct ConnectionConfig {
+    qos: QosType;
+    value: i32;
+}
+
+
+
+
+function createSocket(info: SocketInfo): i32;
+
+@promise
+function connect(socketId: i32, connectionConfig: Array<ConnectionConfig>, userData: Optional<@arraybuffer Array<u8>>): i32;
+
+function listen(socketId: i32, connectionConfig: Array<ConnectionConfig>): void;
+
+@promise
+function sendBytes(socketId: i32, data: @arraybuffer Array<u8>): i32;
+
+function close(socketId: i32): void;
+
+function onConnect(socket: i32, callback: (info: EventCallbackInfo) => void): void;
+
+function offConnect(socket: i32, callback: Optional<(info: EventCallbackInfo) => void>): void;
+
+function onBytes(socket: i32, callback: (info: EventCallbackInfo) => void): void;
+
+function offBytes(socket: i32, callback: Optional<(info: EventCallbackInfo) => void>): void;
+
+function onClose(socket: i32, callback: (info: EventCallbackInfo) => void): void;
+
+function offClose(socket: i32, callback: Optional<(info: EventCallbackInfo) => void>): void;
