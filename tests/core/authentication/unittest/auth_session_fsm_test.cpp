@@ -211,6 +211,7 @@ HWTEST_F(AuthSessionFsmTest, HANDLE_COMMON_MSG_PRE_LINK_CLEAN_TEST_001, TestSize
     int32_t ret = AddToAuthPreLinkList(authFsm.info.requestId, 1, nullptr);
     EXPECT_EQ(ret, SOFTBUS_OK);
     AuthPreLinkNode node;
+    (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(AuthPreLinkNode));
     EXPECT_EQ(FindAuthPreLinkNodeById(authFsm.info.requestId, &node), SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(HandleCommonMsg(&authFsm, FSM_MSG_DEVICE_NOT_TRUSTED, nullptr));
     EXPECT_EQ(FindAuthPreLinkNodeById(authFsm.info.requestId, &node), SOFTBUS_NOT_FIND);
