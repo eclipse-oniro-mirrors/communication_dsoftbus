@@ -16,6 +16,7 @@
 {
     global:
         BrProxyRegisterBtPermissionChangeCb;
+        CheckSoftbusBasePermission;
         GetErrCodeBySocketErr;
         GetLinkUpStateByIfName;
         GetNetworkIpByIfName;
