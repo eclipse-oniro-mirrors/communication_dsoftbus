@@ -210,11 +210,12 @@ HWTEST_F(AuthSessionFsmTest, HANDLE_COMMON_MSG_PRE_LINK_CLEAN_TEST_001, TestSize
     EXPECT_EQ(InitAuthPreLinkList(), SOFTBUS_OK);
     int32_t ret = AddToAuthPreLinkList(authFsm.info.requestId, 1, nullptr);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    EXPECT_TRUE(IsAuthPreLinkNodeExist(authFsm.info.requestId));
+    AuthPreLinkNode node;
+    EXPECT_EQ(FindAuthPreLinkNodeById(authFsm.info.requestId, &node), SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(HandleCommonMsg(&authFsm, FSM_MSG_DEVICE_NOT_TRUSTED, nullptr));
-    EXPECT_FALSE(IsAuthPreLinkNodeExist(authFsm.info.requestId));
+    EXPECT_EQ(FindAuthPreLinkNodeById(authFsm.info.requestId, &node), SOFTBUS_NOT_FIND);
     EXPECT_NO_FATAL_FAILURE(HandleCommonMsg(&authFsm, FSM_MSG_DEVICE_DISCONNECTED, nullptr));
-    EXPECT_FALSE(IsAuthPreLinkNodeExist(authFsm.info.requestId));
+    EXPECT_EQ(FindAuthPreLinkNodeById(authFsm.info.requestId, &node), SOFTBUS_NOT_FIND);
     EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
 }
 
