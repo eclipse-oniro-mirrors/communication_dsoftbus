@@ -16,10 +16,13 @@
 #ifndef SOFTBUS_BASE_CHANNEL_MANAGER_H
 #define SOFTBUS_BASE_CHANNEL_MANAGER_H
 
+#include <array>
+#include <memory>
+#include <mutex>
+#include <vector>
+
 #include "socket.h"
 #include "napi_softbus_listener.h"
-
-#include <vector>
 
 namespace OHOS {
 namespace DistributedCollab {

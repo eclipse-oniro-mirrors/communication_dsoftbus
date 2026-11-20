@@ -14,6 +14,9 @@
  */
 
 #include "napi_softbus_listener.h"
+
+#include <securec.h>
+
 #include "trans_log.h"
 
 namespace OHOS {

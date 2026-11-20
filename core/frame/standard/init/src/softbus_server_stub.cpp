@@ -652,9 +652,7 @@ int32_t SoftBusServerStub::CreateSessionServerInner(MessageParcel &data, Message
     bool isSoftbusBaseAccess = false;
     pid_t callingUid = OHOS::IPCSkeleton::GetCallingAppUid();
     pid_t callingPid = OHOS::IPCSkeleton::GetCallingPid();
-#ifdef SUPPORT_BUNDLENAME
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
-#endif
     const char *pkgName = data.ReadCString();
     if (!IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX)) {
         COMM_LOGE(COMM_SVC, "CreateSessionServerInner read pkgName failed!");

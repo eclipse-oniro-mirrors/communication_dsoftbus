@@ -19,6 +19,7 @@
 #include <string>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 #include "napi/native_api.h"
 #include "socket.h"

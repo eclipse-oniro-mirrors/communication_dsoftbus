@@ -19,6 +19,7 @@
 #include <cstdint>
 #include <string>
 #include <memory>
+#include <utility>
 
 namespace OHOS {
 namespace DistributedSchedule {
