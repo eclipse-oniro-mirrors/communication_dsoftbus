@@ -16,10 +16,6 @@ import("//build/ohos.gni")
 import("//build/ohos/taihe_idl/taihe.gni")
 import("../../dsoftbus.gni")
 
-declare_args() {
-  is_emulator = false
-}
-
 subsystem_name = "communication"
 part_name = "dsoftbus"
 taihe_generated_file_path = "$taihe_file_path/out/$subsystem_name/$part_name"
