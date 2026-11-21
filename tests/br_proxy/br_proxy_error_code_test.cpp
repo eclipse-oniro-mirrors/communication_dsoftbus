@@ -84,4 +84,15 @@ HWTEST_F(BrProxyErrorCodeTest, NapiTransConvertErr002, TestSize.Level1)
     int32_t ret = NapiTransConvertErr(INTERNAL_ERROR_CODE);
     EXPECT_EQ(ret, NAPI_SOFTBUS_INTERNAL_ERROR);
 }
+
+/**
+ * @tc.name: EmulatorNotSupportErrorCode001
+ * @tc.desc: EmulatorNotSupportErrorCode001, NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT should equal 804
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BrProxyErrorCodeTest, EmulatorNotSupportErrorCode001, TestSize.Level1)
+{
+    EXPECT_EQ(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, 804);
+}
 } // namespace OHOS

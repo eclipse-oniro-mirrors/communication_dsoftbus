@@ -17,6 +17,7 @@
 #include "ohos.distributedsched.proxyChannelManager.impl.hpp"
 #include "stdexcept"
 #include "taihe/runtime.hpp"
+#include "br_proxy_error_code.h"
 
 namespace {
 // To be implemented.
@@ -33,6 +34,10 @@ static void ThrowBusinessException(int32_t err)
 
 int32_t OpenProxyChannelAsync(::ohos::distributedsched::proxyChannelManager::ChannelInfo const& channelInfo)
 {
+#ifdef DSOFTBUS_EMULATOR_ADAPT
+    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "not supported on emulator");
+    return NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT;
+#endif
     (void)channelInfo;
     ThrowBusinessException(DEVICE_NOT_SUPPORT);
     return DEVICE_NOT_SUPPORT;
@@ -40,6 +45,10 @@ int32_t OpenProxyChannelAsync(::ohos::distributedsched::proxyChannelManager::Cha
 
 void CloseProxyChannel(int32_t channelId)
 {
+#ifdef DSOFTBUS_EMULATOR_ADAPT
+    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "not supported on emulator");
+    return;
+#endif
     (void)channelId;
     ThrowBusinessException(DEVICE_NOT_SUPPORT);
     return;
@@ -47,6 +56,10 @@ void CloseProxyChannel(int32_t channelId)
 
 void SendDataAsync(int32_t channelId, ::taihe::array_view<uint8_t> data)
 {
+#ifdef DSOFTBUS_EMULATOR_ADAPT
+    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "not supported on emulator");
+    return;
+#endif
     (void)channelId;
     (void)data;
     ThrowBusinessException(DEVICE_NOT_SUPPORT);
