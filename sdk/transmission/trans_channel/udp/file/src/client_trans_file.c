@@ -613,6 +613,18 @@ static void RenameHook(DFileRenamePara *renamePara)
     TRANS_LOGD(TRANS_FILE, "default rename hook.");
 }
 
+static void SaveAddrInfoFromChannel(const ChannelInfo *channel, const char *ip, int32_t port)
+{
+    NSTACKX_SessionParaMpV2 para[1];
+    struct sockaddr_storage addrStorage = {};
+    para[0].addr = (struct sockaddr_in *)&addrStorage;
+    if (FillDFileParam(ip, port, channel->linkType, para) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_FILE, "fill dfile param failed, channelId=%{public}d", channel->channelId);
+        return;
+    }
+    (void)SaveAddrInfo(channel->channelId, &addrStorage, para[0].addrLen);
+}
+
 static int32_t TransServerStartDFile(
     const ChannelInfo *channel, bool *isAddMultipath, int32_t *filePort, uint32_t capabilityValue)
 {
@@ -625,7 +637,9 @@ static int32_t TransServerStartDFile(
     }
 
     if (!channel->isMultiNeg) {
-        return StartNStackXDFileServerV2(channel, FileReceiveListener, filePort, capabilityValue);
+        int32_t fileSession = StartNStackXDFileServerV2(channel, FileReceiveListener, filePort, capabilityValue);
+        SaveAddrInfoFromChannel(channel, channel->myIp, *filePort);
+        return fileSession;
     }
     *isAddMultipath = true;
     UdpChannel udpChannel;
@@ -657,7 +671,9 @@ static int32_t TransClientStartDFile(const ChannelInfo *channel)
     }
 
     if (!channel->isMultiNeg) {
-        return StartNStackXDFileClientV2(channel, DEFAULT_KEY_LENGTH, FileSendListener);
+        int32_t fileSession = StartNStackXDFileClientV2(channel, DEFAULT_KEY_LENGTH, FileSendListener);
+        SaveAddrInfoFromChannel(channel, channel->peerIp, channel->peerPort);
+        return fileSession;
     }
 
     UdpChannel udpChannel;
