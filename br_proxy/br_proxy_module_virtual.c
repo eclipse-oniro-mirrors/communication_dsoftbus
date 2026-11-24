@@ -16,15 +16,9 @@
 #include "napi/native_api.h"
 
 #define DEVICE_NOT_SUPPORT "801"
-#define EMULATOR_NOT_SUPPORT "804"
 
 napi_value NapiOpenProxyChannel(napi_env env, napi_callback_info info)
 {
-#ifdef DSOFTBUS_EMULATOR_ADAPT
-    (void)info;
-    napi_throw_error(env, EMULATOR_NOT_SUPPORT, "not supported on emulator");
-    return NULL;
-#endif
     (void)info;
     napi_throw_error(env, DEVICE_NOT_SUPPORT, "device not support");
     return NULL;
@@ -32,11 +26,6 @@ napi_value NapiOpenProxyChannel(napi_env env, napi_callback_info info)
 
 napi_value NapiCloseProxyChannel(napi_env env, napi_callback_info info)
 {
-#ifdef DSOFTBUS_EMULATOR_ADAPT
-    (void)info;
-    napi_throw_error(env, EMULATOR_NOT_SUPPORT, "not supported on emulator");
-    return NULL;
-#endif
     (void)info;
     napi_throw_error(env, DEVICE_NOT_SUPPORT, "device not support");
     return NULL;
@@ -44,11 +33,6 @@ napi_value NapiCloseProxyChannel(napi_env env, napi_callback_info info)
 
 napi_value SendDataAsync(napi_env env, napi_callback_info info)
 {
-#ifdef DSOFTBUS_EMULATOR_ADAPT
-    (void)info;
-    napi_throw_error(env, EMULATOR_NOT_SUPPORT, "not supported on emulator");
-    return NULL;
-#endif
     (void)info;
     napi_throw_error(env, DEVICE_NOT_SUPPORT, "device not support");
     return NULL;

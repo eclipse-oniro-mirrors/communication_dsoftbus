@@ -282,20 +282,6 @@ ohos_unittest("BrProxyAdapterTest") {
   ]
 }
 
-ohos_unittest("BrProxyModuleEmulatorTest") {
-  module_out_path = module_output_path
-  defines = [ "DSOFTBUS_EMULATOR_ADAPT" ]
-  include_dirs = [ "$dsoftbus_root_path/br_proxy/common/include" ]
-  sources = [
-    "br_proxy_module_emulator_test.cpp",
-    "$dsoftbus_root_path/br_proxy/br_proxy_module_virtual.c",
-  ]
-  external_deps = [
-    "googletest:gtest_main",
-    "napi:ace_napi",
-  ]
-}
-
 group("unittest") {
   testonly = true
   deps = []
@@ -307,7 +293,6 @@ group("unittest") {
       ":BrProxyServerManagerTest",
       ":BrProxyErrorCodeTest",
       ":BrProxyAdapterTest",
-      ":BrProxyModuleEmulatorTest",
     ]
   }
 }
