@@ -13,29 +13,16 @@
  * limitations under the License.
  */
 
-#include <securec.h>
-
 #include "napi/native_api.h"
-#include "br_proxy_error_code.h"
 
 #define DEVICE_NOT_SUPPORT "801"
-
-static void ThrowEmulatorNotSupport(napi_env env)
-{
-    #define MAX_ERR_CODE_STR_LEN 16
-    char errCode[MAX_ERR_CODE_STR_LEN] = { 0 };
-    int32_t ret = sprintf_s(errCode, sizeof(errCode), "%d", NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT);
-    if (ret < 0) {
-        return;
-    }
-    napi_throw_error(env, errCode, "not supported on emulator");
-}
+#define EMULATOR_NOT_SUPPORT "804"
 
 napi_value NapiOpenProxyChannel(napi_env env, napi_callback_info info)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
     (void)info;
-    ThrowEmulatorNotSupport(env);
+    napi_throw_error(env, EMULATOR_NOT_SUPPORT, "not supported on emulator");
     return NULL;
 #endif
     (void)info;
@@ -47,7 +34,7 @@ napi_value NapiCloseProxyChannel(napi_env env, napi_callback_info info)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
     (void)info;
-    ThrowEmulatorNotSupport(env);
+    napi_throw_error(env, EMULATOR_NOT_SUPPORT, "not supported on emulator");
     return NULL;
 #endif
     (void)info;
@@ -59,7 +46,7 @@ napi_value SendDataAsync(napi_env env, napi_callback_info info)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
     (void)info;
-    ThrowEmulatorNotSupport(env);
+    napi_throw_error(env, EMULATOR_NOT_SUPPORT, "not supported on emulator");
     return NULL;
 #endif
     (void)info;
