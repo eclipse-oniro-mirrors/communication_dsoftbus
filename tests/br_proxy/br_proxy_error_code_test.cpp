@@ -95,4 +95,28 @@ HWTEST_F(BrProxyErrorCodeTest, EmulatorNotSupportErrorCode001, TestSize.Level1)
 {
     EXPECT_EQ(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, 804);
 }
+
+/**
+ * @tc.name: EmulatorNotSupportErrorCode002
+ * @tc.desc: EmulatorNotSupportErrorCode002, 804 is thrown directly with its own message, message map has no entry
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BrProxyErrorCodeTest, EmulatorNotSupportErrorCode002, TestSize.Level1)
+{
+    const char *msg = GetErrMsgByErrCode(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT);
+    EXPECT_EQ(msg, nullptr);
+}
+
+/**
+ * @tc.name: EmulatorNotSupportErrorCode003
+ * @tc.desc: EmulatorNotSupportErrorCode003, 804 should stay in the common error code segment
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(BrProxyErrorCodeTest, EmulatorNotSupportErrorCode003, TestSize.Level1)
+{
+    EXPECT_GT(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, COMMON_INVALID_PARAM);
+    EXPECT_LT(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, NAPI_SOFTBUS_LINK_DISABLED);
+}
 } // namespace OHOS
