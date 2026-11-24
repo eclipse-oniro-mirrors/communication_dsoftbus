@@ -17,7 +17,6 @@
 #include <stdlib.h>
 
 #include "br_proxy.h"
-#include "br_proxy_error_code.h"
 #include "br_proxy_session_manager.h"
 #include "comm_log.h"
 #include "hilog/log.h"
