@@ -168,6 +168,13 @@ if (!softbus_config_enhance && defined(ohos_lite)) {
           "wifi:wifi_sdk",
         ]
 
+        if (dsoftbus_feature_qos_boost) {
+          wifi_direct_connection_external_deps += [
+            "ffrt:libffrt",
+            "qos_manager:concurrent_task_client",
+          ]
+        }
+
         remove_configs = [
           "//build/config/compiler:no_rtti",
           "//build/config/compiler:no_exceptions",
@@ -326,6 +333,13 @@ if (!softbus_config_enhance && defined(ohos_lite)) {
             "wifi:wifi_sdk",
           ]
 
+          if (dsoftbus_feature_qos_boost) {
+            wifi_direct_connection_external_deps += [
+              "ffrt:libffrt",
+              "qos_manager:concurrent_task_client",
+            ]
+          }
+
           remove_configs = [
             "//build/config/compiler:no_rtti",
             "//build/config/compiler:no_exceptions",
@@ -362,6 +376,12 @@ if (!softbus_config_enhance && defined(ohos_lite)) {
         }
         branch_protector_ret = "pac_ret"
       }
+      cflags = ["-fvisibility=hidden"]
+      ldflags = [
+        "-Wl,--exclude-libs,ALL",
+        "-Wl,-s",
+      ]
+      version_script = "libwifi_direct_map"
       defines += [ "__STDC_FORMAT_MACROS" ]
       if (is_asan) {
         defines += [ "ASAN_BUILD" ]
@@ -498,6 +518,13 @@ if (!softbus_config_enhance && defined(ohos_lite)) {
           "samgr:samgr_proxy",
           "wifi:wifi_sdk",
         ]
+
+        if (dsoftbus_feature_qos_boost) {
+          wifi_direct_connection_external_deps += [
+            "ffrt:libffrt",
+            "qos_manager:concurrent_task_client",
+          ]
+        }
 
         remove_configs = [
           "//build/config/compiler:no_rtti",
