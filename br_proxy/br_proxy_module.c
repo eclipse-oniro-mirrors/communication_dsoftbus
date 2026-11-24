@@ -17,6 +17,7 @@
 #include <stdlib.h>
 
 #include "br_proxy.h"
+#include "br_proxy_error_code.h"
 #include "br_proxy_session_manager.h"
 #include "comm_log.h"
 #include "hilog/log.h"
@@ -242,10 +243,21 @@ static int32_t GetOpenChannelArg(napi_env env, napi_callback_info info, napi_val
     return SOFTBUS_OK;
 }
 
+static void ThrowEmulatorNotSupport(napi_env env)
+{
+    #define MAX_ERR_CODE_STR_LEN 16
+    char errCode[MAX_ERR_CODE_STR_LEN] = { 0 };
+    int32_t ret = sprintf_s(errCode, sizeof(errCode), "%d", NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT);
+    if (ret < 0) {
+        return;
+    }
+    napi_throw_error(env, errCode, "not supported on emulator");
+}
+
 napi_value NapiOpenProxyChannel(napi_env env, napi_callback_info info)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
-    napi_throw_error(env, "804", "not supported on emulator");
+    ThrowEmulatorNotSupport(env);
     return NULL;
 #endif
     TRANS_LOGI(TRANS_SDK, "[br_proxy] enter.");
@@ -333,7 +345,7 @@ napi_value ChannelStateEnumInit(napi_env env, napi_value exports)
 napi_value NapiCloseProxyChannel(napi_env env, napi_callback_info info)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
-    napi_throw_error(env, "804", "not supported on emulator");
+    ThrowEmulatorNotSupport(env);
     return NULL;
 #endif
     TRANS_LOGI(TRANS_SDK, "[br_proxy] enter.");
@@ -518,8 +530,7 @@ cleanup:
     pthread_mutex_lock(&g_taskQueue.mutex);
     g_taskQueue.isProcessing = false;
     pthread_mutex_unlock(&g_taskQueue.mutex);
-    ProcessTaskQueue();  // 处理队列中的下一个任务
-}
+    ProcessTaskQueue();  // 处理队列中的下一个任�?}
 
 static bool ChanneIdIsInt(napi_env env, napi_value *args)
 {
@@ -585,7 +596,7 @@ EXIT:
 napi_value SendDataAsync(napi_env env, napi_callback_info info)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
-    napi_throw_error(env, "804", "not supported on emulator");
+    ThrowEmulatorNotSupport(env);
     return NULL;
 #endif
     napi_value promise;

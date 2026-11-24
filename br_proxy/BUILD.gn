@@ -14,7 +14,9 @@ import("../dsoftbus.gni")
 ohos_shared_library("proxychannelmanager") {
   if (dsoftbus_feature_compile_guard) {
     sources = [ "br_proxy_module_virtual.c" ]
+    include_dirs = [ "common/include" ]
     external_deps = [
+      "bounds_checking_function:libsec_shared",
       "napi:ace_napi",
       "node:node_header_notice",
     ]

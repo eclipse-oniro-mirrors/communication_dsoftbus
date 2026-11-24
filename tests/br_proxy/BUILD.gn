@@ -291,6 +291,7 @@ ohos_unittest("BrProxyModuleEmulatorTest") {
     "$dsoftbus_root_path/br_proxy/br_proxy_module_virtual.c",
   ]
   external_deps = [
+    "bounds_checking_function:libsec_shared",
     "googletest:gtest_main",
     "napi:ace_napi",
   ]
