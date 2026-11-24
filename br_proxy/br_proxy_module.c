@@ -222,34 +222,6 @@ static int32_t StartWork(napi_env env, AsyncOpenChannelData *asyncData)
     return SOFTBUS_OK;
 }
 
-#ifdef DSOFTBUS_EMULATOR_ADAPT
-static napi_value CreateEmulatorBusinessError(napi_env env)
-{
-    napi_value code = NULL;
-    napi_value message = NULL;
-    napi_value businessError = NULL;
-    if (napi_create_int32(env, NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, &code) != napi_ok ||
-        napi_create_string_utf8(env, "not supported on emulator", NAPI_AUTO_LENGTH, &message) != napi_ok ||
-        napi_create_object(env, &businessError) != napi_ok ||
-        napi_set_named_property(env, businessError, "code", code) != napi_ok ||
-        napi_set_named_property(env, businessError, "message", message) != napi_ok) {
-        return NULL;
-    }
-    return businessError;
-}
-
-static napi_value RejectEmulatorNotSupport(napi_env env)
-{
-    napi_value promise = NULL;
-    napi_deferred deferred = NULL;
-    if (napi_create_promise(env, &deferred, &promise) != napi_ok) {
-        return NULL;
-    }
-    napi_reject_deferred(env, deferred, CreateEmulatorBusinessError(env));
-    return promise;
-}
-#endif
-
 static int32_t GetOpenChannelArg(napi_env env, napi_callback_info info, napi_value *arg)
 {
     size_t argc = ARGS_SIZE_1;
@@ -274,13 +246,8 @@ static int32_t GetOpenChannelArg(napi_env env, napi_callback_info info, napi_val
 napi_value NapiOpenProxyChannel(napi_env env, napi_callback_info info)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
-    {
-        napi_value promise = RejectEmulatorNotSupport(env);
-        if (promise == NULL) {
-            ThrowErrFromC2Js(env, SOFTBUS_TRANS_BR_PROXY_INTERNAL_ERROR);
-        }
-        return promise;
-    }
+    napi_throw_error(env, "804", "not supported on emulator");
+    return NULL;
 #endif
     TRANS_LOGI(TRANS_SDK, "[br_proxy] enter.");
     napi_value arg = NULL;
@@ -619,13 +586,8 @@ EXIT:
 napi_value SendDataAsync(napi_env env, napi_callback_info info)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
-    {
-        napi_value promise = RejectEmulatorNotSupport(env);
-        if (promise == NULL) {
-            ThrowErrFromC2Js(env, SOFTBUS_TRANS_BR_PROXY_INTERNAL_ERROR);
-        }
-        return promise;
-    }
+    napi_throw_error(env, "804", "not supported on emulator");
+    return NULL;
 #endif
     napi_value promise;
     AsyncSendData* asyncData = (AsyncSendData*)SoftBusCalloc(sizeof(AsyncSendData));
