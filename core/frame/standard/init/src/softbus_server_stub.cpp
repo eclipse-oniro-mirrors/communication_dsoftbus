@@ -639,7 +639,7 @@ static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t
     return false;
 }
 
-/* A caller holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is allowed directly;
+/* A system app holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is allowed directly;
    otherwise the legacy check (serviceId / trans permission) is applied. */
 static int32_t CheckSessionServerPermission(const char *pkgName, const char *sessionName, pid_t callingUid,
     pid_t callingPid, uint64_t callingFullTokenId)

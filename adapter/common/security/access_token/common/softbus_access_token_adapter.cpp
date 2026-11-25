@@ -134,12 +134,13 @@ SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckBasePermission(uint64_t tokenId, SoftBusP
     *result = SOFTBUS_PERMISSION_CHECK_DENIED;
 
     if (!OHOS::Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(tokenId)) {
-        COMM_LOGE(COMM_PERM, "permission check failed, caller is not a system app");
+        COMM_LOGE(COMM_PERM, "caller is not a system app, fall back to legacy check");
         return true;
     }
     if (AccessTokenKit::VerifyAccessToken((AccessTokenID)tokenId,
         OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) != Security::AccessToken::PERMISSION_GRANTED) {
-        COMM_LOGE(COMM_PERM, "permission %{public}s denied", OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP);
+        COMM_LOGE(COMM_PERM, "permission %{public}s not granted, fall back to legacy check",
+            OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP);
         return true;
     }
     *result = SOFTBUS_PERMISSION_CHECK_GRANTED;

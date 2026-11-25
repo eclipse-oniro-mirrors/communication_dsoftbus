@@ -49,6 +49,26 @@ static napi_value CreatePerceptionCycleEnum(napi_env env)
     return obj;
 }
 
+static napi_value CreateQosTypeEnum(napi_env env)
+{
+    napi_value obj = nullptr;
+    (void)napi_create_object(env, &obj);
+    SetEnumInt32(env, obj, "QOS_TYPE_MIN_BW", 0);
+    SetEnumInt32(env, obj, "QOS_TYPE_MAX_WAIT_TIMEOUT", 1);
+    SetEnumInt32(env, obj, "QOS_TYPE_MIN_LATENCY", 2);
+    SetEnumInt32(env, obj, "QOS_TYPE_MAX_IDLE_TIMEOUT", 6);
+    SetEnumInt32(env, obj, "QOS_TYPE_REUSE_BE", 9);
+    return obj;
+}
+
+static napi_value CreateTransDataTypeEnum(napi_env env)
+{
+    napi_value obj = nullptr;
+    (void)napi_create_object(env, &obj);
+    SetEnumInt32(env, obj, "DATA_TYPE_BYTES", 2);
+    return obj;
+}
+
 static napi_value ThrowNotSupport(napi_env env, napi_callback_info info)
 {
     (void)info;
@@ -68,10 +88,23 @@ static napi_value Init(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("startPerceptionScan", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("stopPerceptionScan", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("getPerceptionDeviceList", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("createSocket", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("listen", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("sendBytes", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("connect", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("close", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("onConnect", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("onBytes", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("onClose", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("offConnect", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("offBytes", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("offClose", ThrowNotSupport),
     };
     (void)napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
     (void)napi_set_named_property(env, exports, "PerceptionType", CreatePerceptionTypeEnum(env));
     (void)napi_set_named_property(env, exports, "PerceptionCycle", CreatePerceptionCycleEnum(env));
+    (void)napi_set_named_property(env, exports, "TransDataType", CreateTransDataTypeEnum(env));
+    (void)napi_set_named_property(env, exports, "QosType", CreateQosTypeEnum(env));
     return exports;
 }
 EXTERN_C_END
