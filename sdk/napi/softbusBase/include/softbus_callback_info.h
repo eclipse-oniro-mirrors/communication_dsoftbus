@@ -41,27 +41,27 @@ private:
     static const uint32_t MAX_BUFFER_SIZE = 80 * 1024 * 1024;
 };
 
-struct SoftbusSocketInfo {
+struct SoftBusSocketInfo {
     std::string name;
     std::string networkId;
     std::string packageName;
     int32_t dataType;
 };
 
-struct SoftbusCallbackInfo {
+struct SoftBusCallbackInfo {
     int32_t sessionId = -1;
     CallbackEventType eventType;
-    SoftbusSocketInfo socketInfo;
+    SoftBusSocketInfo socketInfo;
     std::shared_ptr<BytesDataBuffer> data = nullptr;
 
-    explicit SoftbusCallbackInfo(int32_t sid, CallbackEventType evt) : sessionId(sid), eventType(std::move(evt))
+    explicit SoftBusCallbackInfo(int32_t sid, CallbackEventType evt) : sessionId(sid), eventType(std::move(evt))
     {}
 
-    SoftbusCallbackInfo(int32_t sid, CallbackEventType evt, std::shared_ptr<BytesDataBuffer> d)
+    SoftBusCallbackInfo(int32_t sid, CallbackEventType evt, std::shared_ptr<BytesDataBuffer> d)
         : sessionId(sid), eventType(std::move(evt)), data(std::move(d))
     {}
 
-    SoftbusCallbackInfo(int32_t sid, CallbackEventType evt, SoftbusSocketInfo info)
+    SoftBusCallbackInfo(int32_t sid, CallbackEventType evt, SoftBusSocketInfo info)
         : sessionId(sid), eventType(std::move(evt)), socketInfo(std::move(info))
     {}
 };

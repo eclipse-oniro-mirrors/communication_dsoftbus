@@ -17,9 +17,10 @@
 
 #include <optional>
 
+#include "js_runtime_utils.h"
 #include "napi/native_common.h"
 #include "napi/native_node_api.h"
-#include "js_runtime_utils.h"
+
 
 #include "softbus_callback_info.h"
 
@@ -41,10 +42,10 @@ struct CallbackContext {
     {}
 };
 
-class NapiSoftbusListener {
+class NapiSoftBusListener {
 public:
-    explicit NapiSoftbusListener(napi_value callback, const CallbackContext &ctx);
-    ~NapiSoftbusListener();
+    explicit NapiSoftBusListener(napi_value callback, const CallbackContext &ctx);
+    ~NapiSoftBusListener();
 
     CallbackContext GetCallbackCtx();
 
@@ -53,7 +54,7 @@ private:
 
     static void CallJsMethod(napi_env env, napi_value callback, void * /* context */, void *data);
     static napi_value WrapTransDataBuffer(napi_env &env, const std::shared_ptr<BytesDataBuffer> &dataBuffer);
-    static napi_value WrapSoftbusCallbackInfo(napi_env &env, const SoftbusCallbackInfo &eventCallbackInfo);
+    static napi_value WrapSoftBusCallbackInfo(napi_env &env, const SoftBusCallbackInfo &eventCallbackInfo);
 };
 
 }  // namespace DistributedSchedule

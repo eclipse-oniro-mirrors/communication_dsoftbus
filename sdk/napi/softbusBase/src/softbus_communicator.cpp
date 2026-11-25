@@ -52,7 +52,7 @@ constexpr int32_t ARG_COUNT_ONE = 1;
 constexpr int32_t ARG_COUNT_TWO = 2;
 constexpr int32_t ARG_COUNT_THREE = 3;
 constexpr int32_t NAPI_BUF_LENGTH = 1024;
-const std::string TAG = "JsSoftbusManager";
+const std::string TAG = "JsSoftBusManager";
 
 const std::vector<std::string> REGISTER_EVENT_TYPES = {EVENT_CONNECT, EVENT_BYTES, EVENT_CLOSE};
 }  // namespace
@@ -215,7 +215,7 @@ bool IsSoftBusError(int32_t errCode)
     return SOFTBUS_ERR_TO_BUSSINESS_MAP.find(errCode) != SOFTBUS_ERR_TO_BUSSINESS_MAP.end();
 }
 
-bool SoftbusCommunicator::IsSystemApp()
+bool SoftBusCommunicator::IsSystemApp()
 {
     static bool isSystemApp = []() {
         uint64_t tokenId = OHOS::IPCSkeleton::GetSelfTokenID();
@@ -228,7 +228,7 @@ bool SoftbusCommunicator::IsSystemApp()
     return isSystemApp;
 }
 
-int32_t SoftbusCommunicator::CheckEventType(const std::string &eventType)
+int32_t SoftBusCommunicator::CheckEventType(const std::string &eventType)
 {
     if (std::find(REGISTER_EVENT_TYPES.begin(), REGISTER_EVENT_TYPES.end(), eventType) == REGISTER_EVENT_TYPES.end()) {
         TRANS_LOGE(TRANS_SDK, "invalid event type not exist: %{public}s", eventType.c_str());
@@ -242,7 +242,7 @@ int32_t SoftbusCommunicator::CheckEventType(const std::string &eventType)
     return ERR_OK;
 }
 
-bool SoftbusCommunicator::JsToString(const napi_env &env, const napi_value &value, const std::string &valueName,
+bool SoftBusCommunicator::JsToString(const napi_env &env, const napi_value &value, const std::string &valueName,
                                      std::string &strValue)
 {
     napi_valuetype valueType = napi_undefined;
@@ -276,10 +276,10 @@ bool SoftbusCommunicator::JsToString(const napi_env &env, const napi_value &valu
     return true;
 }
 
-napi_value SoftbusCommunicator::RegisterSoftbusSessionCallback(napi_env env, const std::string &eventType,
+napi_value SoftBusCommunicator::RegisterSoftBusSessionCallback(napi_env env, const std::string &eventType,
                                                                napi_value callback)
 {
-    TRANS_LOGE(TRANS_SDK, " RegisterSoftbusSessionCallback begin");
+    TRANS_LOGE(TRANS_SDK, " RegisterSoftBusSessionCallback begin");
     TRANS_LOGE(TRANS_SDK, "called with eventType: %s", eventType.c_str());
 
     // 1. Validate event type
@@ -316,20 +316,20 @@ napi_value SoftbusCommunicator::RegisterSoftbusSessionCallback(napi_env env, con
         return nullptr;
     }
     CallbackContext ctx(env, callbackRef, type.value());
-    std::shared_ptr<NapiSoftbusListener> listener = std::make_shared<NapiSoftbusListener>(callback, ctx);
-    if (!DistributedCollab::SoftbusChannelManager::GetInstance().RegisterEventCallback(type.value(), listener)) {
+    std::shared_ptr<NapiSoftBusListener> listener = std::make_shared<NapiSoftBusListener>(callback, ctx);
+    if (!DistributedCollab::SoftBusChannelManager::GetInstance().RegisterEventCallback(type.value(), listener)) {
         CreateBusinessError(env, SOFTBUSBASE_CALLER_ERROR, "Callback limit reached, max 10 per event type", true);
         return nullptr;
     }
 
     napi_value undefined;
     napi_get_undefined(env, &undefined);
-    TRANS_LOGE(TRANS_SDK, "RegisterSoftbusSessionCallback end");
+    TRANS_LOGE(TRANS_SDK, "RegisterSoftBusSessionCallback end");
 
     return undefined;
 }
 
-napi_value SoftbusCommunicator::UnregisterSoftbusSessionCallback(napi_env env, const std::string &eventType,
+napi_value SoftBusCommunicator::UnregisterSoftBusSessionCallback(napi_env env, const std::string &eventType,
                                                                  napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
@@ -351,7 +351,7 @@ napi_value SoftbusCommunicator::UnregisterSoftbusSessionCallback(napi_env env, c
 
     // 3. Call Manager to unregister (callback can be nullptr)
 
-    DistributedCollab::SoftbusChannelManager::GetInstance().UnregisterEventCallback(cet, callback);
+    DistributedCollab::SoftBusChannelManager::GetInstance().UnregisterEventCallback(cet, callback);
 
     // 4. Return undefined
     napi_value undefined;
@@ -359,7 +359,7 @@ napi_value SoftbusCommunicator::UnregisterSoftbusSessionCallback(napi_env env, c
     return undefined;
 }
 
-napi_value SoftbusCommunicator::OnBytes(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::OnBytes(napi_env env, napi_callback_info info)
 {
     TRANS_LOGE(TRANS_SDK, "OnBytes begin");
     size_t argc = ARG_COUNT_TWO;
@@ -377,10 +377,10 @@ napi_value SoftbusCommunicator::OnBytes(napi_env env, napi_callback_info info)
     }
     napi_value callback = argv[1];
 
-    return RegisterSoftbusSessionCallback(env, "onbytes", callback);
+    return RegisterSoftBusSessionCallback(env, "onbytes", callback);
 }
 
-napi_value SoftbusCommunicator::OffBytes(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::OffBytes(napi_env env, napi_callback_info info)
 {
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
@@ -398,17 +398,17 @@ napi_value SoftbusCommunicator::OffBytes(napi_env env, napi_callback_info info)
     }
 
     if (argc >= ARG_COUNT_TWO) {
-        return UnregisterSoftbusSessionCallback(env, "onbytes", argv[1]);
+        return UnregisterSoftBusSessionCallback(env, "onbytes", argv[1]);
     }
     // When no callback is passed, remove all callbacks of this type
-    DistributedCollab::SoftbusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_BYTES,
+    DistributedCollab::SoftBusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_BYTES,
                                                                                     nullptr);
     napi_value undefined;
     napi_get_undefined(env, &undefined);
     return undefined;
 }
 
-napi_value SoftbusCommunicator::OnConnect(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::OnConnect(napi_env env, napi_callback_info info)
 {
     TRANS_LOGI(TRANS_SDK, "[DBG] onConnect ENTRY");
     size_t argc = ARG_COUNT_TWO;
@@ -426,10 +426,10 @@ napi_value SoftbusCommunicator::OnConnect(napi_env env, napi_callback_info info)
     }
     napi_value callback = argv[1];
 
-    return RegisterSoftbusSessionCallback(env, "onconnect", callback);
+    return RegisterSoftBusSessionCallback(env, "onconnect", callback);
 }
 
-napi_value SoftbusCommunicator::OffConnect(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::OffConnect(napi_env env, napi_callback_info info)
 {
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
@@ -446,16 +446,16 @@ napi_value SoftbusCommunicator::OffConnect(napi_env env, napi_callback_info info
     }
 
     if (argc >= ARG_COUNT_TWO) {
-        return UnregisterSoftbusSessionCallback(env, "onconnect", argv[1]);
+        return UnregisterSoftBusSessionCallback(env, "onconnect", argv[1]);
     }
-    DistributedCollab::SoftbusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_BIND,
+    DistributedCollab::SoftBusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_BIND,
                                                                                     nullptr);
     napi_value undefined;
     napi_get_undefined(env, &undefined);
     return undefined;
 }
 
-napi_value SoftbusCommunicator::OnClose(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::OnClose(napi_env env, napi_callback_info info)
 {
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
@@ -472,10 +472,10 @@ napi_value SoftbusCommunicator::OnClose(napi_env env, napi_callback_info info)
     }
     napi_value callback = argv[1];
     // Directly call the modified function with hardcoded event type "onclose"
-    return RegisterSoftbusSessionCallback(env, "onclose", callback);
+    return RegisterSoftBusSessionCallback(env, "onclose", callback);
 }
 
-napi_value SoftbusCommunicator::OffClose(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::OffClose(napi_env env, napi_callback_info info)
 {
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
@@ -493,9 +493,9 @@ napi_value SoftbusCommunicator::OffClose(napi_env env, napi_callback_info info)
     }
 
     if (argc >= ARG_COUNT_TWO) {
-        return UnregisterSoftbusSessionCallback(env, "onclose", argv[1]);
+        return UnregisterSoftBusSessionCallback(env, "onclose", argv[1]);
     }
-    DistributedCollab::SoftbusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_CLOSE,
+    DistributedCollab::SoftBusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_CLOSE,
                                                                                     nullptr);
     napi_value undefined;
     napi_get_undefined(env, &undefined);
@@ -643,7 +643,7 @@ void releaseSocketInfo(SocketInfo &socketInfo)
 }
 
 // InitSocket implementation
-napi_value SoftbusCommunicator::NAPI_Global_InitSocket(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::NAPI_Global_InitSocket(napi_env env, napi_callback_info info)
 {
     TRANS_LOGI(TRANS_SDK, "[DBG] createSocket ENTRY");
     if (!IsSystemApp()) {
@@ -682,7 +682,7 @@ napi_value SoftbusCommunicator::NAPI_Global_InitSocket(napi_env env, napi_callba
                socketInfo.peerName != nullptr ? socketInfo.peerName : "(null)");
 
     // Call softbus interface
-    int32_t socketId = DistributedCollab::SoftbusChannelManager::GetInstance().InitSocket(socketInfo);
+    int32_t socketId = DistributedCollab::SoftBusChannelManager::GetInstance().InitSocket(socketInfo);
     TRANS_LOGI(TRANS_SDK, "[DBG] createSocket InitSocket returned socketId=%{public}d", socketId);
     if (IsSoftBusError(socketId)) {
         TRANS_LOGE(TRANS_SDK, "[DBG] createSocket InitSocket FAILED errorCode=%{public}d", socketId);
@@ -699,7 +699,7 @@ napi_value SoftbusCommunicator::NAPI_Global_InitSocket(napi_env env, napi_callba
     return result;
 }
 
-bool SoftbusCommunicator::JsToInt32(const napi_env &env, const napi_value &value, int32_t &strValue)
+bool SoftBusCommunicator::JsToInt32(const napi_env &env, const napi_value &value, int32_t &strValue)
 {
     TRANS_LOGD(TRANS_SDK, "called.");
     napi_valuetype valueType = napi_undefined;
@@ -720,7 +720,7 @@ bool SoftbusCommunicator::JsToInt32(const napi_env &env, const napi_value &value
     return true;
 }
 
-bool SoftbusCommunicator::JsToConnectionConfig(const napi_env &env, const napi_value &jsValue,
+bool SoftBusCommunicator::JsToConnectionConfig(const napi_env &env, const napi_value &jsValue,
                                                std::vector<QosTV> &qosTVs)
 {
     bool isArray = false;
@@ -769,7 +769,7 @@ bool SoftbusCommunicator::JsToConnectionConfig(const napi_env &env, const napi_v
     return true;
 }
 
-napi_value SoftbusCommunicator::Listen(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::Listen(napi_env env, napi_callback_info info)
 {
     TRANS_LOGI(TRANS_SDK, "[DBG] listen ENTRY");
     if (!IsSystemApp()) {
@@ -799,7 +799,7 @@ napi_value SoftbusCommunicator::Listen(napi_env env, napi_callback_info info)
         return nullptr;
     }
     TRANS_LOGI(TRANS_SDK, "[DBG] listen sessionId=%{public}d, QosTVSize=%{public}zu", sessionId, qosTVs.size());
-    int32_t ret = DistributedCollab::SoftbusChannelManager::GetInstance().Listen(sessionId, qosTVs);
+    int32_t ret = DistributedCollab::SoftBusChannelManager::GetInstance().Listen(sessionId, qosTVs);
     TRANS_LOGI(TRANS_SDK, "[DBG] listen ret=%{public}d", ret);
     if (IsSoftBusError(ret)) {
         TRANS_LOGE(TRANS_SDK, "[DBG] listen FAILED errorCode=%{public}d", ret);
@@ -831,7 +831,7 @@ static bool ParseUserDataArg(napi_env env, size_t argc, napi_value *argv)
     return true;
 }
 
-napi_value SoftbusCommunicator::NAPI_Global_Bind(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::NAPI_Global_Bind(napi_env env, napi_callback_info info)
 {
     TRANS_LOGI(TRANS_SDK, "[DBG] connect ENTRY");
     if (!IsSystemApp()) {
@@ -876,7 +876,7 @@ napi_value SoftbusCommunicator::NAPI_Global_Bind(napi_env env, napi_callback_inf
     return ConnectAsync(env, socketId, qosTVs);
 }
 
-void SoftbusCommunicator::ExecuteConnect(napi_env env, void *data)
+void SoftBusCommunicator::ExecuteConnect(napi_env env, void *data)
 {
     TRANS_LOGI(TRANS_SDK, "called.");
     AsyncConnectCallbackInfo *asyncData = static_cast<AsyncConnectCallbackInfo *>(data);
@@ -887,13 +887,13 @@ void SoftbusCommunicator::ExecuteConnect(napi_env env, void *data)
 
     int32_t sockId = asyncData->sessionId;
     std::vector<QosTV> qosTV = asyncData->qosTV;
-    int32_t bindResult = DistributedCollab::SoftbusChannelManager::GetInstance().Bind(sockId, qosTV);
+    int32_t bindResult = DistributedCollab::SoftBusChannelManager::GetInstance().Bind(sockId, qosTV);
     TRANS_LOGI(TRANS_SDK, "[DBG] connect Bind returned result=%{public}d, sockId=%{public}d", bindResult, sockId);
     asyncData->result = bindResult;
     asyncData->callbackExecuted = true;
 }
 
-void SoftbusCommunicator::CompleteAsyncConnectWork(napi_env env, napi_status status, void *data)
+void SoftBusCommunicator::CompleteAsyncConnectWork(napi_env env, napi_status status, void *data)
 {
     TRANS_LOGI(TRANS_SDK, "called real connect callback.");
     if (data == nullptr) {
@@ -928,7 +928,7 @@ void SoftbusCommunicator::CompleteAsyncConnectWork(napi_env env, napi_status sta
     }
 }
 
-napi_value SoftbusCommunicator::ConnectAsync(napi_env env, int32_t socketId, std::vector<QosTV> &qosTV)
+napi_value SoftBusCommunicator::ConnectAsync(napi_env env, int32_t socketId, std::vector<QosTV> &qosTV)
 {
     napi_deferred deferred;
     napi_value promise = nullptr;
@@ -975,7 +975,7 @@ napi_value SoftbusCommunicator::ConnectAsync(napi_env env, int32_t socketId, std
     return promise;
 }
 
-std::optional<CallbackEventType> SoftbusCommunicator::EventTypeFromString(const std::string &eventType)
+std::optional<CallbackEventType> SoftBusCommunicator::EventTypeFromString(const std::string &eventType)
 {
     static const std::unordered_map<std::string, CallbackEventType> kEventTypeMap = {
         {EVENT_CONNECT, CallbackEventType::ON_BIND},
@@ -990,7 +990,7 @@ std::optional<CallbackEventType> SoftbusCommunicator::EventTypeFromString(const 
     return it->second;
 }
 
-void SoftbusCommunicator::ExecuteSendBytes(napi_env env, void *data)
+void SoftBusCommunicator::ExecuteSendBytes(napi_env env, void *data)
 {
     TRANS_LOGI(TRANS_SDK, "called.");
     AsyncConnectCallbackInfo *asyncData = static_cast<AsyncConnectCallbackInfo *>(data);
@@ -1013,7 +1013,7 @@ void SoftbusCommunicator::ExecuteSendBytes(napi_env env, void *data)
     asyncData->callbackExecuted = true;
 }
 
-void SoftbusCommunicator::CompleteSendBytes(napi_env env, napi_status status, void *data)
+void SoftBusCommunicator::CompleteSendBytes(napi_env env, napi_status status, void *data)
 {
     TRANS_LOGI(TRANS_SDK, "called real sendBytes callback.");
     if (data == nullptr) {
@@ -1049,7 +1049,7 @@ void SoftbusCommunicator::CompleteSendBytes(napi_env env, napi_status status, vo
     }
 }
 
-napi_value SoftbusCommunicator::SendBytesAsync(napi_env env, int32_t socketId, std::vector<uint8_t> &data)
+napi_value SoftBusCommunicator::SendBytesAsync(napi_env env, int32_t socketId, std::vector<uint8_t> &data)
 {
     TRANS_LOGI(TRANS_SDK, "SendBytesAsync sessionid :[%{public}d]", socketId);
 
@@ -1098,7 +1098,7 @@ napi_value SoftbusCommunicator::SendBytesAsync(napi_env env, int32_t socketId, s
     return promise;
 }
 
-napi_value SoftbusCommunicator::NAPI_Global_SendBytes(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::NAPI_Global_SendBytes(napi_env env, napi_callback_info info)
 {
     TRANS_LOGI(TRANS_SDK, "[DBG] sendBytes ENTRY");
     if (!IsSystemApp()) {
@@ -1137,7 +1137,7 @@ napi_value SoftbusCommunicator::NAPI_Global_SendBytes(napi_env env, napi_callbac
     return SendBytesAsync(env, socketId, bytesData);
 }
 
-napi_value SoftbusCommunicator::NAPI_Global_Shutdown(napi_env env, napi_callback_info info)
+napi_value SoftBusCommunicator::NAPI_Global_Shutdown(napi_env env, napi_callback_info info)
 {
     TRANS_LOGI(TRANS_SDK, "[DBG] close ENTRY");
     // 1. Retrieve arguments (expect 1 argument: socket ID)
@@ -1170,7 +1170,7 @@ napi_value SoftbusCommunicator::NAPI_Global_Shutdown(napi_env env, napi_callback
     }
 
     // 5. Invoke the actual close logic (e.g. close socket connection)
-    DistributedCollab::SoftbusChannelManager::GetInstance().Close(socketId);
+    DistributedCollab::SoftBusChannelManager::GetInstance().Close(socketId);
 
     // 6. Return undefined (corresponds to TS void)
     napi_value result;
@@ -1221,17 +1221,17 @@ void ExportFunctions(napi_env env, napi_value exports)
 
     struct FuncEntry { const char *name; napi_callback cb; };
     static FuncEntry funcs[] = {
-        { "createSocket", SoftbusCommunicator::NAPI_Global_InitSocket },
-        { "listen",       SoftbusCommunicator::Listen },
-        { "sendBytes",    SoftbusCommunicator::NAPI_Global_SendBytes },
-        { "connect",      SoftbusCommunicator::NAPI_Global_Bind },
-        { "close",        SoftbusCommunicator::NAPI_Global_Shutdown },
-        { "onConnect",    SoftbusCommunicator::OnConnect },
-        { "onBytes",      SoftbusCommunicator::OnBytes },
-        { "onClose",      SoftbusCommunicator::OnClose },
-        { "offConnect",   SoftbusCommunicator::OffConnect },
-        { "offBytes",     SoftbusCommunicator::OffBytes },
-        { "offClose",     SoftbusCommunicator::OffClose },
+        { "createSocket", SoftBusCommunicator::NAPI_Global_InitSocket },
+        { "listen",       SoftBusCommunicator::Listen },
+        { "sendBytes",    SoftBusCommunicator::NAPI_Global_SendBytes },
+        { "connect",      SoftBusCommunicator::NAPI_Global_Bind },
+        { "close",        SoftBusCommunicator::NAPI_Global_Shutdown },
+        { "onConnect",    SoftBusCommunicator::OnConnect },
+        { "onBytes",      SoftBusCommunicator::OnBytes },
+        { "onClose",      SoftBusCommunicator::OnClose },
+        { "offConnect",   SoftBusCommunicator::OffConnect },
+        { "offBytes",     SoftBusCommunicator::OffBytes },
+        { "offClose",     SoftBusCommunicator::OffClose },
     };
 
     for (size_t i = 0; i < sizeof(funcs) / sizeof(funcs[0]); i++) {

@@ -450,17 +450,17 @@ struct FuncEntry { const char *name; napi_callback cb; };
 static void ExportSocketFunctions(napi_env env, napi_value exports)
 {
     static FuncEntry funcs[] = {
-        { "createSocket", SoftbusCommunicator::NAPI_Global_InitSocket },
-        { "listen",       SoftbusCommunicator::Listen },
-        { "sendBytes",    SoftbusCommunicator::NAPI_Global_SendBytes },
-        { "connect",      SoftbusCommunicator::NAPI_Global_Bind },
-        { "close",        SoftbusCommunicator::NAPI_Global_Shutdown },
-        { "onConnect",    SoftbusCommunicator::OnConnect },
-        { "onBytes",      SoftbusCommunicator::OnBytes },
-        { "onClose",      SoftbusCommunicator::OnClose },
-        { "offConnect",   SoftbusCommunicator::OffConnect },
-        { "offBytes",     SoftbusCommunicator::OffBytes },
-        { "offClose",     SoftbusCommunicator::OffClose },
+        { "createSocket", SoftBusCommunicator::NAPI_Global_InitSocket },
+        { "listen",       SoftBusCommunicator::Listen },
+        { "sendBytes",    SoftBusCommunicator::NAPI_Global_SendBytes },
+        { "connect",      SoftBusCommunicator::NAPI_Global_Bind },
+        { "close",        SoftBusCommunicator::NAPI_Global_Shutdown },
+        { "onConnect",    SoftBusCommunicator::OnConnect },
+        { "onBytes",      SoftBusCommunicator::OnBytes },
+        { "onClose",      SoftBusCommunicator::OnClose },
+        { "offConnect",   SoftBusCommunicator::OffConnect },
+        { "offBytes",     SoftBusCommunicator::OffBytes },
+        { "offClose",     SoftBusCommunicator::OffClose },
     };
     for (size_t i = 0; i < sizeof(funcs) / sizeof(funcs[0]); i++) {
         napi_value fn = nullptr;
@@ -521,7 +521,7 @@ static napi_module softbusBaseModule = {
     .reserved = { 0 },
 };
 
-extern "C" __attribute__((constructor)) void RegisterSoftbusBaseModule(void)
+extern "C" __attribute__((constructor)) void RegisterSoftBusBaseModule(void)
 {
     COMM_LOGI(COMM_SDK, "register softbusBase module");
     napi_module_register(&softbusBaseModule);

@@ -86,7 +86,7 @@ static napi_module softbusBaseModule = {
     .reserved = { 0 },
 };
 
-extern "C" __attribute__((constructor)) void RegisterSoftbusBaseModule(void)
+extern "C" __attribute__((constructor)) void RegisterSoftBusBaseModule(void)
 {
     napi_module_register(&softbusBaseModule);
 }

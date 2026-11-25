@@ -16,7 +16,7 @@
 #include "native_engine/native_engine.h"
 #include "softbus_communicator.h"
 
-/* Module registration is handled by napi_softbus_base.cpp's RegisterSoftbusBaseModule,
+/* Module registration is handled by napi_softbus_base.cpp's RegisterSoftBusBaseModule,
    which calls RegisterNodeModule to export both socket and perception APIs together.
    Do NOT add __attribute__((constructor)) here: a second constructor registering the
    same nm_modname would override the real Init and break NAPI module loading. */

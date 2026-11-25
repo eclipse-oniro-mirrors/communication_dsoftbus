@@ -53,11 +53,11 @@ static constexpr size_t K_ANI_LOCAL_SCOPE_CAPACITY = 16;
 static constexpr int32_t K_TAIHE_ENUM_DEFAULT_KEY = 0;
 static constexpr int32_t K_DEFAULT_DATA_TYPE_BYTES = 2;  // TransDataType::DATA_TYPE_BYTES
 
-class SoftbusChannelManager {
+class SoftBusChannelManager {
 public:
-    static SoftbusChannelManager& GetInstance()
+    static SoftBusChannelManager& GetInstance()
     {
-        static SoftbusChannelManager instance;
+        static SoftBusChannelManager instance;
         return instance;
     }
 
@@ -71,18 +71,18 @@ public:
     static void OnClose(int32_t socketId, ShutdownReason reason);
 
     void RegisterEventCallback(CallbackEventType type,
-                               std::function<void(const SoftbusCallbackInfo&)> callback);
+                               std::function<void(const SoftBusCallbackInfo&)> callback);
     void UnregisterEventCallback(CallbackEventType type);
 
 private:
-    SoftbusChannelManager() = default;
-    ~SoftbusChannelManager() = default;
-    SoftbusChannelManager(const SoftbusChannelManager&) = delete;
-    SoftbusChannelManager& operator=(const SoftbusChannelManager&) = delete;
+    SoftBusChannelManager() = default;
+    ~SoftBusChannelManager() = default;
+    SoftBusChannelManager(const SoftBusChannelManager&) = delete;
+    SoftBusChannelManager& operator=(const SoftBusChannelManager&) = delete;
 
-    void NotifyListeners(const SoftbusCallbackInfo &callbackInfo);
+    void NotifyListeners(const SoftBusCallbackInfo &callbackInfo);
     std::mutex mutex_;
-    std::array<std::vector<std::function<void(const SoftbusCallbackInfo&)>>, K_EVENT_TYPE_COUNT> listeners_;
+    std::array<std::vector<std::function<void(const SoftBusCallbackInfo&)>>, K_EVENT_TYPE_COUNT> listeners_;
 };
 
 // ============================================================================
@@ -175,12 +175,12 @@ static std::vector<QosTV> ConvertConnectionConfig(
 // ============================================================================
 // TaiHe adaptation: convert callback_view to std::function
 // ============================================================================
-static std::function<void(const SoftbusCallbackInfo&)> MakeCppCallback(
+static std::function<void(const SoftBusCallbackInfo&)> MakeCppCallback(
     ::taihe::callback_view<void(const ::ohos::distributed::softbusBase::EventCallbackInfo&)> callback)
 {
     auto cb = std::make_shared<::taihe::callback<
         void(const ::ohos::distributed::softbusBase::EventCallbackInfo&)>>(callback);
-    return [cb](const SoftbusCallbackInfo& info) {
+    return [cb](const SoftBusCallbackInfo& info) {
         ::ohos::distributed::softbusBase::EventCallbackInfo taiheInfo;
         taiheInfo.socketId = info.socketId;
 
@@ -231,15 +231,15 @@ static std::function<void(const SoftbusCallbackInfo&)> MakeCppCallback(
 }
 
 // ============================================================================
-// SoftbusChannelManager implementation
+// SoftBusChannelManager implementation
 // ============================================================================
 static ISocketListener channelManagerListener = {
-    .OnBind = SoftbusChannelManager::OnBind,
-    .OnShutdown = SoftbusChannelManager::OnClose,
-    .OnBytes = SoftbusChannelManager::OnBytes,
+    .OnBind = SoftBusChannelManager::OnBind,
+    .OnShutdown = SoftBusChannelManager::OnClose,
+    .OnBytes = SoftBusChannelManager::OnBytes,
 };
 
-void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackInfo)
+void SoftBusChannelManager::NotifyListeners(const SoftBusCallbackInfo &callbackInfo)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(callbackInfo.eventType);
@@ -248,7 +248,7 @@ void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackI
     }
 }
 
-int32_t SoftbusChannelManager::InitSocket(SocketInfo info)
+int32_t SoftBusChannelManager::InitSocket(SocketInfo info)
 {
     TRANS_LOGI(TRANS_SDK, "start  ZWJ Taihe create server socket");
     int32_t socket = ::Socket(info);
@@ -256,7 +256,7 @@ int32_t SoftbusChannelManager::InitSocket(SocketInfo info)
     return socket;
 }
 
-int32_t SoftbusChannelManager::Listen(int32_t socketId, std::vector<QosTV> qosTVs)
+int32_t SoftBusChannelManager::Listen(int32_t socketId, std::vector<QosTV> qosTVs)
 {
     TRANS_LOGI(TRANS_SDK, "start listen server socket");
     int32_t ret = ::Listen(socketId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
@@ -264,7 +264,7 @@ int32_t SoftbusChannelManager::Listen(int32_t socketId, std::vector<QosTV> qosTV
     return ret;
 }
 
-int32_t SoftbusChannelManager::Bind(int32_t socketId, std::vector<QosTV> qosTVs)
+int32_t SoftBusChannelManager::Bind(int32_t socketId, std::vector<QosTV> qosTVs)
 {
     TRANS_LOGI(TRANS_SDK, "start bind server socket");
     int32_t ret = ::Bind(socketId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
@@ -272,47 +272,47 @@ int32_t SoftbusChannelManager::Bind(int32_t socketId, std::vector<QosTV> qosTVs)
     return ret;
 }
 
-void SoftbusChannelManager::Close(int32_t socketId)
+void SoftBusChannelManager::Close(int32_t socketId)
 {
     TRANS_LOGI(TRANS_SDK, "start close server socket");
     ::Shutdown(socketId);
     TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", socketId);
 }
 
-void SoftbusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info)
+void SoftBusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info)
 {
     if (socketId <= 0) {
         TRANS_LOGI(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
     }
-    SoftbusSocketInfo socketInfo { info.name, info.networkId, info.pkgName, info.dataType };
-    SoftbusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_BIND, socketInfo);
-    SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
+    SoftBusSocketInfo socketInfo { info.name, info.networkId, info.pkgName, info.dataType };
+    SoftBusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_BIND, socketInfo);
+    SoftBusChannelManager::GetInstance().NotifyListeners(callbackInfo);
 }
 
-void SoftbusChannelManager::OnBytes(int32_t socketId, const void* data, const uint32_t dataLen)
+void SoftBusChannelManager::OnBytes(int32_t socketId, const void* data, const uint32_t dataLen)
 {
     if (socketId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
     }
     std::shared_ptr<BytesDataBuffer> buffer = std::make_shared<BytesDataBuffer>(data, dataLen);
-    SoftbusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_BYTES, buffer);
-    SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
+    SoftBusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_BYTES, buffer);
+    SoftBusChannelManager::GetInstance().NotifyListeners(callbackInfo);
 }
 
-void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
+void SoftBusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
 {
     if (socketId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
     }
-    SoftbusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_CLOSE);
-    SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
+    SoftBusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_CLOSE);
+    SoftBusChannelManager::GetInstance().NotifyListeners(callbackInfo);
 }
 
-void SoftbusChannelManager::RegisterEventCallback(CallbackEventType type,
-                                                  std::function<void(const SoftbusCallbackInfo&)> callback)
+void SoftBusChannelManager::RegisterEventCallback(CallbackEventType type,
+                                                  std::function<void(const SoftBusCallbackInfo&)> callback)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
@@ -321,7 +321,7 @@ void SoftbusChannelManager::RegisterEventCallback(CallbackEventType type,
                idx, listeners_[idx].size());
 }
 
-void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type)
+void SoftBusChannelManager::UnregisterEventCallback(CallbackEventType type)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
@@ -341,7 +341,7 @@ int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info)
         return SOFTBUSBASE_NOT_SYSTEM_APP;
     }
     SocketInfo nativeInfo = ConvertToInternalSocketInfo(info);
-    int32_t socketId = SoftbusChannelManager::GetInstance().InitSocket(nativeInfo);
+    int32_t socketId = SoftBusChannelManager::GetInstance().InitSocket(nativeInfo);
     ReleaseSocketInfo(nativeInfo);
     if (socketId < 0) {
         TRANS_LOGE(TRANS_SDK, "InitSocket failed, errorCode: %{public}d", socketId);
@@ -359,7 +359,7 @@ int32_t connect(int32_t socketId, ConnectionConfigView connectionConfig,
         return SOFTBUSBASE_NOT_SYSTEM_APP;
     }
     std::vector<QosTV> qos = ConvertConnectionConfig(connectionConfig);
-    int32_t ret = SoftbusChannelManager::GetInstance().Bind(socketId, qos);
+    int32_t ret = SoftBusChannelManager::GetInstance().Bind(socketId, qos);
     if (ret != 0) {
         TRANS_LOGE(TRANS_SDK, "Bind failed, errorCode: %{public}d", ret);
         SetBusinessError(ret);
@@ -376,7 +376,7 @@ void listen(int32_t socketId, ConnectionConfigView connectionConfig)
         return;
     }
     std::vector<QosTV> qos = ConvertConnectionConfig(connectionConfig);
-    int32_t ret = SoftbusChannelManager::GetInstance().Listen(socketId, qos);
+    int32_t ret = SoftBusChannelManager::GetInstance().Listen(socketId, qos);
     if (ret != 0) {
         TRANS_LOGE(TRANS_SDK, "Listen failed, errorCode: %{public}d", ret);
         SetBusinessError(ret);
@@ -400,7 +400,7 @@ int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data)
 
 void close(int32_t socketId)
 {
-    SoftbusChannelManager::GetInstance().Close(socketId);
+    SoftBusChannelManager::GetInstance().Close(socketId);
 }
 
 void onConnect(int32_t socket, EventCallbackView callback)
@@ -410,13 +410,13 @@ void onConnect(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    SoftbusChannelManager::GetInstance()
+    SoftBusChannelManager::GetInstance()
         .RegisterEventCallback(CallbackEventType::ON_BIND, cppFunc);
 }
 
 void offConnect(int32_t socket, EventCallbackOpt callback)
 {
-    SoftbusChannelManager::GetInstance()
+    SoftBusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_BIND);
 }
 
@@ -427,13 +427,13 @@ void onBytes(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    SoftbusChannelManager::GetInstance()
+    SoftBusChannelManager::GetInstance()
         .RegisterEventCallback(CallbackEventType::ON_BYTES, cppFunc);
 }
 
 void offBytes(int32_t socket, EventCallbackOpt callback)
 {
-    SoftbusChannelManager::GetInstance()
+    SoftBusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_BYTES);
 }
 
@@ -444,13 +444,13 @@ void onClose(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    SoftbusChannelManager::GetInstance()
+    SoftBusChannelManager::GetInstance()
         .RegisterEventCallback(CallbackEventType::ON_CLOSE, cppFunc);
 }
 
 void offClose(int32_t socket, EventCallbackOpt callback)
 {
-    SoftbusChannelManager::GetInstance()
+    SoftBusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_CLOSE);
 }
 

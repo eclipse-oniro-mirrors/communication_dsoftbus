@@ -23,10 +23,10 @@ namespace OHOS {
 namespace DistributedSchedule {
 using namespace OHOS::AbilityRuntime;
 namespace {
-const std::string TAG = "JsSoftbusListener";
+const std::string TAG = "JsSoftBusListener";
 }  // namespace
 
-NapiSoftbusListener::NapiSoftbusListener(napi_value callback, const CallbackContext &ctx)
+NapiSoftBusListener::NapiSoftBusListener(napi_value callback, const CallbackContext &ctx)
 {
     TRANS_LOGI(TRANS_SDK, "called.");
     callbackContext_.emplace(std::move(ctx));
@@ -46,24 +46,24 @@ NapiSoftbusListener::NapiSoftbusListener(napi_value callback, const CallbackCont
                                     nullptr,
                                     nullptr,
                                     nullptr,
-                                    NapiSoftbusListener::CallJsMethod,
+                                    NapiSoftBusListener::CallJsMethod,
                                     &callbackContext_->tsfn);
 }
 
-NapiSoftbusListener::~NapiSoftbusListener()
+NapiSoftBusListener::~NapiSoftBusListener()
 {
     TRANS_LOGI(TRANS_SDK, "called.");
 }
 
-CallbackContext NapiSoftbusListener::GetCallbackCtx()
+CallbackContext NapiSoftBusListener::GetCallbackCtx()
 {
     return callbackContext_.value();
 }
 
-void NapiSoftbusListener::CallJsMethod(napi_env env, napi_value callback, void * /* context */, void *data)
+void NapiSoftBusListener::CallJsMethod(napi_env env, napi_value callback, void * /* context */, void *data)
 {
     TRANS_LOGI(TRANS_SDK, "called.");
-    auto *callbackInfo = static_cast<SoftbusCallbackInfo *>(data);
+    auto *callbackInfo = static_cast<SoftBusCallbackInfo *>(data);
     if (callbackInfo == nullptr) {
         TRANS_LOGE(TRANS_SDK, "callbackInfo is nullptr!");
         return;
@@ -73,7 +73,7 @@ void NapiSoftbusListener::CallJsMethod(napi_env env, napi_value callback, void *
         return;
     }
 
-    napi_value argv[] = {WrapSoftbusCallbackInfo(env, *callbackInfo)};
+    napi_value argv[] = {WrapSoftBusCallbackInfo(env, *callbackInfo)};
     napi_status status = napi_call_function(env, CreateJsUndefined(env), callback, ArraySize(argv), argv, nullptr);
     if (status != napi_ok) {
         TRANS_LOGE(TRANS_SDK, "Failed to call JS function, status is %{public}d", static_cast<int32_t>(status));
@@ -81,7 +81,7 @@ void NapiSoftbusListener::CallJsMethod(napi_env env, napi_value callback, void *
     TRANS_LOGI(TRANS_SDK, "end.");
 }
 
-napi_value NapiSoftbusListener::WrapTransDataBuffer(napi_env &env, const std::shared_ptr<BytesDataBuffer> &dataBuffer)
+napi_value NapiSoftBusListener::WrapTransDataBuffer(napi_env &env, const std::shared_ptr<BytesDataBuffer> &dataBuffer)
 {
     size_t dataSize = dataBuffer->Size();
     uint8_t *data = dataBuffer->Data();
@@ -103,7 +103,7 @@ napi_value NapiSoftbusListener::WrapTransDataBuffer(napi_env &env, const std::sh
     return arrayBuffer;
 }
 
-napi_value NapiSoftbusListener::WrapSoftbusCallbackInfo(napi_env &env, const SoftbusCallbackInfo &eventCallbackInfo)
+napi_value NapiSoftBusListener::WrapSoftBusCallbackInfo(napi_env &env, const SoftBusCallbackInfo &eventCallbackInfo)
 {
     napi_value jsObject;
     napi_create_object(env, &jsObject);
