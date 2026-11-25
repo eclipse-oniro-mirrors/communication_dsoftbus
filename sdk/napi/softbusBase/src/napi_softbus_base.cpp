@@ -20,8 +20,8 @@
 
 #include "comm_log.h"
 #include "securec.h"
-#include "softbus_error_code.h"
 #include "softbus_communicator.h"
+#include "softbus_error_code.h"
 #include "trans_type.h"
 
 namespace Communication {

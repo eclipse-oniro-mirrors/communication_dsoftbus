@@ -126,8 +126,11 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGetNativeProcessName(uint64_t tokenId, char
     return SOFTBUS_FUNC_NOT_SUPPORT;
 }
 
-SOFTBUS_SYMBOL_EXPORT bool CheckSoftbusBasePermission(uint64_t tokenId)
+SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckBasePermission(uint64_t tokenId, SoftBusPermissionResult *result)
 {
     (void)tokenId;
+    if (result != NULL) {
+        *result = SOFTBUS_PERMISSION_CHECK_DENIED;
+    }
     return false;
 }

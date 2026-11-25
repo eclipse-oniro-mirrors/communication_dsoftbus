@@ -20,8 +20,6 @@
 #include "js_runtime_utils.h"
 #include "napi/native_common.h"
 #include "napi/native_node_api.h"
-
-
 #include "softbus_callback_info.h"
 
 namespace OHOS {
@@ -34,7 +32,7 @@ const std::string EVENT_CLOSE = "onclose";
 struct CallbackContext {
     napi_env env;
     napi_ref callbackRef;
-    napi_threadsafe_function tsfn;
+    napi_threadsafe_function threadSafeFunc;
     CallbackEventType eventType;
 
     explicit CallbackContext(napi_env env_, napi_ref callbackRef_, CallbackEventType eventType_)

@@ -47,7 +47,7 @@ NapiSoftBusListener::NapiSoftBusListener(napi_value callback, const CallbackCont
                                     nullptr,
                                     nullptr,
                                     NapiSoftBusListener::CallJsMethod,
-                                    &callbackContext_->tsfn);
+                                    &callbackContext_->threadSafeFunc);
 }
 
 NapiSoftBusListener::~NapiSoftBusListener()

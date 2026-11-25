@@ -40,7 +40,7 @@ typedef struct {
     int32_t uid;
     int32_t pid;
     int32_t tokenType;
-    bool isSoftbusBaseAccess;
+    bool isSoftBusBaseAccess;
     uint64_t tokenId;
     uint64_t timestamp;
     CallerType callerType;
@@ -85,9 +85,9 @@ int32_t CheckAndUpdateTimeBySessionName(const char *sessionName, uint64_t timest
 
 void TransOnProfileDeleted(const int64_t *peerServiceIds, int32_t serviceIdCount);
 
-int32_t SetIsSoftbusAccess(const char *sessionName, bool isSoftbusBaseAccess);
+int32_t SetIsSoftBusAccess(const char *sessionName, bool isSoftBusBaseAccess);
 
-bool IsSoftbusAccess(const char *sessionName);
+bool IsSoftBusAccess(const char *sessionName);
 #ifdef __cplusplus
 }
 #endif

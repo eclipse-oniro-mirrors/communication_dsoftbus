@@ -36,6 +36,12 @@ typedef enum {
     ACCESS_TOKEN_TYPE_BUTT,
 } SoftBusAccessTokenType;
 
+typedef enum {
+    SOFTBUS_PERMISSION_CHECK_DENIED = 0,
+    SOFTBUS_PERMISSION_CHECK_GRANTED,
+} SoftBusPermissionResult;
+
+bool SoftBusCheckBasePermission(uint64_t tokenId, SoftBusPermissionResult *result);
 bool SoftBusCheckIsSystemService(uint64_t tokenId);
 bool SoftBusCheckIsNormalAppByUid(uint64_t fullTokenId, pid_t uid);
 bool SoftBusCheckIsNormalApp(uint64_t fullTokenId, const char *sessionName);
@@ -54,7 +60,6 @@ bool SoftBusCheckIsCollabApp(uint64_t fullTokenId, const char *sessionName);
 bool SoftBusCheckIsAccess(void);
 bool SoftBusSaCanUseDeviceKey(uint64_t tokenId);
 int32_t SoftBusGetNativeProcessName(uint64_t tokenId, char *processName, int32_t processNameLen);
-bool CheckSoftbusBasePermission(uint64_t tokenId);
 #ifdef __cplusplus
 #if __cplusplus
 }

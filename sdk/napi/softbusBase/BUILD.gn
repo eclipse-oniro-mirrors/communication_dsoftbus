@@ -17,10 +17,13 @@ ohos_shared_library("softbusbase") {
   sources = []
   deps = []
   external_deps = []
-  # Force real (non-virtual) branch. The virtual stub registers its own
-  # __attribute__((constructor)) for the same nm_modname, which conflicts with
-  # the real Init in napi_softbus_base.cpp and breaks NAPI module loading.
-  # Do not re-enable the else branch without merging the constructors first.
+  # Intentionally not guarded by dsoftbus_feature_compile_guard: softbusBase now
+  # exports the socket APIs (createSocket/listen/sendBytes/connect/close/on...),
+  # which the virtual stub under virtual/ does not implement. The stub also
+  # registers its own __attribute__((constructor)) for the same nm_modname,
+  # which conflicts with the real Init in napi_softbus_base.cpp and breaks
+  # NAPI module loading. Do not re-enable the virtual branch before the stub
+  # provides the same API set and the two constructors are merged.
   include_dirs = [
     "$dsoftbus_root_path/interfaces/kits/bus_center",
     "$dsoftbus_root_path/interfaces/inner_kits/lnn",

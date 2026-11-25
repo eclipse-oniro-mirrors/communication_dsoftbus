@@ -71,7 +71,7 @@ void SoftBusChannelManager::Close(int32_t sessionId)
 
 void SoftBusChannelManager::NotifyListeners(const SoftBusCallbackInfo &callbackInfo)
 {
-    // copy tsfn snapshots
+    // copy threadSafeFunc snapshots
     std::vector<napi_threadsafe_function> snapshot;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -84,18 +84,18 @@ void SoftBusChannelManager::NotifyListeners(const SoftBusCallbackInfo &callbackI
         }
         snapshot.reserve(listeners.size());
         for (auto &listener : listeners) {
-            snapshot.push_back(listener->GetCallbackCtx().tsfn);
+            snapshot.push_back(listener->GetCallbackCtx().threadSafeFunc);
         }
     }
 
-    for (auto tsfn : snapshot) {
-        if (tsfn == nullptr) {
+    for (auto threadSafeFunc : snapshot) {
+        if (threadSafeFunc == nullptr) {
             continue;
         }
         auto *payload = new SoftBusCallbackInfo(std::move(callbackInfo));
-        napi_status status = napi_call_threadsafe_function(tsfn, payload, napi_tsfn_nonblocking);
+        napi_status status = napi_call_threadsafe_function(threadSafeFunc, payload, napi_tsfn_nonblocking);
         if (status != napi_ok) {
-            TRANS_LOGE(TRANS_SDK, "call tsfn failed: %{public}d", status);
+            TRANS_LOGE(TRANS_SDK, "call threadSafeFunc failed: %{public}d", status);
             delete payload;
         }
     }
@@ -158,6 +158,7 @@ bool SoftBusChannelManager::RegisterEventCallback(CallbackEventType type, std::s
     TRANS_LOGI(TRANS_SDK, "RegisterEventCallback end");
     return true;
 }
+
 void SoftBusChannelManager::UnregisterAllTypes()
 {
     std::vector<std::shared_ptr<NapiSoftBusListener>> toDelete;
@@ -230,7 +231,7 @@ void SoftBusChannelManager::UnregisterMatching(size_t idx, napi_value target)
 
 void SoftBusChannelManager::UnregisterEventCallback(CallbackEventType type, napi_value target)
 {
-    TRANS_LOGI(TRANS_SDK, "UNRegisterEventCallback begin type=%d", static_cast<int>(type));
+    TRANS_LOGI(TRANS_SDK, "UnregisterEventCallback begin type=%{public}d", static_cast<int>(type));
 
     if (type == CallbackEventType::DEFAULT) {
         UnregisterAllTypes();

@@ -15,6 +15,8 @@
 
 #include "softbus_callback_info.h"
 
+#include <new>
+
 #include "securec.h"
 
 namespace OHOS {
@@ -22,7 +24,11 @@ namespace DistributedSchedule {
 BytesDataBuffer::BytesDataBuffer(uint32_t capacity)
 {
     if (capacity != 0 && capacity < MAX_BUFFER_SIZE) {
-        data_ = new uint8_t[capacity]{0};
+        uint8_t *buffer = new (std::nothrow) uint8_t[capacity]{0};
+        if (buffer == nullptr) {
+            return;
+        }
+        data_ = buffer;
         capacity_ = capacity;
     }
 }
@@ -30,20 +36,18 @@ BytesDataBuffer::BytesDataBuffer(uint32_t capacity)
 BytesDataBuffer::BytesDataBuffer(const void *data, uint32_t dataLen)
 {
     if (data == nullptr || dataLen == 0 || dataLen >= MAX_BUFFER_SIZE) {
-        data_ = nullptr;
-        capacity_ = 0;
         return;
     }
-    data_ = new uint8_t[dataLen]{0};
-    if (data_ != nullptr) {
-        if (memcpy_s(data_, dataLen, data, dataLen) != EOK) {
-            delete[] data_;
-            data_ = nullptr;
-            capacity_ = 0;
-            return;
-        }
-        capacity_ = dataLen;
+    uint8_t *buffer = new (std::nothrow) uint8_t[dataLen]{0};
+    if (buffer == nullptr) {
+        return;
     }
+    if (memcpy_s(buffer, dataLen, data, dataLen) != EOK) {
+        delete[] buffer;
+        return;
+    }
+    data_ = buffer;
+    capacity_ = dataLen;
 }
 
 BytesDataBuffer::~BytesDataBuffer()

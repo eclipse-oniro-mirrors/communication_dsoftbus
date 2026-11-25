@@ -306,7 +306,7 @@ void TransDelItemByPackageName(const char *pkgName, int32_t pid)
     TRANS_LOGI(TRANS_CTRL, "del pkgName=%{public}s", pkgName);
 }
 
-int32_t SetIsSoftbusAccess(const char *sessionName, bool isSoftbusBaseAccess)
+int32_t SetIsSoftBusAccess(const char *sessionName, bool isSoftBusBaseAccess)
 {
     if (sessionName == NULL) {
         TRANS_LOGE(TRANS_CTRL, "param error");
@@ -327,7 +327,7 @@ int32_t SetIsSoftbusAccess(const char *sessionName, bool isSoftbusBaseAccess)
 
     LIST_FOR_EACH_ENTRY_SAFE(pos, tmp, &g_sessionServerList->list, SessionServer, node) {
         if (strcmp(pos->sessionName, sessionName) == 0) {
-            pos->isSoftbusBaseAccess = isSoftbusBaseAccess;
+            pos->isSoftBusBaseAccess = isSoftBusBaseAccess;
             (void)SoftBusMutexUnlock(&g_sessionServerList->lock);
             return SOFTBUS_OK;
         }
@@ -341,7 +341,7 @@ int32_t SetIsSoftbusAccess(const char *sessionName, bool isSoftbusBaseAccess)
     return SOFTBUS_TRANS_SESSION_NAME_NO_EXIST;
 }
 
-bool IsSoftbusAccess(const char *sessionName)
+bool IsSoftBusAccess(const char *sessionName)
 {
     if (sessionName == NULL) {
         TRANS_LOGE(TRANS_CTRL, "param error");
@@ -359,7 +359,7 @@ bool IsSoftbusAccess(const char *sessionName)
         return false;
     }
     LIST_FOR_EACH_ENTRY_SAFE(pos, tmp, &g_sessionServerList->list, SessionServer, node) {
-        if (strcmp(pos->sessionName, sessionName) == 0 && pos->isSoftbusBaseAccess == true) {
+        if (strcmp(pos->sessionName, sessionName) == 0 && pos->isSoftBusBaseAccess == true) {
             (void)SoftBusMutexUnlock(&g_sessionServerList->lock);
             return true;
         }

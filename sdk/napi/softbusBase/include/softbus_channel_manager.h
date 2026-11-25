@@ -21,8 +21,8 @@
 #include <mutex>
 #include <vector>
 
-#include "socket.h"
 #include "napi_softbus_listener.h"
+#include "socket.h"
 
 namespace OHOS {
 namespace DistributedCollab {

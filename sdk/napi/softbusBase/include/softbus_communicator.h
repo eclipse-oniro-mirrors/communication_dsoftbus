@@ -16,14 +16,14 @@
 #ifndef SOFTBUS_COMMUNICATOR_H
 #define SOFTBUS_COMMUNICATOR_H
 
-#include <string>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "napi/native_api.h"
-#include "socket.h"
 #include "napi_softbus_listener.h"
+#include "socket.h"
 #include "softbus_error_code.h"
 
 namespace OHOS {

@@ -150,12 +150,17 @@ public:
     BytesDataBuffer(const void *data, uint32_t dataLen);
     ~BytesDataBuffer();
 
+    BytesDataBuffer(const BytesDataBuffer &) = delete;
+    BytesDataBuffer &operator=(const BytesDataBuffer &) = delete;
+    BytesDataBuffer(BytesDataBuffer &&) = delete;
+    BytesDataBuffer &operator=(BytesDataBuffer &&) = delete;
+
     uint32_t Size();
     uint8_t *Data();
 
 private:
-    uint8_t *data_;
-    uint32_t capacity_;
+    uint8_t *data_ = nullptr;
+    uint32_t capacity_ = 0;
     static const uint32_t MAX_BUFFER_SIZE = 80 * 1024 * 1024;
 };
 

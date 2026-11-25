@@ -13,19 +13,19 @@
  * limitations under the License.
  */
 
-#include <securec.h>
-#include <mutex>
-#include <sstream>
 #include <iomanip>
+#include <mutex>
+#include <securec.h>
+#include <sstream>
+
 #include "napi/native_common.h"
 #include "napi/native_node_api.h"
 
-#include "softbus_communicator.h"
 #include "ipc_skeleton.h"
+#include "softbus_channel_manager.h"
+#include "softbus_communicator.h"
 #include "tokenid_kit.h"
 #include "trans_log.h"
-
-#include "softbus_channel_manager.h"
 
 namespace OHOS {
 namespace DistributedSchedule {
