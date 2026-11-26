@@ -3027,7 +3027,7 @@ HWTEST_F(SoftbusServerStubTest, ReadSessionInfoEdcaTest005, TestSize.Level1)
  * @tc.desc: IsEmulatorInner returns ok and writes false when the emulator
  *           feature macro is not defined.
  * @tc.type: FUNC
- * @tc.require: SR20261026448412
+ * @tc.require:
  */
 HWTEST_F(SoftbusServerStubTest, IsEmulatorInnerTest001, TestSize.Level1)
 {
