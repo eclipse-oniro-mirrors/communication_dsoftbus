@@ -62,6 +62,9 @@ HWTEST_F(ConnectionServerProxyTest, ConnectionServerProxyNotInitTest, TestSize.L
 
     ret = ServerIpcGetPeerDeviceId(0, nullptr, 0);
     ASSERT_EQ(ret, SOFTBUS_NO_INIT);
+
+    ret = ServerIpcIsEmulator(nullptr);
+    ASSERT_EQ(ret, SOFTBUS_NO_INIT);
 }
 
 /*
@@ -111,6 +114,9 @@ HWTEST_F(ConnectionServerProxyTest, ConnectionServerProxyInitTest002, TestSize.L
     ASSERT_EQ(ret, SOFTBUS_INVALID_PARAM);
 
     ret = ServerIpcGetPeerDeviceId(0, nullptr, 0);
+    ASSERT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ServerIpcIsEmulator(nullptr);
     ASSERT_EQ(ret, SOFTBUS_INVALID_PARAM);
 
     ConnectionServerProxyDeInit();
