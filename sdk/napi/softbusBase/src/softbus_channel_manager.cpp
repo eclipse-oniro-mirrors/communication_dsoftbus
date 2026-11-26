@@ -159,7 +159,7 @@ bool SoftBusChannelManager::RegisterEventCallback(CallbackEventType type, std::s
     return true;
 }
 
-void SoftBusChannelManager::UnregisterAllTypes()
+void SoftBusChannelManager::UnRegisterAllTypes()
 {
     std::vector<std::shared_ptr<NapiSoftBusListener>> toDelete;
     {
@@ -176,7 +176,7 @@ void SoftBusChannelManager::UnregisterAllTypes()
     TRANS_LOGI(TRANS_SDK, "DEFAULT: all listeners destroyed");
 }
 
-void SoftBusChannelManager::UnregisterAllOfType(size_t idx)
+void SoftBusChannelManager::UnRegisterAllOfType(size_t idx)
 {
     std::vector<std::shared_ptr<NapiSoftBusListener>> toDelete;
     {
@@ -205,7 +205,7 @@ bool SoftBusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftBus
     return equal;
 }
 
-void SoftBusChannelManager::UnregisterMatching(size_t idx, napi_value target)
+void SoftBusChannelManager::UnRegisterMatching(size_t idx, napi_value target)
 {
     std::vector<std::shared_ptr<NapiSoftBusListener>> toDelete;
     {
@@ -229,12 +229,12 @@ void SoftBusChannelManager::UnregisterMatching(size_t idx, napi_value target)
     TRANS_LOGI(TRANS_SDK, "Matched listeners destroyed");
 }
 
-void SoftBusChannelManager::UnregisterEventCallback(CallbackEventType type, napi_value target)
+void SoftBusChannelManager::UnRegisterEventCallback(CallbackEventType type, napi_value target)
 {
-    TRANS_LOGI(TRANS_SDK, "UnregisterEventCallback begin type=%{public}d", static_cast<int>(type));
+    TRANS_LOGI(TRANS_SDK, "UnRegisterEventCallback begin type=%{public}d", static_cast<int>(type));
 
     if (type == CallbackEventType::DEFAULT) {
-        UnregisterAllTypes();
+        UnRegisterAllTypes();
         return;
     }
     auto idx = static_cast<size_t>(type);
@@ -242,10 +242,10 @@ void SoftBusChannelManager::UnregisterEventCallback(CallbackEventType type, napi
         return;
     }
     if (target == nullptr) {
-        UnregisterAllOfType(idx);
+        UnRegisterAllOfType(idx);
         return;
     }
-    UnregisterMatching(idx, target);
+    UnRegisterMatching(idx, target);
 }
 
 void SoftBusChannelManager::DumpRegisteredCallbacks()

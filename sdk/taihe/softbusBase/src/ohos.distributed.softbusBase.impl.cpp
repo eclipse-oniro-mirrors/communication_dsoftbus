@@ -72,7 +72,7 @@ public:
 
     void RegisterEventCallback(CallbackEventType type,
                                std::function<void(const SoftBusCallbackInfo&)> callback);
-    void UnregisterEventCallback(CallbackEventType type);
+    void UnRegisterEventCallback(CallbackEventType type);
 
 private:
     SoftBusChannelManager() = default;
@@ -321,12 +321,12 @@ void SoftBusChannelManager::RegisterEventCallback(CallbackEventType type,
                idx, listeners_[idx].size());
 }
 
-void SoftBusChannelManager::UnregisterEventCallback(CallbackEventType type)
+void SoftBusChannelManager::UnRegisterEventCallback(CallbackEventType type)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
     listeners_[idx].clear();
-    TRANS_LOGI(TRANS_SDK, "Unregister listeners, event type: %{public}zu", idx);
+    TRANS_LOGI(TRANS_SDK, "UnRegister listeners, event type: %{public}zu", idx);
 }
 
 // ============================================================================
@@ -417,7 +417,7 @@ void onConnect(int32_t socket, EventCallbackView callback)
 void offConnect(int32_t socket, EventCallbackOpt callback)
 {
     SoftBusChannelManager::GetInstance()
-        .UnregisterEventCallback(CallbackEventType::ON_BIND);
+        .UnRegisterEventCallback(CallbackEventType::ON_BIND);
 }
 
 void onBytes(int32_t socket, EventCallbackView callback)
@@ -434,7 +434,7 @@ void onBytes(int32_t socket, EventCallbackView callback)
 void offBytes(int32_t socket, EventCallbackOpt callback)
 {
     SoftBusChannelManager::GetInstance()
-        .UnregisterEventCallback(CallbackEventType::ON_BYTES);
+        .UnRegisterEventCallback(CallbackEventType::ON_BYTES);
 }
 
 void onClose(int32_t socket, EventCallbackView callback)
@@ -451,7 +451,7 @@ void onClose(int32_t socket, EventCallbackView callback)
 void offClose(int32_t socket, EventCallbackOpt callback)
 {
     SoftBusChannelManager::GetInstance()
-        .UnregisterEventCallback(CallbackEventType::ON_CLOSE);
+        .UnRegisterEventCallback(CallbackEventType::ON_CLOSE);
 }
 
 } // namespace DistributedSchedule

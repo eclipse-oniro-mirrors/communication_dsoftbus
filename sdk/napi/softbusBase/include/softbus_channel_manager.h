@@ -54,11 +54,11 @@ public:
 
     bool RegisterEventCallback(CallbackEventType callbackEventType, std::shared_ptr<NapiSoftBusListener> listener);
 
-    void UnregisterEventCallback(CallbackEventType type, napi_value target);
+    void UnRegisterEventCallback(CallbackEventType type, napi_value target);
 
-    void UnregisterAllTypes();
-    void UnregisterAllOfType(size_t idx);
-    void UnregisterMatching(size_t idx, napi_value target);
+    void UnRegisterAllTypes();
+    void UnRegisterAllOfType(size_t idx);
+    void UnRegisterMatching(size_t idx, napi_value target);
 
     static bool IsListenerMatching(const std::shared_ptr<NapiSoftBusListener> &listener, napi_value target);
 

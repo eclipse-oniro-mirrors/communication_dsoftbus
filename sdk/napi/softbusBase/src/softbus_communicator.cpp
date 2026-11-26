@@ -329,7 +329,7 @@ napi_value SoftBusCommunicator::RegisterSoftBusSessionCallback(napi_env env, con
     return undefined;
 }
 
-napi_value SoftBusCommunicator::UnregisterSoftBusSessionCallback(napi_env env, const std::string &eventType,
+napi_value SoftBusCommunicator::UnRegisterSoftBusSessionCallback(napi_env env, const std::string &eventType,
                                                                  napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
@@ -351,7 +351,7 @@ napi_value SoftBusCommunicator::UnregisterSoftBusSessionCallback(napi_env env, c
 
     // 3. Call Manager to unregister (callback can be nullptr)
 
-    DistributedCollab::SoftBusChannelManager::GetInstance().UnregisterEventCallback(cet, callback);
+    DistributedCollab::SoftBusChannelManager::GetInstance().UnRegisterEventCallback(cet, callback);
 
     // 4. Return undefined
     napi_value undefined;
@@ -398,10 +398,10 @@ napi_value SoftBusCommunicator::OffBytes(napi_env env, napi_callback_info info)
     }
 
     if (argc >= ARG_COUNT_TWO) {
-        return UnregisterSoftBusSessionCallback(env, "onbytes", argv[1]);
+        return UnRegisterSoftBusSessionCallback(env, "onbytes", argv[1]);
     }
     // When no callback is passed, remove all callbacks of this type
-    DistributedCollab::SoftBusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_BYTES,
+    DistributedCollab::SoftBusChannelManager::GetInstance().UnRegisterEventCallback(CallbackEventType::ON_BYTES,
                                                                                     nullptr);
     napi_value undefined;
     napi_get_undefined(env, &undefined);
@@ -446,9 +446,9 @@ napi_value SoftBusCommunicator::OffConnect(napi_env env, napi_callback_info info
     }
 
     if (argc >= ARG_COUNT_TWO) {
-        return UnregisterSoftBusSessionCallback(env, "onconnect", argv[1]);
+        return UnRegisterSoftBusSessionCallback(env, "onconnect", argv[1]);
     }
-    DistributedCollab::SoftBusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_BIND,
+    DistributedCollab::SoftBusChannelManager::GetInstance().UnRegisterEventCallback(CallbackEventType::ON_BIND,
                                                                                     nullptr);
     napi_value undefined;
     napi_get_undefined(env, &undefined);
@@ -493,9 +493,9 @@ napi_value SoftBusCommunicator::OffClose(napi_env env, napi_callback_info info)
     }
 
     if (argc >= ARG_COUNT_TWO) {
-        return UnregisterSoftBusSessionCallback(env, "onclose", argv[1]);
+        return UnRegisterSoftBusSessionCallback(env, "onclose", argv[1]);
     }
-    DistributedCollab::SoftBusChannelManager::GetInstance().UnregisterEventCallback(CallbackEventType::ON_CLOSE,
+    DistributedCollab::SoftBusChannelManager::GetInstance().UnRegisterEventCallback(CallbackEventType::ON_CLOSE,
                                                                                     nullptr);
     napi_value undefined;
     napi_get_undefined(env, &undefined);

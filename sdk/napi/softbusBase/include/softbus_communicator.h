@@ -182,7 +182,7 @@ private:
     static void CompleteSendBytes(napi_env env, napi_status status, void *data);
     static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uint8_t> &data);
     static napi_value RegisterSoftBusSessionCallback(napi_env env, const std::string &eventType, napi_value callback);
-    static napi_value UnregisterSoftBusSessionCallback(napi_env env, const std::string &eventType, napi_value callback);
+    static napi_value UnRegisterSoftBusSessionCallback(napi_env env, const std::string &eventType, napi_value callback);
 
     static std::optional<CallbackEventType> EventTypeFromString(const std::string &eventType);
 };
