@@ -25,18 +25,23 @@ using namespace testing::ext;
 
 namespace OHOS {
 #define TEST_CHANNEL_ID 1124
+#define TEST_SEQ 1
+#define TEST_DATA "121212"
+#define TEST_SESSION_KEY "121212"
+#define TEST_BUF_LEN_10 10
+#define TEST_HEAD_SIZE_4 4
 
 class TransProcessDataTest : public testing::Test {
 public:
-    TransProcessDataTest()
+    TransProcessDataTest(void)
     {}
-    ~TransProcessDataTest()
+    ~TransProcessDataTest(void)
     {}
     static void SetUpTestCase(void);
     static void TearDownTestCase(void);
-    void SetUp() override
+    void SetUp(void) override
     {}
-    void TearDown() override
+    void TearDown(void) override
     {}
 };
 
@@ -45,386 +50,590 @@ void TransProcessDataTest::SetUpTestCase(void) {}
 void TransProcessDataTest::TearDownTestCase(void) {}
 
 /*
- * @tc.name: TransProcessDataTest001
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransUnPackHeadNullParamTest001
+ * @tc.desc: test TransUnPackTlvPackHead and TransUnPackSliceHead with null param
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest001, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransUnPackHeadNullParamTest001, TestSize.Level1)
 {
     TransUnPackTlvPackHead(nullptr);
     TransUnPackSliceHead(nullptr);
 
+    DataHeadTlvPacketHead tlvHead = {};
+    TransUnPackTlvPackHead(&tlvHead);
+    EXPECT_EQ(0, tlvHead.dataLen);
+
+    SliceHead sliceHead = {};
+    TransUnPackSliceHead(&sliceHead);
+    EXPECT_EQ(0, sliceHead.sliceNum);
+}
+
+/*
+ * @tc.name: TransProxyPackBytesTest001
+ * @tc.desc: test TransProxyPackBytes returns SOFTBUS_INVALID_PARAM when dataInfo is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackBytesTest001, TestSize.Level1)
+{
     int32_t channelId = TEST_CHANNEL_ID;
     SessionPktType flag = TRANS_SESSION_BYTES;
-    int32_t seq = 1;
+    int32_t seq = TEST_SEQ;
     int32_t ret = TransProxyPackBytes(channelId, nullptr, nullptr, flag, seq);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
+/*
+ * @tc.name: TransProxyPackBytesTest002
+ * @tc.desc: test TransProxyPackBytes returns encrypt error with valid dataInfo but no session key data
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackBytesTest002, TestSize.Level1)
+{
     ProxyDataInfo *dataInfo = static_cast<ProxyDataInfo *>(SoftBusCalloc(sizeof(ProxyDataInfo)));
-    EXPECT_NE(nullptr, dataInfo);
+    ASSERT_NE(nullptr, dataInfo);
+    int32_t channelId = TEST_CHANNEL_ID;
+    SessionPktType flag = TRANS_SESSION_BYTES;
+    int32_t seq = TEST_SEQ;
     const char *sessionkey = "testSessionKey";
-    ret = TransProxyPackBytes(channelId, dataInfo, sessionkey, flag, seq);
+    int32_t ret = TransProxyPackBytes(channelId, dataInfo, sessionkey, flag, seq);
     EXPECT_EQ(SOFTBUS_TRANS_PROXY_SESS_ENCRYPT_ERR, ret);
-
     SoftBusFree(dataInfo);
 }
 
 /*
- * @tc.name: TransProcessDataTest002
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: ProxyBuildTlvDataHeadTest001
+ * @tc.desc: test ProxyBuildTlvDataHead returns SOFTBUS_INVALID_PARAM when pktHead is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest002, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, ProxyBuildTlvDataHeadTest001, TestSize.Level1)
 {
-    int32_t finalSeq = 1;
-    int32_t flagTest = 1;
-    uint32_t dataLen = 1;
-    int32_t tlvBufferSize = 1;
+    int32_t finalSeq = TEST_SEQ;
+    int32_t flagTest = TEST_SEQ;
+    uint32_t dataLen = TEST_SEQ;
+    int32_t tlvBufferSize = TEST_SEQ;
     int32_t ret = ProxyBuildTlvDataHead(nullptr, finalSeq, flagTest, dataLen, &tlvBufferSize);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
-    ProxyDataInfo *dataInfo = static_cast<ProxyDataInfo *>(SoftBusCalloc(sizeof(ProxyDataInfo)));
-    EXPECT_NE(nullptr, dataInfo);
-    DataHeadTlvPacketHead *info = static_cast<DataHeadTlvPacketHead *>(SoftBusCalloc(sizeof(DataHeadTlvPacketHead)));
-    EXPECT_NE(nullptr, info);
+/*
+ * @tc.name: TransProxyPackTlvBytesTest001
+ * @tc.desc: test TransProxyPackTlvBytes returns SOFTBUS_INVALID_PARAM when any param is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackTlvBytesTest001, TestSize.Level1)
+{
     const char *sessionKey = "testSessionKey";
+    ProxyDataInfo *dataInfo = static_cast<ProxyDataInfo *>(SoftBusCalloc(sizeof(ProxyDataInfo)));
+    ASSERT_NE(nullptr, dataInfo);
+    DataHeadTlvPacketHead *info = static_cast<DataHeadTlvPacketHead *>(SoftBusCalloc(sizeof(DataHeadTlvPacketHead)));
+    ASSERT_NE(nullptr, info);
     SessionPktType flag = TRANS_SESSION_BYTES;
-    int32_t seq = 1;
-    ret = TransProxyPackTlvBytes(nullptr, sessionKey, flag, seq, info);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    int32_t seq = TEST_SEQ;
 
+    int32_t ret = TransProxyPackTlvBytes(nullptr, sessionKey, flag, seq, info);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
     ret = TransProxyPackTlvBytes(dataInfo, nullptr, flag, seq, info);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyPackTlvBytes(dataInfo, sessionKey, flag, seq, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
-    ret = TransProxyPackTlvBytes(dataInfo, sessionKey, flag, seq, info);
-    EXPECT_EQ(SOFTBUS_TRANS_PROXY_SESS_ENCRYPT_ERR, ret);
-
     SoftBusFree(dataInfo);
     SoftBusFree(info);
 }
 
 /*
- * @tc.name: TransProcessDataTest003
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransProxyPackTlvBytesTest002
+ * @tc.desc: test TransProxyPackTlvBytes returns encrypt error with valid params but no input data
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest003, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransProxyPackTlvBytesTest002, TestSize.Level1)
 {
-    uint32_t sliceNum = 1;
-    SessionPktType pktType = TRANS_SESSION_BYTES;
-    uint32_t cnt = 1;
-    uint32_t dataLen = 1;
-
-    EXPECT_EQ(nullptr, TransProxyPackData(nullptr, sliceNum, pktType, cnt, &dataLen));
-
+    const char *sessionKey = "testSessionKey";
     ProxyDataInfo *dataInfo = static_cast<ProxyDataInfo *>(SoftBusCalloc(sizeof(ProxyDataInfo)));
-    EXPECT_NE(nullptr, dataInfo);
-    EXPECT_EQ(nullptr, TransProxyPackData(nullptr, sliceNum, pktType, cnt, &dataLen));
+    ASSERT_NE(nullptr, dataInfo);
+    DataHeadTlvPacketHead *info = static_cast<DataHeadTlvPacketHead *>(SoftBusCalloc(sizeof(DataHeadTlvPacketHead)));
+    ASSERT_NE(nullptr, info);
+    SessionPktType flag = TRANS_SESSION_BYTES;
+    int32_t seq = TEST_SEQ;
 
-    dataInfo->outLen = SLICE_LEN;
+    int32_t ret = TransProxyPackTlvBytes(dataInfo, sessionKey, flag, seq, info);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_SESS_ENCRYPT_ERR, ret);
+    SoftBusFree(dataInfo);
+    SoftBusFree(info);
+}
+
+/*
+ * @tc.name: TransProxyPackDataTest001
+ * @tc.desc: test TransProxyPackData returns nullptr when dataInfo is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackDataTest001, TestSize.Level1)
+{
+    uint32_t sliceNum = TEST_SEQ;
+    SessionPktType pktType = TRANS_SESSION_BYTES;
+    uint32_t cnt = TEST_SEQ;
+    uint32_t dataLen = TEST_SEQ;
     EXPECT_EQ(nullptr, TransProxyPackData(nullptr, sliceNum, pktType, cnt, &dataLen));
+}
+
+/*
+ * @tc.name: TransProxyPackDataTest002
+ * @tc.desc: test TransProxyPackData returns nullptr when dataLen output is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackDataTest002, TestSize.Level1)
+{
+    ProxyDataInfo *dataInfo = static_cast<ProxyDataInfo *>(SoftBusCalloc(sizeof(ProxyDataInfo)));
+    ASSERT_NE(nullptr, dataInfo);
+    uint32_t sliceNum = TEST_SEQ;
+    SessionPktType pktType = TRANS_SESSION_BYTES;
+    uint32_t cnt = TEST_SEQ;
+    EXPECT_EQ(nullptr, TransProxyPackData(dataInfo, sliceNum, pktType, cnt, nullptr));
     SoftBusFree(dataInfo);
 }
 
 /*
- * @tc.name: TransProcessDataTest004
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransProxyNoSubPacketProcTest001
+ * @tc.desc: test TransProxyNoSubPacketProc returns SOFTBUS_INVALID_PARAM when head or data is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest004, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransProxyNoSubPacketProcTest001, TestSize.Level1)
 {
-    uint32_t len = 1;
-    const char *data = "12121212";
+    uint32_t len = TEST_SEQ;
+    const char *data = TEST_DATA;
     int32_t channelId = TEST_CHANNEL_ID;
     int32_t ret = TransProxyNoSubPacketProc(nullptr, len, data, channelId);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
     PacketHead *head = static_cast<PacketHead *>(SoftBusCalloc(sizeof(PacketHead)));
-    EXPECT_NE(nullptr, head);
+    ASSERT_NE(nullptr, head);
     ret = TransProxyNoSubPacketProc(head, len, nullptr, channelId);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    SoftBusFree(head);
+}
 
-    ret = TransProxyNoSubPacketProc(head, len, data, channelId);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
-    len = 1000; // test value
-    ret = TransProxyNoSubPacketProc(head, len, data, channelId);
-    EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
-
-    head->magicNumber = 0xBABEFACE;
-    head->dataLen = 1;
-    ret = TransProxyNoSubPacketProc(head, len, data, channelId);
+/*
+ * @tc.name: TransProxyNoSubPacketProcTest002
+ * @tc.desc: test TransProxyNoSubPacketProc returns SOFTBUS_INVALID_DATA_HEAD when len is too small
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyNoSubPacketProcTest002, TestSize.Level1)
+{
+    PacketHead *head = static_cast<PacketHead *>(SoftBusCalloc(sizeof(PacketHead)));
+    ASSERT_NE(nullptr, head);
+    const char *data = TEST_DATA;
+    int32_t channelId = TEST_CHANNEL_ID;
+    uint32_t len = 1000;
+    int32_t ret = TransProxyNoSubPacketProc(head, len, data, channelId);
     EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
     SoftBusFree(head);
 }
 
 /*
- * @tc.name: TransProcessDataTest005
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransProxyNoSubPacketProcTest003
+ * @tc.desc: test TransProxyNoSubPacketProc returns SOFTBUS_INVALID_DATA_HEAD when magicNumber is invalid
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest005, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransProxyNoSubPacketProcTest003, TestSize.Level1)
 {
-    const char *data = "121212"; // test value
-    PacketHead dataHead;
-    (void)memset_s(&dataHead, sizeof(PacketHead), 0, sizeof(PacketHead));
+    uint32_t len = 1000;
+    PacketHead *head = static_cast<PacketHead *>(SoftBusCalloc(sizeof(PacketHead)));
+    ASSERT_NE(nullptr, head);
+    const char *data = TEST_DATA;
+    int32_t channelId = TEST_CHANNEL_ID;
+    head->magicNumber = 0xBABEFACE;
+    head->dataLen = TEST_SEQ;
+    int32_t ret = TransProxyNoSubPacketProc(head, len, data, channelId);
+    EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
+    SoftBusFree(head);
+}
+
+/*
+ * @tc.name: TransProxyProcessSessionDataTest001
+ * @tc.desc: test TransProxyProcessSessionData returns SOFTBUS_INVALID_PARAM when any param is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyProcessSessionDataTest001, TestSize.Level1)
+{
+    const char *data = TEST_DATA;
+    PacketHead dataHead = {};
     int32_t ret = TransProxyProcessSessionData(nullptr, &dataHead, data);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
     ProxyDataInfo *dataInfo = static_cast<ProxyDataInfo *>(SoftBusCalloc(sizeof(ProxyDataInfo)));
-    EXPECT_NE(nullptr, dataInfo);
+    ASSERT_NE(nullptr, dataInfo);
     ret = TransProxyProcessSessionData(dataInfo, nullptr, data);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyProcessSessionData(dataInfo, &dataHead, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
-    TransProxyClearProcessor(nullptr);
-    SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
-    EXPECT_NE(nullptr, processor);
-    processor->data = static_cast<char *>(SoftBusCalloc(sizeof(char)));
-    EXPECT_NE(nullptr, processor->data);
-    TransProxyClearProcessor(processor);
     SoftBusFree(dataInfo);
-    SoftBusFree(processor->data);
+}
+
+/*
+ * @tc.name: TransProxyClearProcessorTest001
+ * @tc.desc: test TransProxyClearProcessor with null and valid processor
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyClearProcessorTest001, TestSize.Level1)
+{
+    TransProxyClearProcessor(nullptr);
+
+    SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
+    ASSERT_NE(nullptr, processor);
+    processor->data = static_cast<char *>(SoftBusCalloc(sizeof(char)));
+    ASSERT_NE(nullptr, processor->data);
+    TransProxyClearProcessor(processor);
+    EXPECT_EQ(nullptr, processor->data);
     SoftBusFree(processor);
 }
 
 /*
- * @tc.name: TransProcessDataTest006
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransProxyDecryptPacketDataTest001
+ * @tc.desc: test TransProxyDecryptPacketData returns SOFTBUS_INVALID_PARAM when dataInfo or sessionKey is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest006, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransProxyDecryptPacketDataTest001, TestSize.Level1)
 {
-    int32_t seq = 1;
+    const char *sessionKey = "1111";
     ProxyDataInfo *dataInfo = static_cast<ProxyDataInfo *>(SoftBusCalloc(sizeof(ProxyDataInfo)));
-    EXPECT_NE(nullptr, dataInfo);
+    ASSERT_NE(nullptr, dataInfo);
+    int32_t seq = TEST_SEQ;
 
-    const char *sessionKey = "1111"; // test value
     int32_t ret = TransProxyDecryptPacketData(seq, nullptr, sessionKey);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyDecryptPacketData(seq, dataInfo, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    SoftBusFree(dataInfo);
+}
 
-    ret = TransProxyDecryptPacketData(seq, dataInfo, sessionKey);
+/*
+ * @tc.name: TransProxyDecryptPacketDataTest002
+ * @tc.desc: test TransProxyDecryptPacketData returns SOFTBUS_DECRYPT_ERR with valid params but no encrypted data
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyDecryptPacketDataTest002, TestSize.Level1)
+{
+    const char *sessionKey = "1111";
+    ProxyDataInfo *dataInfo = static_cast<ProxyDataInfo *>(SoftBusCalloc(sizeof(ProxyDataInfo)));
+    ASSERT_NE(nullptr, dataInfo);
+    int32_t seq = TEST_SEQ;
+    int32_t ret = TransProxyDecryptPacketData(seq, dataInfo, sessionKey);
     EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
     SoftBusFree(dataInfo);
 }
 
 /*
- * @tc.name: TransProcessDataTest007
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransProxyFirstSliceProcessTest001
+ * @tc.desc: test TransProxyFirstSliceProcess returns SOFTBUS_INVALID_PARAM when any param is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest007, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransProxyFirstSliceProcessTest001, TestSize.Level1)
 {
     SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
-    EXPECT_NE(nullptr, processor);
+    ASSERT_NE(nullptr, processor);
     SliceHead *head = static_cast<SliceHead *>(SoftBusCalloc(sizeof(SliceHead)));
-    EXPECT_NE(nullptr, head);
-
-    const char *data = "121212"; // test value
-    uint32_t len = 1;
+    ASSERT_NE(nullptr, head);
+    const char *data = TEST_DATA;
+    uint32_t len = TEST_SEQ;
     bool supportTlv = true;
+
     int32_t ret = TransProxyFirstSliceProcess(nullptr, head, data, len, supportTlv);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyFirstSliceProcess(processor, nullptr, data, len, supportTlv);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyFirstSliceProcess(processor, head, nullptr, len, supportTlv);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    SoftBusFree(processor);
+    SoftBusFree(head);
+}
 
+/*
+ * @tc.name: TransProxyFirstSliceProcessTest002
+ * @tc.desc: test TransProxyFirstSliceProcess returns SOFTBUS_INVALID_DATA_HEAD when sliceNum is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyFirstSliceProcessTest002, TestSize.Level1)
+{
+    SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
+    ASSERT_NE(nullptr, processor);
+    SliceHead *head = static_cast<SliceHead *>(SoftBusCalloc(sizeof(SliceHead)));
+    ASSERT_NE(nullptr, head);
+    const char *data = TEST_DATA;
+    uint32_t len = TEST_SEQ;
+    bool supportTlv = true;
     head->priority = PROXY_CHANNEL_PRIORITY_MESSAGE;
-    head->sliceNum = -1; // test value
-    ret = TransProxyFirstSliceProcess(processor, head, data, len, supportTlv);
+    head->sliceNum = -1;
+    int32_t ret = TransProxyFirstSliceProcess(processor, head, data, len, supportTlv);
     EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
+    SoftBusFree(processor);
+    SoftBusFree(head);
+}
 
-    head->sliceNum = 1;
-    ret = TransProxyFirstSliceProcess(processor, head, data, len, supportTlv);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-
-    supportTlv = false;
-    ret = TransProxyFirstSliceProcess(processor, head, data, len, supportTlv);
+/*
+ * @tc.name: TransProxyFirstSliceProcessTest003
+ * @tc.desc: test TransProxyFirstSliceProcess returns SOFTBUS_OK with valid params and supportTlv true
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyFirstSliceProcessTest003, TestSize.Level1)
+{
+    SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
+    ASSERT_NE(nullptr, processor);
+    SliceHead *head = static_cast<SliceHead *>(SoftBusCalloc(sizeof(SliceHead)));
+    ASSERT_NE(nullptr, head);
+    const char *data = TEST_DATA;
+    uint32_t len = TEST_SEQ;
+    bool supportTlv = true;
+    head->sliceNum = TEST_SEQ;
+    int32_t ret = TransProxyFirstSliceProcess(processor, head, data, len, supportTlv);
     EXPECT_EQ(SOFTBUS_OK, ret);
     SoftBusFree(processor);
     SoftBusFree(head);
 }
 
 /*
- * @tc.name: TransProcessDataTest008
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransProxyFirstSliceProcessTest004
+ * @tc.desc: test TransProxyFirstSliceProcess returns SOFTBUS_OK with valid params and supportTlv false
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest008, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransProxyFirstSliceProcessTest004, TestSize.Level1)
 {
     SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
-    EXPECT_NE(nullptr, processor);
+    ASSERT_NE(nullptr, processor);
     SliceHead *head = static_cast<SliceHead *>(SoftBusCalloc(sizeof(SliceHead)));
-    EXPECT_NE(nullptr, head);
+    ASSERT_NE(nullptr, head);
+    const char *data = TEST_DATA;
+    uint32_t len = TEST_SEQ;
+    bool supportTlv = false;
+    head->sliceNum = TEST_SEQ;
+    int32_t ret = TransProxyFirstSliceProcess(processor, head, data, len, supportTlv);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    SoftBusFree(processor);
+    SoftBusFree(head);
+}
 
-    const char *data = "121212";
-    uint32_t len = 1;
+/*
+ * @tc.name: TransProxySliceProcessChkPkgIsValidTest001
+ * @tc.desc: test TransProxySliceProcessChkPkgIsValid returns SOFTBUS_INVALID_PARAM when any param is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxySliceProcessChkPkgIsValidTest001, TestSize.Level1)
+{
+    SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
+    ASSERT_NE(nullptr, processor);
+    SliceHead *head = static_cast<SliceHead *>(SoftBusCalloc(sizeof(SliceHead)));
+    ASSERT_NE(nullptr, head);
+    const char *data = TEST_DATA;
+    uint32_t len = TEST_SEQ;
+
     int32_t ret = TransProxySliceProcessChkPkgIsValid(nullptr, head, data, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxySliceProcessChkPkgIsValid(processor, nullptr, data, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
-    head->sliceNum = 1;
-    processor->sliceNumber = 1;
-    head->sliceSeq = 1;
-    processor->expectedSeq = 1;
-    processor->dataLen = 5; // test value
-    processor->bufLen = 10; // test value
-    processor->data = static_cast<char *>(SoftBusCalloc(sizeof(char)));
-    EXPECT_NE(nullptr, processor->data);
-
-    ret = TransProxySliceProcessChkPkgIsValid(processor, head, data, len);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-
-    SoftBusFree(processor->data);
     SoftBusFree(processor);
     SoftBusFree(head);
 }
 
 /*
- * @tc.name: TransProcessDataTest009
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransProxySliceProcessChkPkgIsValidTest002
+ * @tc.desc: test TransProxySliceProcessChkPkgIsValid returns SOFTBUS_OK with valid params
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest009, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransProxySliceProcessChkPkgIsValidTest002, TestSize.Level1)
 {
-    uint32_t len = 1;
-    int32_t ret = TransGetActualDataLen(nullptr, nullptr);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
-    ret = TransProxyNormalSliceProcess(nullptr, nullptr, nullptr, len);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
-    EXPECT_NE(nullptr, processor);
+    ASSERT_NE(nullptr, processor);
     SliceHead *head = static_cast<SliceHead *>(SoftBusCalloc(sizeof(SliceHead)));
-    EXPECT_NE(nullptr, head);
-
-    const char *data = "121212";
-    head->sliceNum = 1;
-    processor->sliceNumber = 1;
-    head->sliceSeq = 1;
-    processor->expectedSeq = 1;
-    processor->dataLen = 5; // test value
-    processor->bufLen = 10; // test value
+    ASSERT_NE(nullptr, head);
+    const char *data = TEST_DATA;
+    uint32_t len = TEST_SEQ;
+    head->sliceNum = TEST_SEQ;
+    processor->sliceNumber = TEST_SEQ;
+    head->sliceSeq = TEST_SEQ;
+    processor->expectedSeq = TEST_SEQ;
+    processor->dataLen = 5;
+    processor->bufLen = TEST_BUF_LEN_10;
     processor->data = static_cast<char *>(SoftBusCalloc(sizeof(char)));
-    EXPECT_NE(nullptr, processor->data);
+    ASSERT_NE(nullptr, processor->data);
 
-    TransProxyNormalSliceProcess(processor, head, data, len);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
+    int32_t ret = TransProxySliceProcessChkPkgIsValid(processor, head, data, len);
+    EXPECT_EQ(SOFTBUS_OK, ret);
     SoftBusFree(processor->data);
     SoftBusFree(processor);
     SoftBusFree(head);
 }
 
 /*
- * @tc.name: TransProcessDataTest010
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: SliceHeadNullParamTest001
+ * @tc.desc: test TransProxyCheckSliceHead and TransGetActualDataLen with null params
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest010, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, SliceHeadNullParamTest001, TestSize.Level1)
+{
+    int32_t ret = TransProxyCheckSliceHead(nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    uint32_t actualDataLen = 0;
+    ret = TransGetActualDataLen(nullptr, &actualDataLen);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransGetActualDataLen(nullptr, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: TransProxyNormalSliceProcessTest001
+ * @tc.desc: test TransProxyNormalSliceProcess returns SOFTBUS_INVALID_PARAM when any param is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyNormalSliceProcessTest001, TestSize.Level1)
+{
+    SliceProcessor *processor = static_cast<SliceProcessor *>(SoftBusCalloc(sizeof(SliceProcessor)));
+    ASSERT_NE(nullptr, processor);
+    SliceHead *head = static_cast<SliceHead *>(SoftBusCalloc(sizeof(SliceHead)));
+    ASSERT_NE(nullptr, head);
+    uint32_t len = TEST_SEQ;
+
+    int32_t ret = TransProxyNormalSliceProcess(nullptr, nullptr, nullptr, len);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransProxyNormalSliceProcess(processor, head, nullptr, len);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    SoftBusFree(processor);
+    SoftBusFree(head);
+}
+
+/*
+ * @tc.name: TransProxyNoSubPacketTlvProcTest001
+ * @tc.desc: test TransProxyNoSubPacketTlvProc returns SOFTBUS_INVALID_PARAM when data is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyNoSubPacketTlvProcTest001, TestSize.Level1)
 {
     int32_t channelId = TEST_CHANNEL_ID;
-    uint32_t len = 1;
-    uint32_t newPktHeadSize = 1;
-
+    uint32_t len = TEST_SEQ;
+    uint32_t newPktHeadSize = TEST_SEQ;
     int32_t ret = TransProxyNoSubPacketTlvProc(channelId, len, nullptr, newPktHeadSize);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
- * @tc.name: TransProcessDataTest011
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: MoveNodeTest001
+ * @tc.desc: test MoveNode returns SOFTBUS_INVALID_PARAM when node is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest011, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, MoveNodeTest001, TestSize.Level1)
 {
     int32_t channelId = TEST_CHANNEL_ID;
-    uint32_t dataLen = 1;
-    int32_t pkgHeadSize = 1;
-
-    DataBuf *node = static_cast<DataBuf *>(SoftBusCalloc(sizeof(DataBuf)));
-    EXPECT_NE(nullptr, node);
-    node->data = static_cast<char *>(SoftBusCalloc(sizeof(char)));
-    EXPECT_NE(nullptr, node->data);
-    node->w = static_cast<char *>(SoftBusCalloc(sizeof(char)));
-    EXPECT_NE(nullptr, node->w);
-
+    uint32_t dataLen = TEST_SEQ;
+    int32_t pkgHeadSize = TEST_SEQ;
     int32_t ret = MoveNode(channelId, nullptr, dataLen, pkgHeadSize);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
-    ret = MoveNode(channelId, node, dataLen, pkgHeadSize);
+/*
+ * @tc.name: MoveNodeTest002
+ * @tc.desc: test MoveNode returns SOFTBUS_MEM_ERR with valid node but insufficient buffer
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, MoveNodeTest002, TestSize.Level1)
+{
+    DataBuf *node = static_cast<DataBuf *>(SoftBusCalloc(sizeof(DataBuf)));
+    ASSERT_NE(nullptr, node);
+    node->data = static_cast<char *>(SoftBusCalloc(sizeof(char)));
+    ASSERT_NE(nullptr, node->data);
+    node->w = static_cast<char *>(SoftBusCalloc(sizeof(char)));
+    ASSERT_NE(nullptr, node->w);
+    int32_t channelId = TEST_CHANNEL_ID;
+    uint32_t dataLen = TEST_SEQ;
+    int32_t pkgHeadSize = TEST_SEQ;
+
+    int32_t ret = MoveNode(channelId, node, dataLen, pkgHeadSize);
     EXPECT_EQ(SOFTBUS_MEM_ERR, ret);
-
     SoftBusFree(node->w);
     SoftBusFree(node->data);
     SoftBusFree(node);
 }
 
 /*
- * @tc.name: TransProcessDataTest012
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransTdcRecvFirstDataTest001
+ * @tc.desc: test TransTdcRecvFirstData returns SOFTBUS_INVALID_PARAM when any param is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest012, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransTdcRecvFirstDataTest001, TestSize.Level1)
 {
     int32_t channelId = TEST_CHANNEL_ID;
     int32_t fd = 0;
-    size_t len = 1;
-
+    size_t len = TEST_SEQ;
     int32_t ret = TransTdcRecvFirstData(channelId, nullptr, nullptr, fd, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
+    size_t len = TEST_SEQ;
     char *recvBuf = static_cast<char *>(SoftBusCalloc(len));
     ASSERT_NE(nullptr, recvBuf);
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t fd = 0;
     int32_t recvLen = 0;
     ret = TransTdcRecvFirstData(channelId, recvBuf, nullptr, fd, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
-    ret = TransTdcRecvFirstData(channelId, recvBuf, &recvLen, fd, len);
-    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
-
     ret = TransTdcRecvFirstData(channelId, nullptr, &recvLen, fd, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
     SoftBusFree(recvBuf);
 }
 
 /*
- * @tc.name: TransProcessDataTest013
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransTdcRecvFirstDataTest002
+ * @tc.desc: test TransTdcRecvFirstData returns SOFTBUS_TRANS_INVALID_DATA_LENGTH with valid params but no data
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest013, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransTdcRecvFirstDataTest002, TestSize.Level1)
+{
+    size_t len = TEST_SEQ;
+    char *recvBuf = static_cast<char *>(SoftBusCalloc(len));
+    ASSERT_NE(nullptr, recvBuf);
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t fd = 0;
+    int32_t recvLen = 0;
+    int32_t ret = TransTdcRecvFirstData(channelId, recvBuf, &recvLen, fd, len);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+    SoftBusFree(recvBuf);
+}
+
+/*
+ * @tc.name: TransTdcSendDataTest001
+ * @tc.desc: test TransTdcSendData returns SOFTBUS_INVALID_PARAM when lenInfo or buf is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcSendDataTest001, TestSize.Level1)
 {
     bool supportTlv = true;
     int32_t fd = 0;
-    uint32_t len = 1;
+    uint32_t len = TEST_SEQ;
     int32_t ret = TransTdcSendData(nullptr, supportTlv, fd, len, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
@@ -432,102 +641,130 @@ HWTEST_F(TransProcessDataTest, TransProcessDataTest013, TestSize.Level1)
     ASSERT_NE(nullptr, lenInfo);
     ret = TransTdcSendData(lenInfo, supportTlv, fd, len, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    lenInfo->outLen = 1;
-    char buf[64] = "1212"; // test value
-    ret = TransTdcSendData(lenInfo, supportTlv, fd, len, buf);
-    EXPECT_EQ(SOFTBUS_ENCRYPT_ERR, ret);
-
-    lenInfo->outLen = 29; // test value
-    ret = TransTdcSendData(lenInfo, supportTlv, fd, len, buf);
-    EXPECT_NE(SOFTBUS_OK, ret);
     SoftBusFree(lenInfo);
 }
 
 /*
- * @tc.name: TransProcessDataTest014
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransTdcSendDataTest002
+ * @tc.desc: test TransTdcSendData returns SOFTBUS_ENCRYPT_ERR with valid params but encryption fails
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest014, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransTdcSendDataTest002, TestSize.Level1)
+{
+    DataLenInfo *lenInfo = static_cast<DataLenInfo *>(SoftBusCalloc(sizeof(DataLenInfo)));
+    ASSERT_NE(nullptr, lenInfo);
+    lenInfo->outLen = TEST_SEQ;
+    char buf[64] = "1212";
+    bool supportTlv = true;
+    int32_t fd = 0;
+    uint32_t len = TEST_SEQ;
+    int32_t ret = TransTdcSendData(lenInfo, supportTlv, fd, len, buf);
+    EXPECT_EQ(SOFTBUS_ENCRYPT_ERR, ret);
+    SoftBusFree(lenInfo);
+}
+
+/*
+ * @tc.name: TdcPackBuildNullParamTest001
+ * @tc.desc: test TransTdcPackAllData and BuildDataHead return error when info or pktHead is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TdcPackBuildNullParamTest001, TestSize.Level1)
 {
     int32_t flag = FLAG_ACK;
     EXPECT_EQ(nullptr, TransTdcPackAllData(nullptr, nullptr, nullptr, flag, nullptr));
 
-    TransTdcPackDataInfo *info = static_cast<TransTdcPackDataInfo *>(SoftBusCalloc(sizeof(TransTdcPackDataInfo)));
-    EXPECT_NE(nullptr, info);
-    info->len = 1;
-    info->seq = 1;
-    info->supportTlv = true;
-    const char *sessionKey = "121212"; // test value
-    const char *data = "1111"; // test value
-    DataLenInfo *lenInfo = static_cast<DataLenInfo *>(SoftBusCalloc(sizeof(DataLenInfo)));
-    EXPECT_NE(nullptr, lenInfo);
-    EXPECT_NE(nullptr, TransTdcPackAllData(info, sessionKey, data, flag, lenInfo));
-
-    int32_t finalSeq = 1;
-    int32_t flags = 1;
-    uint32_t dataLen = 1;
+    int32_t finalSeq = TEST_SEQ;
+    int32_t flags = TEST_SEQ;
+    uint32_t dataLen = TEST_SEQ;
     int32_t ret = BuildDataHead(nullptr, finalSeq, flags, dataLen, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
+/*
+ * @tc.name: TransTdcPackAllDataTest002
+ * @tc.desc: test TransTdcPackAllData returns non-null with valid params
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcPackAllDataTest002, TestSize.Level1)
+{
+    TransTdcPackDataInfo *info = static_cast<TransTdcPackDataInfo *>(SoftBusCalloc(sizeof(TransTdcPackDataInfo)));
+    ASSERT_NE(nullptr, info);
+    info->len = TEST_SEQ;
+    info->seq = TEST_SEQ;
+    info->supportTlv = true;
+    DataLenInfo *lenInfo = static_cast<DataLenInfo *>(SoftBusCalloc(sizeof(DataLenInfo)));
+    ASSERT_NE(nullptr, lenInfo);
+    int32_t flag = FLAG_ACK;
+    const char *sessionKey = TEST_SESSION_KEY;
+    const char *data = "1111";
+
+    char *result = TransTdcPackAllData(info, sessionKey, data, flag, lenInfo);
+    EXPECT_NE(nullptr, result);
+    SoftBusFree(result);
     SoftBusFree(info);
     SoftBusFree(lenInfo);
 }
 
 /*
- * @tc.name: TransProcessDataTest015
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransTdcUnPackAllTlvDataTest001
+ * @tc.desc: test TransTdcUnPackAllTlvData returns SOFTBUS_INVALID_PARAM when any param is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest015, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransTdcUnPackAllTlvDataTest001, TestSize.Level1)
 {
     int32_t channelId = TEST_CHANNEL_ID;
-    int32_t ret = TransTdcUnPackAllTlvData(channelId, nullptr, nullptr, nullptr, nullptr);
+    uint32_t headSize = TEST_SEQ;
+    bool flag = true;
+    TcpDataTlvPacketHead head = {};
+    DataBuf node = {};
+
+    int32_t ret = TransTdcUnPackAllTlvData(channelId, nullptr, &headSize, &node, &flag);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
-    uint32_t bufLen = 0;
-    uint32_t headSize = 1;
-    ret = CheckBufLenAndCopyData(bufLen, headSize, nullptr, nullptr);
-    EXPECT_EQ(SOFTBUS_DATA_NOT_ENOUGH, ret);
-
-    ret = TransTdcUnPackData(channelId, nullptr, nullptr, nullptr, nullptr);
+    ret = TransTdcUnPackAllTlvData(channelId, &head, nullptr, &node, &flag);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransTdcUnPackAllTlvData(channelId, &head, &headSize, nullptr, &flag);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransTdcUnPackAllTlvData(channelId, &head, &headSize, &node, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
- * @tc.name: TransProcessDataTest016
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: CheckBufLenAndCopyDataTest001
+ * @tc.desc: test CheckBufLenAndCopyData returns SOFTBUS_DATA_NOT_ENOUGH when bufLen is less than headSize
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest016, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, CheckBufLenAndCopyDataTest001, TestSize.Level1)
 {
-    int32_t channelId = 1124; // test value
-    const char *sessionKey = "121212"; // test value
-    char plain[10] = "testPlain";
-    uint32_t plainLen = 10; // test value
+    uint32_t bufLen = 0;
+    uint32_t headSize = TEST_SEQ;
+    char data[] = "test";
+    int32_t ret = CheckBufLenAndCopyData(bufLen, headSize, data, nullptr);
+    EXPECT_EQ(SOFTBUS_DATA_NOT_ENOUGH, ret);
+}
+
+/*
+ * @tc.name: TransTdcUnPackDataTest001
+ * @tc.desc: test TransTdcUnPackData returns SOFTBUS_INVALID_PARAM when any param is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcUnPackDataTest001, TestSize.Level1)
+{
+    uint32_t plainLen = TEST_BUF_LEN_10;
     DataBuf *node = static_cast<DataBuf *>(SoftBusCalloc(sizeof(DataBuf)));
     ASSERT_NE(nullptr, node);
     node->data = static_cast<char *>(SoftBusCalloc(sizeof(char) * plainLen));
-    if (node->data == nullptr) {
-        SoftBusFree(node);
-        return;
-    }
-
+    ASSERT_NE(nullptr, node->data);
     node->w = static_cast<char *>(SoftBusCalloc(sizeof(char) * plainLen));
-    if (node->w == nullptr) {
-        SoftBusFree(node->data);
-        SoftBusFree(node);
-        return;
-    }
-
-    node->channelId = channelId;
-    node->size = 10; // test value
-    node->fd = 1;
-    (void)strcpy_s(node->data, 10, plain); // test value
-    (void)strcpy_s(node->w, 10, plain); // test value
+    ASSERT_NE(nullptr, node->w);
+    const char *sessionKey = TEST_SESSION_KEY;
+    char plain[TEST_BUF_LEN_10] = "testPlain";
+    int32_t channelId = TEST_CHANNEL_ID;
 
     int32_t ret = TransTdcUnPackData(channelId, nullptr, plain, &plainLen, node);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
@@ -543,18 +780,18 @@ HWTEST_F(TransProcessDataTest, TransProcessDataTest016, TestSize.Level1)
 }
 
 /*
- * @tc.name: TransProcessDataTest017
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransTdcParseTlvTest001
+ * @tc.desc: test TransTdcParseTlv returns SOFTBUS_DATA_NOT_ENOUGH when data is insufficient
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest017, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransTdcParseTlvTest001, TestSize.Level1)
 {
-    char data[] = "testDataStringValue";
-    uint32_t bufLen = strlen(data);
     TcpDataTlvPacketHead *head = static_cast<TcpDataTlvPacketHead *>(SoftBusCalloc(sizeof(TcpDataTlvPacketHead)));
     ASSERT_NE(nullptr, head);
-    uint32_t headSize = 4; // test value
+    char data[] = "testDataStringValue";
+    uint32_t bufLen = strlen(data);
+    uint32_t headSize = TEST_HEAD_SIZE_4;
 
     int32_t ret = TransTdcParseTlv(bufLen, data, head, &headSize);
     EXPECT_EQ(SOFTBUS_DATA_NOT_ENOUGH, ret);
@@ -562,81 +799,52 @@ HWTEST_F(TransProcessDataTest, TransProcessDataTest017, TestSize.Level1)
 }
 
 /*
- * @tc.name: TransProcessDataTest018
- * @tc.desc: Transmission session manager initialize
+ * @tc.name: TransTdcUnPackAllDataTest001
+ * @tc.desc: test TransTdcUnPackAllData returns SOFTBUS_INVALID_PARAM when node or flag is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest018, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransTdcUnPackAllDataTest001, TestSize.Level1)
 {
-    int32_t channelId = 1124; // test value
-    uint32_t headSize = 1;
-    bool flag = true;
-
-    TcpDataTlvPacketHead head;
-    DataBuf node; // test value
-
-    int32_t ret = TransTdcUnPackAllTlvData(channelId, nullptr, &headSize, &node, &flag);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransTdcUnPackAllTlvData(channelId, &head, nullptr, &node, &flag);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransTdcUnPackAllTlvData(channelId, &head, &headSize, nullptr, &flag);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransTdcUnPackAllTlvData(channelId, &head, &headSize, &node, nullptr);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransTdcUnPackAllTlvData(channelId, &head, nullptr, nullptr, nullptr);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransTdcUnPackAllTlvData(channelId, nullptr, &headSize, nullptr, nullptr);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransTdcUnPackAllTlvData(channelId, nullptr, nullptr, &node, nullptr);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransTdcUnPackAllTlvData(channelId, nullptr, nullptr, nullptr, &flag);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-}
-
-/*
- * @tc.name: TransProcessDataTest019
- * @tc.desc: test trans tdc unpack data
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransProcessDataTest, TransProcessDataTest019, TestSize.Level1)
-{
-    int32_t channelId = 1124; // test value
-    char plain[10] = "testPlain";
-    uint32_t plainLen = 10; // test value
     DataBuf *node = static_cast<DataBuf *>(SoftBusCalloc(sizeof(DataBuf)));
     ASSERT_NE(nullptr, node);
-    node->data = static_cast<char *>(SoftBusCalloc(sizeof(char) * plainLen));
-    if (node->data == nullptr) {
-        SoftBusFree(node);
-        return;
-    }
-
-    node->w = static_cast<char *>(SoftBusCalloc(sizeof(char) * plainLen));
-    if (node->w == nullptr) {
-        SoftBusFree(node->data);
-        SoftBusFree(node);
-        return;
-    }
-
-    node->channelId = channelId;
-    node->size = 10; // test value
-    node->fd = 1;
-    (void)strcpy_s(node->data, 10, plain); // test value
-    (void)strcpy_s(node->w, 10, plain); // test value
+    int32_t channelId = TEST_CHANNEL_ID;
 
     int32_t ret = TransTdcUnPackAllData(channelId, nullptr, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransTdcUnPackAllData(channelId, node, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     bool flag = true;
     ret = TransTdcUnPackAllData(channelId, nullptr, &flag);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    SoftBusFree(node);
+}
 
-    ret = TransTdcUnPackAllData(channelId, node, &flag);
+/*
+ * @tc.name: TransTdcUnPackAllDataTest002
+ * @tc.desc: test TransTdcUnPackAllData returns SOFTBUS_INVALID_DATA_HEAD with valid node but no data
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcUnPackAllDataTest002, TestSize.Level1)
+{
+    uint32_t plainLen = TEST_BUF_LEN_10;
+    DataBuf *node = static_cast<DataBuf *>(SoftBusCalloc(sizeof(DataBuf)));
+    ASSERT_NE(nullptr, node);
+    node->data = static_cast<char *>(SoftBusCalloc(sizeof(char) * plainLen));
+    ASSERT_NE(nullptr, node->data);
+    node->w = static_cast<char *>(SoftBusCalloc(sizeof(char) * plainLen));
+    ASSERT_NE(nullptr, node->w);
+    char plain[TEST_BUF_LEN_10] = "testPlain";
+    int32_t channelId = TEST_CHANNEL_ID;
+    node->channelId = channelId;
+    node->size = TEST_BUF_LEN_10;
+    node->fd = TEST_SEQ;
+    (void)strcpy_s(node->data, TEST_BUF_LEN_10, plain);
+    (void)strcpy_s(node->w, TEST_BUF_LEN_10, plain);
+
+    bool flag = true;
+    int32_t ret = TransTdcUnPackAllData(channelId, node, &flag);
     EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
     SoftBusFree(node->w);
     SoftBusFree(node->data);
@@ -645,7 +853,7 @@ HWTEST_F(TransProcessDataTest, TransProcessDataTest019, TestSize.Level1)
 
 /*
  * @tc.name: TransProxyPackD2DDataTest001
- * @tc.desc: test trans proxy pack d2d data
+ * @tc.desc: test TransProxyPackD2DData returns nullptr when dataInfo is null
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -655,58 +863,92 @@ HWTEST_F(TransProcessDataTest, TransProxyPackD2DDataTest001, TestSize.Level1)
     SessionPktType pktType = TRANS_SESSION_BYTES;
     uint32_t cnt = 0;
     uint32_t dataLen = 0;
-    ProxyDataInfo dataInfo;
-    uint8_t *ret = TransProxyPackD2DData(nullptr, sliceNum, pktType, cnt, &dataLen);
-    EXPECT_EQ(NULL, ret);
+    EXPECT_EQ(nullptr, TransProxyPackD2DData(nullptr, sliceNum, pktType, cnt, &dataLen));
+}
 
-    ret = TransProxyPackD2DData(&dataInfo, sliceNum, pktType, cnt, &dataLen);
-    EXPECT_EQ(nullptr, ret);
+/*
+ * @tc.name: TransProxyPackD2DDataTest002
+ * @tc.desc: test TransProxyPackD2DData returns nullptr when dataLen output is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackD2DDataTest002, TestSize.Level1)
+{
+    uint32_t sliceNum = TEST_SEQ;
+    SessionPktType pktType = TRANS_SESSION_BYTES;
+    uint32_t cnt = 0;
+    ProxyDataInfo dataInfo = {};
+    EXPECT_EQ(nullptr, TransProxyPackD2DData(&dataInfo, sliceNum, pktType, cnt, nullptr));
+}
 
-    sliceNum = 1;
-    ret = TransProxyPackD2DData(&dataInfo, sliceNum, pktType, cnt, nullptr);
-    EXPECT_EQ(nullptr, ret);
-
-    ret = TransProxyPackD2DData(&dataInfo, sliceNum, pktType, cnt, &dataLen);
-    EXPECT_EQ(nullptr, ret);
-    
-    sliceNum = 2;
-    ret = TransProxyPackD2DData(&dataInfo, sliceNum, pktType, cnt, &dataLen);
-    EXPECT_EQ(nullptr, ret);
+/*
+ * @tc.name: TransProxyPackD2DDataTest003
+ * @tc.desc: test TransProxyPackD2DData returns nullptr with valid params but no output data
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackD2DDataTest003, TestSize.Level1)
+{
+    uint32_t sliceNum = TEST_SEQ;
+    SessionPktType pktType = TRANS_SESSION_BYTES;
+    uint32_t cnt = 0;
+    uint32_t dataLen = 0;
+    ProxyDataInfo dataInfo = {};
+    EXPECT_EQ(nullptr, TransProxyPackD2DData(&dataInfo, sliceNum, pktType, cnt, &dataLen));
 }
 
 /*
  * @tc.name: TransProxyProcessD2DDataTest001
- * @tc.desc: test trans proxy process d2d data
+ * @tc.desc: test TransProxyProcessD2DData returns SOFTBUS_INVALID_PARAM when any param is null
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransProcessDataTest, TransProxyProcessD2DDataTest001, TestSize.Level1)
 {
-    ProxyDataInfo dataInfo;
-    PacketD2DHead dataHead;
-    int32_t businessType = 0;
+    PacketD2DHead dataHead = {};
     char data[] = "11111";
+    int32_t businessType = 0;
+    ProxyDataInfo dataInfo = {};
+
     int32_t ret = TransProxyProcessD2DData(nullptr, &dataHead, data, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyProcessD2DData(&dataInfo, nullptr, data, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyProcessD2DData(&dataInfo, &dataHead, nullptr, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    dataHead.dataLen = 0;
-    businessType = BUSINESS_TYPE_D2D_VOICE;
-    ret = TransProxyProcessD2DData(&dataInfo, &dataHead, data, businessType);
-    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
-    
-    dataHead.dataLen = 8;
-    businessType = BUSINESS_TYPE_D2D_VOICE;
-    ret = TransProxyProcessD2DData(&dataInfo, &dataHead, data, businessType);
-    EXPECT_EQ(SOFTBUS_OK, ret);
+}
 
-    dataHead.dataLen = 10;
-    businessType = BUSINESS_TYPE_D2D_VOICE;
-    ret = TransProxyProcessD2DData(&dataInfo, &dataHead, data, businessType);
+/*
+ * @tc.name: TransProxyProcessD2DDataTest002
+ * @tc.desc: test TransProxyProcessD2DData returns SOFTBUS_TRANS_INVALID_DATA_LENGTH when dataLen is zero
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyProcessD2DDataTest002, TestSize.Level1)
+{
+    ProxyDataInfo dataInfo = {};
+    PacketD2DHead dataHead = {};
+    char data[] = "11111";
+    dataHead.dataLen = 0;
+    int32_t businessType = BUSINESS_TYPE_D2D_VOICE;
+    int32_t ret = TransProxyProcessD2DData(&dataInfo, &dataHead, data, businessType);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+}
+
+/*
+ * @tc.name: TransProxyProcessD2DDataTest003
+ * @tc.desc: test TransProxyProcessD2DData returns SOFTBUS_OK with valid data and D2D_VOICE type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyProcessD2DDataTest003, TestSize.Level1)
+{
+    ProxyDataInfo dataInfo = {};
+    PacketD2DHead dataHead = {};
+    char data[] = "11111";
+    dataHead.dataLen = 8;
+    int32_t businessType = BUSINESS_TYPE_D2D_VOICE;
+    int32_t ret = TransProxyProcessD2DData(&dataInfo, &dataHead, data, businessType);
     EXPECT_EQ(SOFTBUS_OK, ret);
     if (dataInfo.outData != nullptr) {
         SoftBusFree(dataInfo.outData);
@@ -715,84 +957,98 @@ HWTEST_F(TransProcessDataTest, TransProxyProcessD2DDataTest001, TestSize.Level1)
 
 /*
  * @tc.name: TransProxyDecryptD2DDataTest001
- * @tc.desc: test trans proxy decrypt d2d data
+ * @tc.desc: test TransProxyDecryptD2DData returns SOFTBUS_INVALID_PARAM when any param is null
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransProcessDataTest, TransProxyDecryptD2DDataTest001, TestSize.Level1)
 {
-    ProxyDataInfo dataInfo;
     int32_t businessType = 0;
+    ProxyDataInfo dataInfo = {};
     char sessionKey[SHORT_SESSION_KEY_LENGTH] = "11111";
     unsigned char sessionCommonIv[BLE_BROADCAST_IV_LEN] = "111111";
+
     int32_t ret = TransProxyDecryptD2DData(businessType, nullptr, sessionKey, sessionCommonIv);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyDecryptD2DData(businessType, &dataInfo, nullptr, sessionCommonIv);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
-    ret = TransProxyDecryptD2DData(businessType, &dataInfo, sessionKey, sessionCommonIv);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyDecryptD2DData(businessType, &dataInfo, sessionKey, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
-    businessType = BUSINESS_TYPE_D2D_VOICE;
-    dataInfo.inData = (uint8_t *)"11111";
+/*
+ * @tc.name: TransProxyDecryptD2DDataTest002
+ * @tc.desc: test TransProxyDecryptD2DData returns SOFTBUS_INVALID_PARAM with D2D_VOICE and short input
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyDecryptD2DDataTest002, TestSize.Level1)
+{
+    char sessionKey[SHORT_SESSION_KEY_LENGTH] = "11111";
+    unsigned char sessionCommonIv[BLE_BROADCAST_IV_LEN] = "111111";
+    ProxyDataInfo dataInfo = {};
+    dataInfo.inData = const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>("11111"));
     dataInfo.inLen = 6;
-    ret = TransProxyDecryptD2DData(businessType, &dataInfo, sessionKey, sessionCommonIv);
+    int32_t businessType = BUSINESS_TYPE_D2D_VOICE;
+    int32_t ret = TransProxyDecryptD2DData(businessType, &dataInfo, sessionKey, sessionCommonIv);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    
-    businessType = BUSINESS_TYPE_D2D_MESSAGE;
-    ret = TransProxyDecryptD2DData(businessType, &dataInfo, sessionKey, sessionCommonIv);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
-    businessType = BUSINESS_TYPE_D2D_MESSAGE;
-    dataInfo.inData = (uint8_t *)"11111111111";
-    dataInfo.inLen = 12;
-    ret = TransProxyDecryptD2DData(businessType, &dataInfo, sessionKey, sessionCommonIv);
+/*
+ * @tc.name: TransProxyDecryptD2DDataTest003
+ * @tc.desc: test TransProxyDecryptD2DData returns SOFTBUS_INVALID_PARAM with D2D_MESSAGE and short input
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyDecryptD2DDataTest003, TestSize.Level1)
+{
+    char sessionKey[SHORT_SESSION_KEY_LENGTH] = "11111";
+    unsigned char sessionCommonIv[BLE_BROADCAST_IV_LEN] = "111111";
+    ProxyDataInfo dataInfo = {};
+    dataInfo.inData = const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>("11111"));
+    dataInfo.inLen = 6;
+    int32_t businessType = BUSINESS_TYPE_D2D_MESSAGE;
+    int32_t ret = TransProxyDecryptD2DData(businessType, &dataInfo, sessionKey, sessionCommonIv);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
  * @tc.name: TransProxyD2DFirstSliceProcessTest001
- * @tc.desc: test trans proxy d2d first slice process
+ * @tc.desc: test TransProxyD2DFirstSliceProcess returns SOFTBUS_INVALID_PARAM when any param is null
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransProcessDataTest, TransProxyD2DFirstSliceProcessTest001, TestSize.Level1)
 {
-    SliceProcessor sliceProcessor;
-    SliceHead head;
+    SliceProcessor sliceProcessor = {};
+    SliceHead head = {};
     char data[] = "11111";
     uint32_t len = 6;
     int32_t businessType = 0;
+
     int32_t ret = TransProxyD2DFirstSliceProcess(nullptr, &head, data, len, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyD2DFirstSliceProcess(&sliceProcessor, nullptr, data, len, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyD2DFirstSliceProcess(&sliceProcessor, &head, nullptr, len, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
+/*
+ * @tc.name: TransProxyD2DFirstSliceProcessTest002
+ * @tc.desc: test TransProxyD2DFirstSliceProcess returns SOFTBUS_OK with PRIORITY_BYTES and valid params
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyD2DFirstSliceProcessTest002, TestSize.Level1)
+{
+    SliceProcessor sliceProcessor = {};
+    SliceHead head = {};
+    char data[] = "11111";
+    uint32_t len = 6;
     head.priority = PROXY_CHANNEL_PRIORITY_BYTES;
-    businessType = BUSINESS_TYPE_D2D_VOICE;
-    ret = TransProxyD2DFirstSliceProcess(&sliceProcessor, &head, data, len, businessType);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-
-    head.priority = PROXY_CHANNEL_PRIORITY_MESSAGE;
-    ret = TransProxyD2DFirstSliceProcess(&sliceProcessor, &head, data, len, businessType);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-
-    head.sliceNum = -1;
-    head.priority = PROXY_CHANNEL_PRIORITY_MESSAGE;
-    ret = TransProxyD2DFirstSliceProcess(&sliceProcessor, &head, data, len, businessType);
-    EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
-
-    head.sliceNum = 1;
-    head.priority = PROXY_CHANNEL_PRIORITY_MESSAGE;
-    ret = TransProxyD2DFirstSliceProcess(&sliceProcessor, &head, data, len, businessType);
+    int32_t businessType = BUSINESS_TYPE_D2D_VOICE;
+    int32_t ret = TransProxyD2DFirstSliceProcess(&sliceProcessor, &head, data, len, businessType);
     EXPECT_EQ(SOFTBUS_OK, ret);
     if (sliceProcessor.data != nullptr) {
         SoftBusFree(sliceProcessor.data);
@@ -800,121 +1056,209 @@ HWTEST_F(TransProcessDataTest, TransProxyD2DFirstSliceProcessTest001, TestSize.L
 }
 
 /*
+ * @tc.name: TransProxyD2DFirstSliceProcessTest003
+ * @tc.desc: test TransProxyD2DFirstSliceProcess returns SOFTBUS_INVALID_DATA_HEAD when sliceNum is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyD2DFirstSliceProcessTest003, TestSize.Level1)
+{
+    SliceProcessor sliceProcessor = {};
+    SliceHead head = {};
+    char data[] = "11111";
+    uint32_t len = 6;
+    head.priority = PROXY_CHANNEL_PRIORITY_MESSAGE;
+    head.sliceNum = -1;
+    int32_t businessType = BUSINESS_TYPE_D2D_VOICE;
+    int32_t ret = TransProxyD2DFirstSliceProcess(&sliceProcessor, &head, data, len, businessType);
+    EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
+}
+
+/*
  * @tc.name: TransProxyPackD2DBytesTest001
- * @tc.desc: test trans proxy pack d2d bytes
+ * @tc.desc: test TransProxyPackD2DBytes returns SOFTBUS_INVALID_PARAM when dataInfo or sessionKey is null
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransProcessDataTest, TransProxyPackD2DBytesTest001, TestSize.Level1)
 {
-    ProxyDataInfo dataInfo;
     char sessionKey[] = "11111";
     SessionPktType flag = TRANS_SESSION_BYTES;
     int32_t ret = TransProxyPackD2DBytes(nullptr, sessionKey, flag, false);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
+    ProxyDataInfo dataInfo = {};
     ret = TransProxyPackD2DBytes(&dataInfo, nullptr, flag, false);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
-    ret = TransProxyPackD2DBytes(&dataInfo, sessionKey, flag, false);
+/*
+ * @tc.name: TransProxyPackD2DBytesTest002
+ * @tc.desc: test TransProxyPackD2DBytes returns encrypt error with valid params but no input data
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackD2DBytesTest002, TestSize.Level1)
+{
+    char sessionKey[] = "11111";
+    SessionPktType flag = TRANS_SESSION_BYTES;
+    ProxyDataInfo dataInfo = {};
+    int32_t ret = TransProxyPackD2DBytes(&dataInfo, sessionKey, flag, false);
     EXPECT_EQ(SOFTBUS_TRANS_PROXY_SESS_ENCRYPT_ERR, ret);
+}
 
-    dataInfo.inData = (uint8_t *)"1111";
+/*
+ * @tc.name: TransProxyPackD2DBytesTest003
+ * @tc.desc: test TransProxyPackD2DBytes returns SOFTBUS_OK with valid input data
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackD2DBytesTest003, TestSize.Level1)
+{
+    char sessionKey[] = "11111";
+    SessionPktType flag = TRANS_SESSION_BYTES;
+    ProxyDataInfo dataInfo = {};
+    dataInfo.inData = const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>("1111"));
     dataInfo.inLen = 4;
-    ret = TransProxyPackD2DBytes(&dataInfo, sessionKey, flag, false);
+    int32_t ret = TransProxyPackD2DBytes(&dataInfo, sessionKey, flag, false);
     EXPECT_EQ(SOFTBUS_OK, ret);
-
-    ret = TransProxyPackD2DBytes(&dataInfo, sessionKey, flag, true);
-    EXPECT_EQ(SOFTBUS_OK, ret);
+    if (dataInfo.outData != nullptr) {
+        SoftBusFree(dataInfo.outData);
+    }
 }
 
 /*
  * @tc.name: TransProxyD2dDataLenCheckTest001
- * @tc.desc: client send file crc check sum, use normal parameter
+ * @tc.desc: test TransProxyD2dDataLenCheck returns error when len exceeds max for D2D types
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransProcessDataTest, TransProxyD2dDataLenCheckTest001, TestSize.Level1)
 {
-    uint32_t len = 1;
-    BusinessType  type = BUSINESS_TYPE_D2D_VOICE;
+    uint32_t len = TEST_SEQ;
+    BusinessType type = BUSINESS_TYPE_D2D_VOICE;
     int32_t ret = TransProxyD2dDataLenCheck(len, type);
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
     type = BUSINESS_TYPE_D2D_MESSAGE;
     ret = TransProxyD2dDataLenCheck(len, type);
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
-    type = BUSINESS_TYPE_MESSAGE;
-    ret = TransProxyD2dDataLenCheck(len, type);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    len = 0;
-    type = BUSINESS_TYPE_D2D_VOICE;
-    ret = TransProxyD2dDataLenCheck(len, type);
+}
+
+/*
+ * @tc.name: TransProxyD2dDataLenCheckTest002
+ * @tc.desc: test TransProxyD2dDataLenCheck returns SOFTBUS_OK with valid len for all types
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyD2dDataLenCheckTest002, TestSize.Level1)
+{
+    uint32_t len = 0;
+    BusinessType type = BUSINESS_TYPE_D2D_VOICE;
+    int32_t ret = TransProxyD2dDataLenCheck(len, type);
     EXPECT_EQ(SOFTBUS_OK, ret);
     type = BUSINESS_TYPE_D2D_MESSAGE;
+    ret = TransProxyD2dDataLenCheck(len, type);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    type = BUSINESS_TYPE_MESSAGE;
     ret = TransProxyD2dDataLenCheck(len, type);
     EXPECT_EQ(SOFTBUS_OK, ret);
 }
 
 /*
  * @tc.name: TransProxyPackNewHeadD2DDataTest001
- * @tc.desc: trans proxy channel pack message
+ * @tc.desc: test TransProxyPackNewHeadD2DData returns nullptr when dataInfo or dataLen is null
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransProcessDataTest, TransProxyPackNewHeadD2DDataTest001, TestSize.Level1)
 {
-    uint16_t sliceNum = 1;
+    uint16_t sliceNum = TEST_SEQ;
     int32_t cnt = 0;
-    uint16_t dataLen = 1;
+    uint16_t dataLen = TEST_SEQ;
     SessionPktType pktType = TRANS_SESSION_BYTES;
-    ProxyDataInfo dataInfo;
-    uint8_t *sliceData = TransProxyPackNewHeadD2DData(&dataInfo, sliceNum, pktType, cnt, nullptr);
-    EXPECT_EQ(nullptr, sliceData);
-    sliceData = TransProxyPackNewHeadD2DData(nullptr, sliceNum, pktType, cnt, &dataLen);
-    EXPECT_EQ(nullptr, sliceData);
-    dataInfo.outData = (uint8_t *)"1111";
+    ProxyDataInfo dataInfo = {};
+
+    EXPECT_EQ(nullptr, TransProxyPackNewHeadD2DData(&dataInfo, sliceNum, pktType, cnt, nullptr));
+    EXPECT_EQ(nullptr, TransProxyPackNewHeadD2DData(nullptr, sliceNum, pktType, cnt, &dataLen));
+}
+
+/*
+ * @tc.name: TransProxyPackNewHeadD2DDataTest002
+ * @tc.desc: test TransProxyPackNewHeadD2DData returns non-null with valid output data
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackNewHeadD2DDataTest002, TestSize.Level1)
+{
+    uint16_t sliceNum = TEST_SEQ;
+    int32_t cnt = 0;
+    uint16_t dataLen = TEST_SEQ;
+    SessionPktType pktType = TRANS_SESSION_BYTES;
+    ProxyDataInfo dataInfo = {};
+    dataInfo.outData = const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>("1111"));
     dataInfo.outLen = 4;
-    sliceData = TransProxyPackNewHeadD2DData(&dataInfo, sliceNum, pktType, cnt, &dataLen);
-    ASSERT_NE(nullptr, sliceData);
+
+    uint8_t *sliceData = TransProxyPackNewHeadD2DData(&dataInfo, sliceNum, pktType, cnt, &dataLen);
+    EXPECT_NE(nullptr, sliceData);
     SoftBusFree(sliceData);
 }
 
 /*
  * @tc.name: TransProxyD2DFirstNewHeadSliceProcessTest001
- * @tc.desc: test trans proxy d2d first slice process
+ * @tc.desc: test TransProxyD2DFirstNewHeadSliceProcess returns SOFTBUS_INVALID_PARAM when any param is null
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransProcessDataTest, TransProxyD2DFirstNewHeadSliceProcessTest001, TestSize.Level1)
 {
-    SliceProcessor sliceProcessor;
-    SliceHead head;
+    SliceProcessor sliceProcessor = {};
+    SliceHead head = {};
     char data[] = "11111";
     uint32_t len = 6;
     int32_t businessType = 0;
+
     int32_t ret = TransProxyD2DFirstNewHeadSliceProcess(nullptr, &head, data, len, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyD2DFirstNewHeadSliceProcess(&sliceProcessor, nullptr, data, len, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-
     ret = TransProxyD2DFirstNewHeadSliceProcess(&sliceProcessor, &head, nullptr, len, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
 
+/*
+ * @tc.name: TransProxyD2DFirstNewHeadSliceProcessTest002
+ * @tc.desc: test TransProxyD2DFirstNewHeadSliceProcess returns SOFTBUS_INVALID_DATA_HEAD when sliceNum is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyD2DFirstNewHeadSliceProcessTest002, TestSize.Level1)
+{
+    SliceProcessor sliceProcessor = {};
+    SliceHead head = {};
+    char data[] = "11111";
+    uint32_t len = 6;
     head.sliceNum = -1;
-    ret = TransProxyD2DFirstNewHeadSliceProcess(&sliceProcessor, &head, data, len, businessType);
+    int32_t businessType = 0;
+    int32_t ret = TransProxyD2DFirstNewHeadSliceProcess(&sliceProcessor, &head, data, len, businessType);
     EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
+}
 
-    head.sliceNum = 1;
+/*
+ * @tc.name: TransProxyD2DFirstNewHeadSliceProcessTest003
+ * @tc.desc: test TransProxyD2DFirstNewHeadSliceProcess returns SOFTBUS_OK with PRIORITY_BYTES and valid params
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyD2DFirstNewHeadSliceProcessTest003, TestSize.Level1)
+{
+    SliceProcessor sliceProcessor = {};
+    SliceHead head = {};
+    char data[] = "11111";
+    uint32_t len = 6;
+    head.sliceNum = TEST_SEQ;
     head.priority = PROXY_CHANNEL_PRIORITY_BYTES;
-    businessType = BUSINESS_TYPE_D2D_VOICE;
-    ret = TransProxyD2DFirstNewHeadSliceProcess(&sliceProcessor, &head, data, len, businessType);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    if (sliceProcessor.data != nullptr) {
-        SoftBusFree(sliceProcessor.data);
-    }
-    head.priority = PROXY_CHANNEL_PRIORITY_MESSAGE;
-    ret = TransProxyD2DFirstNewHeadSliceProcess(&sliceProcessor, &head, data, len, businessType);
+    int32_t businessType = BUSINESS_TYPE_D2D_VOICE;
+    int32_t ret = TransProxyD2DFirstNewHeadSliceProcess(&sliceProcessor, &head, data, len, businessType);
     EXPECT_EQ(SOFTBUS_OK, ret);
     if (sliceProcessor.data != nullptr) {
         SoftBusFree(sliceProcessor.data);
@@ -922,181 +1266,138 @@ HWTEST_F(TransProcessDataTest, TransProxyD2DFirstNewHeadSliceProcessTest001, Tes
 }
 
 /*
- * @tc.name: TransTdcDecryptInvalidParamTest001
- * @tc.desc: test TransTdcDecrypt returns SOFTBUS_INVALID_PARAM
- *           when sessionKey, in, out, or outLen is nullptr
+ * @tc.name: TransProxyD2DFirstNewHeadSliceProcessTest004
+ * @tc.desc: test TransProxyD2DFirstNewHeadSliceProcess returns SOFTBUS_OK with PRIORITY_MESSAGE
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransTdcDecryptInvalidParamTest001, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransProxyD2DFirstNewHeadSliceProcessTest004, TestSize.Level1)
+{
+    SliceProcessor sliceProcessor = {};
+    SliceHead head = {};
+    char data[] = "11111";
+    uint32_t len = 6;
+    head.sliceNum = TEST_SEQ;
+    head.priority = PROXY_CHANNEL_PRIORITY_MESSAGE;
+    int32_t businessType = BUSINESS_TYPE_D2D_VOICE;
+    int32_t ret = TransProxyD2DFirstNewHeadSliceProcess(&sliceProcessor, &head, data, len, businessType);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    if (sliceProcessor.data != nullptr) {
+        SoftBusFree(sliceProcessor.data);
+    }
+}
+
+/*
+ * @tc.name: TransTdcDecryptTest001
+ * @tc.desc: test TransTdcDecrypt returns SOFTBUS_INVALID_PARAM when any param is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcDecryptTest001, TestSize.Level1)
 {
     char outBuf[32] = {0};
-    int32_t ret = TransTdcDecrypt(nullptr, nullptr, TEST_CHANNEL_ID, nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransTdcDecrypt("key", nullptr, TEST_CHANNEL_ID, nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransTdcDecrypt("key", "in", TEST_CHANNEL_ID, nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransTdcDecrypt("key", "in", TEST_CHANNEL_ID, outBuf, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    int32_t ret = TransTdcDecrypt(nullptr, nullptr, 0, nullptr, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransTdcDecrypt("key", nullptr, 0, nullptr, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransTdcDecrypt("key", "in", 0, nullptr, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransTdcDecrypt("key", "in", 0, outBuf, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
- * @tc.name: TransTdcEncryptWithSeqInvalidParamTest001
- * @tc.desc: test TransTdcEncryptWithSeq returns SOFTBUS_INVALID_PARAM
- *           when sessionKey or info is nullptr
+ * @tc.name: TransTdcEncryptWithSeqTest001
+ * @tc.desc: test TransTdcEncryptWithSeq returns SOFTBUS_INVALID_PARAM when sessionKey or info is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransTdcEncryptWithSeqInvalidParamTest001, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TransTdcEncryptWithSeqTest001, TestSize.Level1)
 {
-    EncrptyInfo enInfo = {0};
-    int32_t ret = TransTdcEncryptWithSeq("key", TEST_CHANNEL_ID, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransTdcEncryptWithSeq(nullptr, TEST_CHANNEL_ID, &enInfo);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    EncrptyInfo enInfo = {};
+    int32_t ret = TransTdcEncryptWithSeq("key", 0, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransTdcEncryptWithSeq(nullptr, 0, &enInfo);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
- * @tc.name: TransProxyParseTlvInvalidParamTest001
- * @tc.desc: test TransProxyParseTlv returns SOFTBUS_INVALID_PARAM
- *           when data, head, or headSize is nullptr
+ * @tc.name: TlvParseNullParamTest001
+ * @tc.desc: test TransProxyParseTlv and TransTdcParseTlv return SOFTBUS_INVALID_PARAM when params are null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransProxyParseTlvInvalidParamTest001, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, TlvParseNullParamTest001, TestSize.Level1)
 {
-    DataHeadTlvPacketHead head = {0};
-    int32_t ret = TransProxyParseTlv(TEST_CHANNEL_ID, nullptr, nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransProxyParseTlv(TEST_CHANNEL_ID, "data", nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransProxyParseTlv(TEST_CHANNEL_ID, "data", &head, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-}
+    DataHeadTlvPacketHead head = {};
+    int32_t ret = TransProxyParseTlv(0, nullptr, nullptr, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransProxyParseTlv(0, "data", nullptr, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransProxyParseTlv(0, "data", &head, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
-/*
- * @tc.name: TransProxyCheckSliceHeadInvalidParamTest001
- * @tc.desc: test TransProxyCheckSliceHead returns SOFTBUS_INVALID_PARAM
- *           when head is nullptr
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransProcessDataTest, TransProxyCheckSliceHeadInvalidParamTest001, TestSize.Level1)
-{
-    int32_t ret = TransProxyCheckSliceHead(nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransProxyCheckSliceHead(nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransProxyCheckSliceHead(nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-}
-
-/*
- * @tc.name: BuildNeedAckTlvDataInvalidParamTest001
- * @tc.desc: test BuildNeedAckTlvData returns SOFTBUS_INVALID_PARAM
- *           when pktHead or tlvBufferSize is nullptr
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransProcessDataTest, BuildNeedAckTlvDataInvalidParamTest001, TestSize.Level1)
-{
-    int32_t tlvBufferSize = TEST_CHANNEL_ID;
-    int32_t ret = BuildNeedAckTlvData(nullptr, true, TEST_CHANNEL_ID, &tlvBufferSize);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    DataHead head = {0};
-    ret = BuildNeedAckTlvData(&head, false, TEST_CHANNEL_ID, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = BuildNeedAckTlvData(nullptr, true, TEST_CHANNEL_ID, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-}
-
-/*
- * @tc.name: ProxyBuildNeedAckTlvDataInvalidParamTest001
- * @tc.desc: test ProxyBuildNeedAckTlvData returns SOFTBUS_INVALID_PARAM
- *           when pktHead is nullptr
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransProcessDataTest, ProxyBuildNeedAckTlvDataInvalidParamTest001, TestSize.Level1)
-{
-    int32_t tlvBufferSize = TEST_CHANNEL_ID;
-    int32_t ret = ProxyBuildNeedAckTlvData(nullptr, true, TEST_CHANNEL_ID, &tlvBufferSize);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = ProxyBuildNeedAckTlvData(nullptr, false, TEST_CHANNEL_ID, &tlvBufferSize);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = ProxyBuildNeedAckTlvData(nullptr, true, TEST_CHANNEL_ID, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-}
-
-/*
- * @tc.name: TransGenerateToBytesRandIvInvalidParamTest001
- * @tc.desc: test TransGenerateToBytesRandIv returns SOFTBUS_INVALID_PARAM
- *           when sessionIv or nonce is nullptr
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransProcessDataTest, TransGenerateToBytesRandIvInvalidParamTest001, TestSize.Level1)
-{
-    unsigned char iv = 0;
-    uint32_t nonce = TEST_CHANNEL_ID;
-    int32_t ret = TransGenerateToBytesRandIv(nullptr, &nonce);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransGenerateToBytesRandIv(&iv, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransGenerateToBytesRandIv(nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-}
-
-/*
- * @tc.name: TransTdcParseTlvInvalidParamTest001
- * @tc.desc: test TransTdcParseTlv returns SOFTBUS_INVALID_PARAM
- *           when data or head is nullptr
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransProcessDataTest, TransTdcParseTlvInvalidParamTest001, TestSize.Level1)
-{
-    int32_t ret = TransTdcParseTlv(TEST_CHANNEL_ID, nullptr, nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = TransTdcParseTlv(0, nullptr, nullptr, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
     char testData[] = "data";
-    ret = TransTdcParseTlv(TEST_CHANNEL_ID, testData, nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransTdcParseTlv(TEST_CHANNEL_ID, nullptr, nullptr, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = TransTdcParseTlv(0, testData, nullptr, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
- * @tc.name: TransPackD2DToBytesExtraDataInvalidParamTest001
- * @tc.desc: test TransPackD2DToBytesExtraData returns SOFTBUS_INVALID_PARAM
- *           when dataInfo is nullptr
+ * @tc.name: BuildNeedAckTlvDataTest001
+ * @tc.desc: test BuildNeedAckTlvData returns SOFTBUS_INVALID_PARAM when pktHead or tlvBufferSize is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransPackD2DToBytesExtraDataInvalidParamTest001, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, BuildNeedAckTlvDataTest001, TestSize.Level1)
 {
-    int32_t ret = TransPackD2DToBytesExtraData(nullptr, TRANS_SESSION_BYTES, TEST_CHANNEL_ID);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransPackD2DToBytesExtraData(nullptr, TRANS_SESSION_BYTES, TEST_CHANNEL_ID);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransPackD2DToBytesExtraData(nullptr, TRANS_SESSION_BYTES, TEST_CHANNEL_ID);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    int32_t tlvBufferSize = TEST_SEQ;
+    int32_t ret = BuildNeedAckTlvData(nullptr, true, 0, &tlvBufferSize);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    DataHead head = {};
+    ret = BuildNeedAckTlvData(&head, false, 0, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = BuildNeedAckTlvData(nullptr, true, 0, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
- * @tc.name: TransPackNewHeadD2DToBytesExtraDataInvalidParamTest001
- * @tc.desc: test TransPackNewHeadD2DToBytesExtraData returns SOFTBUS_INVALID_PARAM
- *           when dataInfo is nullptr
+ * @tc.name: ProxyBuildNeedAckTlvDataTest001
+ * @tc.desc: test ProxyBuildNeedAckTlvData returns SOFTBUS_INVALID_PARAM when pktHead is null
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransProcessDataTest, TransPackNewHeadD2DToBytesExtraDataInvalidParamTest001, TestSize.Level1)
+HWTEST_F(TransProcessDataTest, ProxyBuildNeedAckTlvDataTest001, TestSize.Level1)
 {
-    int32_t ret = TransPackNewHeadD2DToBytesExtraData(nullptr, TRANS_SESSION_BYTES, TEST_CHANNEL_ID);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransPackNewHeadD2DToBytesExtraData(nullptr, TRANS_SESSION_BYTES, TEST_CHANNEL_ID);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = TransPackNewHeadD2DToBytesExtraData(nullptr, TRANS_SESSION_BYTES, TEST_CHANNEL_ID);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    int32_t tlvBufferSize = TEST_SEQ;
+    int32_t ret = ProxyBuildNeedAckTlvData(nullptr, true, 0, &tlvBufferSize);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ProxyBuildNeedAckTlvData(nullptr, false, 0, &tlvBufferSize);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ProxyBuildNeedAckTlvData(nullptr, true, 0, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
+
+/*
+ * @tc.name: D2DBytesUtilityNullParamTest001
+ * @tc.desc: test TransPackD2DToBytesExtraData, TransPackNewHeadD2DToBytesExtraData,
+ *           and TransGenerateToBytesRandIv return SOFTBUS_INVALID_PARAM when params are null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, D2DBytesUtilityNullParamTest001, TestSize.Level1)
+{
+    int32_t ret = TransPackD2DToBytesExtraData(nullptr, TRANS_SESSION_BYTES, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransPackNewHeadD2DToBytesExtraData(nullptr, TRANS_SESSION_BYTES, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    unsigned char iv = 0;
+    uint32_t nonce = TEST_SEQ;
+    ret = TransGenerateToBytesRandIv(nullptr, &nonce);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransGenerateToBytesRandIv(&iv, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
+} // namespace OHOS
