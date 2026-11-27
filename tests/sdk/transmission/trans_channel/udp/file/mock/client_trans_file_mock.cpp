@@ -51,6 +51,14 @@ int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
     return GetClientTransFileInterface()->TransGetUdpChannelByFileId(dfileId, udpChannel);
 }
 
+int32_t TransSetUdpChannelEnableByFileId(int32_t dfileId)
+{
+    if (GetClientTransFileInterface() == nullptr) {
+        return SOFTBUS_ERR;
+    }
+    return GetClientTransFileInterface()->TransSetUdpChannelEnableByFileId(dfileId);
+}
+
 void TransCloseUdpChannelByFileId(int32_t dfileId, ShutdownReason reason)
 {
     if (GetClientTransFileInterface() == nullptr) {

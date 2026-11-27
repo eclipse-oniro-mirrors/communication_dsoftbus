@@ -39,6 +39,7 @@ public:
 
     // UDP Manager methods
     virtual int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel) = 0;
+    virtual int32_t TransSetUdpChannelEnableByFileId(int32_t dfileId) = 0;
     virtual void TransCloseUdpChannelByFileId(int32_t dfileId, ShutdownReason reason) = 0;
     virtual int32_t TransGetUdpChannel(int32_t channelId, UdpChannel *udpChannel) = 0;
     virtual int32_t ClientGetSessionNameByChannelId(int32_t channelId, int32_t channelType,
@@ -90,6 +91,7 @@ public:
 
     // UDP Manager mocks
     MOCK_METHOD2(TransGetUdpChannelByFileId, int32_t(int32_t dfileId, UdpChannel *udpChannel));
+    MOCK_METHOD1(TransSetUdpChannelEnableByFileId, int32_t(int32_t dfileId));
     MOCK_METHOD2(TransCloseUdpChannelByFileId, void(int32_t dfileId, ShutdownReason reason));
     MOCK_METHOD2(TransGetUdpChannel, int32_t(int32_t channelId, UdpChannel *udpChannel));
     MOCK_METHOD4(ClientGetSessionNameByChannelId, int32_t(int32_t channelId, int32_t channelType,
