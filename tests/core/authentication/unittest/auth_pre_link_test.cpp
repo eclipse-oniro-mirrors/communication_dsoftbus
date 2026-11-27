@@ -236,8 +236,8 @@ HWTEST_F(AuthPreLinkTest, IS_AUTH_PRE_LINK_NODE_EXIST_TEST_001, TestSize.Level1)
 
 /*
  * @tc.name: FIND_AUTH_PRE_LINK_NODE_BY_ID_TEST_001
- * @tc.desc: Verify that FindAuthPreLinkNodeById correctly finds an authentication pre-link node
- *           by its ID.
+ * @tc.desc: Verify that FindAuthPreLinkNodeById rejects a null node buffer and correctly
+ *           finds an authentication pre-link node by its ID.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
@@ -247,7 +247,9 @@ HWTEST_F(AuthPreLinkTest, FIND_AUTH_PRE_LINK_NODE_BY_ID_TEST_001, TestSize.Level
     uint32_t requestId = 1;
     AuthPreLinkNode node;
     (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(AuthPreLinkNode));
-    int32_t ret = FindAuthPreLinkNodeById(requestId, &node);
+    int32_t ret = FindAuthPreLinkNodeById(requestId, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = FindAuthPreLinkNodeById(requestId, &node);
     EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
     ConnectionAddr connAddr;
     (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
@@ -497,8 +499,8 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_ID_TEST_002, TestSize.Level1)
 
 /*
  * @tc.name: FIND_AUTH_PRE_LINK_NODE_BY_UUID_TEST_002
- * @tc.desc: Verify that FindAuthPreLinkNodeByUuid rejects empty uuid and never matches a node
- *           whose uuid is not backfilled.
+ * @tc.desc: Verify that FindAuthPreLinkNodeByUuid treats an empty uuid as no match (only NULL
+ *           is rejected as invalid param) and never matches a node whose uuid is not backfilled.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
@@ -509,7 +511,7 @@ HWTEST_F(AuthPreLinkTest, FIND_AUTH_PRE_LINK_NODE_BY_UUID_TEST_002, TestSize.Lev
     AuthPreLinkNode node;
     (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(AuthPreLinkNode));
     int32_t ret = FindAuthPreLinkNodeByUuid("", &node);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
     ConnectionAddr connAddr;
     (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
     ret = AddToAuthPreLinkList(requestId, TEST_FD, &connAddr);
@@ -543,7 +545,7 @@ HWTEST_F(AuthPreLinkTest, FIND_AUTH_PRE_LINK_NODE_BY_UUID_TEST_003, TestSize.Lev
 
 /*
  * @tc.name: DEL_AUTH_PRE_LINK_BY_UUID_TEST_001
- * @tc.desc: Verify that DelAuthPreLinkByUuid rejects invalid uuid and deletes node by uuid.
+ * @tc.desc: Verify that DelAuthPreLinkByUuid rejects null uuid and deletes node by uuid.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
@@ -558,7 +560,6 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_UUID_TEST_001, TestSize.Level1)
     ret = UpdateAuthPreLinkUuidById(requestId, TEST_UUID);
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(nullptr));
-    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(""));
     EXPECT_EQ(g_authPreLinkList.cnt, 1);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(TEST_UUID));
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
@@ -567,8 +568,8 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_UUID_TEST_001, TestSize.Level1)
 
 /*
  * @tc.name: DEL_AUTH_PRE_LINK_BY_UUID_TEST_002
- * @tc.desc: Verify that DelAuthPreLinkByUuid sweeps all residual nodes sharing the same
- *           uuid instead of only the first matched one.
+ * @tc.desc: Verify that DelAuthPreLinkByUuid deletes only the first matched node per call
+ *           and repeated calls remove all nodes sharing the same uuid.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
@@ -588,6 +589,8 @@ HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_UUID_TEST_002, TestSize.Level1)
     ret = UpdateAuthPreLinkUuidById(requestId2, TEST_UUID);
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_EQ(g_authPreLinkList.cnt, 2);
+    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(TEST_UUID));
+    EXPECT_EQ(g_authPreLinkList.cnt, 1);
     EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(TEST_UUID));
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
     EXPECT_EQ(IsAuthPreLinkNodeExist(requestId1), false);

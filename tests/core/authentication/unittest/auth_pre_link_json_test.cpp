@@ -24,23 +24,42 @@ namespace OHOS {
 using namespace testing;
 using namespace testing::ext;
 constexpr int32_t TEST_FD = 123;
+constexpr uint32_t TEST_REQUEST_ID = 555;
+constexpr int64_t TEST_AUTH_SEQ = 1;
 
 class AuthPreLinkJsonTest : public testing::Test {
 };
 
-static JsonObj *CreatePreLinkNodeJson()
+static void SetSessionInfo(AuthSessionInfo *info, AuthLinkType type, bool isServer, bool isConnectServer)
+{
+    info->connInfo.type = type;
+    info->isServer = isServer;
+    info->isConnectServer = isConnectServer;
+    info->requestId = TEST_REQUEST_ID;
+}
+
+static int32_t UnpackPreLinkNodeJson(const char *cmd, bool withPreLinkNode, AuthSessionInfo *info)
 {
     JsonObj *obj = JSON_CreateObject();
     if (obj == nullptr) {
-        return nullptr;
+        return SOFTBUS_INVALID_PARAM;
     }
-    EXPECT_TRUE(JSON_AddStringToObject(obj, CMD_TAG, CMD_GET_AUTH_INFO));
+    EXPECT_TRUE(JSON_AddStringToObject(obj, CMD_TAG, cmd));
     EXPECT_TRUE(JSON_AddStringToObject(obj, DATA_TAG, "uuidtest"));
     EXPECT_TRUE(JSON_AddStringToObject(obj, DEVICE_ID_TAG, "udidtest"));
     EXPECT_TRUE(JSON_AddInt32ToObject(obj, DATA_BUF_SIZE_TAG, PACKET_SIZE));
     EXPECT_TRUE(JSON_AddInt32ToObject(obj, EXCHANGE_ID_TYPE, EXCHANGE_UDID));
-    EXPECT_TRUE(JSON_AddBoolToObject(obj, AUTH_PRELINK_NODE, true));
-    return obj;
+    if (withPreLinkNode) {
+        EXPECT_TRUE(JSON_AddBoolToObject(obj, AUTH_PRELINK_NODE, true));
+    }
+    char *msg = JSON_PrintUnformatted(obj);
+    JSON_Delete(obj);
+    if (msg == nullptr) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), info, TEST_AUTH_SEQ);
+    JSON_Free(msg);
+    return ret;
 }
 
 /*
@@ -52,47 +71,25 @@ static JsonObj *CreatePreLinkNodeJson()
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_001, TestSize.Level1)
 {
-    int64_t authSeq = 1;
     AuthSessionInfo info = {};
-    info.connInfo.type = AUTH_LINK_TYPE_WIFI;
-    info.isServer = true;
-    info.isConnectServer = true;
-    info.requestId = 555;
-    JsonObj *obj = CreatePreLinkNodeJson();
-    ASSERT_NE(obj, nullptr);
-    char *msg = JSON_PrintUnformatted(obj);
-    ASSERT_NE(msg, nullptr);
-    AuthPreLinkJsonInterfaceMock mock;
-    int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    JSON_Free(msg);
-    JSON_Delete(obj);
+    EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_WIFI, true, true));
+    StrictMock<AuthPreLinkJsonInterfaceMock> mock;
+    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info), SOFTBUS_OK);
 }
 
 /*
  * @tc.name: UNPACK_AUTH_PRE_LINK_NODE_TEST_002
- * @tc.desc: UnPackAuthPreLinkNode rejects prelink flag when session is not server side.
+ * @tc.desc: UnPackAuthPreLinkNode rejects prelink flag when isConnectServer is false, regardless of isServer.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_002, TestSize.Level1)
 {
-    int64_t authSeq = 1;
     AuthSessionInfo info = {};
-    info.connInfo.type = AUTH_LINK_TYPE_SESSION_KEY;
-    info.isServer = false;
-    info.isConnectServer = true;
-    info.requestId = 555;
-    JsonObj *obj = CreatePreLinkNodeJson();
-    ASSERT_NE(obj, nullptr);
-    char *msg = JSON_PrintUnformatted(obj);
-    ASSERT_NE(msg, nullptr);
-    AuthPreLinkJsonInterfaceMock mock;
-    int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    JSON_Free(msg);
-    JSON_Delete(obj);
+    EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, true, false));
+    StrictMock<AuthPreLinkJsonInterfaceMock> mock;
+    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_RET_AUTH_INFO, true, &info), SOFTBUS_OK);
 }
 
 /*
@@ -104,50 +101,29 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_002, TestSize.Level
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_003, TestSize.Level1)
 {
-    int64_t authSeq = 1;
     AuthSessionInfo info = {};
-    info.connInfo.type = AUTH_LINK_TYPE_SESSION_KEY;
-    info.isServer = true;
-    info.isConnectServer = true;
-    info.requestId = 555;
-    JsonObj *obj = CreatePreLinkNodeJson();
-    ASSERT_NE(obj, nullptr);
-    char *msg = JSON_PrintUnformatted(obj);
-    ASSERT_NE(msg, nullptr);
-    AuthPreLinkJsonInterfaceMock mock;
+    EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, true, true));
+    StrictMock<AuthPreLinkJsonInterfaceMock> mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(-1));
-    int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    JSON_Free(msg);
-    JSON_Delete(obj);
+    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info), SOFTBUS_OK);
 }
 
 /*
  * @tc.name: UNPACK_AUTH_PRE_LINK_NODE_TEST_004
- * @tc.desc: UnPackAuthPreLinkNode adds prelink node on valid SESSION_KEY server side.
+ * @tc.desc: UnPackAuthPreLinkNode adds prelink node on valid SESSION_KEY when isConnectServer is true,
+ *           even if isServer is false.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_004, TestSize.Level1)
 {
-    int64_t authSeq = 1;
     AuthSessionInfo info = {};
-    info.connInfo.type = AUTH_LINK_TYPE_SESSION_KEY;
-    info.isServer = true;
-    info.isConnectServer = true;
-    info.requestId = 555;
-    JsonObj *obj = CreatePreLinkNodeJson();
-    ASSERT_NE(obj, nullptr);
-    char *msg = JSON_PrintUnformatted(obj);
-    ASSERT_NE(msg, nullptr);
-    AuthPreLinkJsonInterfaceMock mock;
+    EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, false, true));
+    StrictMock<AuthPreLinkJsonInterfaceMock> mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(TEST_FD));
-    EXPECT_CALL(mock, AddToAuthPreLinkList(555, TEST_FD, nullptr)).WillOnce(Return(SOFTBUS_OK));
-    int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    JSON_Free(msg);
-    JSON_Delete(obj);
+    EXPECT_CALL(mock, AddToAuthPreLinkList(TEST_REQUEST_ID, TEST_FD, nullptr)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info), SOFTBUS_OK);
 }
 
 /*
@@ -159,23 +135,27 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_004, TestSize.Level
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_005, TestSize.Level1)
 {
-    int64_t authSeq = 1;
     AuthSessionInfo info = {};
-    info.connInfo.type = AUTH_LINK_TYPE_SESSION_KEY;
-    info.isServer = true;
-    info.isConnectServer = true;
-    info.requestId = 555;
-    JsonObj *obj = CreatePreLinkNodeJson();
-    ASSERT_NE(obj, nullptr);
-    char *msg = JSON_PrintUnformatted(obj);
-    ASSERT_NE(msg, nullptr);
-    AuthPreLinkJsonInterfaceMock mock;
+    EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, true, true));
+    StrictMock<AuthPreLinkJsonInterfaceMock> mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(TEST_FD));
-    EXPECT_CALL(mock, AddToAuthPreLinkList(555, TEST_FD, nullptr))
+    EXPECT_CALL(mock, AddToAuthPreLinkList(TEST_REQUEST_ID, TEST_FD, nullptr))
         .WillOnce(Return(SOFTBUS_AUTH_PRE_LINK_INSTANCE_FULL));
-    int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), &info, authSeq);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    JSON_Free(msg);
-    JSON_Delete(obj);
+    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: UNPACK_AUTH_PRE_LINK_NODE_TEST_006
+ * @tc.desc: UnPackAuthPreLinkNode skips prelink handling when AUTH_PRELINK_NODE flag is absent.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_006, TestSize.Level1)
+{
+    AuthSessionInfo info = {};
+    EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, true, true));
+    StrictMock<AuthPreLinkJsonInterfaceMock> mock;
+    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, false, &info), SOFTBUS_OK);
 }
 } // namespace OHOS

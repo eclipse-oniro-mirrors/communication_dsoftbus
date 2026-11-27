@@ -2099,9 +2099,9 @@ static void UnPackAuthPreLinkNode(JsonObj *obj, AuthSessionInfo *info)
     if (!isPreLinkNode) {
         return;
     }
-    if (info->connInfo.type != AUTH_LINK_TYPE_SESSION_KEY || !info->isServer) {
-        AUTH_LOGW(AUTH_FSM, "invalid prelink flag, connType=%{public}d, isServer=%{public}d",
-            info->connInfo.type, info->isServer);
+    if (!info->isConnectServer || info->connInfo.type != AUTH_LINK_TYPE_SESSION_KEY) {
+        AUTH_LOGW(AUTH_FSM, "invalid prelink flag, connType=%{public}d, isConnectServer=%{public}d",
+            info->connInfo.type, info->isConnectServer);
         return;
     }
     int32_t fd = GetFd(info->connId);

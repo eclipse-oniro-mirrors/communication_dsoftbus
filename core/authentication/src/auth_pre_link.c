@@ -337,7 +337,7 @@ SOFTBUS_VISIBILITY int32_t AddToAuthPreLinkList(uint32_t requestId, int32_t fd, 
     ListAdd(&g_authPreLinkList.list, &item->node);
     g_authPreLinkList.cnt++;
     AuthPreLinkUnlock();
-    AUTH_LOGI(AUTH_CONN, "create new auth reuse key node, requestId=%{public}u, fd=%{public}d", requestId, fd);
+    AUTH_LOGI(AUTH_CONN, "create new auth reuse key node, requestId=%{public}d, fd=%{public}u", requestId, fd);
     return SOFTBUS_OK;
 }
 
@@ -367,7 +367,6 @@ int32_t FindAuthPreLinkNodeByUuid(const char *uuid, AuthPreLinkNode *preLinkNode
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(uuid != NULL, SOFTBUS_INVALID_PARAM, AUTH_CONN, "uuid is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(preLinkNode != NULL, SOFTBUS_INVALID_PARAM, AUTH_CONN, "preLinkNode is NULL");
-    AUTH_CHECK_AND_RETURN_RET_LOGE(uuid[0] != '\0', SOFTBUS_INVALID_PARAM, AUTH_CONN, "uuid is empty");
     if (AuthPreLinkLock() != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return SOFTBUS_LOCK_ERR;
@@ -428,7 +427,6 @@ SOFTBUS_VISIBILITY void DelAuthPreLinkById(uint32_t requestId)
 void DelAuthPreLinkByUuid(const char *uuid)
 {
     AUTH_CHECK_AND_RETURN_LOGE(uuid != NULL, AUTH_CONN, "uuid is NULL");
-    AUTH_CHECK_AND_RETURN_LOGE(uuid[0] != '\0', AUTH_CONN, "uuid is empty");
     if (AuthPreLinkLock() != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return;
@@ -439,6 +437,7 @@ void DelAuthPreLinkByUuid(const char *uuid)
         if (memcmp(item->uuid, uuid, UUID_BUF_LEN) == 0) {
             AUTH_LOGI(AUTH_CONN, "delete pre link node by uuid, requestId=%{public}u", item->requestId);
             DeleteAuthPreLinkNodeLocked(item);
+            break;
         }
     }
     AuthPreLinkUnlock();
