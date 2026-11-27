@@ -22,7 +22,6 @@ namespace {
 // To be implemented.
 
 #define DEVICE_NOT_SUPPORT 801
-#define EMULATOR_NOT_SUPPORT 804
 
 static void ThrowBusinessException(int32_t err)
 {
@@ -34,10 +33,6 @@ static void ThrowBusinessException(int32_t err)
 
 int32_t OpenProxyChannelAsync(::ohos::distributedsched::proxyChannelManager::ChannelInfo const& channelInfo)
 {
-#ifdef DSOFTBUS_EMULATOR_ADAPT
-    taihe::set_business_error(EMULATOR_NOT_SUPPORT, "The capability is not supported on the emulator at this time.");
-    return EMULATOR_NOT_SUPPORT;
-#endif
     (void)channelInfo;
     ThrowBusinessException(DEVICE_NOT_SUPPORT);
     return DEVICE_NOT_SUPPORT;
@@ -45,10 +40,6 @@ int32_t OpenProxyChannelAsync(::ohos::distributedsched::proxyChannelManager::Cha
 
 void CloseProxyChannel(int32_t channelId)
 {
-#ifdef DSOFTBUS_EMULATOR_ADAPT
-    taihe::set_business_error(EMULATOR_NOT_SUPPORT, "The capability is not supported on the emulator at this time.");
-    return;
-#endif
     (void)channelId;
     ThrowBusinessException(DEVICE_NOT_SUPPORT);
     return;
@@ -56,10 +47,6 @@ void CloseProxyChannel(int32_t channelId)
 
 void SendDataAsync(int32_t channelId, ::taihe::array_view<uint8_t> data)
 {
-#ifdef DSOFTBUS_EMULATOR_ADAPT
-    taihe::set_business_error(EMULATOR_NOT_SUPPORT, "The capability is not supported on the emulator at this time.");
-    return;
-#endif
     (void)channelId;
     (void)data;
     ThrowBusinessException(DEVICE_NOT_SUPPORT);

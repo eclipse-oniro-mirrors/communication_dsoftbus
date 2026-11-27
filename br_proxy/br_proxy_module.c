@@ -518,7 +518,8 @@ cleanup:
     pthread_mutex_lock(&g_taskQueue.mutex);
     g_taskQueue.isProcessing = false;
     pthread_mutex_unlock(&g_taskQueue.mutex);
-    ProcessTaskQueue();  // 处理队列中的下一个任�?}
+    ProcessTaskQueue();  // 处理队列中的下一个任务
+}
 
 static bool ChanneIdIsInt(napi_env env, napi_value *args)
 {
