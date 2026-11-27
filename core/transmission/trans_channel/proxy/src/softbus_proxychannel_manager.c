@@ -2571,7 +2571,7 @@ static int32_t TransProxyRegisterLnnEventHandlers(void)
     }
     ret = LnnRegisterEventHandler(LNN_EVENT_CONSTRAINT_ENABLE, TransNotifyBlockModeEnable);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_INIT, "register user switch event failed.");
+        TRANS_LOGE(TRANS_INIT, "register block mode enable event failed.");
         goto ERR_ROLLBACK;
     }
     ret = LnnRegisterEventHandler(LNN_EVENT_ACCOUNT_ACL_CHANGE, TransNotifyProfileDeleted);

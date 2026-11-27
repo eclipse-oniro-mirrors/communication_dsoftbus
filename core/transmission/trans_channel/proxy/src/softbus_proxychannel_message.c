@@ -2084,7 +2084,7 @@ int32_t TransProxyParseD2DData(const char *data, int32_t len)
 
 char *TransProxyPackExternalDeviceHandshakeMsg(ProxyChannelInfo *info)
 {
-    TRANS_LOGI(TRANS_CTRL, "PackExternalDeviceHandshakeMsg enter");
+    TRANS_LOGI(TRANS_CTRL, "enter");
     if (info == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param.");
         return NULL;
@@ -2136,7 +2136,7 @@ char *TransProxyPackExternalDeviceHandshakeMsg(ProxyChannelInfo *info)
 
 int32_t TransProxyUnpackExternalDeviceHandshakeMsg(const char *msg, ProxyChannelInfo *chan, int32_t len)
 {
-    TRANS_LOGI(TRANS_CTRL, "UnpackExternalDeviceHandshakeMsg enter, len=%{public}d", len);
+    TRANS_LOGI(TRANS_CTRL, "enter, len=%{public}d", len);
     if (msg == NULL || chan == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param.");
         return SOFTBUS_INVALID_PARAM;
@@ -2178,7 +2178,7 @@ int32_t TransProxyUnpackExternalDeviceHandshakeMsg(const char *msg, ProxyChannel
 
 char *TransProxyPackExternalDeviceHandshakeAckMsg(ProxyChannelInfo *chan)
 {
-    TRANS_LOGI(TRANS_CTRL, "PackExternalDeviceHandshakeAckMsg enter");
+    TRANS_LOGI(TRANS_CTRL, "enter");
     if (chan == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param.");
         return NULL;
@@ -2215,7 +2215,7 @@ char *TransProxyPackExternalDeviceHandshakeAckMsg(ProxyChannelInfo *chan)
 
 int32_t TransProxyUnpackExternalDeviceHandshakeAckMsg(const char *msg, ProxyChannelInfo *chanInfo, int32_t len)
 {
-    TRANS_LOGI(TRANS_CTRL, "UnpackExternalDeviceHandshakeAckMsg enter, len=%{public}d", len);
+    TRANS_LOGI(TRANS_CTRL, "enter, len=%{public}d", len);
     if (msg == NULL || chanInfo == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param.");
         return SOFTBUS_INVALID_PARAM;

@@ -566,7 +566,7 @@ int32_t SendReplyErrInfo(int32_t errCode, char *errDesc, AuthHandle authHandle, 
     }
     ret = SendUdpInfo(replyMsg, authHandle, seq);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "SendReplyeErrInfo failed.");
+        TRANS_LOGE(TRANS_CTRL, "SendUdpInfo failed.");
         cJSON_Delete(replyMsg);
         return ret;
     }
@@ -595,7 +595,7 @@ static int32_t SendReplyUdpInfo(AppInfo *appInfo, AuthHandle authHandle, int64_t
     }
     ret = SendUdpInfo(replyMsg, authHandle, seq);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "SendReplyeErrInfo failed.");
+        TRANS_LOGE(TRANS_CTRL, "SendUdpInfo failed.");
         cJSON_Delete(replyMsg);
         return ret;
     }
@@ -1098,7 +1098,7 @@ static void UdpOnAuthConnOpenFailed(uint32_t requestId, int32_t reason)
     (void)memset_s(channel->info.sinkSessionKey, sizeof(channel->info.sinkSessionKey), 0,
         sizeof(channel->info.sinkSessionKey));
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "UdpOnAuthConnOpened get channel fail");
+        TRANS_LOGE(TRANS_CTRL, "get channel fail");
         SoftBusFree(channel);
         SoftBusHitraceChainEnd();
         return;

@@ -109,13 +109,13 @@ static int32_t OnSessionOpenedInner(int32_t channelId, char *peerNetworkId, int3
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, TRANS_CTRL,
         "Inner session add data buf node failed, channelId=%{public}d", channelId);
     if (isClient) {
-        TRANS_LOGI(TRANS_CTRL, "OnSessionOpened,channelId=%{public}d", channelId);
+        TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d", channelId);
         return g_InnerListener->OnSessionOpened(channelId, channelType, peerNetworkId, result);
     }
     ret = ServerSideSendAck(channelId, ret);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, TRANS_CTRL,
         "Inner session opened failed, channelId=%{public}d", channelId);
-    TRANS_LOGI(TRANS_CTRL, "OnSessionOpened,channelId=%{public}d", channelId);
+    TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d", channelId);
     return g_InnerListener->OnSessionOpened(channelId, channelType, peerNetworkId, result);
 }
 

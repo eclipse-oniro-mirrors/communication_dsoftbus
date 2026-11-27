@@ -322,11 +322,11 @@ static int32_t DeleteSession(int32_t fd, int32_t channelId)
         SoftBusFree(pos);
         g_sessionList->cnt--;
         (void)SoftBusMutexUnlock(&(g_sessionList->lock));
-        TRANS_LOGI(TRANS_CTRL, "DeleteSession success, fd=%{public}d, channelId=%{public}d", fd, channelId);
+        TRANS_LOGI(TRANS_CTRL, "success, fd=%{public}d, channelId=%{public}d", fd, channelId);
         return SOFTBUS_OK;
     }
     (void)SoftBusMutexUnlock(&(g_sessionList->lock));
-    TRANS_LOGE(TRANS_CTRL, "DeleteSession failed, fd=%{public}d, channelId=%{public}d", fd, channelId);
+    TRANS_LOGE(TRANS_CTRL, "failed, fd=%{public}d, channelId=%{public}d", fd, channelId);
     return SOFTBUS_NOT_FIND;
 }
 
@@ -747,7 +747,7 @@ SOFTBUS_VISIBILITY int32_t DirectChannelCreateListener(int32_t fd)
         };
         g_baseListenerModule = (ListenerModule)CreateListenerModule();
         if (g_baseListenerModule == UNUSE_BUTT) {
-            TRANS_LOGE(TRANS_CTRL, "create listener module fialed");
+            TRANS_LOGE(TRANS_CTRL, "create listener module failed");
             (void)SoftBusMutexUnlock(&g_directChannelInitLock);
             return SOFTBUS_TRANS_ILLEGAL_MODULE;
         }
@@ -1031,7 +1031,7 @@ static int32_t ClientTransProxyLastSliceProcess(
         TransProxyClearProcessor(processor);
     }
 
-    TRANS_LOGI(TRANS_CTRL, "LastSliceProcess ok");
+    TRANS_LOGI(TRANS_CTRL, "ok");
     return ret;
 }
 

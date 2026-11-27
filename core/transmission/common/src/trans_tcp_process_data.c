@@ -118,7 +118,7 @@ int32_t TransTdcDecrypt(const char *sessionKey, const char *in, uint32_t inLen, 
     int32_t ret = SoftBusDecryptData(&cipherKey, (unsigned char *)in, inLen, (unsigned char *)out, outLen);
     (void)memset_s(&cipherKey, sizeof(AesGcmCipherKey), 0, sizeof(AesGcmCipherKey));
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "dectypt data fail ret=%{public}d", ret);
+        TRANS_LOGE(TRANS_CTRL, "decrypt data fail ret=%{public}d", ret);
         return SOFTBUS_DECRYPT_ERR;
     }
     return SOFTBUS_OK;

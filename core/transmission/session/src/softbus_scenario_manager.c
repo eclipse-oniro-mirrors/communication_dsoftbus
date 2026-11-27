@@ -585,15 +585,14 @@ static int32_t UpdateOriginalScenario(ScenarioManager *manager, OriginalScenario
         return SOFTBUS_INVALID_PARAM;
     }
     if (info->businessType < VALID_TYPE_MIN || info->businessType > VALID_TYPE_MAX) {
-        TRANS_LOGE(TRANS_CTRL, "type not supportted!");
+        TRANS_LOGE(TRANS_CTRL, "type not supported!");
         return SOFTBUS_INVALID_NUM;
     }
     if (!ScenarioManagerCheckAndUpdateIfaceName(manager, info->localMac)) {
         TRANS_LOGE(TRANS_CTRL, "invalid local mac!");
         return SOFTBUS_INVALID_NUM;
     }
-    TRANS_LOGI(TRANS_CTRL, "UpdateOriginalScenario: "
-        "localPid=%{public}d, businessType=%{public}d, isAdd=%{public}d",
+    TRANS_LOGI(TRANS_CTRL, "localPid=%{public}d, businessType=%{public}d, isAdd=%{public}d",
         info->localPid, info->businessType, isAdd);
 
     if (manager == NULL || manager->scenarioItemList == NULL) {
