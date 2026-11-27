@@ -1013,10 +1013,9 @@ SOFTBUS_VISIBILITY int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t
                 return SOFTBUS_STRCPY_ERR;
             }
             item->laneId = newLaneId;
-            if (networkId != NULL && networkId[0] != '\0') {
-                if (AddNetworkIdToResource(item, networkId, false, NULL) != SOFTBUS_OK) {
-                    LNN_LOGE(LNN_LANE, "add networkId to resource fail");
-                }
+            if (networkId != NULL && networkId[0] != '\0' &&
+                AddNetworkIdToResource(item, networkId, false, NULL) != SOFTBUS_OK) {
+                LNN_LOGE(LNN_LANE, "add networkId to resource fail");
             }
             LNN_LOGI(LNN_LANE, "find and refresh oldLaneId=%{public}" PRIu64 ", newLaneId=%{public}" PRIu64,
                 oldLaneId, newLaneId);

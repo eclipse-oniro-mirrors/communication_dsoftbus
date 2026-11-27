@@ -905,6 +905,122 @@ HWTEST_F(LNNLaneExtMockTest, LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_001, TestSize.Le
 }
 
 /*
+ * @tc.name: LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_NULL_001
+ * @tc.desc: test UpdateLaneResourceLaneId skip add when networkId is NULL
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNLaneExtMockTest, LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_NULL_001, TestSize.Level1)
+{
+    LaneLinkInfo linkInfo = {};
+    linkInfo.type = LANE_HML;
+    ASSERT_EQ(strcpy_s(linkInfo.linkInfo.p2p.connInfo.peerIp, IP_LEN, PEER_IP_HML), EOK);
+    ASSERT_EQ(strcpy_s(linkInfo.peerUdid, UDID_BUF_LEN, PEER_UDID), EOK);
+    ASSERT_EQ(strcpy_s(linkInfo.networkId, sizeof(linkInfo.networkId), NODE_NETWORK_ID), EOK);
+    NiceMock<LaneDepsInterfaceMock> laneDepMock;
+    EXPECT_CALL(laneDepMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    uint64_t laneId = LANE_ID_BASE;
+    uint64_t laneIdNew = LANE_ID_BASE + 1;
+    ASSERT_EQ(AddLaneResourceToPool(&linkInfo, laneId, false), SOFTBUS_OK);
+    EXPECT_EQ(UpdateLaneResourceLaneId(laneId, laneIdNew, PEER_UDID, NULL), SOFTBUS_OK);
+    LaneResource resource = {};
+    ASSERT_EQ(FindLaneResourceByLaneId(laneIdNew, &resource), SOFTBUS_OK);
+    ASSERT_NE(resource.networkIdList, nullptr);
+    NetworkIdInfo *nidItem = NULL;
+    uint32_t count = 0;
+    bool nodeNetworkIdExist = false;
+    LIST_FOR_EACH_ENTRY(nidItem, resource.networkIdList, NetworkIdInfo, node) {
+        count++;
+        if (strcmp(nidItem->networkId, NODE_NETWORK_ID) == 0) {
+            nodeNetworkIdExist = true;
+        }
+    }
+    EXPECT_EQ(count, 1u);
+    EXPECT_TRUE(nodeNetworkIdExist);
+    EXPECT_EQ(ClearLaneResourceByLaneId(laneIdNew), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_EMPTY_001
+ * @tc.desc: test UpdateLaneResourceLaneId skip add when networkId is empty
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNLaneExtMockTest, LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_EMPTY_001, TestSize.Level1)
+{
+    LaneLinkInfo linkInfo = {};
+    linkInfo.type = LANE_HML;
+    ASSERT_EQ(strcpy_s(linkInfo.linkInfo.p2p.connInfo.peerIp, IP_LEN, PEER_IP_HML), EOK);
+    ASSERT_EQ(strcpy_s(linkInfo.peerUdid, UDID_BUF_LEN, PEER_UDID), EOK);
+    ASSERT_EQ(strcpy_s(linkInfo.networkId, sizeof(linkInfo.networkId), NODE_NETWORK_ID), EOK);
+    NiceMock<LaneDepsInterfaceMock> laneDepMock;
+    EXPECT_CALL(laneDepMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    uint64_t laneId = LANE_ID_BASE;
+    uint64_t laneIdNew = LANE_ID_BASE + 1;
+    ASSERT_EQ(AddLaneResourceToPool(&linkInfo, laneId, false), SOFTBUS_OK);
+    EXPECT_EQ(UpdateLaneResourceLaneId(laneId, laneIdNew, PEER_UDID, ""), SOFTBUS_OK);
+    LaneResource resource = {};
+    ASSERT_EQ(FindLaneResourceByLaneId(laneIdNew, &resource), SOFTBUS_OK);
+    ASSERT_NE(resource.networkIdList, nullptr);
+    NetworkIdInfo *nidItem = NULL;
+    uint32_t count = 0;
+    bool nodeNetworkIdExist = false;
+    LIST_FOR_EACH_ENTRY(nidItem, resource.networkIdList, NetworkIdInfo, node) {
+        count++;
+        if (strcmp(nidItem->networkId, NODE_NETWORK_ID) == 0) {
+            nodeNetworkIdExist = true;
+        }
+    }
+    EXPECT_EQ(count, 1u);
+    EXPECT_TRUE(nodeNetworkIdExist);
+    EXPECT_EQ(ClearLaneResourceByLaneId(laneIdNew), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_FAIL_001
+ * @tc.desc: test UpdateLaneResourceLaneId log error when AddNetworkIdToResource fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNLaneExtMockTest, LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_FAIL_001, TestSize.Level1)
+{
+    LaneLinkInfo linkInfo = {};
+    linkInfo.type = LANE_HML;
+    ASSERT_EQ(strcpy_s(linkInfo.linkInfo.p2p.connInfo.peerIp, IP_LEN, PEER_IP_HML), EOK);
+    ASSERT_EQ(strcpy_s(linkInfo.peerUdid, UDID_BUF_LEN, PEER_UDID), EOK);
+    ASSERT_EQ(strcpy_s(linkInfo.networkId, sizeof(linkInfo.networkId), NODE_NETWORK_ID), EOK);
+    NiceMock<LaneDepsInterfaceMock> laneDepMock;
+    EXPECT_CALL(laneDepMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    uint64_t laneId = LANE_ID_BASE;
+    uint64_t laneIdNew = LANE_ID_BASE + 1;
+    ASSERT_EQ(AddLaneResourceToPool(&linkInfo, laneId, false), SOFTBUS_OK);
+    char overLongNetworkId[NETWORK_ID_BUF_LEN + 8];
+    ASSERT_EQ(memset_s(overLongNetworkId, sizeof(overLongNetworkId), 'A', sizeof(overLongNetworkId) - 1), EOK);
+    overLongNetworkId[sizeof(overLongNetworkId) - 1] = '\0';
+    EXPECT_EQ(UpdateLaneResourceLaneId(laneId, laneIdNew, PEER_UDID, overLongNetworkId), SOFTBUS_OK);
+    LaneResource resource = {};
+    ASSERT_EQ(FindLaneResourceByLaneId(laneIdNew, &resource), SOFTBUS_OK);
+    ASSERT_NE(resource.networkIdList, nullptr);
+    NetworkIdInfo *nidItem = NULL;
+    uint32_t count = 0;
+    bool overLongAdded = false;
+    bool nodeNetworkIdExist = false;
+    LIST_FOR_EACH_ENTRY(nidItem, resource.networkIdList, NetworkIdInfo, node) {
+        count++;
+        if (strcmp(nidItem->networkId, overLongNetworkId) == 0) {
+            overLongAdded = true;
+        }
+        if (strcmp(nidItem->networkId, NODE_NETWORK_ID) == 0) {
+            nodeNetworkIdExist = true;
+        }
+    }
+    EXPECT_EQ(count, 1u);
+    EXPECT_FALSE(overLongAdded);
+    EXPECT_TRUE(nodeNetworkIdExist);
+    EXPECT_EQ(ClearLaneResourceByLaneId(laneIdNew), SOFTBUS_OK);
+}
+
+/*
  * @tc.name: LNN_LANE_DETECT_WIFI_DIRECT_APPLY_001
  * @tc.desc: test DetectEnableWifiDirectApply & DetectDisableWifiDirectApply
  * @tc.type: FUNC
