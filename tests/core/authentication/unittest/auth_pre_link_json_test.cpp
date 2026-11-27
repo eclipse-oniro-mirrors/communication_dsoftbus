@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -38,12 +38,10 @@ static void SetSessionInfo(AuthSessionInfo *info, AuthLinkType type, bool isServ
     info->requestId = TEST_REQUEST_ID;
 }
 
-static int32_t UnpackPreLinkNodeJson(const char *cmd, bool withPreLinkNode, AuthSessionInfo *info)
+static void UnpackPreLinkNodeJson(const char *cmd, bool withPreLinkNode, AuthSessionInfo *info)
 {
     JsonObj *obj = JSON_CreateObject();
-    if (obj == nullptr) {
-        return SOFTBUS_INVALID_PARAM;
-    }
+    ASSERT_NE(obj, nullptr);
     EXPECT_TRUE(JSON_AddStringToObject(obj, CMD_TAG, cmd));
     EXPECT_TRUE(JSON_AddStringToObject(obj, DATA_TAG, "uuidtest"));
     EXPECT_TRUE(JSON_AddStringToObject(obj, DEVICE_ID_TAG, "udidtest"));
@@ -54,12 +52,9 @@ static int32_t UnpackPreLinkNodeJson(const char *cmd, bool withPreLinkNode, Auth
     }
     char *msg = JSON_PrintUnformatted(obj);
     JSON_Delete(obj);
-    if (msg == nullptr) {
-        return SOFTBUS_INVALID_PARAM;
-    }
-    int32_t ret = UnpackDeviceIdJson(msg, strlen(msg), info, TEST_AUTH_SEQ);
+    ASSERT_NE(msg, nullptr);
+    EXPECT_EQ(UnpackDeviceIdJson(msg, strlen(msg), info, TEST_AUTH_SEQ), SOFTBUS_OK);
     JSON_Free(msg);
-    return ret;
 }
 
 /*
@@ -71,10 +66,11 @@ static int32_t UnpackPreLinkNodeJson(const char *cmd, bool withPreLinkNode, Auth
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_001, TestSize.Level1)
 {
-    AuthSessionInfo info = {};
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
     EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_WIFI, true, true));
     StrictMock<AuthPreLinkJsonInterfaceMock> mock;
-    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info));
 }
 
 /*
@@ -86,10 +82,11 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_001, TestSize.Level
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_002, TestSize.Level1)
 {
-    AuthSessionInfo info = {};
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
     EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, true, false));
     StrictMock<AuthPreLinkJsonInterfaceMock> mock;
-    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_RET_AUTH_INFO, true, &info), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(UnpackPreLinkNodeJson(CMD_RET_AUTH_INFO, true, &info));
 }
 
 /*
@@ -101,11 +98,12 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_002, TestSize.Level
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_003, TestSize.Level1)
 {
-    AuthSessionInfo info = {};
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
     EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, true, true));
     StrictMock<AuthPreLinkJsonInterfaceMock> mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(-1));
-    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info));
 }
 
 /*
@@ -118,12 +116,13 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_003, TestSize.Level
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_004, TestSize.Level1)
 {
-    AuthSessionInfo info = {};
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
     EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, false, true));
     StrictMock<AuthPreLinkJsonInterfaceMock> mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(TEST_FD));
     EXPECT_CALL(mock, AddToAuthPreLinkList(TEST_REQUEST_ID, TEST_FD, nullptr)).WillOnce(Return(SOFTBUS_OK));
-    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info));
 }
 
 /*
@@ -135,13 +134,14 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_004, TestSize.Level
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_005, TestSize.Level1)
 {
-    AuthSessionInfo info = {};
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
     EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, true, true));
     StrictMock<AuthPreLinkJsonInterfaceMock> mock;
     EXPECT_CALL(mock, GetFd(_)).WillOnce(Return(TEST_FD));
     EXPECT_CALL(mock, AddToAuthPreLinkList(TEST_REQUEST_ID, TEST_FD, nullptr))
         .WillOnce(Return(SOFTBUS_AUTH_PRE_LINK_INSTANCE_FULL));
-    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, true, &info));
 }
 
 /*
@@ -153,9 +153,10 @@ HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_005, TestSize.Level
  */
 HWTEST_F(AuthPreLinkJsonTest, UNPACK_AUTH_PRE_LINK_NODE_TEST_006, TestSize.Level1)
 {
-    AuthSessionInfo info = {};
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
     EXPECT_NO_FATAL_FAILURE(SetSessionInfo(&info, AUTH_LINK_TYPE_SESSION_KEY, true, true));
     StrictMock<AuthPreLinkJsonInterfaceMock> mock;
-    EXPECT_EQ(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, false, &info), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(UnpackPreLinkNodeJson(CMD_GET_AUTH_INFO, false, &info));
 }
 } // namespace OHOS
