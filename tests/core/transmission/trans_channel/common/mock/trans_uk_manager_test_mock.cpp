@@ -15,6 +15,8 @@
 
 #include "trans_uk_manager_test_mock.h"
 
+#include "softbus_error_code.h"
+
 namespace OHOS {
 void *g_transUkManagerInterface = nullptr;
 TransUkManagerTestInterfaceMock::TransUkManagerTestInterfaceMock()
@@ -61,6 +63,15 @@ int32_t SoftBusBase64Encode(unsigned char *dst, size_t dlen, size_t *olen, const
 int32_t SoftBusBase64Decode(unsigned char *dst, size_t dlen, size_t *olen, const unsigned char *src, size_t slen)
 {
     return GetTransUkManagerTestInterface()->SoftBusBase64Decode(dst, dlen, olen, src, slen);
+}
+
+int32_t GetOsAccountUidByUserId(char *id, uint32_t idLen, uint32_t *len, int32_t userId)
+{
+    auto *interface = GetTransUkManagerTestInterface();
+    if (interface == nullptr) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    return interface->GetOsAccountUidByUserId(id, idLen, len, userId);
 }
 }
 } // namespace OHOS

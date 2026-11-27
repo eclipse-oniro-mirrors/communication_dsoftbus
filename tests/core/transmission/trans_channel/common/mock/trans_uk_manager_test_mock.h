@@ -19,6 +19,7 @@
 #include <gmock/gmock.h>
 
 #include "auth_uk_manager.h"
+#include "lnn_ohos_account_adapter.h"
 
 namespace OHOS {
 class TransUkManagerTestInterface {
@@ -36,6 +37,7 @@ public:
         unsigned char *dst, size_t dlen, size_t *olen, const unsigned char *src, size_t slen) = 0;
     virtual int32_t SoftBusBase64Decode(
         unsigned char *dst, size_t dlen, size_t *olen, const unsigned char *src, size_t slen) = 0;
+    virtual int32_t GetOsAccountUidByUserId(char *id, uint32_t idLen, uint32_t *len, int32_t userId) = 0;
 };
 
 class TransUkManagerTestInterfaceMock : public TransUkManagerTestInterface {
@@ -51,6 +53,7 @@ class TransUkManagerTestInterfaceMock : public TransUkManagerTestInterface {
         AuthGenUkIdByAclInfo, int32_t(const AuthACLInfo *, uint32_t, const AuthGenUkCallback *));
     MOCK_METHOD5(SoftBusBase64Encode, int32_t (unsigned char *, size_t, size_t *, const unsigned char *, size_t));
     MOCK_METHOD5(SoftBusBase64Decode, int32_t (unsigned char *, size_t, size_t *, const unsigned char *, size_t));
+    MOCK_METHOD4(GetOsAccountUidByUserId, int32_t (char *id, uint32_t idLen, uint32_t *len, int32_t userId));
 };
 } // namespace OHOS
 #endif // TRANS_UK_MANAGER_TEST_MOCK_H
