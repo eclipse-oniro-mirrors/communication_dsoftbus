@@ -591,11 +591,8 @@ HWTEST_F(TransProcessDataTest, TransTdcRecvFirstDataTest001, TestSize.Level1)
     int32_t ret = TransTdcRecvFirstData(channelId, nullptr, nullptr, fd, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
-    size_t len = TEST_SEQ;
     char *recvBuf = static_cast<char *>(SoftBusCalloc(len));
     ASSERT_NE(nullptr, recvBuf);
-    int32_t channelId = TEST_CHANNEL_ID;
-    int32_t fd = 0;
     int32_t recvLen = 0;
     ret = TransTdcRecvFirstData(channelId, recvBuf, nullptr, fd, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
