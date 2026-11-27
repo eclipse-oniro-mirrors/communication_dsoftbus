@@ -435,33 +435,6 @@ static void GenerateConflictInfoWithDevIdHash(const DevIdentifyInfo *inputInfo, 
     }
 }
 
-SOFTBUS_VISIBILITY int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
-    LinkConflictInfo *outputInfo)
-{
-    if (inputInfo == NULL || outputInfo == NULL) {
-        LNN_LOGE(LNN_LANE, "invalid param");
-        return SOFTBUS_INVALID_PARAM;
-    }
-    if (LinkConflictLock() != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LANE, "linkConflict lock fail");
-        return SOFTBUS_LOCK_ERR;
-    }
-    LinkConflictInfo *item = FindLinkConflictNodeLocked(inputInfo, conflictType);
-    if (item == NULL) {
-        LinkConflictUnlock();
-        LNN_LOGE(LNN_LANE, "not found link conflict info");
-        return SOFTBUS_LANE_NOT_FOUND;
-    }
-    int32_t ret = GenerateConflictInfo(item, outputInfo);
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LANE, "generate link conflict devInfo fail");
-        LinkConflictUnlock();
-        return ret;
-    }
-    LinkConflictUnlock();
-    return SOFTBUS_OK;
-}
-
 SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
     LinkConflictInfo *outputInfo)
 {
@@ -612,4 +585,31 @@ void DeinitLaneLinkConflict(void)
     }
     LinkConflictUnlock();
     (void)SoftBusMutexDestroy(&g_linkConflictList.lock);
+}
+
+SOFTBUS_VISIBILITY int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
+    LinkConflictInfo *outputInfo)
+{
+    if (inputInfo == NULL || outputInfo == NULL) {
+        LNN_LOGE(LNN_LANE, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (LinkConflictLock() != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "linkConflict lock fail");
+        return SOFTBUS_LOCK_ERR;
+    }
+    LinkConflictInfo *item = FindLinkConflictNodeLocked(inputInfo, conflictType);
+    if (item == NULL) {
+        LinkConflictUnlock();
+        LNN_LOGE(LNN_LANE, "not found link conflict info");
+        return SOFTBUS_LANE_NOT_FOUND;
+    }
+    int32_t ret = GenerateConflictInfo(item, outputInfo);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "generate link conflict devInfo fail");
+        LinkConflictUnlock();
+        return ret;
+    }
+    LinkConflictUnlock();
+    return SOFTBUS_OK;
 }
