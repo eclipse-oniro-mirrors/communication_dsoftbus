@@ -23,7 +23,6 @@
 #include "bus_center_client_proxy.h"
 #include "bus_center_manager.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "ipc_skeleton.h"
 #include "lnn_connection_addr_utils.h"
 #include "lnn_distributed_net_ledger.h"

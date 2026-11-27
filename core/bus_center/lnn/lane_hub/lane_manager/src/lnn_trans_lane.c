@@ -18,8 +18,8 @@
 #include <securec.h>
 
 #include "bus_center_manager.h"
-#include "g_enhance_auth_func_pack.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_auth_func.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_lane_common.h"

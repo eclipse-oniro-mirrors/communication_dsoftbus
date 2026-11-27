@@ -12,11 +12,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "g_enhance_trans_func.h"
 
 #include <dlfcn.h>
-#include <securec.h>
+#include <stddef.h>
+
+#include "comm_log.h"
+#include "softbus_def.h"
+#include "softbus_error_code.h"
+#include "softbus_init_common.h"
 
 TransEnhanceFuncList g_transEnhanceFuncList = { NULL };
 
@@ -25,40 +29,38 @@ TransEnhanceFuncList *TransEnhanceFuncListGet(void)
     return &g_transEnhanceFuncList;
 }
 
+/* Wrapper bodies are generated from g_enhance_trans_func_table.h; MANUAL rows
+ * get no generated body, theirs (when present) is hand-written below. */
+#define TRANS_ENHANCE_FUNC(member, sym, ret, params, args, fb)                                  \
+    SOFTBUS_VISIBILITY ret sym##Packed params                                                   \
+    {                                                                                           \
+        TransEnhanceFuncList *pfnTransEnhanceFuncList = TransEnhanceFuncListGet();              \
+        if (pfnTransEnhanceFuncList == NULL) {                                                  \
+            return fb;                                                                          \
+        }                                                                                       \
+        if (SoftBusCheckFuncPointer((void *)(pfnTransEnhanceFuncList->member)) != SOFTBUS_OK) { \
+            COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", #sym);            \
+            return fb;                                                                          \
+        }                                                                                       \
+        return (pfnTransEnhanceFuncList->member)args;                                           \
+    }
+#define TRANS_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)
+#include "g_enhance_trans_func_table.h"
+#undef TRANS_ENHANCE_FUNC_MANUAL
+#undef TRANS_ENHANCE_FUNC
+#undef G_ENHANCE_TRANS_FUNC_TABLE_H
+
+/* Registration is unrolled from g_enhance_trans_func_table.h (MANUAL rows
+ * register the same way): one dlsym assignment per row. */
 int32_t TransRegisterEnhanceFunc(void *soHandle)
 {
-    g_transEnhanceFuncList.initQos = dlsym(soHandle, "InitQos");
-    g_transEnhanceFuncList.notifyQosChannelOpened = dlsym(soHandle, "NotifyQosChannelOpened");
-    g_transEnhanceFuncList.notifyQosChannelClosed = dlsym(soHandle, "NotifyQosChannelClosed");
-    g_transEnhanceFuncList.getExtQosInfo = dlsym(soHandle, "GetExtQosInfo");
-    g_transEnhanceFuncList.setDefaultQdisc = dlsym(soHandle, "SetDefaultQdisc");
-
-    g_transEnhanceFuncList.transReversePullUp = dlsym(soHandle, "TransReversePullUp");
-    g_transEnhanceFuncList.transGetPkgnameByBusinessFlag = dlsym(soHandle, "TransGetPkgnameByBusinessFlag");
-    g_transEnhanceFuncList.initSoftbusPagingResPull = dlsym(soHandle, "InitSoftbusPagingResPull");
-    g_transEnhanceFuncList.deInitSoftbusPagingResPull = dlsym(soHandle, "DeInitSoftbusPagingResPull");
-    g_transEnhanceFuncList.initSoftbusPaging = dlsym(soHandle, "InitSoftbusPaging");
-    g_transEnhanceFuncList.deInitSoftbusPaging = dlsym(soHandle, "DeInitSoftbusPaging");
-    g_transEnhanceFuncList.transPagingDeathCallback = dlsym(soHandle, "TransPagingDeathCallback");
-    g_transEnhanceFuncList.transPagingHasListenAndGetInfo = dlsym(soHandle, "TransPagingHasListenAndGetInfo");
-    g_transEnhanceFuncList.transPagingGetPidAndDataByFlg = dlsym(soHandle, "TransPagingGetPidAndDataByFlg");
-    g_transEnhanceFuncList.transDelPagingInfoByBusinessFlag = dlsym(soHandle, "TransDelPagingInfoByBusinessFlag");
-    g_transEnhanceFuncList.clientOpenHtpChannel = dlsym(soHandle, "ClientOpenHtpChannel");
-    g_transEnhanceFuncList.serverOpenHtpChannel = dlsym(soHandle, "ServerOpenHtpChannel");
-    g_transEnhanceFuncList.closeHtpChannel = dlsym(soHandle, "CloseHtpChannel");
-    g_transEnhanceFuncList.serverUpdateHtpChannel = dlsym(soHandle, "ServerUpdateHtpChannel");
-    g_transEnhanceFuncList.checkHtpPermission = dlsym(soHandle, "CheckHtpPermission");
-    g_transEnhanceFuncList.transProcessGroupTalkieInfo = dlsym(soHandle, "TransProcessGroupTalkieInfo");
-    g_transEnhanceFuncList.checkAuthChannelSessionNameValid = dlsym(soHandle, "CheckAuthChannelSessionNameValid");
-    g_transEnhanceFuncList.transCheckNetworkDelegate = dlsym(soHandle, "TransCheckNetworkDelegate");
-    g_transEnhanceFuncList.transCheckP2pOnly = dlsym(soHandle, "TransCheckP2pOnly");
-    g_transEnhanceFuncList.transCheckDcTriggerVirtualLink = dlsym(soHandle, "TransCheckDcTriggerVirtualLink");
-    g_transEnhanceFuncList.loadTransPermissionJson = dlsym(soHandle, "LoadTransPermissionJson");
-    g_transEnhanceFuncList.transD2dQosUnregister = dlsym(soHandle, "TransD2dQosUnregister");
-    g_transEnhanceFuncList.isMultipathWhitelist = dlsym(soHandle, "IsMultipathWhitelist");
-    g_transEnhanceFuncList.cancelEncryptionCheck = dlsym(soHandle, "CancelEncryptionCheck");
-    g_transEnhanceFuncList.permissionCheck = dlsym(soHandle, "PermissionCheck");
-    g_transEnhanceFuncList.transCloseAllMetaSocket = dlsym(soHandle, "TransCloseAllMetaSocket");
-    g_transEnhanceFuncList.transCloseAllD2DChannel = dlsym(soHandle, "TransCloseAllD2DChannel");
+#define TRANS_ENHANCE_FUNC(member, sym, ret, params, args, fb) \
+    *(void **)((char *)&g_transEnhanceFuncList + offsetof(TransEnhanceFuncList, member)) = dlsym(soHandle, #sym);
+#define TRANS_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb) \
+    *(void **)((char *)&g_transEnhanceFuncList + offsetof(TransEnhanceFuncList, member)) = dlsym(soHandle, #sym);
+#include "g_enhance_trans_func_table.h"
+#undef TRANS_ENHANCE_FUNC_MANUAL
+#undef TRANS_ENHANCE_FUNC
+#undef G_ENHANCE_TRANS_FUNC_TABLE_H
     return SOFTBUS_OK;
 }

@@ -18,7 +18,7 @@
 #include <securec.h>
 
 #include "anonymizer.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_trans_func.h"
 #include "permission_entry.h"
 #include "regex.h"
 #include "softbus_def.h"

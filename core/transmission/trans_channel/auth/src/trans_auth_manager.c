@@ -22,7 +22,6 @@
 #include "common_list.h"
 #include "comm_log.h"
 #include "g_enhance_auth_func.h"
-#include "g_enhance_auth_func_pack.h"
 #include "legacy/softbus_adapter_hitrace.h"
 #include "legacy/softbus_hisysevt_transreporter.h"
 #include "lnn_connection_addr_utils.h"

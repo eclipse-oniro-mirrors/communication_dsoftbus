@@ -12,79 +12,59 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef G_ENHANCE_AUTH_FUNC_H
 #define G_ENHANCE_AUTH_FUNC_H
+
+#include <stdbool.h>
+#include <stdint.h>
 
 #include "auth_attest_interface_struct.h"
 #include "auth_common_struct.h"
 #include "auth_interface_struct.h"
 #include "auth_session_fsm_struct.h"
 #include "auth_session_key_struct.h"
+#include "lnn_node_info_struct.h"
+
+/* Wrapper prototypes need C linkage in C++ TUs; spelled per declaration so that
+ * no #include of the table header happens inside an extern "C" block. */
+#ifdef __cplusplus
+#define ENHANCE_FUNC_PROTO(ret, sym, params) extern "C" ret sym params
+#else
+#define ENHANCE_FUNC_PROTO(ret, sym, params) ret sym params
+#endif
+
+/* typedefs, struct members and wrapper prototypes are generated from
+ * g_enhance_auth_func_table.h (single source of truth). */
+#define AUTH_ENHANCE_FUNC(member, sym, ret, params, args, fb)        typedef ret(*sym##Func) params
+#define AUTH_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb) typedef ret(*sym##Func) params
+#include "g_enhance_auth_func_table.h"
+#undef AUTH_ENHANCE_FUNC_MANUAL
+#undef AUTH_ENHANCE_FUNC
+#undef G_ENHANCE_AUTH_FUNC_TABLE_H
+
+typedef struct TagAuthEnhanceFuncList {
+#define AUTH_ENHANCE_FUNC(member, sym, ret, params, args, fb)        sym##Func member
+#define AUTH_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb) sym##Func member
+#include "g_enhance_auth_func_table.h"
+#undef AUTH_ENHANCE_FUNC_MANUAL
+#undef AUTH_ENHANCE_FUNC
+#undef G_ENHANCE_AUTH_FUNC_TABLE_H
+} AuthEnhanceFuncList;
+
+/* Wrapper prototypes are generated from g_enhance_auth_func_table.h;
+ * manual wrappers are declared below. The empty MANUAL expansion leaves a bare
+ * row-terminating semicolon per manual row (an empty declaration). */
+#define AUTH_ENHANCE_FUNC(member, sym, ret, params, args, fb) ENHANCE_FUNC_PROTO(ret, sym##Packed, params)
+#define AUTH_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)
+#include "g_enhance_auth_func_table.h"
+#undef AUTH_ENHANCE_FUNC_MANUAL
+#undef AUTH_ENHANCE_FUNC
+#undef G_ENHANCE_AUTH_FUNC_TABLE_H
+#undef ENHANCE_FUNC_PROTO
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-typedef int32_t (*AuthMetaInitFunc)(const AuthTransCallback *callback);
-typedef void (*AuthMetaNotifyDataReceivedFunc)(
-    uint32_t connectionId, const SocketPktHead *pktHead, const uint8_t *data);
-typedef bool (*IsNeedUDIDAbatementFunc)(const AuthSessionInfo *info);
-typedef int32_t (*GenerateCertificateFunc)(SoftbusCertChain *softbusCertChain, const AuthSessionInfo *info);
-typedef int32_t (*VerifyCertificateFunc)(
-    SoftbusCertChain *softbusCertChain, const NodeInfo *nodeInfo, const AuthSessionInfo *info);
-typedef void (*AuthUpdateNormalizeKeyIndexFunc)(
-    const char *udidHash, int64_t index, AuthLinkType type, SessionKey *normalizedKey, bool isServer);
-typedef void (*DelAuthMetaManagerByConnectionIdFunc)(uint32_t connectionId);
-typedef int32_t (*AuthMetaGetConnInfoBySideFunc)(const char *networkId, bool isClient, AuthConnInfo *connInfo);
-typedef void (*AuthClearDeviceKeyFunc)(void);
-typedef int32_t (*AuthMetaGetOsTypeByMetaNodeIdFunc)(const char *metaNodeId, int32_t *osType);
-typedef int32_t (*AuthMetaGetMetaTypeByMetaNodeIdFunc)(const char *metaNodeId, int32_t *metaType);
-typedef int32_t (*AuthMetaGetMetaNodeIdByIpFunc)(const char *ip, char *metaNodeId, int32_t len);
-typedef int32_t (*AuthMetaGetDeviceIdByMetaNodeIdFunc)(const char *metaNodeId, char *deviceId, uint32_t len);
-typedef int32_t (*AuthMetaGetP2pMacByMetaNodeIdFunc)(const char *metaNodeId, char *p2pMacAddr, int32_t len);
-typedef bool (*AuthMetaGetMetaValueByMetaNodeIdFunc)(const char *metaNodeId);
-typedef int32_t (*AuthMetaGetFeatureSDKByMetaNodeIdFunc)(const char *metaNodeId, uint64_t *featureSDK);
-typedef int32_t (*AuthMetaGetLocalUuidByPeerMetaNodeIdFunc)(
-    const char *peerMetaNodeId, char *localUuid, uint32_t len);
-typedef int32_t (*AuthMetaGetAuthHandleByPeerMetaNodeIdFunc)(
-    const char *peerMetaNodeId, AuthHandle *authHandle);
-typedef int32_t (*AuthMetaGetPeerMetaNodeIdByPeerAuthIdFunc)(
-    int64_t peerAuthId, char *peerMetaNodeId, uint32_t len);
-typedef bool (*AuthMetaIsSupportConcurrentByConnectionIdFunc)(uint32_t connectionId);
-typedef int32_t (*AuthMetaGetLocalMetaNodeIdByPeerMetaNodeIdFunc)(
-    const char *peerMetaNodeId, char *localMetaNodeId, uint32_t len);
-typedef int32_t (*AuthMetaGetPeerUdidByMetaNodeIdFunc)(const char *metaNodeId, char *peerUdid, uint32_t len);
-typedef bool (*AuthMetaIsSupportConcurrentByRemoteIpFunc)(const char *ip);
-typedef bool (*AuthMetaIsSupportConcurrentByMetaNodeIdFunc)(const char *metaNodeId);
-typedef int32_t (*AuthMetaGetNetworkIdsFunc)(const char *udid, char **networkIds, uint32_t *networkIdCount);
-typedef struct TagAuthEnhanceFuncList {
-    AuthMetaInitFunc authMetaInit;
-    AuthMetaNotifyDataReceivedFunc authMetaNotifyDataReceived;
-    IsNeedUDIDAbatementFunc isNeedUDIDAbatement;
-    GenerateCertificateFunc generateCertificate;
-    VerifyCertificateFunc verifyCertificate;
-    AuthUpdateNormalizeKeyIndexFunc authUpdateNormalizeKeyIndex;
-    DelAuthMetaManagerByConnectionIdFunc delAuthMetaManagerByConnectionId;
-    AuthMetaGetConnInfoBySideFunc authMetaGetConnInfoBySide;
-    AuthClearDeviceKeyFunc authClearDeviceKey;
-    AuthMetaGetOsTypeByMetaNodeIdFunc authMetaGetOsTypeByMetaNodeId;
-    AuthMetaGetMetaTypeByMetaNodeIdFunc authMetaGetMetaTypeByMetaNodeId;
-    AuthMetaGetMetaNodeIdByIpFunc authMetaGetMetaNodeIdByIp;
-    AuthMetaGetDeviceIdByMetaNodeIdFunc authMetaGetDeviceIdByMetaNodeId;
-    AuthMetaGetP2pMacByMetaNodeIdFunc authMetaGetP2pMacByMetaNodeId;
-    AuthMetaGetMetaValueByMetaNodeIdFunc authMetaGetMetaValueByMetaNodeId;
-    AuthMetaGetFeatureSDKByMetaNodeIdFunc authMetaGetFeatureSDKByMetaNodeId;
-    AuthMetaGetLocalUuidByPeerMetaNodeIdFunc authMetaGetLocalUuidByPeerMetaNodeId;
-    AuthMetaGetAuthHandleByPeerMetaNodeIdFunc authMetaGetAuthHandleByPeerMetaNodeId;
-    AuthMetaGetPeerMetaNodeIdByPeerAuthIdFunc authMetaGetPeerMetaNodeIdByPeerAuthId;
-    AuthMetaIsSupportConcurrentByConnectionIdFunc authMetaIsSupportConcurrentByConnectionId;
-    AuthMetaGetLocalMetaNodeIdByPeerMetaNodeIdFunc authMetaGetLocalMetaNodeIdByPeerMetaNodeId;
-    AuthMetaGetPeerUdidByMetaNodeIdFunc authMetaGetPeerUdidByMetaNodeId;
-    AuthMetaIsSupportConcurrentByRemoteIpFunc authMetaIsSupportConcurrentByRemoteIp;
-    AuthMetaIsSupportConcurrentByMetaNodeIdFunc authMetaIsSupportConcurrentByMetaNodeId;
-    AuthMetaGetNetworkIdsFunc authMetaGetNetworkIds;
-} AuthEnhanceFuncList;
 
 AuthEnhanceFuncList *AuthEnhanceFuncListGet(void);
 int32_t AuthRegisterEnhanceFunc(void *soHandle);
@@ -93,4 +73,4 @@ int32_t AuthRegisterEnhanceFunc(void *soHandle);
 }
 #endif
 
-#endif
+#endif /* G_ENHANCE_AUTH_FUNC_H */

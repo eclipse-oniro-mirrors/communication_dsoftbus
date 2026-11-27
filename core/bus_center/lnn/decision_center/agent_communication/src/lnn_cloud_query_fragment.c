@@ -28,7 +28,7 @@
 #include "softbus_adapter_thread.h"
 #include "softbus_common.h"
 #include "softbus_error_code.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 
 #define MAX_FRAGMENT_CONTEXT_NUM 5000
 #define MAX_FRAGMENT_NUM 1024

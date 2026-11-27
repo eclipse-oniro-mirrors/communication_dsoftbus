@@ -100,52 +100,7 @@ SOFTBUS_DEFAULT_USED_EXPORT int32_t SoftBusDlsym(const void *DllHandle, const ch
     return SOFTBUS_OK;
 }
 
-SOFTBUS_DEFAULT_USED_EXPORT int32_t LnnCheckFuncPointer(void *func)
-{
-    if (func == NULL) {
-        COMM_LOGE(COMM_TEST, "func not register.");
-        return SOFTBUS_FUNC_NOT_REGISTER;
-    }
-    return SOFTBUS_OK;
-}
-
-SOFTBUS_DEFAULT_USED_EXPORT int32_t ConnCheckFuncPointer(void *func)
-{
-    if (func == NULL) {
-        COMM_LOGE(COMM_TEST, "func not register.");
-        return SOFTBUS_FUNC_NOT_REGISTER;
-    }
-    return SOFTBUS_OK;
-}
-
-SOFTBUS_DEFAULT_USED_EXPORT int32_t DiscCheckFuncPointer(void *func)
-{
-    if (func == NULL) {
-        COMM_LOGE(COMM_TEST, "func not register.");
-        return SOFTBUS_FUNC_NOT_REGISTER;
-    }
-    return SOFTBUS_OK;
-}
-
-SOFTBUS_DEFAULT_USED_EXPORT int32_t TransCheckFuncPointer(void *func)
-{
-    if (func == NULL) {
-        COMM_LOGE(COMM_TEST, "func not register.");
-        return SOFTBUS_FUNC_NOT_REGISTER;
-    }
-    return SOFTBUS_OK;
-}
-
-SOFTBUS_DEFAULT_USED_EXPORT int32_t AuthCheckFuncPointer(void *func)
-{
-    if (func == NULL) {
-        COMM_LOGE(COMM_TEST, "func not register.");
-        return SOFTBUS_FUNC_NOT_REGISTER;
-    }
-    return SOFTBUS_OK;
-}
-
-SOFTBUS_DEFAULT_USED_EXPORT int32_t AdapterCheckFuncPointer(void *func)
+SOFTBUS_DEFAULT_USED_EXPORT int32_t SoftBusCheckFuncPointer(void *func)
 {
     if (func == NULL) {
         COMM_LOGE(COMM_TEST, "func not register.");

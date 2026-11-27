@@ -168,7 +168,6 @@ ohos_unittest("BleConnectionManagerTest") {
     "$dsoftbus_root_path/core/connection/manager/softbus_conn_manager.c",
     "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func_pack.c",
     "$dsoftbus_root_path/tests/core/connection/ble/unittest/mock/softbus_conn_ble_manager_mock.cpp",
     "$dsoftbus_root_path/tests/core/connection/ble/unittest/softbus_conn_ble_manager_test.cpp",
   ]
@@ -283,6 +282,7 @@ ohos_unittest("BleClientTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   include_dirs = [
     "$dsoftbus_dfx_path/interface/include",
     "$dsoftbus_root_path/core/connection/ble/include",
@@ -320,7 +320,6 @@ ohos_unittest("BleClientTest") {
     "$dsoftbus_root_path/core/connection/ble/src/softbus_conn_ble_manager.c",
     "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func_pack.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_disc_func.c",
     "$dsoftbus_root_path/tests/core/connection/ble/unittest/mock/softbus_conn_ble_client_mock.cpp",
     "$dsoftbus_root_path/tests/core/connection/ble/unittest/softbus_conn_client_test.cpp",
@@ -389,7 +388,6 @@ ohos_unittest("BleHidumperTest") {
     "$dsoftbus_root_path/core/connection/manager/softbus_conn_manager.c",
     "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func_pack.c",
     "$dsoftbus_root_path/tests/core/connection/ble/unittest/connection_ble_hidumper_test.cpp",
     "$dsoftbus_root_path/tests/core/connection/ble/unittest/mock/softbus_conn_ble_manager_mock.cpp",
   ]

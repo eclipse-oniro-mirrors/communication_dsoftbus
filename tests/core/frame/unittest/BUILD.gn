@@ -259,7 +259,7 @@ group("unittest") {
   testonly = true
   deps = [
     ":SoftbusClientInfoManagerTest",
-    #":SoftbusGEnhanceTest",
+    ":SoftbusGEnhanceTest",
     #":SoftbusServerTest",
   ]
   if (dsoftbus_access_token_feature && support_jsapi) {

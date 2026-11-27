@@ -16,7 +16,7 @@
 #include "trans_session_manager.h"
 
 #include "anonymizer.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_trans_func.h"
 #include "lnn_lane_link.h"
 #include "permission_entry.h"
 #include "securec.h"

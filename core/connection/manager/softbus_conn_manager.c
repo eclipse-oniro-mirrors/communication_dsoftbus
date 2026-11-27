@@ -21,7 +21,7 @@
 #include "common_list.h"
 #include "conn_event.h"
 #include "conn_log.h"
-#include "g_enhance_conn_func_pack.h"
+#include "g_enhance_conn_func.h"
 #include "proxy_manager.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_adapter_thread.h"

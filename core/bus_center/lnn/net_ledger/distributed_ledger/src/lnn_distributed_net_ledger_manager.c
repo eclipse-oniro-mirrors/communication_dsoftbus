@@ -19,8 +19,8 @@
 #include <securec.h>
 
 #include "anonymizer.h"
-#include "g_enhance_auth_func_pack.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_auth_func.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_feature_capability.h"
 #include "lnn_heartbeat_utils.h"
 #include "softbus_def.h"

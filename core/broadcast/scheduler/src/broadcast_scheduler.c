@@ -15,7 +15,7 @@
 
 #include "broadcast_scheduler.h"
 #include "disc_log.h"
-#include "g_enhance_disc_func_pack.h"
+#include "g_enhance_disc_func.h"
 
 int32_t SchedulerInitBroadcast(void)
 {

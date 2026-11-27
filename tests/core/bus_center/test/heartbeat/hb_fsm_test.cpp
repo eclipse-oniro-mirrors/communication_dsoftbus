@@ -19,7 +19,7 @@
 
 #include "bus_center_manager.h"
 #include "distribute_net_ledger_mock.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "hb_fsm_mock.h"
 #include "hb_strategy_mock.h"
 #include "lnn_connection_mock.h"

@@ -20,7 +20,7 @@
 #include "auth_channel.h"
 #include "auth_log.h"
 #include "bus_center_manager.h"
-#include "g_enhance_auth_func_pack.h"
+#include "g_enhance_auth_func.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_adapter_timer.h"
 #include "softbus_base_listener.h"

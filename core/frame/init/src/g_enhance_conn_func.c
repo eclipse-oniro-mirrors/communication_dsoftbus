@@ -12,11 +12,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "g_enhance_conn_func.h"
 
-#include <securec.h>
 #include <dlfcn.h>
+#include <stddef.h>
+
+#include "comm_log.h"
+#include "softbus_def.h"
+#include "softbus_error_code.h"
+#include "softbus_init_common.h"
 
 ConnEnhanceFuncList g_connEnhanceFuncList = { NULL };
 
@@ -25,33 +29,38 @@ ConnEnhanceFuncList *ConnEnhanceFuncListGet(void)
     return &g_connEnhanceFuncList;
 }
 
+/* Wrapper bodies are generated from g_enhance_conn_func_table.h; MANUAL rows
+ * get no generated body, theirs (when present) is hand-written below. */
+#define CONN_ENHANCE_FUNC(member, sym, ret, params, args, fb)                                  \
+    SOFTBUS_VISIBILITY ret sym##Packed params                                                  \
+    {                                                                                          \
+        ConnEnhanceFuncList *pfnConnEnhanceFuncList = ConnEnhanceFuncListGet();                \
+        if (pfnConnEnhanceFuncList == NULL) {                                                  \
+            return fb;                                                                         \
+        }                                                                                      \
+        if (SoftBusCheckFuncPointer((void *)(pfnConnEnhanceFuncList->member)) != SOFTBUS_OK) { \
+            COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", #sym);           \
+            return fb;                                                                         \
+        }                                                                                      \
+        return (pfnConnEnhanceFuncList->member)args;                                           \
+    }
+#define CONN_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)
+#include "g_enhance_conn_func_table.h"
+#undef CONN_ENHANCE_FUNC_MANUAL
+#undef CONN_ENHANCE_FUNC
+#undef G_ENHANCE_CONN_FUNC_TABLE_H
+
+/* Registration is unrolled from g_enhance_conn_func_table.h (MANUAL rows
+ * register the same way): one dlsym assignment per row. */
 int32_t ConnRegisterEnhanceFunc(void *soHandle)
 {
-    g_connEnhanceFuncList.connCocClientConnect = dlsym(soHandle, "ConnCocClientConnect");
-    g_connEnhanceFuncList.connCocClientDisconnect = dlsym(soHandle, "ConnCocClientDisconnect");
-    g_connEnhanceFuncList.connCocClientSend = dlsym(soHandle, "ConnCocClientSend");
-    g_connEnhanceFuncList.connCocClientUpdatePriority = dlsym(soHandle, "ConnCocClientUpdatePriority");
-    g_connEnhanceFuncList.connCocServerStartService = dlsym(soHandle, "ConnCocServerStartService");
-    g_connEnhanceFuncList.connCocServerStopService = dlsym(soHandle, "ConnCocServerStopService");
-    g_connEnhanceFuncList.connCocServerSend = dlsym(soHandle, "ConnCocServerSend");
-    g_connEnhanceFuncList.connCocServerDisconnect = dlsym(soHandle, "ConnCocServerDisconnect");
-    g_connEnhanceFuncList.connCocServerConnect = dlsym(soHandle, "ConnCocServerConnect");
-    g_connEnhanceFuncList.connCocInitClientModule = dlsym(soHandle, "ConnCocInitClientModule");
-    g_connEnhanceFuncList.connCocInitServerModule = dlsym(soHandle, "ConnCocInitServerModule");
-    g_connEnhanceFuncList.connBleDirectConnectDevice = dlsym(soHandle, "ConnBleDirectConnectDevice");
-    g_connEnhanceFuncList.connBleDirectIsEnable = dlsym(soHandle, "ConnBleDirectIsEnable");
-    g_connEnhanceFuncList.connExtInit = dlsym(soHandle, "ConnExtInit");
-
-    g_connEnhanceFuncList.connCoapStopServerListen = dlsym(soHandle, "ConnCoapStopServerListen");
-    g_connEnhanceFuncList.connCoapStartServerListen = dlsym(soHandle, "ConnCoapStartServerListen");
-    g_connEnhanceFuncList.softbusBleConflictRegisterListener = dlsym(soHandle, "SoftbusBleConflictRegisterListener");
-    g_connEnhanceFuncList.softbusBleConflictNotifyDateReceive = dlsym(soHandle, "SoftbusBleConflictNotifyDateReceive");
-    g_connEnhanceFuncList.softbusBleConflictNotifyDisconnect = dlsym(soHandle, "SoftbusBleConflictNotifyDisconnect");
-    g_connEnhanceFuncList.softbusBleConflictNotifyConnectResult = dlsym(soHandle,
-        "SoftbusBleConflictNotifyConnectResult");
-    g_connEnhanceFuncList.connSleInit = dlsym(soHandle, "ConnSleInit");
-    g_connEnhanceFuncList.connDirectConnectDevice = dlsym(soHandle, "ConnDirectConnectDevice");
-    g_connEnhanceFuncList.connPagingConnectInit = dlsym(soHandle, "ConnPagingConnectInit");
-
+#define CONN_ENHANCE_FUNC(member, sym, ret, params, args, fb) \
+    *(void **)((char *)&g_connEnhanceFuncList + offsetof(ConnEnhanceFuncList, member)) = dlsym(soHandle, #sym);
+#define CONN_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb) \
+    *(void **)((char *)&g_connEnhanceFuncList + offsetof(ConnEnhanceFuncList, member)) = dlsym(soHandle, #sym);
+#include "g_enhance_conn_func_table.h"
+#undef CONN_ENHANCE_FUNC_MANUAL
+#undef CONN_ENHANCE_FUNC
+#undef G_ENHANCE_CONN_FUNC_TABLE_H
     return SOFTBUS_OK;
 }

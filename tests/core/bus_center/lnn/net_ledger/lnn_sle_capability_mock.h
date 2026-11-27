@@ -20,7 +20,7 @@
 #include <mutex>
 
 #include "bus_center_manager.h"
-#include "g_enhance_adapter_func_pack.h"
+#include "g_enhance_adapter_func.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_distributed_net_ledger_struct.h"
 #include "lnn_local_net_ledger.h"

@@ -21,7 +21,6 @@
 #include "auth_apply_key_process.h"
 #include "bus_center_event.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_ohos_account_adapter.h"
 

@@ -430,7 +430,6 @@ if (defined(ohos_lite)) {
       "$dsoftbus_root_path/core/common/message_handler/message_handler.c",
       "$dsoftbus_root_path/core/common/utils/softbus_utils.c",
       "$dsoftbus_root_path/core/frame/init/src/g_enhance_adapter_func.c",
-      "$dsoftbus_root_path/core/frame/init/src/g_enhance_adapter_func_pack.c",
       "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/network_mock.cpp",
       "softbus_sle_monitor_test.cpp",
     ]

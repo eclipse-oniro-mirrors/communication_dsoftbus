@@ -21,7 +21,7 @@
 
 #include "bus_center_manager.h"
 #include "dsoftbus_enhance_interface.h"
-#include "g_enhance_auth_func_pack.h"
+#include "g_enhance_auth_func.h"
 #include "g_enhance_lnn_func.h"
 #include "legacy/softbus_hidumper_buscenter.h"
 #include "lnn_connection_addr_utils.h"

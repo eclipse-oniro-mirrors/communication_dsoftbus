@@ -19,7 +19,7 @@
 
 #include "bus_center_event.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_local_net_ledger.h"

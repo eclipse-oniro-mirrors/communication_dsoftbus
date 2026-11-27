@@ -60,9 +60,9 @@ bool LnnIsSupportLpSparkFeaturePacked(void)
     return GetLnnNetLedgerInterface()->LnnIsSupportLpSparkFeaturePacked();
 }
 
-bool LnnIsFeatureSupportDetailPacked(void)
+bool IsFeatureSupportDetailPacked(void)
 {
-    return GetLnnNetLedgerInterface()->LnnIsFeatureSupportDetailPacked();
+    return GetLnnNetLedgerInterface()->IsFeatureSupportDetailPacked();
 }
 
 int32_t LnnClearFeatureCapability(uint64_t *feature, FeatureCapability capaBit)

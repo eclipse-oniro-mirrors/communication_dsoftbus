@@ -23,7 +23,7 @@
 #include "auth_log.h"
 #include "auth_manager.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_def.h"
 #include "softbus_feature_config.h"

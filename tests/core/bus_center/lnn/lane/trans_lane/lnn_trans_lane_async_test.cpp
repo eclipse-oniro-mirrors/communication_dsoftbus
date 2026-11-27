@@ -18,7 +18,7 @@
 #include <gtest/gtest.h>
 #include <securec.h>
 
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_lane_deps_mock.h"
 #include "lnn_trans_free_lane.h"
 #include "lnn_trans_lane.h"

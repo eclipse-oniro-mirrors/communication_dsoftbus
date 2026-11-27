@@ -18,7 +18,6 @@
 #include "bus_center_info_key.h"
 #include "bus_center_manager.h"
 #include "g_enhance_trans_func.h"
-#include "g_enhance_trans_func_pack.h"
 #include "legacy/softbus_adapter_hitrace.h"
 #include "legacy/softbus_hisysevt_transreporter.h"
 #include "lnn_distributed_net_ledger.h"

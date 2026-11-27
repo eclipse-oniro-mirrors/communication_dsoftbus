@@ -22,7 +22,7 @@
 #include "auth_device_common_key.h"
 #include "bus_center_event.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_decision_db.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_event_monitor_impl.h"
@@ -120,7 +120,7 @@ public:
     virtual int32_t LnnClearFeatureCapability(uint64_t *feature, FeatureCapability capaBit) = 0;
     virtual int32_t LnnGenSparkCheck(void) = 0;
     virtual int32_t LnnGetLocalNodeInfoSafe(NodeInfo *info) = 0;
-    virtual bool LnnIsFeatureSupportDetailPacked(void) = 0;
+    virtual bool IsFeatureSupportDetailPacked(void) = 0;
     virtual int32_t LnnSetLocalByteInfo(InfoKey key, const uint8_t *info, uint32_t len) = 0;
     virtual int32_t LnnSetFeatureCapability(uint64_t *feature, FeatureCapability capaBit) = 0;
     virtual int32_t LnnInitMetaNodeExtLedgerPacked(void) = 0;
@@ -212,7 +212,7 @@ public:
     MOCK_METHOD2(LnnClearFeatureCapability, int32_t (uint64_t *, FeatureCapability));
     MOCK_METHOD0(LnnGenSparkCheck, int32_t(void));
     MOCK_METHOD1(LnnGetLocalNodeInfoSafe, int32_t(NodeInfo *));
-    MOCK_METHOD0(LnnIsFeatureSupportDetailPacked, bool(void));
+    MOCK_METHOD0(IsFeatureSupportDetailPacked, bool(void));
     MOCK_METHOD3(LnnSetLocalByteInfo, int32_t(InfoKey, const uint8_t *, uint32_t));
     MOCK_METHOD2(LnnSetFeatureCapability, int32_t(uint64_t *, FeatureCapability));
     MOCK_METHOD0(LnnInitMetaNodeExtLedgerPacked, int32_t(void));

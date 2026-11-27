@@ -20,7 +20,7 @@
 #include "auth_hichain_adapter.h"
 #include "auth_manager.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_decision_db.h"
 #include "lnn_heartbeat_ctrl.h"
 #include "lnn_multi_user_process.h"
