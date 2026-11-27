@@ -514,6 +514,8 @@ typedef enum {
     HA_INTERCONNECT_CAPABILITY_BITMAP,
     /**Communication share capability */
     COMM_SHARE_CAPABILITY_BITMAP,
+    /**Hcp capability */
+    HCP_CAPABILITY_BITMAP = 20,
     /**max of capability */
     MAX_CAPABILITY_BITMAP
 } DataBitMap;
