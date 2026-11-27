@@ -1082,7 +1082,8 @@ int32_t TransGetConnectTypeByChannelId(int32_t channelId, ConnectType *connectTy
     return SOFTBUS_TRANS_INVALID_CHANNEL_ID;
 }
 
-int32_t TransGetTransLaneInfoByLaneHandle(uint32_t laneHandle, TransLaneInfo *laneInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetTransLaneInfoByLaneHandle(uint32_t laneHandle, 
+    TransLaneInfo *laneInfo)
 {
     if (laneInfo == NULL) {
         TRANS_LOGE(TRANS_INIT, "laneInfo is null");
@@ -1135,6 +1136,17 @@ static ReallocInfo *CreateReallocNode(const SocketWithChannelInfo *socketItem)
     reallocNode->sessionId = socketItem->sessionId;
     reallocNode->channelId = socketItem->channelId;
     return reallocNode;
+}
+
+static SocketWithChannelInfo *GetSocketWithChannelInfoByChannelId(int32_t channelId)
+{
+    SocketWithChannelInfo *socketItem = NULL;
+    LIST_FOR_EACH_ENTRY(socketItem, &(g_socketChannelList->list), SocketWithChannelInfo, node) {
+        if (socketItem->channelId == channelId) {
+            return socketItem;
+        }
+    }
+    return NULL;
 }
 
 SocketWithChannelInfo *TransMultipathGetSocketByChannelId(int32_t channelId)
@@ -1339,7 +1351,7 @@ int32_t TransAddSessionParamBySessionId(const char *sessionName, int32_t session
     return SOFTBUS_NOT_FIND;
 }
 
-int32_t TransGetSessionParamByChannelId(int32_t channelId, SessionParam *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetSessionParamByChannelId(int32_t channelId, SessionParam *param)
 {
     if (channelId == INVALID_CHANNEL_ID || param == NULL) {
         TRANS_LOGE(TRANS_SVC, "invalid param");
@@ -1354,6 +1366,9 @@ int32_t TransGetSessionParamByChannelId(int32_t channelId, SessionParam *param)
         return SOFTBUS_LOCK_ERR;
     }
     SocketWithChannelInfo *socketItem = TransMultipathGetSocketByChannelId(channelId);
+    if (socketItem == NULL) {
+        socketItem = GetSocketWithChannelInfoByChannelId(channelId);
+    }
     if (socketItem != NULL) {
         param->flowInfo.flowSize = socketItem->param.flowInfo.flowSize;
         param->flowInfo.sessionType = socketItem->param.flowInfo.sessionType;

@@ -27,6 +27,7 @@
 #include "softbus_proxychannel_transceiver.h"
 #include "trans_auth_lane_pending_ctl_struct.h"
 #include "trans_inner_session_struct.h"
+#include "trans_lane_manager_struct.h"
 
 // 需要改成struct
 #include "trans_inner.h"
@@ -42,6 +43,10 @@ typedef int32_t (*TransSendMsgFunc)(int32_t channelId, int32_t channelType, cons
     uint32_t len, int32_t msgType);
 typedef int32_t (*TransProxyCloseProxyChannelFunc)(int32_t channelId);
 typedef int32_t (*GetAppInfoByIdFunc)(int32_t channelId, AppInfo *appInfo);
+typedef int32_t (*TransGetSessionParamByChannelIdFunc)(int32_t channelId, SessionParam *param);
+typedef int32_t (*TransCommonGetAppInfoFunc)(const SessionParam *param, AppInfo *appInfo);
+typedef int32_t (*TransGetLaneHandleByChannelIdFunc)(int32_t channelId, uint32_t *laneHandle);
+typedef int32_t (*TransGetTransLaneInfoByLaneHandleFunc)(uint32_t laneHandle, TransLaneInfo *laneInfo);
 typedef int32_t (*TransDealTdcChannelOpenResultFunc)(
     int32_t channelId, int32_t openResult, const AccessInfo *accessInfo);
 typedef int32_t (*TransDealProxyChannelOpenResultFunc)(
@@ -158,6 +163,10 @@ typedef struct TagTransOpenFuncList {
     TransSetWakeUpInfoFunc transSetWakeUpInfo;
     LoadRpcPermissionJsonFunc loadRpcPermissionJson;
     TransServerOnChannelLinkDownFunc transServerOnChannelLinkDown;
+    TransGetSessionParamByChannelIdFunc transGetSessionParamByChannelId;
+    TransCommonGetAppInfoFunc transCommonGetAppInfo;
+    TransGetLaneHandleByChannelIdFunc transGetLaneHandleByChannelId;
+    TransGetTransLaneInfoByLaneHandleFunc transGetTransLaneInfoByLaneHandle;
 } TransOpenFuncList;
 
 #ifdef __cplusplus

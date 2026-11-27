@@ -563,6 +563,9 @@ enum SoftBusErrNo {
     SOFTBUS_TRANS_DLCLOSE_FAILED,
     SOFTBUS_TRANS_META_PLUGIN_IS_ENABLE,
     SOFTBUS_TRANS_WIRELESS_LINK_ALREADY_EXIST, // wireless link already exist, no need to realloc
+    SOFTBUS_TRANS_LINK_INFO_NOT_SUPPORT, // current link/channel info not support link info query
+    SOFTBUS_TRANS_GET_USB_INFO_FAILED, // get usb link info failed
+    SOFTBUS_TRANS_GET_WIFI_INFO_FAILED, // get wifi link info failed
 
     /* errno begin: -((203 << 21) | (3 << 16) | 0xFFFF) */
     SOFTBUS_AUTH_ERR_BASE = SOFTBUS_ERRNO(AUTH_SUB_MODULE_CODE),

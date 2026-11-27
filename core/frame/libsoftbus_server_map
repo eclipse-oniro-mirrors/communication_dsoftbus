@@ -720,6 +720,10 @@
         TransCloseAllD2DChannel;
         TransCloseAllMetaSocket;
         TransCloseChannel;
+        TransCommonGetAppInfo;
+        TransGetSessionParamByChannelId;
+        TransGetTransLaneInfoByLaneHandle;
+        TransGetLaneHandleByChannelId;
         TransCreateSessionServer;
         TransD2dQosUnregister;
         TransDealProxyChannelOpenResult;
