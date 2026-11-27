@@ -21,7 +21,6 @@
 #include "auth_log.h"
 #include "g_enhance_lnn_func_pack.h"
 #include "softbus_adapter_mem.h"
-#include "softbus_adapter_timer.h"
 #include "softbus_def.h"
 
 
