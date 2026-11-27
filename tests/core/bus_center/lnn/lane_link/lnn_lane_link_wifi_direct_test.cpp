@@ -22,6 +22,7 @@
 #include "lnn_lane_deps_mock.h"
 #include "lnn_lane_link_deps_mock.h"
 #include "lnn_lane_link_p2p.h"
+#include "lnn_lane_link_wifi_direct.c"
 #include "lnn_lane_link_wifi_direct.h"
 #include "softbus_adapter_mem.h"
 
@@ -30,6 +31,7 @@ using namespace testing::ext;
 using namespace testing;
 
 constexpr char NODE_NETWORK_ID[] = "123456789";
+constexpr char NODE_NETWORK_ID_SECOND[] = "987654321";
 constexpr char UDID_HASH_STR[] = "1122334455667788";
 constexpr uint64_t DEFAULT_LINK_LATENCY = 30000;
 
@@ -1333,5 +1335,224 @@ HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirectTrans_004, TestSize
 
     int32_t ret = HandleForceDownWifiDirectTrans(UDID_HASH_STR, CONFLICT_THREE_VAP);
     EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+* @tc.name: GetForceDownDevIdFromConflict_001
+* @tc.desc: test GetForceDownDevIdFromConflict with invalid param
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, GetForceDownDevIdFromConflict_001, TestSize.Level1)
+{
+    LinkConflictInfo conflictItem;
+    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    char forceDownDevId[NETWORK_ID_BUF_LEN] = {0};
+    int32_t ret = GetForceDownDevIdFromConflict(nullptr, NODE_NETWORK_ID, forceDownDevId);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = GetForceDownDevIdFromConflict(&conflictItem, nullptr, forceDownDevId);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = GetForceDownDevIdFromConflict(&conflictItem, NODE_NETWORK_ID, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+* @tc.name: LnnForceDownLinkByDevice_001
+* @tc.desc: test LnnForceDownLinkByDevice with invalid param or conflict info not found
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, LnnForceDownLinkByDevice_001, TestSize.Level1)
+{
+    DevIdentifyInfo identifyInfo;
+    (void)memset_s(&identifyInfo, sizeof(DevIdentifyInfo), 0, sizeof(DevIdentifyInfo));
+    identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    ASSERT_EQ(strcpy_s(identifyInfo.devInfo.peerDevId, sizeof(identifyInfo.devInfo.peerDevId), NODE_NETWORK_ID), EOK);
+    int32_t conflictCode = SOFTBUS_CONN_ACTIVE_TYPE_HML_NUM_LIMITED_CONFLICT;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_BUTT));
+    int32_t ret = LnnForceDownLinkByDevice(nullptr, conflictCode, NODE_NETWORK_ID);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    identifyInfo.type = IDENTIFY_TYPE_BUTT;
+    ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
+    EXPECT_EQ(SOFTBUS_LANE_CHECK_CONFLICT_FAIL, ret);
+
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_SOFTAP));
+    ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
+    EXPECT_EQ(SOFTBUS_LANE_CHECK_CONFLICT_FAIL, ret);
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_ILLEGAL));
+    ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
+    EXPECT_EQ(SOFTBUS_LANE_CHECK_CONFLICT_FAIL, ret);
+
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfo).WillOnce(Return(SOFTBUS_NOT_FIND));
+    ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+
+    LinkConflictInfo emptyItem;
+    (void)memset_s(&emptyItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfo)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(emptyItem), Return(SOFTBUS_OK)));
+    ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
+    EXPECT_EQ(SOFTBUS_LANE_NOT_FOUND, ret);
+}
+
+/*
+* @tc.name: LnnForceDownLinkByDevice_002
+* @tc.desc: test LnnForceDownLinkByDevice succ and devId removed from conflict info
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, LnnForceDownLinkByDevice_002, TestSize.Level1)
+{
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    int32_t conflictCode = SOFTBUS_CONN_ACTIVE_TYPE_HML_NUM_LIMITED_CONFLICT;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, GetWifiDirectManager).WillRepeatedly(Return(&g_manager));
+    EXPECT_CALL(linkMock, AuthCloseConn).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
+    LinkConflictInfo conflictItem;
+    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    conflictItem.devIdCnt = 2;
+    char (*devIdList)[NETWORK_ID_BUF_LEN] = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(2 * NETWORK_ID_BUF_LEN);
+    ASSERT_TRUE(devIdList != nullptr);
+    EXPECT_EQ(strcpy_s(devIdList[0], NETWORK_ID_BUF_LEN, NODE_NETWORK_ID), EOK);
+    EXPECT_EQ(strcpy_s(devIdList[1], NETWORK_ID_BUF_LEN, NODE_NETWORK_ID_SECOND), EOK);
+    conflictItem.devIdList = devIdList;
+    conflictItem.releaseLink = LANE_HML;
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfo)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(conflictItem), Return(SOFTBUS_OK)));
+    EXPECT_CALL(laneLinkMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_NOT_FOUND));
+    EXPECT_CALL(laneLinkMock, AddLinkConflictInfo).Times(0);
+    EXPECT_CALL(laneLinkMock, RemoveDevIdFromLinkConflictInfo).WillOnce(
+        Invoke([](const DevIdentifyInfo *inputInfo, LinkConflictType conflictType, const char *device) {
+            EXPECT_EQ(IDENTIFY_TYPE_DEV_ID, inputInfo->type);
+            EXPECT_EQ(CONFLICT_LINK_NUM_LIMITED, conflictType);
+            EXPECT_STREQ(NODE_NETWORK_ID_SECOND, device);
+            return SOFTBUS_OK;
+        }));
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceSucc;
+    g_isNeedNegotiateChannel = false;
+
+    DevIdentifyInfo identifyInfo;
+    (void)memset_s(&identifyInfo, sizeof(DevIdentifyInfo), 0, sizeof(DevIdentifyInfo));
+    identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    ASSERT_EQ(strcpy_s(identifyInfo.devInfo.peerDevId, sizeof(identifyInfo.devInfo.peerDevId), NODE_NETWORK_ID), EOK);
+    int32_t ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID_SECOND);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+* @tc.name: LnnForceDownLinkByDevice_003
+* @tc.desc: test LnnForceDownLinkByDevice with target device not matched in conflict devList
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, LnnForceDownLinkByDevice_003, TestSize.Level1)
+{
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    int32_t conflictCode = SOFTBUS_CONN_ACTIVE_TYPE_HML_NUM_LIMITED_CONFLICT;
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
+    LinkConflictInfo conflictItem;
+    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    conflictItem.devIdCnt = 1;
+    char (*devIdList)[NETWORK_ID_BUF_LEN] = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    ASSERT_TRUE(devIdList != nullptr);
+    EXPECT_EQ(strcpy_s(devIdList[0], NETWORK_ID_BUF_LEN, NODE_NETWORK_ID), EOK);
+    conflictItem.devIdList = devIdList;
+    conflictItem.releaseLink = LANE_HML;
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfo)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(conflictItem), Return(SOFTBUS_OK)));
+
+    DevIdentifyInfo identifyInfo;
+    (void)memset_s(&identifyInfo, sizeof(DevIdentifyInfo), 0, sizeof(DevIdentifyInfo));
+    identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    ASSERT_EQ(strcpy_s(identifyInfo.devInfo.peerDevId, sizeof(identifyInfo.devInfo.peerDevId), NODE_NETWORK_ID), EOK);
+    int32_t ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID_SECOND);
+    EXPECT_EQ(SOFTBUS_LANE_NOT_FOUND, ret);
+}
+
+/*
+* @tc.name: LnnForceDownLinkByDevice_004
+* @tc.desc: test LnnForceDownLinkByDevice with force disconnect fail and devId not removed
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, LnnForceDownLinkByDevice_004, TestSize.Level1)
+{
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    int32_t conflictCode = SOFTBUS_CONN_ACTIVE_TYPE_HML_NUM_LIMITED_CONFLICT;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, GetWifiDirectManager).WillRepeatedly(Return(&g_manager));
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
+    LinkConflictInfo conflictItem;
+    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    conflictItem.devIdCnt = 2;
+    char (*devIdList)[NETWORK_ID_BUF_LEN] = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(2 * NETWORK_ID_BUF_LEN);
+    ASSERT_TRUE(devIdList != nullptr);
+    EXPECT_EQ(strcpy_s(devIdList[0], NETWORK_ID_BUF_LEN, NODE_NETWORK_ID), EOK);
+    EXPECT_EQ(strcpy_s(devIdList[1], NETWORK_ID_BUF_LEN, NODE_NETWORK_ID_SECOND), EOK);
+    conflictItem.devIdList = devIdList;
+    conflictItem.releaseLink = LANE_HML;
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfo)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(conflictItem), Return(SOFTBUS_OK)));
+    EXPECT_CALL(laneLinkMock, AddLinkConflictInfo).Times(0);
+    EXPECT_CALL(laneLinkMock, RemoveDevIdFromLinkConflictInfo).Times(0);
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceError;
+    g_isNeedNegotiateChannel = false;
+
+    DevIdentifyInfo identifyInfo;
+    (void)memset_s(&identifyInfo, sizeof(DevIdentifyInfo), 0, sizeof(DevIdentifyInfo));
+    identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    ASSERT_EQ(strcpy_s(identifyInfo.devInfo.peerDevId, sizeof(identifyInfo.devInfo.peerDevId), NODE_NETWORK_ID), EOK);
+    int32_t ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID_SECOND);
+    EXPECT_EQ(SOFTBUS_LANE_NO_AVAILABLE_LINK, ret);
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceSucc;
+}
+
+/*
+* @tc.name: LnnForceDownLinkByDevice_005
+* @tc.desc: test LnnForceDownLinkByDevice with remove devId fail and still return ok
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, LnnForceDownLinkByDevice_005, TestSize.Level1)
+{
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    int32_t conflictCode = SOFTBUS_CONN_ACTIVE_TYPE_HML_NUM_LIMITED_CONFLICT;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, GetWifiDirectManager).WillRepeatedly(Return(&g_manager));
+    EXPECT_CALL(linkMock, AuthCloseConn).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
+    LinkConflictInfo conflictItem;
+    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    conflictItem.devIdCnt = 2;
+    char (*devIdList)[NETWORK_ID_BUF_LEN] = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(2 * NETWORK_ID_BUF_LEN);
+    ASSERT_TRUE(devIdList != nullptr);
+    EXPECT_EQ(strcpy_s(devIdList[0], NETWORK_ID_BUF_LEN, NODE_NETWORK_ID), EOK);
+    EXPECT_EQ(strcpy_s(devIdList[1], NETWORK_ID_BUF_LEN, NODE_NETWORK_ID_SECOND), EOK);
+    conflictItem.devIdList = devIdList;
+    conflictItem.releaseLink = LANE_HML;
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfo)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(conflictItem), Return(SOFTBUS_OK)));
+    EXPECT_CALL(laneLinkMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_NOT_FOUND));
+    EXPECT_CALL(laneLinkMock, RemoveDevIdFromLinkConflictInfo).WillOnce(Return(SOFTBUS_LANE_NOT_FOUND));
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceSucc;
+    g_isNeedNegotiateChannel = false;
+
+    DevIdentifyInfo identifyInfo;
+    (void)memset_s(&identifyInfo, sizeof(DevIdentifyInfo), 0, sizeof(DevIdentifyInfo));
+    identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    ASSERT_EQ(strcpy_s(identifyInfo.devInfo.peerDevId, sizeof(identifyInfo.devInfo.peerDevId), NODE_NETWORK_ID), EOK);
+    int32_t ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID_SECOND);
+    EXPECT_EQ(SOFTBUS_OK, ret);
 }
 } // namespace OHOS

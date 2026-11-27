@@ -175,6 +175,7 @@ typedef struct TagLnnOpenFuncList {
     UpdateLaneBusinessInfoItemFunc updateLaneBusinessInfoItem;
     UpdateReqListLaneIdFunc updateReqListLaneId;
     HandleForceDownWifiDirectTransFunc handleForceDownWifiDirectTrans;
+    LnnForceDownLinkByDeviceFunc lnnForceDownLinkByDevice;
     GetConflictTypeWithErrcodeFunc getConflictTypeWithErrcode;
     HandleForceDownVirtualLinkFunc handleForceDownVirtualLink;
     CheckVirtualLinkOnlyFunc checkVirtualLinkOnly;

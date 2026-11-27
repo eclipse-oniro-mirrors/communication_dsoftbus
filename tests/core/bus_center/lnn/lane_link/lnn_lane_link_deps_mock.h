@@ -47,8 +47,13 @@ public:
     virtual int32_t DelLaneResourceByLaneId(uint64_t laneId, bool isServerSide, const char *networkId) = 0;
     virtual void NotifyFreeLaneResult(uint32_t laneReqId, int32_t errCode) = 0;
     virtual LinkConflictType GetConflictTypeWithErrcode(int32_t conflictErrcode) = 0;
+    virtual int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo) = 0;
     virtual int32_t FindLinkConflictInfoByDevId(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
         LinkConflictInfo *outputInfo) = 0;
+    virtual int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
+        LinkConflictInfo *outputInfo) = 0;
+    virtual int32_t RemoveDevIdFromLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
+        const char *device) = 0;
     virtual void RemoveConflictInfoTimelinessMsg(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType) = 0;
     virtual int32_t DelLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType) = 0;
     virtual int32_t ClearLaneResourceByLaneId(uint64_t laneId) = 0;
@@ -85,8 +90,13 @@ public:
     MOCK_METHOD3(DelLaneResourceByLaneId, int32_t (uint64_t laneId, bool isServerSide, const char *networkId));
     MOCK_METHOD2(NotifyFreeLaneResult, void (uint32_t laneReqId, int32_t errCode));
     MOCK_METHOD1(GetConflictTypeWithErrcode, LinkConflictType (int32_t conflictErrcode));
+    MOCK_METHOD1(AddLinkConflictInfo, int32_t (const LinkConflictInfo *inputInfo));
     MOCK_METHOD3(FindLinkConflictInfoByDevId, int32_t (const DevIdentifyInfo *inputInfo,
         LinkConflictType conflictType, LinkConflictInfo *outputInfo));
+    MOCK_METHOD3(FindLinkConflictInfo, int32_t (const DevIdentifyInfo *inputInfo,
+        LinkConflictType conflictType, LinkConflictInfo *outputInfo));
+    MOCK_METHOD3(RemoveDevIdFromLinkConflictInfo, int32_t (const DevIdentifyInfo *inputInfo,
+        LinkConflictType conflictType, const char *device));
     MOCK_METHOD2(RemoveConflictInfoTimelinessMsg, void (const DevIdentifyInfo *inputInfo,
         LinkConflictType conflictType));
     MOCK_METHOD2(DelLinkConflictInfo, int32_t (const DevIdentifyInfo *inputInfo, LinkConflictType conflictType));

@@ -25,7 +25,6 @@
 #include "lnn_lane_communication_capability.h"
 #include "lnn_lane_dfx.h"
 #include "lnn_lane_link_ledger.h"
-#include "lnn_lane_link_wifi_direct.h"
 #include "lnn_select_rule.h"
 #include "lnn_trans_free_lane.h"
 #include "lnn_trans_lane.h"
@@ -1531,27 +1530,6 @@ static void HandleGuideChannelAsyncFail(AsyncResultType type, uint32_t requestId
     HandleGuideChannelRetry(laneReqId, linkType, authType, reason);
 }
 
-static int32_t HandleWifiDirectConflict(uint32_t p2pRequestId, LinkConflictType conflictType)
-{
-    P2pLinkReqList reqInfo;
-    (void)memset_s(&reqInfo, sizeof(P2pLinkReqList), 0, sizeof(P2pLinkReqList));
-    if (GetP2pLinkReqByReqId(ASYNC_RESULT_P2P, p2pRequestId, &reqInfo) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LANE, "get p2pLinkReq fail, type=%{public}d, requestId=%{public}u",
-            ASYNC_RESULT_P2P, p2pRequestId);
-        return SOFTBUS_LANE_NOT_FOUND;
-    }
-    if (conflictType == CONFLICT_THREE_VAP && reqInfo.laneRequestInfo.isVirtualLink) {
-        LNN_LOGE(LNN_LANE, "no need force disconnect");
-        return SOFTBUS_LANE_CHECK_CONFLICT_FAIL;
-    }
-    int32_t ret = HandleForceDownWifiDirect(reqInfo.laneRequestInfo.networkId, conflictType, p2pRequestId);
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LANE, "force disconnect wifidirect fail, reason=%{public}d", ret);
-        return ret;
-    }
-    return SOFTBUS_OK;
-}
-
 static void HandleActionTriggerError(uint32_t p2pRequestId)
 {
     P2pLinkReqList reqInfo;
@@ -1721,16 +1699,6 @@ static void OnWifiDirectConnectFailure(uint32_t p2pRequestId, int32_t reason)
     if (IsGuideChannelRetryErrcode(p2pRequestId, reason)) {
         LNN_LOGI(LNN_LANE, "guide channel retry, requestId=%{public}u, reason=%{public}d", p2pRequestId, reason);
         HandleGuideChannelAsyncFail(ASYNC_RESULT_P2P, p2pRequestId, reason);
-        return;
-    }
-    LinkConflictType conflictType = GetConflictTypeWithErrcode(reason);
-    if (conflictType == CONFLICT_THREE_VAP || conflictType == CONFLICT_ROLE ||
-        conflictType == CONFLICT_LINK_NUM_LIMITED) {
-        int32_t ret = HandleWifiDirectConflict(p2pRequestId, conflictType);
-        if (ret != SOFTBUS_OK) {
-            LNN_LOGE(LNN_LANE, "handle wifideirect conflict fail, reason=%{public}d", ret);
-            NotifyLinkFail(ASYNC_RESULT_P2P, p2pRequestId, reason);
-        }
         return;
     }
     if (IsStartWifiDirectReconnect(p2pRequestId, reason)) {

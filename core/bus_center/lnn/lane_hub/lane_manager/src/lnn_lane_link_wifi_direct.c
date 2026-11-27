@@ -34,6 +34,7 @@ static ListNode *g_forceDownList = NULL;
 #define INVAILD_AUTH_ID (-1)
 #define INVALID_P2P_REQUEST_ID (-1)
 #define TRANS_FORCE_DOWN_TIMEOUT 2000
+#define DEVICE_FORCE_DOWN_TIMEOUT 3000
 #define USECTONSEC 1000LL
 
 typedef enum {
@@ -124,7 +125,7 @@ static int32_t DelForceDownInfo(uint32_t forceDownReqId)
     ForceDownInfo *next = NULL;
     LIST_FOR_EACH_ENTRY_SAFE(item, next, g_forceDownList, ForceDownInfo, node) {
         if (item->forceDownReqId == forceDownReqId) {
-            if (item->downType == FORCE_DOWN_TRANS) {
+            if (item->downType == FORCE_DOWN_TRANS || item->downType == FORCE_DOWN_BY_DEVICE) {
                 (void)SoftBusCondSignal(&item->cond);
             }
             ListDelete(&item->node);
@@ -331,6 +332,10 @@ static void OnConnOpenedForForceDisconnect(uint32_t authRequestId, AuthHandle au
     info.negoChannel.handle.authHandle = authHandle;
     ForceDownInfo forceDownInfo;
     (void)memset_s(&forceDownInfo, sizeof(ForceDownInfo), 0, sizeof(ForceDownInfo));
+    struct WifiDirectDisconnectCallback callback = {
+        .onDisconnectSuccess = OnWifiDirectForceDisconnectSuccess,
+        .onDisconnectFailure = OnWifiDirectForceDisconnectFailure,
+    };
     int32_t ret = UpdateForceDownInfoParam(authRequestId, authHandle, &forceDownInfo);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "update forceDownInfo param fail");
@@ -341,10 +346,6 @@ static void OnConnOpenedForForceDisconnect(uint32_t authRequestId, AuthHandle au
         LNN_LOGE(LNN_LANE, "get force disconnect wifidirect fail");
         goto FAIL;
     }
-    struct WifiDirectDisconnectCallback callback = {
-        .onDisconnectSuccess = OnWifiDirectForceDisconnectSuccess,
-        .onDisconnectFailure = OnWifiDirectForceDisconnectFailure,
-    };
     LNN_LOGI(LNN_LANE, "force disconnect wifidirect, p2pRequestId=%{public}u, linkType=%{public}d",
         info.requestId, info.linkType);
     ret = GetWifiDirectManager()->forceDisconnectDevice(&info, &callback);
@@ -518,14 +519,15 @@ static void ComputeWaitForceDownTime(uint32_t waitMillis, SoftBusSysTime *outtim
 
 static void ForceDownCondWait(ForceDownType downType, uint32_t forceDownReqId)
 {
-    if (downType != FORCE_DOWN_TRANS) {
+    if (downType != FORCE_DOWN_TRANS && downType != FORCE_DOWN_BY_DEVICE) {
         LNN_LOGI(LNN_LANE, "not support downType=%{public}d", downType);
         return;
     }
     SoftBusSysTime outtime;
-    ComputeWaitForceDownTime(TRANS_FORCE_DOWN_TIMEOUT, &outtime);
+    uint32_t waitMillis = (downType == FORCE_DOWN_BY_DEVICE) ? DEVICE_FORCE_DOWN_TIMEOUT : TRANS_FORCE_DOWN_TIMEOUT;
+    ComputeWaitForceDownTime(waitMillis, &outtime);
     LNN_LOGI(LNN_LANE, "set forceDown condWait with %{public}d millis, forceDownReqId=%{public}u",
-        TRANS_FORCE_DOWN_TIMEOUT, forceDownReqId);
+        waitMillis, forceDownReqId);
     if (LinkWifiDirectLock() != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "lock fail");
         return;
@@ -660,6 +662,70 @@ SOFTBUS_SYMBOL_EXPORT int32_t HandleForceDownWifiDirectTrans(const char *udidhas
     }
     LNN_LOGI(LNN_LANE, "link conflict device not exists, no need force disconnect");
     return SOFTBUS_LANE_NOT_FOUND;
+}
+
+static int32_t GetForceDownDevIdFromConflict(const LinkConflictInfo *conflictItem, const char *targetNetworkId,
+    char *forceDownDevId)
+{
+    if (conflictItem == NULL || targetNetworkId == NULL || forceDownDevId == NULL) {
+        LNN_LOGE(LNN_LANE, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    for (int32_t i = 0; i < conflictItem->devIdCnt; i++) {
+        if (strncmp(conflictItem->devIdList[i], targetNetworkId, NETWORK_ID_BUF_LEN) != 0) {
+            continue;
+        }
+        if (memcpy_s(forceDownDevId, NETWORK_ID_BUF_LEN, conflictItem->devIdList[i], NETWORK_ID_BUF_LEN) != EOK) {
+            LNN_LOGE(LNN_LANE, "memcpy networkId fail");
+            return SOFTBUS_MEM_ERR;
+        }
+        return SOFTBUS_OK;
+    }
+    LNN_LOGE(LNN_LANE, "target device not matched in conflict devList");
+    return SOFTBUS_LANE_NOT_FOUND;
+}
+
+int32_t LnnForceDownLinkByDevice(const DevIdentifyInfo *identifyInfo, int32_t conflictCode, const char *targetNetworkId)
+{
+    if (identifyInfo == NULL || targetNetworkId == NULL || identifyInfo->type >= IDENTIFY_TYPE_BUTT) {
+        LNN_LOGE(LNN_LANE, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    LinkConflictType conflictType = GetConflictTypeWithErrcode(conflictCode);
+    if (conflictType == CONFLICT_SOFTAP || conflictType == CONFLICT_ILLEGAL || conflictType == CONFLICT_BUTT) {
+        LNN_LOGE(LNN_LANE, "invalid conflictCode=%{public}d, conflictType=%{public}d", conflictCode, conflictType);
+        return SOFTBUS_LANE_CHECK_CONFLICT_FAIL;
+    }
+    LinkConflictInfo conflictItem;
+    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    int32_t ret = FindLinkConflictInfo(identifyInfo, conflictType, &conflictItem);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "find link conflict info fail, ret=%{public}d", ret);
+        return ret;
+    }
+    if (conflictItem.devIdCnt == 0) {
+        LNN_LOGI(LNN_LANE, "link conflict device not exists, no need force disconnect");
+        FreeLinkConflictDevInfo(&conflictItem);
+        return SOFTBUS_LANE_NOT_FOUND;
+    }
+    char forceDownDevId[NETWORK_ID_BUF_LEN] = {0};
+    ret = GetForceDownDevIdFromConflict(&conflictItem, targetNetworkId, forceDownDevId);
+    if (ret != SOFTBUS_OK) {
+        FreeLinkConflictDevInfo(&conflictItem);
+        return ret;
+    }
+    ret = ForceDisconnectWifiDirect(FORCE_DOWN_BY_DEVICE, forceDownDevId, conflictItem.releaseLink,
+        INVALID_P2P_REQUEST_ID);
+    FreeLinkConflictDevInfo(&conflictItem);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "force disconnect wifidirect fail, ret=%{public}d", ret);
+        return ret;
+    }
+    ret = RemoveDevIdFromLinkConflictInfo(identifyInfo, conflictType, forceDownDevId);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "remove devId from link conflict info fail, ret=%{public}d", ret);
+    }
+    return SOFTBUS_OK;
 }
 
 SOFTBUS_SYMBOL_EXPORT bool CheckVirtualLinkOnly(void)

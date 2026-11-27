@@ -373,6 +373,8 @@ typedef bool (*LnnSaveBroadcastLinkKeyFunc)(const char *udid, const BroadcastCip
 typedef SoftBusLooper *(*GetLooperFunc)(int type);
 typedef void (*LnnUpdateNodeBleMacFunc)(const char *networkId, char *bleMac, uint32_t len);
 typedef int32_t (*HandleForceDownWifiDirectTransFunc)(const char *udidhashStr, LinkConflictType conflictType);
+typedef int32_t (*LnnForceDownLinkByDeviceFunc)(const DevIdentifyInfo *identifyInfo, int32_t conflictCode,
+    const char *targetNetworkId);
 
 typedef LinkConflictType (*GetConflictTypeWithErrcodeFunc)(int32_t conflictErrcode);
 typedef LnnLaneManager* (*GetLaneManagerFunc)(void);
