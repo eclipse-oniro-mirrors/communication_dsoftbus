@@ -332,10 +332,6 @@ static void OnConnOpenedForForceDisconnect(uint32_t authRequestId, AuthHandle au
     info.negoChannel.handle.authHandle = authHandle;
     ForceDownInfo forceDownInfo;
     (void)memset_s(&forceDownInfo, sizeof(ForceDownInfo), 0, sizeof(ForceDownInfo));
-    struct WifiDirectDisconnectCallback callback = {
-        .onDisconnectSuccess = OnWifiDirectForceDisconnectSuccess,
-        .onDisconnectFailure = OnWifiDirectForceDisconnectFailure,
-    };
     int32_t ret = UpdateForceDownInfoParam(authRequestId, authHandle, &forceDownInfo);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "update forceDownInfo param fail");
@@ -346,6 +342,9 @@ static void OnConnOpenedForForceDisconnect(uint32_t authRequestId, AuthHandle au
         LNN_LOGE(LNN_LANE, "get force disconnect wifidirect fail");
         goto FAIL;
     }
+    struct WifiDirectDisconnectCallback callback;
+    callback.onDisconnectSuccess = OnWifiDirectForceDisconnectSuccess;
+    callback.onDisconnectFailure = OnWifiDirectForceDisconnectFailure;
     LNN_LOGI(LNN_LANE, "force disconnect wifidirect, p2pRequestId=%{public}u, linkType=%{public}d",
         info.requestId, info.linkType);
     ret = GetWifiDirectManager()->forceDisconnectDevice(&info, &callback);
