@@ -359,6 +359,7 @@
         LnnDumpRemotePtk;
         LnnDumpSparkCheck;
         LnnEnhanceFuncListGet;
+        LnnForceDownLinkByDevice;
         LnnFreePreLink;
         LnnGenerateHexStringHash;
         LnnGenerateLocalPtk;

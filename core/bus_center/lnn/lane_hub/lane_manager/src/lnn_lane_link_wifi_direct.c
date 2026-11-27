@@ -342,9 +342,10 @@ static void OnConnOpenedForForceDisconnect(uint32_t authRequestId, AuthHandle au
         LNN_LOGE(LNN_LANE, "get force disconnect wifidirect fail");
         goto FAIL;
     }
-    struct WifiDirectDisconnectCallback callback;
-    callback.onDisconnectSuccess = OnWifiDirectForceDisconnectSuccess;
-    callback.onDisconnectFailure = OnWifiDirectForceDisconnectFailure;
+    struct WifiDirectDisconnectCallback callback = {
+        .onDisconnectSuccess = OnWifiDirectForceDisconnectSuccess,
+        .onDisconnectFailure = OnWifiDirectForceDisconnectFailure,
+    };
     LNN_LOGI(LNN_LANE, "force disconnect wifidirect, p2pRequestId=%{public}u, linkType=%{public}d",
         info.requestId, info.linkType);
     ret = GetWifiDirectManager()->forceDisconnectDevice(&info, &callback);
@@ -684,7 +685,8 @@ static int32_t GetForceDownDevIdFromConflict(const LinkConflictInfo *conflictIte
     return SOFTBUS_LANE_NOT_FOUND;
 }
 
-int32_t LnnForceDownLinkByDevice(const DevIdentifyInfo *identifyInfo, int32_t conflictCode, const char *targetNetworkId)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnForceDownLinkByDevice(const DevIdentifyInfo *identifyInfo, int32_t conflictCode,
+    const char *targetNetworkId)
 {
     if (identifyInfo == NULL || targetNetworkId == NULL || identifyInfo->type >= IDENTIFY_TYPE_BUTT) {
         LNN_LOGE(LNN_LANE, "invalid param");
