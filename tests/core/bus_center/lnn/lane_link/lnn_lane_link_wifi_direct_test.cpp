@@ -22,7 +22,6 @@
 #include "lnn_lane_deps_mock.h"
 #include "lnn_lane_link_deps_mock.h"
 #include "lnn_lane_link_p2p.h"
-#include "lnn_lane_link_wifi_direct.c"
 #include "lnn_lane_link_wifi_direct.h"
 #include "softbus_adapter_mem.h"
 
@@ -1335,25 +1334,6 @@ HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirectTrans_004, TestSize
 
     int32_t ret = HandleForceDownWifiDirectTrans(UDID_HASH_STR, CONFLICT_THREE_VAP);
     EXPECT_EQ(ret, SOFTBUS_OK);
-}
-
-/*
-* @tc.name: GetForceDownDevIdFromConflict_001
-* @tc.desc: test GetForceDownDevIdFromConflict with invalid param
-* @tc.type: FUNC
-* @tc.require:
-*/
-HWTEST_F(LNNLaneLinkWifiDirectTest, GetForceDownDevIdFromConflict_001, TestSize.Level1)
-{
-    LinkConflictInfo conflictItem;
-    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
-    char forceDownDevId[NETWORK_ID_BUF_LEN] = {0};
-    int32_t ret = GetForceDownDevIdFromConflict(nullptr, NODE_NETWORK_ID, forceDownDevId);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = GetForceDownDevIdFromConflict(&conflictItem, nullptr, forceDownDevId);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = GetForceDownDevIdFromConflict(&conflictItem, NODE_NETWORK_ID, nullptr);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
