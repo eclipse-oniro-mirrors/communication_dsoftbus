@@ -337,7 +337,7 @@ static int32_t AddSessionList(void)
 int32_t OpenProxyChannelAsync(::ohos::distributedsched::proxyChannelManager::ChannelInfo const& channelInfo)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
-    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "not supported on emulator");
+    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "The capability is not supported on the emulator at this time.");
     return NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT;
 #endif
     int32_t ret = IsvalidChannelInfo(channelInfo);
@@ -396,7 +396,7 @@ EXIT_ERR:
 void CloseProxyChannel(int32_t channelId)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
-    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "not supported on emulator");
+    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "The capability is not supported on the emulator at this time.");
     return;
 #endif
     (void)DeleteChannelInfoById(channelId);
@@ -411,7 +411,7 @@ void CloseProxyChannel(int32_t channelId)
 void SendDataAsync(int32_t channelId, ::taihe::array_view<uint8_t> data)
 {
 #ifdef DSOFTBUS_EMULATOR_ADAPT
-    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "not supported on emulator");
+    taihe::set_business_error(NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT, "The capability is not supported on the emulator at this time.");
     return;
 #endif
     if (data.empty()) {
