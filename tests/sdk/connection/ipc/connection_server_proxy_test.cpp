@@ -62,6 +62,9 @@ HWTEST_F(ConnectionServerProxyTest, ConnectionServerProxyNotInitTest, TestSize.L
 
     ret = ServerIpcGetPeerDeviceId(0, nullptr, 0);
     ASSERT_EQ(ret, SOFTBUS_NO_INIT);
+
+    ret = ServerIpcIsEmulator(nullptr);
+    ASSERT_EQ(ret, SOFTBUS_NO_INIT);
 }
 
 /*
@@ -112,6 +115,29 @@ HWTEST_F(ConnectionServerProxyTest, ConnectionServerProxyInitTest002, TestSize.L
 
     ret = ServerIpcGetPeerDeviceId(0, nullptr, 0);
     ASSERT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ServerIpcIsEmulator(nullptr);
+    ASSERT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ConnectionServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ConnectionServerProxyIsEmulatorTest001
+ * @tc.desc: test ConnectionServerProxy::IsEmulator with a valid param after
+ *           init: full IPC round trip, expects ok and false on real device
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ConnectionServerProxyTest, ConnectionServerProxyIsEmulatorTest001, TestSize.Level0)
+{
+    int32_t ret = ConnectionServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    bool isEmulator = true;
+    ret = ServerIpcIsEmulator(&isEmulator);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_FALSE(isEmulator);
 
     ConnectionServerProxyDeInit();
 }

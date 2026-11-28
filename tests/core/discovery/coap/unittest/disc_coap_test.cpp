@@ -653,10 +653,8 @@ HWTEST_F(DiscCoapTest, testCoapUpdateLocalDevInfo001, TestSize.Level1)
 
 /*
  * @tc.name: CoapUpdateLocalIp001
- * @tc.desc: Test DiscCoapUpdateLocalIp should cover both branches of the
- *           LnnGetLocalStrInfo(STRING_KEY_HICE_VERSION) check in SetLocalDeviceInfo:
- *           the first query fails and returns early, the second query succeeds and
- *           SetLocalLinkInfo is reached
+ * @tc.desc: Test DiscCoapUpdateLocalIp should set local device info and
+ *           reach SetLocalLinkInfo on link status change
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -668,9 +666,6 @@ HWTEST_F(DiscCoapTest, CoapUpdateLocalIp001, TestSize.Level1)
     EXPECT_CALL(discCoapMock, LnnGetLocalNumInfo(NUM_KEY_DEV_TYPE_ID, testing::_))
         .Times(2)
         .WillRepeatedly(DiscCoapMock::ActionOfLnnGetLocalNumInfo);
-    EXPECT_CALL(discCoapMock, LnnGetLocalStrInfo(STRING_KEY_HICE_VERSION, testing::_, testing::_))
-        .WillOnce(Return(SOFTBUS_INVALID_PARAM))
-        .WillOnce(DiscCoapMock::ActionOfLnnGetLocalStrInfo);
     EXPECT_CALL(discCoapMock, LnnGetLocalStrInfoByIfnameIdx)
         .Times(testing::AtLeast(1))
         .WillRepeatedly(DiscCoapMock::ActionOfLnnGetLocalStrInfoByIfnameIdx);

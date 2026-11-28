@@ -3021,4 +3021,26 @@ HWTEST_F(SoftbusServerStubTest, ReadSessionInfoEdcaTest005, TestSize.Level1)
     ReadSessionInfo(data, param);
     EXPECT_EQ(EDCA_LEVEL_DISABLE, param.edcaParam.level);
 }
+
+/*
+ * @tc.name: IsEmulatorInnerTest001
+ * @tc.desc: IsEmulatorInner returns ok and writes false when the emulator
+ *           feature macro is not defined.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerStubTest, IsEmulatorInnerTest001, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServerStub> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(softBusServer, nullptr);
+
+    MessageParcel data;
+    MessageParcel reply;
+    int32_t ret = softBusServer->IsEmulatorInner(data, reply);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    bool isEmulator = true;
+    EXPECT_TRUE(reply.ReadBool(isEmulator));
+    EXPECT_FALSE(isEmulator);
+}
 }

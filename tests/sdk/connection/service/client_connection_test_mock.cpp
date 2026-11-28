@@ -254,7 +254,7 @@ HWTEST_F(ClientConnectionTest, ConnGetPeerDeviceIdTest, TestSize.Level0)
  * @tc.name: GeneralIsEmulatorEnvTest
  * @tc.desc: emulator env check fail-open, cache-once and cache-hit lifecycle test
  * @tc.type: FUNC
- * @tc.require: SR20261026448412
+ * @tc.require:
  */
 HWTEST_F(ClientConnectionTest, GeneralIsEmulatorEnvTest, TestSize.Level0)
 {
