@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -2325,6 +2325,111 @@ HWTEST_F(TransChannelManagerTest, TransOpenChannelSecond005, TestSize.Level1)
     EXPECT_CALL(mock, TransCommonGetAppInfo).WillOnce(Return(SOFTBUS_TRANS_BUSINESS_TYPE_NOT_MATCH));
     ret = TransMultipathOpenSecondChannel(channelId, laneId, true);
     EXPECT_NE(SOFTBUS_OK, ret);
+    TransSocketLaneMgrDeinit();
+}
+
+/*
+ * @tc.name: TransMultipathInitFirstChannelTest001
+ * @tc.desc: test TransMultipathInitFirstChannel with null param or null appInfo
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, TransMultipathInitFirstChannelTest001, TestSize.Level1)
+{
+    SessionParam param = {};
+    AppInfo *appInfo = reinterpret_cast<AppInfo *>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    int32_t ret = TransMultipathInitFirstChannel(nullptr, appInfo);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransMultipathInitFirstChannel(&param, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: TransMultipathInitFirstChannelTest002
+ * @tc.desc: test TransMultipathInitFirstChannel with enableMultipath false adds the
+ *           session param unconditionally and disables the multipath capability bit
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, TransMultipathInitFirstChannelTest002, TestSize.Level1)
+{
+    int32_t sessionId = 1;
+    SessionAttribute attr;
+    attr.dataType = TYPE_FILE;
+    SessionParam addParam = {
+        .sessionName = "testSessionName",
+        .peerSessionName = "testPeerSessionName",
+        .peerDeviceId = "testPeerDeviceId",
+        .groupId = "testGroupId",
+        .attr = &attr,
+        .sessionId = sessionId,
+    };
+    AppInfo *appInfo = reinterpret_cast<AppInfo *>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    int32_t ret = TransSocketLaneMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    ret = TransMultipathInitFirstChannel(&addParam, appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_FALSE(GetCapabilityBit(appInfo->udpChannelCapability, UDP_CHANNEL_MULTIPATH_OFFSET));
+
+    char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
+    int32_t channelId = 1;
+    ret = TransMultipathUpdateChannel(sessionName, sessionId, channelId, CHANNEL_TYPE_TCP_DIRECT);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    SessionParam *outParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(outParam != nullptr);
+    ret = TransGetSessionParamByChannelId(channelId, outParam);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(0, strcmp(outParam->sessionName, sessionName));
+
+    ClearSessionParamMemory(outParam);
+    SoftBusFree(outParam);
+    SoftBusFree(appInfo);
+    TransSocketLaneMgrDeinit();
+}
+
+/*
+ * @tc.name: TransMultipathInitFirstChannelTest003
+ * @tc.desc: test TransMultipathInitFirstChannel with enableMultipath true creates a
+ *           multipath socket record and enables the multipath capability bit
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, TransMultipathInitFirstChannelTest003, TestSize.Level1)
+{
+    int32_t sessionId = 1;
+    SessionAttribute attr;
+    attr.dataType = TYPE_FILE;
+    SessionParam addParam = {
+        .sessionName = "testSessionName",
+        .peerSessionName = "testPeerSessionName",
+        .peerDeviceId = "testPeerDeviceId",
+        .groupId = "testGroupId",
+        .attr = &attr,
+        .sessionId = sessionId,
+        .enableMultipath = true,
+    };
+    AppInfo *appInfo = reinterpret_cast<AppInfo *>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    int32_t ret = TransSocketLaneMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    ret = TransMultipathInitFirstChannel(&addParam, appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_TRUE(GetCapabilityBit(appInfo->udpChannelCapability, UDP_CHANNEL_MULTIPATH_OFFSET));
+
+    char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
+    CoreSessionState state;
+    ret = TransGetSocketChannelStateBySession(sessionName, sessionId, &state);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(CORE_SESSION_STATE_INIT, state);
+
+    SoftBusFree(appInfo);
     TransSocketLaneMgrDeinit();
 }
 } // namespace OHOS

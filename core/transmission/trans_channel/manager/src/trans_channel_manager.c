@@ -430,12 +430,10 @@ int32_t TransMultipathInitFirstChannel(const SessionParam *param, AppInfo *appIn
         TRANS_LOGE(TRANS_CTRL, "add socket channel record failed, ret=%{public}d", ret);
         return ret;
     }
-    if (param->enableMultipath) {
-        ret = TransAddSessionParamBySessionId(param->sessionName, param->sessionId, param);
-        if (ret != SOFTBUS_OK) {
-            TRANS_LOGE(TRANS_CTRL, "add session param failed, ret=%{public}d", ret);
-            return ret;
-        }
+    ret = TransAddSessionParamBySessionId(param->sessionName, param->sessionId, param);
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_CTRL, "add session param failed, ret=%{public}d", ret);
+        return ret;
     }
     return SOFTBUS_OK;
 }

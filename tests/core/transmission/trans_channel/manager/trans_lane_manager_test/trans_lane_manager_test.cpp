@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -639,6 +639,73 @@ HWTEST_F(TransLaneManagerTest, TransGetSessionParamByChannelIdTest, TestSize.Lev
 
     ret = TransGetSessionParamByChannelId(channelId, param);
     EXPECT_EQ(SOFTBUS_OK, ret);
+
+    SoftBusFree(param);
+    TransSocketLaneMgrDeinit();
+}
+
+/*
+ * @tc.name: TransGetSessionParamByChannelIdNonMultipath001
+ * @tc.desc: TransGetSessionParamByChannelId finds a non-multipath socket through
+ *           the fallback lookup by channelId.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneManagerTest, TransGetSessionParamByChannelIdNonMultipath001, TestSize.Level1)
+{
+    int32_t ret = TransSocketLaneMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
+    int32_t sessionId = 1;
+    int32_t channelId = 1;
+    ret = TransAddSocketChannelInfo(
+        sessionName, sessionId, channelId, CHANNEL_TYPE_TCP_DIRECT, CORE_SESSION_STATE_INIT);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    SessionAttribute attr;
+    attr.dataType = TYPE_FILE;
+    SessionParam addParam = {
+        .sessionName = "testSessionName",
+        .peerSessionName = "testPeerSessionName",
+        .peerDeviceId = "testPeerDeviceId",
+        .groupId = "testGroupId",
+        .attr = &attr,
+    };
+    ret = TransAddSessionParamBySessionId(sessionName, sessionId, &addParam);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    SessionParam *param = static_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(param != nullptr);
+    ret = TransGetSessionParamByChannelId(channelId, param);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(0, strcmp(param->sessionName, sessionName));
+
+    ClearSessionParamMemory(param);
+    SoftBusFree(param);
+    TransSocketLaneMgrDeinit();
+}
+
+/*
+ * @tc.name: TransGetSessionParamByChannelIdFallbackMiss001
+ * @tc.desc: TransGetSessionParamByChannelId returns SOFTBUS_NOT_FIND when the
+ *           fallback lookup iterates all sockets without a channelId match.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneManagerTest, TransGetSessionParamByChannelIdFallbackMiss001, TestSize.Level1)
+{
+    int32_t ret = TransSocketLaneMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
+    int32_t sessionId = 1;
+    int32_t storedChannelId = 1;
+    ret = TransAddSocketChannelInfo(
+        sessionName, sessionId, storedChannelId, CHANNEL_TYPE_TCP_DIRECT, CORE_SESSION_STATE_INIT);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    SessionParam *param = static_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(param != nullptr);
+    ret = TransGetSessionParamByChannelId(storedChannelId + 1, param);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
 
     SoftBusFree(param);
     TransSocketLaneMgrDeinit();
