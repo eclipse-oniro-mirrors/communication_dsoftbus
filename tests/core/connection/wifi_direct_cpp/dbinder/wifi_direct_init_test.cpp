@@ -19,7 +19,7 @@
 #include <string>
 #include <unordered_map>
 #include <gmock/gmock.h>
-#define private public
+#define private public // NOLINT(readability-identifier-naming)
 #include "wifi_direct_init.h"
 #undef private
 #include "softbus_error_code.h"
@@ -129,12 +129,9 @@ static int32_t StubLnnConvertDlId(const char *, IdCategory, IdCategory, char *, 
 static int32_t StubGetConnectionIdByHandle(AuthHandle) { return SOFTBUS_OK; }
 static int32_t StubConnSetKeepaliveByConnectionId(uint32_t, bool) { return SOFTBUS_OK; }
 
-static void *DlsymSuccessInvoke(void *, const char *symbol)
+static const std::unordered_map<std::string, void *> &GetAuthSymbolMap()
 {
-    if (symbol == nullptr) {
-        return nullptr;
-    }
-    const std::unordered_map<std::string, void *> symbolMap = {
+    static const std::unordered_map<std::string, void *> map = {
         { "RegAuthTransListener", reinterpret_cast<void *>(StubRegAuthTransListener) },
         { "AuthGetDeviceUuid", reinterpret_cast<void *>(StubAuthGetDeviceUuid) },
         { "AuthPostTransData", reinterpret_cast<void *>(StubAuthPostTransData) },
@@ -150,16 +147,25 @@ static void *DlsymSuccessInvoke(void *, const char *symbol)
         { "TransProxyPipelineGetUuidByChannelId", reinterpret_cast<void *>(StubTransProxyPipelineGetUuidByChannelId) },
         { "TransProxyPipelineSendMessage", reinterpret_cast<void *>(StubTransProxyPipelineSendMessage) },
         { "LnnEnhanceFuncListGet", reinterpret_cast<void *>(StubLnnEnhanceFuncListGet) },
+        { "LnnGetFeatureCapabilty", reinterpret_cast<void *>(StubLnnGetFeatureCapabilty) },
+        { "IsFeatureSupport", reinterpret_cast<void *>(StubIsFeatureSupport) },
+        { "LnnGetOnlineStateById", reinterpret_cast<void *>(StubLnnGetOnlineStateById) },
+        { "GetConnectionIdByHandle", reinterpret_cast<void *>(StubGetConnectionIdByHandle) },
+        { "ConnSetKeepaliveByConnectionId", reinterpret_cast<void *>(StubConnSetKeepaliveByConnectionId) },
+    };
+    return map;
+}
+
+static const std::unordered_map<std::string, void *> &GetLnnSymbolMap()
+{
+    static const std::unordered_map<std::string, void *> map = {
         { "LnnGetRemoteStrInfo", reinterpret_cast<void *>(StubLnnGetRemoteStrInfo) },
         { "LnnGetNetworkIdByUuid", reinterpret_cast<void *>(StubLnnGetNetworkIdByUuid) },
         { "LnnGetLocalStrInfo", reinterpret_cast<void *>(StubLnnGetLocalStrInfo) },
         { "LnnGetLocalNumU64Info", reinterpret_cast<void *>(StubLnnGetLocalNumU64Info) },
         { "LnnGetRemoteByteInfo", reinterpret_cast<void *>(StubLnnGetRemoteByteInfo) },
         { "LnnGetRemoteBoolInfoIgnoreOnline", reinterpret_cast<void *>(StubLnnGetRemoteBoolInfoIgnoreOnline) },
-        { "LnnGetFeatureCapabilty", reinterpret_cast<void *>(StubLnnGetFeatureCapabilty) },
-        { "IsFeatureSupport", reinterpret_cast<void *>(StubIsFeatureSupport) },
         { "LnnSetLocalStrInfo", reinterpret_cast<void *>(StubLnnSetLocalStrInfo) },
-        { "LnnGetOnlineStateById", reinterpret_cast<void *>(StubLnnGetOnlineStateById) },
         { "LnnSetLocalNumInfo", reinterpret_cast<void *>(StubLnnSetLocalNumInfo) },
         { "LnnSyncP2pInfo", reinterpret_cast<void *>(StubLnnSyncP2pInfo) },
         { "LnnGetOsTypeByNetworkId", reinterpret_cast<void *>(StubLnnGetOsTypeByNetworkId) },
@@ -172,11 +178,23 @@ static void *DlsymSuccessInvoke(void *, const char *symbol)
         { "LnnRegisterEventHandler", reinterpret_cast<void *>(StubLnnRegisterEventHandler) },
         { "LnnGetLocalBoolInfo", reinterpret_cast<void *>(StubLnnGetLocalBoolInfo) },
         { "LnnConvertDlId", reinterpret_cast<void *>(StubLnnConvertDlId) },
-        { "GetConnectionIdByHandle", reinterpret_cast<void *>(StubGetConnectionIdByHandle) },
-        { "ConnSetKeepaliveByConnectionId", reinterpret_cast<void *>(StubConnSetKeepaliveByConnectionId) },
     };
-    auto it = symbolMap.find(symbol);
-    if (it != symbolMap.end()) {
+    return map;
+}
+
+static void *DlsymSuccessInvoke(void *, const char *symbol)
+{
+    if (symbol == nullptr) {
+        return nullptr;
+    }
+    const auto &authMap = GetAuthSymbolMap();
+    auto it = authMap.find(symbol);
+    if (it != authMap.end()) {
+        return it->second;
+    }
+    const auto &lnnMap = GetLnnSymbolMap();
+    it = lnnMap.find(symbol);
+    if (it != lnnMap.end()) {
         return it->second;
     }
     return nullptr;
@@ -722,7 +740,7 @@ HWTEST_F(WifiDirectInitTest, ConnSetKeepaliveByConnectionId, TestSize.Level1)
 
 /*
  * @tc.name: ExitFlagBranch033
- * @tc.desc: test exitFlag_ true branch for all methods (CHECK_INSTANCE_EXIT)
+ * @tc.desc: test exitFlag_ true branch for auth/trans methods (CHECK_INSTANCE_EXIT)
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -756,6 +774,23 @@ HWTEST_F(WifiDirectInitTest, ExitFlagBranch033, TestSize.Level1)
     EXPECT_EQ(server.TransProxyPipelineSendMessage(1, nullptr, 1, MSG_TYPE_P2P_NEGO),
         SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     EXPECT_EQ(server.LnnEnhanceFuncListGet(), nullptr);
+    EXPECT_FALSE(server.OpenSoftbusServerSo());
+
+    server.exitFlag_ = false;
+}
+
+/*
+ * @tc.name: ExitFlagBranch033B
+ * @tc.desc: test exitFlag_ true branch for lnn methods (CHECK_INSTANCE_EXIT)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectInitTest, ExitFlagBranch033B, TestSize.Level1)
+{
+    auto &server = DBinderSoftbusServer::GetInstance();
+    server.exitFlag_ = true;
+    AuthHandle handle = { .authId = 1, .type = 1 };
+
     EXPECT_EQ(server.LnnGetRemoteStrInfo(nullptr, STRING_KEY_DEV_UDID, nullptr, 1),
         SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     EXPECT_EQ(server.LnnGetNetworkIdByUuid(nullptr, nullptr, 1), SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
@@ -786,14 +821,13 @@ HWTEST_F(WifiDirectInitTest, ExitFlagBranch033, TestSize.Level1)
         SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     EXPECT_EQ(server.GetConnectionIdByHandle(handle), SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     EXPECT_EQ(server.ConnSetKeepaliveByConnectionId(1, false), SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
-    EXPECT_FALSE(server.OpenSoftbusServerSo());
 
     server.exitFlag_ = false;
 }
 
 /*
  * @tc.name: DlopenFailedBranch034
- * @tc.desc: test dlopen failed branch for all methods (SOFTBUS_WIFI_DIRECT_DLOPEN_FAILED)
+ * @tc.desc: test dlopen failed branch for auth/trans methods (SOFTBUS_WIFI_DIRECT_DLOPEN_FAILED)
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -825,6 +859,21 @@ HWTEST_F(WifiDirectInitTest, DlopenFailedBranch034, TestSize.Level1)
     EXPECT_EQ(server.TransProxyPipelineSendMessage(1, nullptr, 1, MSG_TYPE_P2P_NEGO),
         SOFTBUS_WIFI_DIRECT_DLOPEN_FAILED);
     EXPECT_EQ(server.LnnEnhanceFuncListGet(), nullptr);
+}
+
+/*
+ * @tc.name: DlopenFailedBranch034B
+ * @tc.desc: test dlopen failed branch for lnn methods (SOFTBUS_WIFI_DIRECT_DLOPEN_FAILED)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectInitTest, DlopenFailedBranch034B, TestSize.Level1)
+{
+    ASSERT_NE(mockDlsym, nullptr);
+    EXPECT_CALL(*mockDlsym, dlopen(_, _)).WillRepeatedly(Return(nullptr));
+    auto &server = DBinderSoftbusServer::GetInstance();
+    AuthHandle handle = { .authId = 1, .type = 1 };
+
     EXPECT_EQ(server.LnnGetRemoteStrInfo(nullptr, STRING_KEY_DEV_UDID, nullptr, 1),
         SOFTBUS_WIFI_DIRECT_DLOPEN_FAILED);
     EXPECT_EQ(server.LnnGetNetworkIdByUuid(nullptr, nullptr, 1), SOFTBUS_WIFI_DIRECT_DLOPEN_FAILED);
