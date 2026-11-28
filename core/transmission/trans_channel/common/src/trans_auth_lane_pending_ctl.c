@@ -72,7 +72,7 @@ static int32_t FillTransAuthWithParaNode(TransAuthWithParaNode *item, uint32_t l
     item->isFinished = false;
     item->accountInfo = accountInfo;
     if (strcpy_s(item->sessionName, SESSION_NAME_SIZE_MAX, sessionName) != EOK) {
-        TRANS_LOGE(TRANS_SVC, "TransAuthWithParaAddLaneReqToList: copy sessionName failed");
+        TRANS_LOGE(TRANS_SVC, "copy sessionName failed");
         return SOFTBUS_STRCPY_ERR;
     }
     return SOFTBUS_OK;
@@ -118,7 +118,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t TransAuthWithParaAddLaneReqToList(uint32_t laneReq
     ListAdd(&(g_authWithParaAsyncReqLaneList->list), &(item->node));
     g_authWithParaAsyncReqLaneList->cnt++;
     (void)SoftBusMutexUnlock(&g_authWithParaAsyncReqLaneList->lock);
-    TRANS_LOGI(TRANS_SVC, "TransAuthWithParaAddLaneReqToList success laneReqId=%{public}u", laneReqId);
+    TRANS_LOGI(TRANS_SVC, "success, laneReqId=%{public}u", laneReqId);
     return SOFTBUS_OK;
 ERR_EXIT:
     SoftBusFree(item->sessionName);

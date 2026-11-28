@@ -690,28 +690,28 @@ static AppInfo *GetAuthAppInfo(const char *mySessionName)
     appInfo->timeStart = GetSoftbusRecordTimeMillis();
     appInfo->isClient = true;
     if (TransGetUidAndPid(mySessionName, &appInfo->myData.uid, &appInfo->myData.pid) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo GetUidAndPid failed");
+        TRANS_LOGE(TRANS_CTRL, "GetUidAndPid failed");
         goto EXIT_ERR;
     }
     if (TransGetLocalDeviceId(mySessionName, appInfo) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo get deviceId failed");
+        TRANS_LOGE(TRANS_CTRL, "get deviceId failed");
         goto EXIT_ERR;
     }
     if (strcpy_s(appInfo->myData.sessionName, sizeof(appInfo->myData.sessionName), mySessionName) != EOK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo strcpy_s mySessionName failed");
+        TRANS_LOGE(TRANS_CTRL, "strcpy_s mySessionName failed");
         goto EXIT_ERR;
     }
     if (strcpy_s(appInfo->peerData.sessionName, sizeof(appInfo->peerData.sessionName), mySessionName) != EOK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo strcpy_s peerSessionName failed");
+        TRANS_LOGE(TRANS_CTRL, "strcpy_s peerSessionName failed");
         goto EXIT_ERR;
     }
     if (TransGetPkgNameBySessionName(mySessionName, appInfo->myData.pkgName, PKG_NAME_SIZE_MAX) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo get PkgName failed");
+        TRANS_LOGE(TRANS_CTRL, "get PkgName failed");
         goto EXIT_ERR;
     }
     if (TransCommonGetLocalConfig(appInfo->channelType, appInfo->businessType, &appInfo->myData.dataConfig) !=
         SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo get local data config failed");
+        TRANS_LOGE(TRANS_CTRL, "get local data config failed");
         goto EXIT_ERR;
     }
 

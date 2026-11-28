@@ -60,7 +60,7 @@ static SoftBusList *g_socketChannelList = NULL;
 static void GetTransSessionInfoByLane(TransLaneInfo * laneItem, AppInfo *appInfo)
 {
     if (TransGetAppInfoByChanId(laneItem->channelId, laneItem->channelType, appInfo) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SVC, "TransGetAppInfoByChanId get appInfo failed");
+        TRANS_LOGE(TRANS_SVC, "TransGetAppInfoByChanId failed");
     }
 }
 
@@ -95,7 +95,7 @@ static int32_t TransLaneChannelForEachShowInfo(int32_t fd)
     }
     AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
     if (appInfo == NULL) {
-        TRANS_LOGE(TRANS_SVC, "TransSessionInfoForEach malloc appInfo failed");
+        TRANS_LOGE(TRANS_SVC, "malloc appInfo failed");
         return SOFTBUS_MALLOC_ERR;
     }
     if (SoftBusMutexLock(&(g_channelLaneList->lock)) != SOFTBUS_OK) {

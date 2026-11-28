@@ -602,7 +602,7 @@ static void LnnSvrJoinCallback(const ConnectionAddr *connAddr, int32_t errCode)
         SoftBusHitraceChainEnd();
         return;
     }
-    TRANS_LOGI(TRANS_SVC, "LnnSvrJoinCallback enter");
+    TRANS_LOGI(TRANS_SVC, "enter");
     AuthChannelInfo info;
     int32_t ret = GetAuthChannelInfoByChanId(connAddr->info.session.channelId, &info);
     if (ret != SOFTBUS_OK) {
@@ -1082,7 +1082,7 @@ static bool CheckForAuthWithParam(const char *sessionName, const LaneConnInfo *c
         return false;
     }
     if (connInfo->type != LANE_HML_RAW) {
-        TRANS_LOGE(TRANS_SVC, "CheckForAuthWithParam connInfo->type is %{public}d", connInfo->type);
+        TRANS_LOGE(TRANS_SVC, "connInfo->type is %{public}d", connInfo->type);
         return false;
     }
     return true;
@@ -1092,7 +1092,7 @@ static int32_t TransFillAuthChannelInfo(AuthChannelInfo *channel, const LaneConn
     const int32_t *channelId, bool accountInfo)
 {
     if (channel == NULL || connInfo == NULL || channelId == NULL) {
-        TRANS_LOGE(TRANS_SVC, "TransFillAuthChannelInfo invalid parm");
+        TRANS_LOGE(TRANS_SVC, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
 
@@ -1110,11 +1110,11 @@ static int32_t TransFillAuthChannelInfo(AuthChannelInfo *channel, const LaneConn
     }
 
     if (strcpy_s(channel->appInfo.myData.addr, IP_LEN, connInfo->connInfo.rawWifiDirect.localIp) != EOK) {
-        TRANS_LOGE(TRANS_SVC, "TransFillAuthChannelInfo strcpy_s localIp failed");
+        TRANS_LOGE(TRANS_SVC, "strcpy_s localIp failed");
         return SOFTBUS_STRCPY_ERR;
     }
     if (strcpy_s(channel->appInfo.peerData.addr, IP_LEN, connInfo->connInfo.rawWifiDirect.peerIp) != EOK) {
-        TRANS_LOGE(TRANS_SVC, "TransFillAuthChannelInfo strcpy_s perrIp failed");
+        TRANS_LOGE(TRANS_SVC, "strcpy_s peerIp failed");
         return SOFTBUS_STRCPY_ERR;
     }
     return SOFTBUS_OK;
@@ -1150,7 +1150,7 @@ static int32_t PostAuthMsg(AuthChannelInfo *channel, TransEventExtra *extra, con
     extra->result = 0;
     TRANS_EVENT(EVENT_SCENE_OPEN_CHANNEL, EVENT_STAGE_HANDSHAKE_START, *extra);
     if (TransPostAuthChannelMsg(&channel->appInfo, authId, AUTH_CHANNEL_REQ) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SVC, "TransPostAuthRequest failed");
+        TRANS_LOGE(TRANS_SVC, "TransPostAuthChannelMsg failed");
         DelAuthChannelInfoByChanId(*channelId);
         (void)SoftBusMutexUnlock(&g_authChannelList->lock);
         TransAuthCloseChannel(authId, LANE_HML_RAW, true);
@@ -1166,20 +1166,20 @@ SOFTBUS_SYMBOL_EXPORT int32_t TransOpenAuthMsgChannelWithPara(const char *sessio
 {
     SoftBusHitraceChainBegin("TransOpenAuthMsgChannelWithPara");
     if (!CheckForAuthWithParam(sessionName, connInfo, channelId)) {
-        TRANS_LOGE(TRANS_SVC, "TransOpenAuthMsgChannelWithPara CheckForAuthWithParam fail");
+        TRANS_LOGE(TRANS_SVC, "CheckForAuthWithParam fail");
         SoftBusHitraceChainEnd();
         return SOFTBUS_INVALID_PARAM;
     }
 
     AuthChannelInfo *channel = CreateAuthChannelInfo(sessionName, true);
     if (channel == NULL) {
-        TRANS_LOGE(TRANS_SVC, "TransOpenAuthMsgChannelWithPara CreateAuthChannelInfo fail");
+        TRANS_LOGE(TRANS_SVC, "CreateAuthChannelInfo fail");
         SoftBusHitraceChainEnd();
         return SOFTBUS_TRANS_AUTH_CREATE_CHANINFO_FAIL;
     }
     if (TransFillAuthChannelInfo(channel, connInfo, channelId, accountInfo) != SOFTBUS_OK) {
         SoftBusFree(channel);
-        TRANS_LOGE(TRANS_SVC, "TransOpenAuthMsgChannelWithPara TransFillAuthChannelInfo failed");
+        TRANS_LOGE(TRANS_SVC, "TransFillAuthChannelInfo failed");
         SoftBusHitraceChainEnd();
         return SOFTBUS_TRANS_AUTH_FILL_CHANINFO_FAIL;
     }
@@ -1268,7 +1268,7 @@ int32_t TransOpenAuthMsgChannel(const char *sessionName, const ConnectOption *co
     TRANS_EVENT(EVENT_SCENE_OPEN_CHANNEL, EVENT_STAGE_HANDSHAKE_START, extra);
     ret = TransPostAuthChannelMsg(&channel->appInfo, authId, AUTH_CHANNEL_REQ);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SVC, "TransPostAuthRequest failed");
+        TRANS_LOGE(TRANS_SVC, "TransPostAuthChannelMsg failed");
         TransAuthCloseChannel(channel->authId, LANE_HML_RAW, true);
         DelAuthChannelInfoByChanId(*channelId);
         (void)SoftBusMutexUnlock(&g_authChannelList->lock);

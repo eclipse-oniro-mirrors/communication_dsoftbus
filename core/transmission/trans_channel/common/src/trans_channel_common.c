@@ -295,7 +295,7 @@ static int32_t TransGetPeerDeviceId(AppInfo *appInfo, const SessionParam *param)
 static int32_t CopyAppInfoFromSessionParam(AppInfo *appInfo, const SessionParam *param)
 {
     if (param == NULL || param->attr == NULL) {
-        TRANS_LOGE(TRANS_CTRL, "parm is null");
+        TRANS_LOGE(TRANS_CTRL, "param is null");
         return SOFTBUS_INVALID_PARAM;
     }
     appInfo->fastTransData = NULL;

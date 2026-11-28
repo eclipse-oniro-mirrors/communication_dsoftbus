@@ -413,7 +413,7 @@ static int32_t TransListCopy(ListNode *sessionServerList)
         SessionServer *newPos = (SessionServer *)SoftBusCalloc(sizeof(SessionServer));
         if (newPos == NULL) {
             TransListDelete(sessionServerList);
-            TRANS_LOGE(TRANS_CTRL, "SoftBusMalloc failed");
+            TRANS_LOGE(TRANS_CTRL, "SoftBusCalloc failed");
             (void)SoftBusMutexUnlock(&g_sessionServerList->lock);
             return SOFTBUS_MALLOC_ERR;
         }
