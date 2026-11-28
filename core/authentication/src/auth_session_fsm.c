@@ -1552,7 +1552,7 @@ static int32_t HandleCloseAckMessage(AuthFsm *authFsm, const AuthSessionInfo *in
 {
     if ((info->connInfo.type == AUTH_LINK_TYPE_BLE) && (SoftBusGetBrState() == BR_DISABLE) &&
         (info->nodeInfo.feature & 1 << BIT_SUPPORT_THREE_STATE) == 0) {
-        AUTH_LOGE(AUTH_FSM, "peer not support three state");
+        AUTH_LOGW(AUTH_FSM, "peer not support three state");
         CompleteAuthSession(authFsm, SOFTBUS_AUTH_NOT_SUPPORT_THREE_STATE);
         return SOFTBUS_NETWORK_NOT_SUPPORT;
     }
