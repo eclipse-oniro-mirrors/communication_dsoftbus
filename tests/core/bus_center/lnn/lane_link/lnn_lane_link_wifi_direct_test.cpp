@@ -67,6 +67,8 @@ void LNNLaneLinkWifiDirectTest::SetUp()
 
 void LNNLaneLinkWifiDirectTest::TearDown()
 {
+    DeInitLinkWifiDirect();
+    InitLinkWifiDirect();
 }
 
 static void OnLaneLinkSuccess(uint32_t reqId, LaneLinkType linkType, const LaneLinkInfo *linkInfo)
@@ -985,5 +987,351 @@ HWTEST_F(LNNLaneLinkWifiDirectTest, WifiDirectForceDownOtherOsType_001, TestSize
     LnnDisconnectP2p(NODE_NETWORK_ID, laneReqId);
     LnnDestroyP2p();
     g_isNeedNegotiateChannel = false;
+}
+
+static int32_t ActionOfGetRemoteStrInfoFailDevUdid(const char *netWorkId, InfoKey key, char *info, uint32_t len)
+{
+    if (key == STRING_KEY_DEV_UDID) {
+        return SOFTBUS_NOT_FIND;
+    }
+    return SOFTBUS_OK;
+}
+
+static int32_t ActionOfGetRemoteStrInfoFailUuid(const char *netWorkId, InfoKey key, char *info, uint32_t len)
+{
+    if (key == STRING_KEY_UUID) {
+        return SOFTBUS_NOT_FIND;
+    }
+    return SOFTBUS_OK;
+}
+
+static LinkConflictInfo CreateConflictInfo(const char *devIdStr, LaneLinkType releaseLink)
+{
+    LinkConflictInfo conflictItem = {};
+    conflictItem.releaseLink = releaseLink;
+    char (*devId)[NETWORK_ID_BUF_LEN] = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    if (devId == nullptr) {
+        return conflictItem;
+    }
+    if (strcpy_s(devId[0], NETWORK_ID_BUF_LEN, devIdStr) != EOK) {
+        SoftBusFree(devId);
+        return conflictItem;
+    }
+    conflictItem.devIdCnt = 1;
+    conflictItem.devIdList = devId;
+    return conflictItem;
+}
+
+static void SetupCommonForceDownMocks(NiceMock<LaneDepsInterfaceMock> &linkMock,
+    NiceMock<LaneLinkDepsInterfaceMock> &laneLinkMock, LinkConflictInfo &conflictItem,
+    const char *devIdStr, LaneLinkType releaseLink)
+{
+    ON_CALL(linkMock, LnnGetRemoteStrInfo).WillByDefault(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, LnnGetRemoteNumInfo).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(linkMock, GetWifiDirectManager).WillRepeatedly(Return(&g_manager));
+    EXPECT_CALL(laneLinkMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_NOT_FOUND));
+    EXPECT_CALL(laneLinkMock, RemoveConflictInfoTimelinessMsg).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, DelLinkConflictInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(laneLinkMock, RemoveDelayDestroyMessage).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, DelLogicAndLaneRelationship).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, ClearLaneResourceByLaneId).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthCloseConn).WillRepeatedly(Return());
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceSucc;
+    conflictItem = CreateConflictInfo(devIdStr, releaseLink);
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfoByDevId)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(conflictItem), Return(SOFTBUS_OK)));
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_003
+* @tc.desc: test FreeResourceForForceDisconnect with LANE_HML and LANE_HML_RAW both found
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_003, TestSize.Level1)
+{
+    uint32_t p2pReqId = 100;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_HML);
+    LaneResource resource = {};
+    resource.laneId = 200;
+    EXPECT_CALL(laneLinkMock, FindLaneResourceByLinkType)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(resource), Return(SOFTBUS_OK)));
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = false;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_004
+* @tc.desc: test FreeResourceForForceDisconnect with LnnGetRemoteStrInfo fail for DEV_UDID
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_004, TestSize.Level1)
+{
+    uint32_t p2pReqId = 101;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_HML);
+    ON_CALL(linkMock, LnnGetRemoteStrInfo).WillByDefault(Invoke(ActionOfGetRemoteStrInfoFailDevUdid));
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = false;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_005
+* @tc.desc: test GenerateForceDownWifiDirectInfo fail with LnnGetRemoteStrInfo fail for UUID
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_005, TestSize.Level1)
+{
+    uint32_t p2pReqId = 102;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_P2P);
+    ON_CALL(linkMock, LnnGetRemoteStrInfo).WillByDefault(Invoke(ActionOfGetRemoteStrInfoFailUuid));
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = false;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_LANE_GET_LEDGER_INFO_ERR, ret);
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_006
+* @tc.desc: test OpenAuthToForceDisconnect with GetPreferAuthConnInfo fail
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_006, TestSize.Level1)
+{
+    uint32_t p2pReqId = 103;
+    uint32_t authRequestId = 1;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_HML);
+    EXPECT_CALL(linkMock, AuthGetHmlConnInfo).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(linkMock, AuthGetPreferConnInfo).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(linkMock, AuthGenRequestId).WillRepeatedly(Return(authRequestId));
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = true;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    g_isNeedNegotiateChannel = false;
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_007
+* @tc.desc: test OpenAuthToForceDisconnect with LnnGetOsTypeByNetworkId fail
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_007, TestSize.Level1)
+{
+    uint32_t p2pReqId = 104;
+    uint32_t authRequestId = 1;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_HML);
+    EXPECT_CALL(linkMock, AuthGetHmlConnInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthGenRequestId).WillRepeatedly(Return(authRequestId));
+    EXPECT_CALL(linkMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(linkMock, AuthOpenConn(_, authRequestId, NotNull(), _))
+        .WillOnce(linkMock.ActionOfConnOpened).WillRepeatedly(Return(SOFTBUS_OK));
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = true;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    g_isNeedNegotiateChannel = false;
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_008
+* @tc.desc: test OnConnOpenedForForceDisconnect with GenerateForceDownWifiDirectInfo fail
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_008, TestSize.Level1)
+{
+    uint32_t p2pReqId = 105;
+    uint32_t authRequestId = 1;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_HML);
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo(_, STRING_KEY_UUID, _, _))
+        .WillOnce(Return(SOFTBUS_OK))
+        .WillOnce(Return(SOFTBUS_NOT_FIND))
+        .WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthGetHmlConnInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthGenRequestId).WillRepeatedly(Return(authRequestId));
+    EXPECT_CALL(linkMock, LnnGetOsTypeByNetworkId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(linkMock, AuthOpenConn(_, authRequestId, NotNull(), _))
+        .WillOnce(linkMock.ActionOfConnOpened).WillRepeatedly(Return(SOFTBUS_OK));
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = true;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    g_isNeedNegotiateChannel = false;
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_009
+* @tc.desc: test OnWifiDirectForceDisconnectFailure with authHandle valid
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_009, TestSize.Level1)
+{
+    uint32_t p2pReqId = 106;
+    uint32_t authRequestId = 1;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_HML);
+    EXPECT_CALL(linkMock, AuthGetHmlConnInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthGenRequestId).WillRepeatedly(Return(authRequestId));
+    EXPECT_CALL(linkMock, LnnGetOsTypeByNetworkId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(linkMock, AuthOpenConn(_, authRequestId, NotNull(), _))
+        .WillOnce(linkMock.ActionOfConnOpened).WillRepeatedly(Return(SOFTBUS_OK));
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceFail;
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = true;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceSucc;
+    g_isNeedNegotiateChannel = false;
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_010
+* @tc.desc: test OnConnOpenFailedForForceDisconnect with ForceDisconnectWifiDirectWithoutAuth fail
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_010, TestSize.Level1)
+{
+    uint32_t p2pReqId = 107;
+    uint32_t authRequestId = 1;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_HML);
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo(_, STRING_KEY_UUID, _, _))
+        .WillOnce(Return(SOFTBUS_OK))
+        .WillOnce(Return(SOFTBUS_NOT_FIND))
+        .WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthGetHmlConnInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthGenRequestId).WillRepeatedly(Return(authRequestId));
+    EXPECT_CALL(linkMock, LnnGetOsTypeByNetworkId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(linkMock, AuthOpenConn(_, authRequestId, NotNull(), _))
+        .WillOnce(linkMock.ActionOfConnOpenFailed).WillRepeatedly(Return(SOFTBUS_OK));
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = true;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    g_isNeedNegotiateChannel = false;
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirect_011
+* @tc.desc: test OpenAuthToForceDisconnect with AuthOpenConn return fail
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirect_011, TestSize.Level1)
+{
+    uint32_t p2pReqId = 108;
+    uint32_t authRequestId = 1;
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    LinkConflictInfo conflictItem;
+    SetupCommonForceDownMocks(linkMock, laneLinkMock, conflictItem, NODE_NETWORK_ID, LANE_HML);
+    EXPECT_CALL(linkMock, AuthGetHmlConnInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthGenRequestId).WillRepeatedly(Return(authRequestId));
+    EXPECT_CALL(linkMock, LnnGetOsTypeByNetworkId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(linkMock, AuthOpenConn(_, authRequestId, NotNull(), _))
+        .WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    g_connectDeviceTimes = 0;
+    g_isNeedNegotiateChannel = true;
+
+    int32_t ret = HandleForceDownWifiDirect(NODE_NETWORK_ID, CONFLICT_THREE_VAP, p2pReqId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    g_isNeedNegotiateChannel = false;
+}
+
+/*
+* @tc.name: DeInitLinkWifiDirect_001
+* @tc.desc: test DeInitLinkWifiDirect with g_forceDownList NULL
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, DeInitLinkWifiDirect_001, TestSize.Level1)
+{
+    DeInitLinkWifiDirect();
+    EXPECT_NO_FATAL_FAILURE(DeInitLinkWifiDirect());
+    EXPECT_EQ(InitLinkWifiDirect(), SOFTBUS_OK);
+}
+
+/*
+* @tc.name: HandleForceDownWifiDirectTrans_004
+* @tc.desc: test FreeLinkConflictDevInfo with devIpCnt > 0
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, HandleForceDownWifiDirectTrans_004, TestSize.Level1)
+{
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, GetWifiDirectManager).WillRepeatedly(Return(&g_manager));
+    LinkConflictInfo conflictItem = {};
+    conflictItem.devIdCnt = 1;
+    conflictItem.devIpCnt = 1;
+    char (*devId)[NETWORK_ID_BUF_LEN] = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    ASSERT_TRUE(devId != nullptr);
+    EXPECT_EQ(memcpy_s(devId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID, strlen(NODE_NETWORK_ID)), EOK);
+    conflictItem.devIdList = devId;
+    char (*devIp)[CONFLICT_DEV_IP_LEN] = (char (*)[CONFLICT_DEV_IP_LEN])SoftBusCalloc(CONFLICT_DEV_IP_LEN);
+    ASSERT_TRUE(devIp != nullptr);
+    EXPECT_EQ(strcpy_s(devIp[0], CONFLICT_DEV_IP_LEN, "192.168.1.1"), EOK);
+    conflictItem.devIpList = devIp;
+    conflictItem.releaseLink = LANE_P2P;
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfoByDevId)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(conflictItem), Return(SOFTBUS_OK)));
+    EXPECT_CALL(laneLinkMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_NOT_FOUND));
+    EXPECT_CALL(laneLinkMock, RemoveConflictInfoTimelinessMsg).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, DelLinkConflictInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(laneLinkMock, RemoveDelayDestroyMessage).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, DelLogicAndLaneRelationship).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, ClearLaneResourceByLaneId).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthCloseConn).WillRepeatedly(Return());
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceSucc;
+    g_isNeedNegotiateChannel = false;
+
+    int32_t ret = HandleForceDownWifiDirectTrans(UDID_HASH_STR, CONFLICT_THREE_VAP);
+    EXPECT_EQ(ret, SOFTBUS_OK);
 }
 } // namespace OHOS
