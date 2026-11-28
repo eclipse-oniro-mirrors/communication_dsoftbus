@@ -259,19 +259,20 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest001, TestSize.Level0)
 
 /*
  * @tc.name: GetLocalAccountUidByUserIdTest002
- * @tc.desc: GetLocalAccountUidByUserId returns OK when LnnGetLocalStrInfo succeeds.
+ * @tc.desc: GetLocalAccountUidByUserId returns OK when GetOsAccountUidByUserId succeeds.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest002, TestSize.Level0)
 {
-    TransLaneCommonTestInterfaceMock mock;
+    TransUkManagerTestInterfaceMock mock;
     char mockUid[] = "local_uid";
-    EXPECT_CALL(mock, LnnGetLocalStrInfo)
+    EXPECT_CALL(mock, GetOsAccountUidByUserId)
         .WillOnce(DoAll(
-            SetArrayArgument<1>(mockUid, mockUid + strlen(mockUid) + 1),
+            SetArrayArgument<0>(mockUid, mockUid + strlen(mockUid) + 1),
+            SetArgumentPointee<2>(static_cast<uint32_t>(strlen(mockUid))),
             Return(SOFTBUS_OK)));
-    uint32_t len = 10;
+    uint32_t len = 0;
     char id[10] = {0};
     int32_t result = GetLocalAccountUidByUserId(id, sizeof(id), &len, 1);
     EXPECT_EQ(result, SOFTBUS_OK);
@@ -281,7 +282,8 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest002, TestSize.Level0)
 
 /*
  * @tc.name: GetLocalAccountUidByUserIdTest003
- * @tc.desc: GetLocalAccountUidByUserId returns INVALID_PARAM when LnnGetLocalStrInfo returns STRCPY_ERR.
+ * @tc.desc: GetLocalAccountUidByUserId returns INVALID_PARAM when GetOsAccountUidByUserId fails
+ *          and idLen is too short for default uid.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -290,15 +292,16 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest003, TestSize.Level0)
     uint32_t len = 10;
     int32_t userId = 1;
     char id[10] = "test";
-    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
-    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillOnce(Return(SOFTBUS_STRCPY_ERR));
+    NiceMock<TransUkManagerTestInterfaceMock> ukMock;
+    EXPECT_CALL(ukMock, GetOsAccountUidByUserId)
+        .WillOnce(Return(SOFTBUS_NETWORK_GET_ACCOUNT_INFO_FAILED));
     int32_t result = GetLocalAccountUidByUserId(id, len, &len, userId);
     EXPECT_EQ(result, SOFTBUS_INVALID_PARAM);
 }
 
 /*
  * @tc.name: GetLocalAccountUidByUserIdTest004
- * @tc.desc: GetLocalAccountUidByUserId returns INVALID_PARAM when LnnGetLocalStrInfo returns NETWORK_NOT_FOUND
+ * @tc.desc: GetLocalAccountUidByUserId returns INVALID_PARAM when GetOsAccountUidByUserId fails
  *          and id buffer is too short for default uid.
  * @tc.type: FUNC
  * @tc.require:
@@ -309,8 +312,9 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest004, TestSize.Level1)
     char shortId[shortLen] = {0};
     uint32_t outLen = 0;
     int32_t testUserId = 1001;
-    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
-    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND));
+    NiceMock<TransUkManagerTestInterfaceMock> ukMock;
+    EXPECT_CALL(ukMock, GetOsAccountUidByUserId)
+        .WillOnce(Return(SOFTBUS_NETWORK_GET_ACCOUNT_INFO_FAILED));
     int32_t ret = GetLocalAccountUidByUserId(shortId, shortLen, &outLen, testUserId);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     EXPECT_EQ(outLen, 0u);
@@ -318,7 +322,7 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest004, TestSize.Level1)
 
 /*
  * @tc.name: GetLocalAccountUidByUserIdTest005
- * @tc.desc: GetLocalAccountUidByUserId returns OK and ensures null termination when LnnGetLocalStrInfo fails
+ * @tc.desc: GetLocalAccountUidByUserId returns OK and ensures null termination when GetOsAccountUidByUserId fails
  *          with pre-filled id buffer of sufficient length.
  * @tc.type: FUNC
  * @tc.require:
@@ -330,11 +334,12 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest005, TestSize.Level1)
     (void)memset_s(badId, testLen, 'a', testLen - 1);
     uint32_t outLen = 0;
     int32_t testUserId = 1002;
-    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
-    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND));
+    NiceMock<TransUkManagerTestInterfaceMock> ukMock;
+    EXPECT_CALL(ukMock, GetOsAccountUidByUserId)
+        .WillOnce(Return(SOFTBUS_NETWORK_GET_ACCOUNT_INFO_FAILED));
     int32_t ret = GetLocalAccountUidByUserId(badId, testLen, &outLen, testUserId);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    EXPECT_EQ(badId[testLen - 1], '\0');
+    EXPECT_EQ(badId[outLen], '\0');
 }
 
 /*

@@ -266,6 +266,7 @@ ohos_unittest("TransUkManagerTest") {
     "googletest:gmock",
     "hilog:libhilog",
   ]
+  ldflags = [ "-Wl,--allow-multiple-definition" ]
 }
 
 ohos_unittest("TransChannelCommonTest") {
