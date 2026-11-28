@@ -52,6 +52,7 @@ extern "C" {
 /* Manufacture Data */
 #define MANU_AD_TYPE                0xFF
 #define MANU_COMPANY_ID             0x027D
+#define MANU_AIR_COMPANY_ID         0x004C
 
 #define POS_MANU_DATA_LEN           0
 #define POS_MANU_AD_TYPE            (POS_MANU_DATA_LEN + LENGTH_LEN) /* 1 */
