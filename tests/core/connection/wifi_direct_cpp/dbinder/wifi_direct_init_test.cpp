@@ -19,9 +19,7 @@
 #include <string>
 #include <unordered_map>
 #include <gmock/gmock.h>
-#define private public // NOLINT(readability-identifier-naming)
 #include "wifi_direct_init.h"
-#undef private
 #include "softbus_error_code.h"
 
 using namespace testing::ext;
