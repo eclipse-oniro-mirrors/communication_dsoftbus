@@ -38,6 +38,11 @@ public:
     static const char* ActionOfGetProductModelOther();
     static const char* ActionOfGetProductModelFail();
     static const char* ActionOfGetProductModelNull();
+    static const char* ActionOfGetProductModelSPNExact();
+    static const char* ActionOfGetProductModelSZYExact();
+    static const char* ActionOfGetProductModelShort();
+    static const char* ActionOfGetProductModelLowercase();
+    static const char* ActionOfGetProductModelPrefixMismatch();
 private:
     static ParameterMock *parameterMock;
 };
