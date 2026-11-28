@@ -57,6 +57,9 @@ taihe_shared_library("proxychannelmanager_taihe_native") {
     "$dsoftbus_root_path/br_proxy/common/include",
     "$dsoftbus_root_path/br_proxy",
   ]
+  if (is_emulator) {
+    defines += [ "DSOFTBUS_EMULATOR_ADAPT" ]
+  }
   if (dsoftbus_feature_compile_guard) {
     sources += [
       "src/ani_constructor.cpp",

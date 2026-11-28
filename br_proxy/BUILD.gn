@@ -41,6 +41,9 @@ ohos_shared_library("proxychannelmanager") {
     ]
     include_dirs = [ "common/include" ]
   }
+  if (is_emulator) {
+    defines += [ "DSOFTBUS_EMULATOR_ADAPT" ]
+  }
   sanitize = {
     cfi = true
     cfi_cross_dso = true

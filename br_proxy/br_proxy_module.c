@@ -244,6 +244,10 @@ static int32_t GetOpenChannelArg(napi_env env, napi_callback_info info, napi_val
 
 napi_value NapiOpenProxyChannel(napi_env env, napi_callback_info info)
 {
+#ifdef DSOFTBUS_EMULATOR_ADAPT
+    napi_throw_error(env, "804", "The capability is not supported on the emulator at this time.");
+    return NULL;
+#endif
     TRANS_LOGI(TRANS_SDK, "[br_proxy] enter.");
     napi_value arg = NULL;
     if (GetOpenChannelArg(env, info, &arg) != SOFTBUS_OK) {
@@ -328,6 +332,10 @@ napi_value ChannelStateEnumInit(napi_env env, napi_value exports)
 
 napi_value NapiCloseProxyChannel(napi_env env, napi_callback_info info)
 {
+#ifdef DSOFTBUS_EMULATOR_ADAPT
+    napi_throw_error(env, "804", "The capability is not supported on the emulator at this time.");
+    return NULL;
+#endif
     TRANS_LOGI(TRANS_SDK, "[br_proxy] enter.");
     size_t argc = ARGS_SIZE_1;
     napi_value args[ARGS_SIZE_1];
@@ -576,6 +584,10 @@ EXIT:
 
 napi_value SendDataAsync(napi_env env, napi_callback_info info)
 {
+#ifdef DSOFTBUS_EMULATOR_ADAPT
+    napi_throw_error(env, "804", "The capability is not supported on the emulator at this time.");
+    return NULL;
+#endif
     napi_value promise;
     AsyncSendData* asyncData = (AsyncSendData*)SoftBusCalloc(sizeof(AsyncSendData));
     if (asyncData == NULL) {
