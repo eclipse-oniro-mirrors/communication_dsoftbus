@@ -1113,6 +1113,51 @@ HWTEST_F(TransLaneManagerTest, TransDeleteSocketChannelInfoByChannel001, TestSiz
 }
 
 /**
+ * @tc.name: TransDeleteSocketChannelInfoByChannel002
+ * @tc.desc: test TransDeleteSocketChannelInfoByChannel promotes reserve to primary when primary deleted
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneManagerTest, TransDeleteSocketChannelInfoByChannel002, TestSize.Level1)
+{
+    int32_t ret = TransSocketLaneMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
+    int32_t sessionId = 1;
+    int32_t primaryId = 1;
+    int32_t reserveId = 2;
+    int32_t channelType = CHANNEL_TYPE_UDP;
+    ret = TransAddSocketChannelInfoMultipath(
+        sessionName, sessionId, INVALID_CHANNEL_ID, CHANNEL_TYPE_BUTT, CORE_SESSION_STATE_INIT);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    ret = TransMultipathUpdateChannel(sessionName, sessionId, primaryId, channelType);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransMultipathUpdateChannel(sessionName, sessionId, reserveId, channelType);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    ret = TransSetSocketChannelStateByChannel(primaryId, channelType, CORE_SESSION_STATE_CHANNEL_OPENED);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransSetSocketChannelStateByChannel(reserveId, channelType, CORE_SESSION_STATE_LAN_COMPLETE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    ret = TransDeleteSocketChannelInfoByChannel(primaryId, channelType);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    CoreSessionState state = CORE_SESSION_STATE_INIT;
+    ret = TransGetSocketChannelStateByChannel(reserveId, channelType, &state);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(state, CORE_SESSION_STATE_LAN_COMPLETE);
+
+    ret = TransGetSocketChannelStateByChannel(primaryId, channelType, &state);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+
+    ret = TransDeleteSocketChannelInfoBySession(sessionName, sessionId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransSocketLaneMgrDeinit();
+}
+
+/**
  * @tc.name: TransSetSocketChannelStateReserveBySession001
  * @tc.desc: test TransSetSocketChannelStateReserveBySession.
  * @tc.type: FUNC

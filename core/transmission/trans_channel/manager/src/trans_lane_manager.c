@@ -734,6 +734,22 @@ int32_t TransDeleteSocketChannelInfoByChannel(int32_t channelId, int32_t channel
                 channelId, channelType);
             return SOFTBUS_OK;
         } else if (socketItem->channelId == channelId && socketItem->channelType == channelType) {
+            if (socketItem->channelIdReserve >= 0) {
+                socketItem->channelId = socketItem->channelIdReserve;
+                socketItem->channelType = socketItem->channelTypeReserve;
+                socketItem->laneHandle = socketItem->laneHandleReserve;
+                socketItem->state = socketItem->stateReserve;
+                socketItem->channelIdReserve = INVALID_CHANNEL_ID;
+                socketItem->channelTypeReserve = TYPE_INVALID_CHANNEL;
+                socketItem->laneHandleReserve = INVALID_LANE_REQ_ID;
+                socketItem->stateReserve = CORE_SESSION_STATE_INIT;
+                socketItem->isUseReserve = false;
+                (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
+                TRANS_LOGI(TRANS_CTRL,
+                    "promote reserve to primary, channelId=%{public}d, channelType=%{public}d",
+                    socketItem->channelId, socketItem->channelType);
+                return SOFTBUS_OK;
+            }
             ClearSessionParamMemory(&(socketItem->param));
             ListDelete(&(socketItem->node));
             g_socketChannelList->cnt--;
