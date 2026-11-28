@@ -65,3 +65,28 @@ const char* ParameterMock::ActionOfGetProductModelNull()
 {
     return nullptr;
 }
+
+const char* ParameterMock::ActionOfGetProductModelSPNExact()
+{
+    return "SPN";
+}
+
+const char* ParameterMock::ActionOfGetProductModelSZYExact()
+{
+    return "SZY";
+}
+
+const char* ParameterMock::ActionOfGetProductModelShort()
+{
+    return "SP";
+}
+
+const char* ParameterMock::ActionOfGetProductModelLowercase()
+{
+    return "spn-w29";
+}
+
+const char* ParameterMock::ActionOfGetProductModelPrefixMismatch()
+{
+    return "SPX-999";
+}
