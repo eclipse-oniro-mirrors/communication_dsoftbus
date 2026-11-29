@@ -740,7 +740,7 @@ int32_t TransDeleteSocketChannelInfoByChannel(int32_t channelId, int32_t channel
                 socketItem->stateReserve = CORE_SESSION_STATE_INIT;
                 (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
                 TRANS_LOGI(TRANS_CTRL, "promote reserve to primary, channelId=%{public}d, channelType=%{public}d",
-                    socketItem->channelId, socketItem->channelType);
+                    channelId, channelType);
                 return SOFTBUS_OK;
             }
             ClearSessionParamMemory(&(socketItem->param));
