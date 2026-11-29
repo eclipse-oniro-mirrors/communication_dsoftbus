@@ -360,14 +360,6 @@ static void FileSendListenerEx(UdpChannel *udpChannel, DFileMsgType msgType, con
         NotifySendRate(udpChannel, msgType, msgData);
         return;
     }
-    if (msgType == DFILE_ON_MP_PATHNUM_CHANGE) {
-        LinkMediumType linkMediumType = ConvertDFileLinkToLinkMedium(msgData->pathNumChange.linkType);
-        enum SoftBusMPErrNo reason =
-            ConvertOnEventReason(msgData->pathNumChange.changeType, msgData->pathNumChange.linkType);
-        TransMultipathOnEvent(
-            udpChannel->channelId, CHANNEL_TYPE_UDP, msgData->pathNumChange.changeType, linkMediumType, reason);
-        return;
-    }
     (void)g_udpChannelMgrCb->OnIdleTimeoutReset(sessionId);
     if (fileListener.socketSendCallback != NULL) {
         NotifySocketSendResult(sessionId, msgType, msgData, &fileListener);
@@ -392,6 +384,15 @@ static void FileSendListener(int32_t dfileId, DFileMsgType msgType, const DFileM
         SocketAccessInfo accessInfo = { 0 };
         g_udpChannelMgrCb->OnUdpChannelOpened(udpChannel.channelId, &accessInfo);
         TRANS_LOGI(TRANS_SDK, "dfile connect success, dfileId=%{public}d, type=%{public}d", dfileId, msgType);
+        return;
+    }
+    if (msgType == DFILE_ON_MP_PATHNUM_CHANGE) {
+        (void)TransSetUdpChannelEnableByFileId(dfileId);
+        LinkMediumType linkMediumType = ConvertDFileLinkToLinkMedium(msgData->pathNumChange.linkType);
+        enum SoftBusMPErrNo reason =
+            ConvertOnEventReason(msgData->pathNumChange.changeType, msgData->pathNumChange.linkType);
+        TransMultipathOnEvent(
+            udpChannel.channelId, CHANNEL_TYPE_UDP, msgData->pathNumChange.changeType, linkMediumType, reason);
         return;
     }
 
