@@ -616,7 +616,11 @@ static void RenameHook(DFileRenamePara *renamePara)
 
 static void SaveAddrInfoFromChannel(const ChannelInfo *channel, const char *ip, int32_t port)
 {
-    NSTACKX_SessionParaMpV2 para[1];
+    if (channel == NULL || ip == NULL) {
+        TRANS_LOGE(TRANS_FILE, "invalid param");
+        return;
+    }
+    NSTACKX_SessionParaMpV2 para[1] = {};
     struct sockaddr_storage addrStorage = {};
     para[0].addr = (struct sockaddr_in *)&addrStorage;
     if (FillDFileParam(ip, port, channel->linkType, para) != SOFTBUS_OK) {
