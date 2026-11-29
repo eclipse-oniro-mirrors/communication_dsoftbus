@@ -57,15 +57,15 @@ static SessionAttribute g_sessionAttr[] = {
 
 class TransLaneManagerTest : public testing::Test {
 public:
-    TransLaneManagerTest()
+    TransLaneManagerTest(void)
     {}
-    ~TransLaneManagerTest()
+    ~TransLaneManagerTest(void)
     {}
     static void SetUpTestCase(void);
     static void TearDownTestCase(void);
-    void SetUp() override
+    void SetUp(void) override
     {}
-    void TearDown() override
+    void TearDown(void) override
     {}
 };
 
@@ -88,53 +88,46 @@ void TransLaneManagerTest::TearDownTestCase(void)
     }
 }
 
-/**
+/*
  * @tc.name: GetTransSessionInfoByLane001
- * @tc.desc: GetTransSessionInfoByLane, use the wrong parameter.
- * @tc.desc: ConvertLaneLinkTypeToDumper, use the wrong parameter.
+ * @tc.desc: GetTransSessionInfoByLane with valid params does not crash.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, GetTransSessionInfoByLane001, TestSize.Level1)
 {
-    TransLaneInfo *laneItem = (TransLaneInfo *)SoftBusCalloc(sizeof(TransLaneInfo));
+    TransLaneInfo *laneItem = reinterpret_cast<TransLaneInfo *>(SoftBusCalloc(sizeof(TransLaneInfo)));
     ASSERT_TRUE(laneItem != nullptr);
-
-    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    AppInfo *appInfo = reinterpret_cast<AppInfo *>(SoftBusCalloc(sizeof(AppInfo)));
     ASSERT_TRUE(appInfo != nullptr);
-
-    TransDumpLaneLinkType transDumpLaneLinkType;
 
     GetTransSessionInfoByLane(laneItem, appInfo);
 
-    transDumpLaneLinkType = ConvertLaneLinkTypeToDumper(LANE_BR);
-    EXPECT_EQ(DUMPER_LANE_BR, transDumpLaneLinkType);
-
-    transDumpLaneLinkType = ConvertLaneLinkTypeToDumper(LANE_BLE);
-    EXPECT_EQ(DUMPER_LANE_BLE, transDumpLaneLinkType);
-
-    transDumpLaneLinkType = ConvertLaneLinkTypeToDumper(LANE_SLE);
-    EXPECT_EQ(DUMPER_LANE_SLE, transDumpLaneLinkType);
-
-    transDumpLaneLinkType = ConvertLaneLinkTypeToDumper(LANE_P2P);
-    EXPECT_EQ(DUMPER_LANE_P2P, transDumpLaneLinkType);
-
-    transDumpLaneLinkType = ConvertLaneLinkTypeToDumper(LANE_WLAN_2P4G);
-    EXPECT_EQ(DUMPER_LANE_WLAN, transDumpLaneLinkType);
-
-    transDumpLaneLinkType = ConvertLaneLinkTypeToDumper(LANE_WLAN_5G);
-    EXPECT_EQ(DUMPER_LANE_WLAN, transDumpLaneLinkType);
-
-    transDumpLaneLinkType = ConvertLaneLinkTypeToDumper(LANE_ETH);
-    EXPECT_EQ(DUMPER_LANE_ETH, transDumpLaneLinkType);
-
-    transDumpLaneLinkType = ConvertLaneLinkTypeToDumper(LANE_LINK_TYPE_BUTT);
-    EXPECT_EQ(DUMPER_LANE_LINK_TYPE_BUTT, transDumpLaneLinkType);
+    SoftBusFree(laneItem);
+    SoftBusFree(appInfo);
 }
 
-/**
+/*
+ * @tc.name: ConvertLaneLinkTypeToDumper001
+ * @tc.desc: ConvertLaneLinkTypeToDumper maps all lane link types to correct dumper types.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneManagerTest, ConvertLaneLinkTypeToDumper001, TestSize.Level1)
+{
+    EXPECT_EQ(DUMPER_LANE_BR, ConvertLaneLinkTypeToDumper(LANE_BR));
+    EXPECT_EQ(DUMPER_LANE_BLE, ConvertLaneLinkTypeToDumper(LANE_BLE));
+    EXPECT_EQ(DUMPER_LANE_SLE, ConvertLaneLinkTypeToDumper(LANE_SLE));
+    EXPECT_EQ(DUMPER_LANE_P2P, ConvertLaneLinkTypeToDumper(LANE_P2P));
+    EXPECT_EQ(DUMPER_LANE_WLAN, ConvertLaneLinkTypeToDumper(LANE_WLAN_2P4G));
+    EXPECT_EQ(DUMPER_LANE_WLAN, ConvertLaneLinkTypeToDumper(LANE_WLAN_5G));
+    EXPECT_EQ(DUMPER_LANE_ETH, ConvertLaneLinkTypeToDumper(LANE_ETH));
+    EXPECT_EQ(DUMPER_LANE_LINK_TYPE_BUTT, ConvertLaneLinkTypeToDumper(LANE_LINK_TYPE_BUTT));
+}
+
+/*
  * @tc.name: TransChannelInit001
- * @tc.desc: TransChannelInit001, use the wrong parameter.
+ * @tc.desc: TransLaneMgrInit and TransLaneMgrDeinit lifecycle.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -145,9 +138,9 @@ HWTEST_F(TransLaneManagerTest, TransChannelInit001, TestSize.Level1)
     TransLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: TransLaneChannelForEachShowInfo001
- * @tc.desc: TransLaneChannelForEachShowInfo, use the wrong parameter.
+ * @tc.desc: TransLaneChannelForEachShowInfo before and after init.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -162,9 +155,9 @@ HWTEST_F(TransLaneManagerTest, TransLaneChannelForEachShowInfo001, TestSize.Leve
     TransLaneChannelForEachShowInfo(fd);
 }
 
-/**
+/*
  * @tc.name: TransLaneMgrAddLane001
- * @tc.desc: TransLaneMgrAddLane001, use the wrong parameter.
+ * @tc.desc: TransLaneMgrAddLane with invalid params, valid params, duplicate, and null connInfo.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -176,9 +169,9 @@ HWTEST_F(TransLaneManagerTest, TransLaneMgrAddLane001, TestSize.Level1)
         .channelId = 2112,
         .channelType = 2112
     };
-    AppInfoData *myData = (AppInfoData *)SoftBusCalloc(sizeof(AppInfoData));
+    AppInfoData *myData = reinterpret_cast<AppInfoData *>(SoftBusCalloc(sizeof(AppInfoData)));
     ASSERT_TRUE(myData != nullptr);
-    LaneConnInfo *connInfo = (LaneConnInfo *)SoftBusCalloc(sizeof(LaneConnInfo));
+    LaneConnInfo *connInfo = reinterpret_cast<LaneConnInfo *>(SoftBusCalloc(sizeof(LaneConnInfo)));
     ASSERT_TRUE(connInfo != nullptr);
 
     TransLaneMgrDeinit();
@@ -205,50 +198,45 @@ HWTEST_F(TransLaneManagerTest, TransLaneMgrAddLane001, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_ALREADY_EXISTED, ret);
     ret = TransGetChannelInfoByLaneHandle(laneHandle, &transInfo.channelId, &transInfo.channelType);
     EXPECT_EQ(SOFTBUS_OK, ret);
-    if (myData != nullptr) {
-        SoftBusFree(myData);
-    }
-    if (connInfo != nullptr) {
-        SoftBusFree(connInfo);
-    }
+    SoftBusFree(myData);
+    SoftBusFree(connInfo);
 }
 
-/**
+/*
  * @tc.name: TransLaneMgrDelLane001
- * @tc.desc: TransLaneMgrDelLane001, use the wrong parameter.
+ * @tc.desc: TransLaneMgrDelLane before init, after add, and after deinit.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, TransLaneMgrDelLane001, TestSize.Level1)
 {
-    uint32_t laneHandle = 1;
-    uint64_t laneId = 1;
-    int32_t pid = 1;
-    int32_t isQosLane = false;
     int32_t channelId = 1;
     int32_t channelType = 1;
     TransInfo transInfo = { .channelId = channelId, .channelType = channelType };
-    ConnectType connectType;
-    AppInfoData *myData = (AppInfoData *)SoftBusCalloc(sizeof(AppInfoData));
+    AppInfoData *myData = reinterpret_cast<AppInfoData *>(SoftBusCalloc(sizeof(AppInfoData)));
     ASSERT_TRUE(myData != nullptr);
+    int32_t pid = 1;
     int32_t ret = strcpy_s(myData->pkgName, PKG_NAME_SIZE_MAX, TEST_PKG_NAME);
     EXPECT_EQ(SOFTBUS_OK, ret);
     myData->pid = pid;
-    LaneConnInfo *connInfo = (LaneConnInfo *)SoftBusCalloc(sizeof(LaneConnInfo));
+    LaneConnInfo *connInfo = reinterpret_cast<LaneConnInfo *>(SoftBusCalloc(sizeof(LaneConnInfo)));
     ASSERT_TRUE(connInfo != nullptr);
-    TRANS_LOGI(TRANS_TEST, "TransLaneMgrDelLane001 start");
     TransLaneMgrDeinit();
     ret = TransLaneMgrDelLane(channelId, channelType, true);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
 
     ret = TransLaneMgrInit();
     EXPECT_EQ(SOFTBUS_OK, ret);
+    uint32_t laneHandle = 1;
+    int32_t isQosLane = false;
     ret = TransLaneMgrAddLane(&transInfo, connInfo, laneHandle, isQosLane, myData);
     EXPECT_EQ(SOFTBUS_OK, ret);
     ret = TransGetLaneHandleByChannelId(channelId, &laneHandle);
     EXPECT_EQ(SOFTBUS_OK, ret);
+    uint64_t laneId = 1;
     ret = TransGetLaneIdByChannelId(channelId, &laneId);
     EXPECT_EQ(SOFTBUS_OK, ret);
+    ConnectType connectType;
     ret = TransGetConnectTypeByChannelId(channelId, &connectType);
     EXPECT_EQ(SOFTBUS_OK, ret);
     ret = TransLaneMgrDelLane(channelId, channelType, true);
@@ -259,18 +247,13 @@ HWTEST_F(TransLaneManagerTest, TransLaneMgrDelLane001, TestSize.Level1)
     TransLaneMgrDeinit();
     ret = TransLaneMgrDelLane(channelId, channelType, true);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
-    TRANS_LOGI(TRANS_TEST, "TransLaneMgrDelLane001 end");
-    if (myData != nullptr) {
-        SoftBusFree(myData);
-    }
-    if (connInfo != nullptr) {
-        SoftBusFree(connInfo);
-    }
+    SoftBusFree(myData);
+    SoftBusFree(connInfo);
 }
 
-/**
+/*
  * @tc.name: TransLaneMgrDeathCallback001
- * @tc.desc: TransLaneMgrDeathCallback001, use the wrong parameter.
+ * @tc.desc: TransLaneMgrDeathCallback before init and with invalid pid.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -289,16 +272,15 @@ HWTEST_F(TransLaneManagerTest, TransLaneMgrDeathCallback001, TestSize.Level1)
     TransLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: TransGetLaneReqIdByChannelId001
- * @tc.desc: TransGetLaneReqIdByChannelId001, use the wrong parameter.
+ * @tc.desc: TransGetLaneHandleByChannelId with null output and not found channel.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, TransGetLaneReqIdByChannelId001, TestSize.Level1)
 {
     int32_t channelId = 2112;
-    uint32_t laneHandle = 22;
 
     int32_t ret = TransGetLaneHandleByChannelId(channelId, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
@@ -306,29 +288,30 @@ HWTEST_F(TransLaneManagerTest, TransGetLaneReqIdByChannelId001, TestSize.Level1)
     ret = TransLaneMgrInit();
     EXPECT_EQ(SOFTBUS_OK, ret);
     channelId = -1;
+    uint32_t laneHandle = 22;
     ret = TransGetLaneHandleByChannelId(channelId, &laneHandle);
     EXPECT_EQ(SOFTBUS_TRANS_NODE_NOT_FOUND, ret);
 }
 
-/**
+/*
  * @tc.name: TransGetChannelInfoByLaneReqId001
- * @tc.desc: TransGetChannelInfoByLaneReqId001, use the wrong parameter.
+ * @tc.desc: TransGetChannelInfoByLaneHandle with null params and not found lane.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, TransGetChannelInfoByLaneReqId001, TestSize.Level1)
 {
-    int32_t channelId = 2112;
-    int32_t channelType = 2112;
     uint32_t laneHandle = 0;
 
     int32_t ret = TransLaneMgrInit();
     EXPECT_EQ(SOFTBUS_OK, ret);
     TransLaneMgrDeinit();
 
+    int32_t channelType = 2112;
     ret = TransGetChannelInfoByLaneHandle(laneHandle, nullptr, &channelType);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
+    int32_t channelId = 2112;
     ret = TransGetChannelInfoByLaneHandle(laneHandle, &channelId, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
@@ -338,9 +321,9 @@ HWTEST_F(TransLaneManagerTest, TransGetChannelInfoByLaneReqId001, TestSize.Level
     EXPECT_EQ(SOFTBUS_TRANS_NODE_NOT_FOUND, ret);
 }
 
-/**
+/*
  * @tc.name: TransSocketChannelInfoTest001
- * @tc.desc: TransSocketChannelInfoTest001.
+ * @tc.desc: Socket channel info lifecycle: add, query, update, delete.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -383,6 +366,7 @@ HWTEST_F(TransLaneManagerTest, TransSocketChannelInfoTest001, TestSize.Level1)
     EXPECT_EQ(state, CORE_SESSION_STATE_CANCELLING);
     int32_t pid = -1;
     ret = TransGetPidFromSocketChannelInfoBySession(sessionName, sessionId, &pid);
+    EXPECT_EQ(SOFTBUS_OK, ret);
     EXPECT_EQ(pid, 0);
     ret = TransDeleteSocketChannelInfoByChannel(channelId, channelType);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -396,7 +380,7 @@ HWTEST_F(TransLaneManagerTest, TransSocketChannelInfoTest001, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
 }
 
-/**
+/*
  * @tc.name: TransAddSocketChannelInfoMultipathTest001
  * @tc.desc: TransAddSocketChannelInfoMultipathTest001.
  * @tc.type: FUNC
@@ -407,7 +391,7 @@ HWTEST_F(TransLaneManagerTest, TransAddSocketChannelInfoMultipathTest001, TestSi
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
     int32_t sessionId = 1;
     int32_t ret = TransAddSocketChannelInfoMultipath(
-        NULL, 0, INVALID_CHANNEL_ID, CHANNEL_TYPE_BUTT, CORE_SESSION_STATE_INIT);
+        nullptr, 0, INVALID_CHANNEL_ID, CHANNEL_TYPE_BUTT, CORE_SESSION_STATE_INIT);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
     ret = TransAddSocketChannelInfoMultipath(
@@ -419,7 +403,7 @@ HWTEST_F(TransLaneManagerTest, TransAddSocketChannelInfoMultipathTest001, TestSi
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
 }
 
-/**
+/*
  * @tc.name: TransUpdateSocketChannelInfoTest001
  * @tc.desc: TransUpdateSocketChannelInfoTest001.
  * @tc.type: FUNC
@@ -429,7 +413,7 @@ HWTEST_F(TransLaneManagerTest, TransUpdateSocketChannelInfoTest001, TestSize.Lev
 {
     int32_t sessionId = 1;
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
-    int32_t ret = TransUpdateSocketChannelInfo(NULL, 0);
+    int32_t ret = TransUpdateSocketChannelInfo(nullptr, 0);
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_SESSION_NAME, ret);
 
     ret = TransUpdateSocketChannelInfo(sessionName, 0);
@@ -451,7 +435,7 @@ HWTEST_F(TransLaneManagerTest, TransUpdateSocketChannelInfoTest001, TestSize.Lev
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: TransGetSocketChannelStateBySession001
  * @tc.desc: TransGetSocketChannelStateBySession001.
  * @tc.type: FUNC
@@ -461,14 +445,13 @@ HWTEST_F(TransLaneManagerTest, TransGetSocketChannelStateBySession001, TestSize.
 {
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
     int32_t sessionId = 1;
-    uint32_t laneHandle = 1;
-    int32_t pid = 1;
-    uint64_t laneId = 1;
     CoreSessionState state;
     int32_t ret = TransGetSocketChannelStateBySession(sessionName, sessionId, &state);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    uint32_t laneHandle = 1;
     ret = TransGetSocketChannelLaneInfoBySession(sessionName, sessionId, &laneHandle, nullptr, nullptr);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    int32_t pid = 1;
     ret = TransGetPidFromSocketChannelInfoBySession(sessionName, sessionId, &pid);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
     ret = TransSocketLaneMgrInit();
@@ -489,12 +472,13 @@ HWTEST_F(TransLaneManagerTest, TransGetSocketChannelStateBySession001, TestSize.
     EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
     ret = TransGetSocketChannelLaneInfoBySession(sessionName, sessionId + 1, &laneHandle, nullptr, nullptr);
     EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+    uint64_t laneId = 1;
     ret = TransGetLaneIdByChannelId(0, &laneId);
     EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: TransGetSocketChannelStateReserveBySession001
  * @tc.desc: TransGetSocketChannelStateReserveBySession001.
  * @tc.type: FUNC
@@ -512,7 +496,7 @@ HWTEST_F(TransLaneManagerTest, TransGetSocketChannelStateReserveBySession001, Te
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_SESSION_ID, ret);
 }
 
-/**
+/*
  * @tc.name: TransGetSocketChannelStateReserveBySession002
  * @tc.desc: TransGetSocketChannelStateReserveBySession002.
  * @tc.type: FUNC
@@ -522,14 +506,13 @@ HWTEST_F(TransLaneManagerTest, TransGetSocketChannelStateReserveBySession002, Te
 {
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
     int32_t sessionId = 1;
-    uint32_t laneHandle = 1;
-    int32_t pid = 1;
-    uint64_t laneId = 1;
     CoreSessionState state;
     int32_t ret = TransGetSocketChannelStateReserveBySession(sessionName, sessionId, &state);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    uint32_t laneHandle = 1;
     ret = TransGetSocketChannelLaneInfoBySession(sessionName, sessionId, &laneHandle, nullptr, nullptr);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    int32_t pid = 1;
     ret = TransGetPidFromSocketChannelInfoBySession(sessionName, sessionId, &pid);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
     ret = TransSocketLaneMgrInit();
@@ -550,12 +533,13 @@ HWTEST_F(TransLaneManagerTest, TransGetSocketChannelStateReserveBySession002, Te
     EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
     ret = TransGetSocketChannelLaneInfoBySession(sessionName, sessionId + 1, &laneHandle, nullptr, nullptr);
     EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+    uint64_t laneId = 1;
     ret = TransGetLaneIdByChannelId(0, &laneId);
     EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: IsSingleValidLaneHandleTest
  * @tc.desc: IsSingleValidLaneHandleTest.
  * @tc.type: FUNC
@@ -566,16 +550,16 @@ HWTEST_F(TransLaneManagerTest, IsSingleValidLaneHandleTest, TestSize.Level1)
     int32_t laneHandle = INVALID_LANE_REQ_ID;
     int32_t laneHandleReserve = INVALID_LANE_REQ_ID;
     bool ret = IsSingleValidLaneHandle(1, laneHandleReserve);
-    ASSERT_TRUE(ret);
+    EXPECT_TRUE(ret);
 
     ret = IsSingleValidLaneHandle(1, 1);
-    ASSERT_FALSE(ret);
+    EXPECT_FALSE(ret);
 
     ret = IsSingleValidLaneHandle(laneHandle, 1);
-    ASSERT_FALSE(ret);
+    EXPECT_FALSE(ret);
 }
 
-/**
+/*
  * @tc.name: CopySessionParamExtensionTest
  * @tc.desc: CopySessionParamExtensionTest.
  * @tc.type: FUNC
@@ -583,8 +567,8 @@ HWTEST_F(TransLaneManagerTest, IsSingleValidLaneHandleTest, TestSize.Level1)
  */
 HWTEST_F(TransLaneManagerTest, CopySessionParamExtensionTest, TestSize.Level1)
 {
-    SessionParam *sourceParam = static_cast<SessionParam*>(SoftBusCalloc(sizeof(SessionParam)));
-    SessionParam *targetParam = static_cast<SessionParam*>(SoftBusCalloc(sizeof(SessionParam)));
+    SessionParam *sourceParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    SessionParam *targetParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
     int32_t ret = CopySessionParamExtension(nullptr, targetParam);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
@@ -594,7 +578,7 @@ HWTEST_F(TransLaneManagerTest, CopySessionParamExtensionTest, TestSize.Level1)
     SoftBusFree(targetParam);
 }
 
-/**
+/*
  * @tc.name: TransGetSessionParamByChannelIdTest
  * @tc.desc: TransGetSessionParamByChannelIdTest.
  * @tc.type: FUNC
@@ -605,7 +589,7 @@ HWTEST_F(TransLaneManagerTest, TransGetSessionParamByChannelIdTest, TestSize.Lev
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
     int32_t sessionId = 1;
     int32_t channelId = 1;
-    SessionParam *param = static_cast<SessionParam*>(SoftBusCalloc(sizeof(SessionParam)));
+    SessionParam *param = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
     int32_t ret = TransGetSessionParamByChannelId(INVALID_CHANNEL_ID, param);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
@@ -711,18 +695,18 @@ HWTEST_F(TransLaneManagerTest, TransGetSessionParamByChannelIdFallbackMiss001, T
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: CopyAppInfoFromSessionParam001
- * @tc.desc: CopyAppInfoFromSessionParam, use the wrong parameter.
+ * @tc.desc: CopyAppInfoFromSessionParam with uninitialized sessionParam returns invalid param.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, CopyAppInfoFromSessionParam001, TestSize.Level1)
 {
-    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    AppInfo *appInfo = reinterpret_cast<AppInfo *>(SoftBusCalloc(sizeof(AppInfo)));
     ASSERT_TRUE(appInfo != nullptr);
 
-    SessionParam *sessionParam = (SessionParam *)SoftBusCalloc(sizeof(SessionParam));
+    SessionParam *sessionParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
     EXPECT_TRUE(sessionParam != nullptr);
     (void)memcpy_s(appInfo->peerData.deviceId, DEVICE_ID_SIZE_MAX, "test", DEVICE_ID_SIZE_MAX);
 
@@ -733,24 +717,24 @@ HWTEST_F(TransLaneManagerTest, CopyAppInfoFromSessionParam001, TestSize.Level1)
     SoftBusFree(sessionParam);
 }
 
-/**
+/*
  * @tc.name: TransGetChannelType001
- * @tc.desc: TransGetChannelType, use the wrong parameter.
+ * @tc.desc: TransGetChannelType for various lane types and session data types.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, TransGetChannelType001, TestSize.Level1)
 {
-    SessionParam *param = (SessionParam *)SoftBusCalloc(sizeof(SessionParam));
+    SessionParam *param = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
     ASSERT_TRUE(param != nullptr);
 
     int32_t tmp = 0;
     param->attr = &g_sessionAttr[tmp];
 
-    LaneConnInfo *connInfo = (LaneConnInfo *)SoftBusCalloc(sizeof(LaneConnInfo));
+    LaneConnInfo *connInfo = reinterpret_cast<LaneConnInfo *>(SoftBusCalloc(sizeof(LaneConnInfo)));
     ASSERT_TRUE(connInfo != nullptr);
 
-    TransInfo *transInfo = (TransInfo *)SoftBusCalloc(sizeof(TransInfo));
+    TransInfo *transInfo = reinterpret_cast<TransInfo *>(SoftBusCalloc(sizeof(TransInfo)));
     ASSERT_TRUE(transInfo != nullptr);
 
     transInfo->channelType = TransGetChannelType(nullptr, connInfo->type);
@@ -783,9 +767,9 @@ HWTEST_F(TransLaneManagerTest, TransGetChannelType001, TestSize.Level1)
     SoftBusFree(transInfo);
 }
 
-/**
+/*
  * @tc.name: FindConfigType001
- * @tc.desc: FindConfigType001, use the wrong parameter.
+ * @tc.desc: FindConfigType for default and auth byte business types.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -803,9 +787,9 @@ HWTEST_F(TransLaneManagerTest, FindConfigType001, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_INT_AUTH_MAX_BYTES_LENGTH, ret);
 }
 
-/**
- * @tc.name: ConvertLaneLinkTypeToConnectType Test
- * @tc.desc: ConvertLaneLinkTypeToConnectType001
+/*
+ * @tc.name: ConvertLaneLinkTypeToConnectType001
+ * @tc.desc: ConvertLaneLinkTypeToConnectType for all lane link types.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -835,9 +819,9 @@ HWTEST_F(TransLaneManagerTest, ConvertLaneLinkTypeToConnectType001, TestSize.Lev
     EXPECT_EQ(CONNECT_TYPE_MAX, ret);
 }
 
-/**
- * @tc.name: TransGetConnectTypeByChannelId Test
- * @tc.desc: TransGetConnectTypeByChannelId001
+/*
+ * @tc.name: TransGetConnectTypeByChannelId001
+ * @tc.desc: TransGetConnectTypeByChannelId with null output and invalid channel.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -850,9 +834,9 @@ HWTEST_F(TransLaneManagerTest, TransGetConnectTypeByChannelId001, TestSize.Level
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_ID, ret);
 }
 
-/**
- * @tc.name: TransGetTransLaneInfoByLaneHandle Test
- * @tc.desc: TransGetTransLaneInfoByLaneHandle001
+/*
+ * @tc.name: TransGetTransLaneInfoByLaneHandle001
+ * @tc.desc: TransGetTransLaneInfoByLaneHandle with null param, before init, and not found.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -903,9 +887,9 @@ HWTEST_F(TransLaneManagerTest, TransDeleteSocketChannelInfoReserveBySessionTest0
     TransSocketLaneMgrDeinit();
 }
 
-/**
- * @tc.name: TransGetMultipathReallocList Test
- * @tc.desc: TransGetMultipathReallocList001
+/*
+ * @tc.name: TransGetMultipathReallocList001
+ * @tc.desc: TransMultipathGetReallocList with null, empty list, and after adding realloc channel.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -916,12 +900,12 @@ HWTEST_F(TransLaneManagerTest, TransGetMultipathReallocList001, TestSize.Level1)
     TransMultipathGetReallocList(nullptr);
 
     TransMultipathGetReallocList(&multipathReallocList);
-    EXPECT_EQ(true, IsListEmpty(&multipathReallocList));
+    EXPECT_TRUE(IsListEmpty(&multipathReallocList));
 
     int32_t ret = TransSocketLaneMgrInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
     TransMultipathGetReallocList(&multipathReallocList);
-    EXPECT_EQ(true, IsListEmpty(&multipathReallocList));
+    EXPECT_TRUE(IsListEmpty(&multipathReallocList));
 
     ret = TransAddSocketChannelInfoMultipath(
         "testSessionName", 1, INVALID_CHANNEL_ID, CHANNEL_TYPE_BUTT, CORE_SESSION_STATE_INIT);
@@ -929,10 +913,10 @@ HWTEST_F(TransLaneManagerTest, TransGetMultipathReallocList001, TestSize.Level1)
     ret = TransMultipathUpdateLane("testSessionName", 1, 123456789, true, true);
     ASSERT_EQ(SOFTBUS_OK, ret);
     TransMultipathGetReallocList(&multipathReallocList);
-    EXPECT_EQ(false, IsListEmpty(&multipathReallocList));
+    EXPECT_FALSE(IsListEmpty(&multipathReallocList));
 
-    ReallocInfo *reallocNode = NULL;
-    ReallocInfo *reallocNodeNext = NULL;
+    ReallocInfo *reallocNode = nullptr;
+    ReallocInfo *reallocNodeNext = nullptr;
     LIST_FOR_EACH_ENTRY_SAFE(reallocNode, reallocNodeNext, (ListNode *)(&multipathReallocList), ReallocInfo, node) {
         ListDelete(&(reallocNode->node));
         SoftBusFree(reallocNode);
@@ -941,22 +925,22 @@ HWTEST_F(TransLaneManagerTest, TransGetMultipathReallocList001, TestSize.Level1)
     TransSocketLaneMgrDeinit();
 }
 
-/**
- * @tc.name: CheckNeedReallocSecondLane Test
- * @tc.desc: CheckNeedReallocSecondLane001
+/*
+ * @tc.name: CheckNeedReallocSecondLane001
+ * @tc.desc: TransMultipathNeedReallocSecondLane before init, after init, and after adding channel.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, CheckNeedReallocSecondLane001, TestSize.Level1)
 {
     int32_t channelId = 1024;
-    int ret = TransMultipathNeedReallocSecondLane(channelId);
-    EXPECT_EQ(false, ret);
+    bool needRealloc = TransMultipathNeedReallocSecondLane(channelId);
+    EXPECT_FALSE(needRealloc);
 
-    ret = TransSocketLaneMgrInit();
+    int32_t ret = TransSocketLaneMgrInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    ret = TransMultipathNeedReallocSecondLane(channelId);
-    EXPECT_EQ(false, ret);
+    needRealloc = TransMultipathNeedReallocSecondLane(channelId);
+    EXPECT_FALSE(needRealloc);
 
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
     int32_t sessionId = 1;
@@ -966,31 +950,31 @@ HWTEST_F(TransLaneManagerTest, CheckNeedReallocSecondLane001, TestSize.Level1)
     ASSERT_EQ(SOFTBUS_OK, ret);
     ret = TransMultipathUpdateChannel(sessionName, sessionId, channelId, channelType);
     ASSERT_EQ(SOFTBUS_OK, ret);
-    ret = TransMultipathNeedReallocSecondLane(channelId);
-    EXPECT_EQ(true, ret);
+    needRealloc = TransMultipathNeedReallocSecondLane(channelId);
+    EXPECT_TRUE(needRealloc);
 
     TransSocketLaneMgrDeinit();
 }
 
-/**
- * @tc.name: TransAddSessionParamBySessionId Test
- * @tc.desc: TransAddSessionParamBySessionId001
+/*
+ * @tc.name: TransAddSessionParamBySessionId001
+ * @tc.desc: TransAddSessionParamBySessionId with invalid params, before init, and not found.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, TransAddSessionParamBySessionId001, TestSize.Level1)
 {
-    SessionParam *param = (SessionParam *)SoftBusCalloc(sizeof(SessionParam));
+    SessionParam *param = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
     EXPECT_TRUE(param != nullptr);
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
     int32_t sessionId = 1;
     int32_t ret = TransAddSessionParamBySessionId(sessionName, INVALID_SESSION_ID, param);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
-    ret = TransAddSessionParamBySessionId(NULL, sessionId, param);
+    ret = TransAddSessionParamBySessionId(nullptr, sessionId, param);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
-    ret = TransAddSessionParamBySessionId(sessionName, sessionId, NULL);
+    ret = TransAddSessionParamBySessionId(sessionName, sessionId, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 
     ret = TransAddSessionParamBySessionId(sessionName, sessionId, param);
@@ -1014,27 +998,27 @@ HWTEST_F(TransLaneManagerTest, TransAddSessionParamBySessionId001, TestSize.Leve
     TransSocketLaneMgrDeinit();
 }
 
-/**
- * @tc.name: CreateReallocNode Test
- * @tc.desc: CreateReallocNode001
+/*
+ * @tc.name: CreateReallocNode001
+ * @tc.desc: CreateReallocNode with null input and valid input.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransLaneManagerTest, CreateReallocNode001, TestSize.Level1)
 {
-    ReallocInfo *reallocNode = CreateReallocNode(NULL);
-    EXPECT_EQ(NULL, reallocNode);
+    ReallocInfo *reallocNode = CreateReallocNode(nullptr);
+    EXPECT_EQ(nullptr, reallocNode);
 
     SocketWithChannelInfo *socketChannelInfo =
-        static_cast<SocketWithChannelInfo *>(SoftBusCalloc(sizeof(SocketWithChannelInfo)));
+        reinterpret_cast<SocketWithChannelInfo *>(SoftBusCalloc(sizeof(SocketWithChannelInfo)));
     reallocNode = CreateReallocNode(socketChannelInfo);
-    EXPECT_NE(NULL, reallocNode);
+    EXPECT_NE(nullptr, reallocNode);
 
     SoftBusFree(reallocNode);
     SoftBusFree(socketChannelInfo);
 }
 
-/**
+/*
  * @tc.name: TransUpdateSocketChannelInfoBySession001
  * @tc.desc: test TransUpdateSocketChannelInfoBySession for multi path.
  * @tc.type: FUNC
@@ -1061,7 +1045,7 @@ HWTEST_F(TransLaneManagerTest, TransUpdateSocketChannelInfoBySession001, TestSiz
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: TransUpdateSocketChannelLaneInfoBySession001
  * @tc.desc: test TransUpdateSocketChannelLaneInfoBySession for multi path.
  * @tc.type: FUNC
@@ -1085,7 +1069,7 @@ HWTEST_F(TransLaneManagerTest, TransUpdateSocketChannelLaneInfoBySession001, Tes
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: TransDeleteSocketChannelInfoByChannel001
  * @tc.desc: test TransDeleteSocketChannelInfoByChannel for multi path.
  * @tc.type: FUNC
@@ -1112,7 +1096,7 @@ HWTEST_F(TransLaneManagerTest, TransDeleteSocketChannelInfoByChannel001, TestSiz
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: TransDeleteSocketChannelInfoByChannel002
  * @tc.desc: test TransDeleteSocketChannelInfoByChannel promotes reserve to primary when primary deleted
  * @tc.type: FUNC
@@ -1157,7 +1141,7 @@ HWTEST_F(TransLaneManagerTest, TransDeleteSocketChannelInfoByChannel002, TestSiz
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: TransSetSocketChannelStateReserveBySession001
  * @tc.desc: test TransSetSocketChannelStateReserveBySession.
  * @tc.type: FUNC
@@ -1189,7 +1173,7 @@ HWTEST_F(TransLaneManagerTest, TransSetSocketChannelStateReserveBySession001, Te
     TransSocketLaneMgrDeinit();
 }
 
-/**
+/*
  * @tc.name: CancelWifiDirectExclusiveTest002
  * @tc.desc: test CancelWifiDirectExclusive aborts when channel is not found.
  * @tc.type: FUNC
@@ -1203,7 +1187,7 @@ HWTEST_F(TransLaneManagerTest, CancelWifiDirectExclusiveTest002, TestSize.Level1
     EXPECT_EQ('\0', g_cancelWifiDirectSessionName[0]);
 }
 
-/**
+/*
  * @tc.name: CancelWifiDirectExclusiveTest004
  * @tc.desc: test CancelWifiDirectExclusive with different packed result.
  * @tc.type: FUNC
@@ -1214,7 +1198,7 @@ HWTEST_F(TransLaneManagerTest, CancelWifiDirectExclusiveTest004, TestSize.Level1
     int32_t ret = CreateTcpChannelInfoList();
     ASSERT_EQ(SOFTBUS_OK, ret);
     int32_t channelId = 1;
-    TcpChannelInfo *channelInfo = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    TcpChannelInfo *channelInfo = reinterpret_cast<TcpChannelInfo *>(SoftBusCalloc(sizeof(TcpChannelInfo)));
     ASSERT_NE(nullptr, channelInfo);
     channelInfo->channelId = channelId;
     channelInfo->isServer = true;
@@ -1232,7 +1216,7 @@ HWTEST_F(TransLaneManagerTest, CancelWifiDirectExclusiveTest004, TestSize.Level1
     (void)TransDelTcpChannelInfoByChannelId(channelId);
 }
 
-/**
+/*
  * @tc.name: CancelWifiDirectExclusiveTest005
  * @tc.desc: test CancelWifiDirectExclusive with tcp channel info.
  * @tc.type: FUNC
@@ -1243,7 +1227,7 @@ HWTEST_F(TransLaneManagerTest, CancelWifiDirectExclusiveTest005, TestSize.Level1
     int32_t ret = CreateTcpChannelInfoList();
     ASSERT_EQ(SOFTBUS_OK, ret);
     int32_t channelId = 2;
-    TcpChannelInfo *channelInfo = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    TcpChannelInfo *channelInfo = reinterpret_cast<TcpChannelInfo *>(SoftBusCalloc(sizeof(TcpChannelInfo)));
     ASSERT_NE(nullptr, channelInfo);
     channelInfo->channelId = channelId;
     channelInfo->isServer = true;
@@ -1259,7 +1243,7 @@ HWTEST_F(TransLaneManagerTest, CancelWifiDirectExclusiveTest005, TestSize.Level1
     (void)TransDelTcpChannelInfoByChannelId(channelId);
 }
 
-/**
+/*
  * @tc.name: CancelWifiDirectExclusiveTest007
  * @tc.desc: test CancelWifiDirectExclusive skips when channel is not found.
  * @tc.type: FUNC
@@ -1275,7 +1259,7 @@ HWTEST_F(TransLaneManagerTest, CancelWifiDirectExclusiveTest007, TestSize.Level1
     EXPECT_EQ('\0', g_cancelWifiDirectSessionName[0]);
 }
 
-/**
+/*
  * @tc.name: TransCommonCloseChannel002
  * @tc.desc: test CancelWifiDirectExclusive is not invoked in proxy and auth close branch.
  * @tc.type: FUNC
@@ -1297,7 +1281,7 @@ HWTEST_F(TransLaneManagerTest, TransCommonCloseChannel002, TestSize.Level1)
     EXPECT_NO_FATAL_FAILURE(TransSocketLaneMgrDeinit());
 }
 
-/**
+/*
  * @tc.name: TransCommonCloseChannel003
  * @tc.desc: test CancelWifiDirectExclusive is invoked in passive tcp-direct close branch.
  * @tc.type: FUNC
@@ -1308,7 +1292,7 @@ HWTEST_F(TransLaneManagerTest, TransCommonCloseChannel003, TestSize.Level1)
     int32_t ret = CreateTcpChannelInfoList();
     ASSERT_EQ(SOFTBUS_OK, ret);
     int32_t channelId = 5;
-    TcpChannelInfo *channelInfo = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    TcpChannelInfo *channelInfo = reinterpret_cast<TcpChannelInfo *>(SoftBusCalloc(sizeof(TcpChannelInfo)));
     ASSERT_NE(nullptr, channelInfo);
     channelInfo->channelId = channelId;
     channelInfo->isServer = true;

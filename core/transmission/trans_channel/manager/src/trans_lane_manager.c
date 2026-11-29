@@ -748,8 +748,7 @@ int32_t TransDeleteSocketChannelInfoByChannel(int32_t channelId, int32_t channel
             g_socketChannelList->cnt--;
             SoftBusFree(socketItem);
             (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
-            TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d, channelType=%{public}d",
-                channelId, channelType);
+            TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d, channelType=%{public}d", channelId, channelType);
             return SOFTBUS_OK;
         }
     }
