@@ -929,6 +929,37 @@ int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
+int32_t TransSetUdpChannelEnableByFileId(int32_t dfileId)
+{
+    if (g_udpChannelMgr == NULL) {
+        TRANS_LOGE(TRANS_INIT, "udp channel manager hasn't init.");
+        return SOFTBUS_NO_INIT;
+    }
+
+    if (SoftBusMutexLock(&(g_udpChannelMgr->lock)) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_FILE, "lock failed");
+        return SOFTBUS_LOCK_ERR;
+    }
+
+    UdpChannel *channelNode = NULL;
+    bool found = false;
+    LIST_FOR_EACH_ENTRY(channelNode, &(g_udpChannelMgr->list), UdpChannel, node) {
+        if (channelNode->dfileId == dfileId && !channelNode->isEnable) {
+            channelNode->isEnable = true;
+            found = true;
+            TRANS_LOGI(TRANS_SDK, "set reserve udp channel enable, channelId=%{public}d, dfileId=%{public}d",
+                channelNode->channelId, dfileId);
+            break;
+        }
+    }
+    (void)SoftBusMutexUnlock(&(g_udpChannelMgr->lock));
+    if (!found) {
+        TRANS_LOGE(TRANS_SDK, "reserve udp channel not found or already enabled, dfileId=%{public}d", dfileId);
+        return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
+    }
+    return SOFTBUS_OK;
+}
+
 void TransCloseUdpChannelByFileId(int32_t dfileId, ShutdownReason reason)
 {
     if (g_udpChannelMgr == NULL) {
