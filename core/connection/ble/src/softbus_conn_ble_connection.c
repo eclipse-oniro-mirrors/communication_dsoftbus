@@ -21,7 +21,7 @@
 #include "conn_log.h"
 #include "bus_center_manager.h"
 #include "softbus_adapter_mem.h"
-#include "g_enhance_disc_func_pack.h"
+#include "g_enhance_disc_func.h"
 #include "softbus_conn_ble_manager.h"
 #include "softbus_conn_ble_trans.h"
 #include "softbus_conn_common.h"

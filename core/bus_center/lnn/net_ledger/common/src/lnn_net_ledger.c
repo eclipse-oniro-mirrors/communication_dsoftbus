@@ -19,8 +19,8 @@
 #include "anonymizer.h"
 
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
-#include "g_enhance_auth_func_pack.h"
+#include "g_enhance_lnn_func.h"
+#include "g_enhance_auth_func.h"
 #include "lnn_data_cloud_sync.h"
 #include "lnn_decision_db.h"
 #include "lnn_distributed_net_ledger.h"
@@ -250,7 +250,7 @@ static void LnnSetLocalFeature(void)
     if (IsSupportLpFeaturePacked() && (!isSupportMcu)) {
         (void)LnnSetFeatureCapability(&addFeature.featureSet, BIT_BLE_SUPPORT_LP_HEARTBEAT);
     }
-    if (LnnIsSupportLpSparkFeaturePacked() && LnnIsFeatureSupportDetailPacked()) {
+    if (LnnIsSupportLpSparkFeaturePacked() && IsFeatureSupportDetailPacked()) {
         (void)LnnSetFeatureCapability(&deleteFeature.featureSet, BIT_SUPPORT_SPARK_GROUP_CAPABILITY);
         if (!isSupportMcu) {
             (void)LnnSetFeatureCapability(&addFeature.featureSet, BIT_SUPPORT_LP_SPARK_CAPABILITY);

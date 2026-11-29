@@ -18,7 +18,7 @@
 #include <gtest/gtest.h>
 #include <securec.h>
 
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_lane_deps_mock.h"
 #include "lnn_trans_free_lane.h"
 #include "lnn_trans_lane.h"
@@ -1288,7 +1288,7 @@ HWTEST_F(LNNTransLaneMockTest, IS_SUPPORT_LP_SPARK_TEST_001, TestSize.Level1)
 
 /*
  * @tc.name: IS_FEATURE_SUPPORT_DETAIL_TEST_001
- * @tc.desc: LnnIsFeatureSupportDetailPacked func test
+ * @tc.desc: IsFeatureSupportDetailPacked func test
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -1296,15 +1296,15 @@ HWTEST_F(LNNTransLaneMockTest, IS_FEATURE_SUPPORT_DETAIL_TEST_001, TestSize.Leve
 {
     NiceMock<TransLaneDepsInterfaceMock> laneMock;
     EXPECT_CALL(laneMock, LnnEnhanceFuncListGet).WillRepeatedly(Return(nullptr));
-    bool ret = LnnIsFeatureSupportDetailPacked();
+    bool ret = IsFeatureSupportDetailPacked();
     EXPECT_EQ(ret, false);
     LnnEnhanceFuncList lnnEnhanceFunc = { nullptr };
     EXPECT_CALL(laneMock, LnnEnhanceFuncListGet).WillRepeatedly(Return(&lnnEnhanceFunc));
-    ret = LnnIsFeatureSupportDetailPacked();
+    ret = IsFeatureSupportDetailPacked();
     EXPECT_EQ(ret, false);
 
     lnnEnhanceFunc.isFeatureSupportDetail = IsFeatureSupportDetail;
-    ret = LnnIsFeatureSupportDetailPacked();
+    ret = IsFeatureSupportDetailPacked();
     EXPECT_EQ(ret, true);
 }
 
@@ -1377,7 +1377,7 @@ HWTEST_F(LNNTransLaneMockTest, LNN_INIT_MCU_PACKED_TEST_001, TestSize.Level1)
     EXPECT_CALL(laneMock, LnnEnhanceFuncListGet).WillOnce(Return(nullptr)).WillRepeatedly(Return(&lnnEnhanceFunc));
 
     int32_t ret = LnnInitMcuPacked();
-    EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
+    EXPECT_EQ(ret, SOFTBUS_OK);
 
     ret = LnnInitMcuPacked();
     EXPECT_EQ(ret, SOFTBUS_OK);

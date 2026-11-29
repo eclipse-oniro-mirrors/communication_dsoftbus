@@ -20,7 +20,7 @@
 #include <string.h>
 
 #include "broadcast_scheduler.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_log.h"
 #include "lnn_perception.h"

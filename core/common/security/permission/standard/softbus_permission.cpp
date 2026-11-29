@@ -20,7 +20,7 @@
 
 #include "anonymizer.h"
 #include "comm_log.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_trans_func.h"
 #include "ipc_skeleton.h"
 #include "permission_entry.h"
 #include "softbus_access_token_adapter.h"

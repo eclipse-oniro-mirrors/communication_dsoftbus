@@ -30,6 +30,7 @@ ohos_unittest("TransUdpNegoTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_core_path/adapter/bus_center/include",
     "$dsoftbus_core_path/authentication/include",
     "$dsoftbus_core_path/authentication/interface",
@@ -159,6 +160,7 @@ ohos_unittest("TransUdpNegoStaticTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "unittest/common/",
 
     "$dsoftbus_core_path/adapter/bus_center/include",

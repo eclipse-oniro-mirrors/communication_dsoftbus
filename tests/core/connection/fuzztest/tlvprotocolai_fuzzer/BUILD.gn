@@ -73,6 +73,7 @@ ohos_fuzztest("TlvProtocolAiFuzzTest") {
 
   sources = [
     "$dsoftbus_dfx_path/anonymize/src/anonymizer.c",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_medium_mgr_virtual.c",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/protocol/json_protocol.cpp",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/protocol/tlv_protocol.cpp",
     "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",

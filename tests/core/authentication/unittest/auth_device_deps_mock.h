@@ -27,7 +27,7 @@
 #include "auth_session_message.h"
 #include "bus_center_manager.h"
 #include "device_profile_listener.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_decision_db.h"
 #include "lnn_distributed_net_ledger_common.h"
 #include "lnn_heartbeat_ctrl.h"

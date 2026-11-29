@@ -19,7 +19,7 @@
 #include "auth_device.h"
 #include "auth_deviceprofile.h"
 #include "bus_center_decision_center.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_conversation_query.h"
 #include "lnn_discovery_manager.h"

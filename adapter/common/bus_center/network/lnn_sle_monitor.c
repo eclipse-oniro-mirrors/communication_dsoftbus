@@ -19,7 +19,7 @@
 #include <stdatomic.h>
 
 #include "bus_center_event.h"
-#include "g_enhance_adapter_func_pack.h"
+#include "g_enhance_adapter_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_log.h"
 #include "softbus_adapter_sle_common_struct.h"

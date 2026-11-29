@@ -25,7 +25,7 @@
 #include "auth_tcp_connection.h"
 #include "auth_hichain.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_feature_capability.h"
 #include "lnn_net_builder.h"

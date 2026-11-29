@@ -73,7 +73,6 @@ ohos_unittest("GeneralConnectionTest") {
     "$dsoftbus_root_path/core/connection/manager/softbus_conn_ipc.c",
     "$dsoftbus_root_path/core/connection/manager/softbus_conn_manager.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func_pack.c",
     "$dsoftbus_root_path/tests/core/connection/general/unittest/mock/general_connection_mock.cpp",
     "$dsoftbus_root_path/tests/core/connection/general/unittest/softbus_conn_general_connection_test.cpp",
   ]
@@ -141,7 +140,6 @@ ohos_unittest("GeneralConnectionConstraintTest") {
     "$dsoftbus_root_path/core/connection/manager/softbus_conn_ipc.c",
     "$dsoftbus_root_path/core/connection/manager/softbus_conn_manager.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_conn_func_pack.c",
     "$dsoftbus_root_path/tests/core/connection/general/unittest/mock/general_connection_mock.cpp",
     "$dsoftbus_root_path/tests/core/connection/general/unittest/softbus_conn_general_connection_constraint_test.cpp",
   ]

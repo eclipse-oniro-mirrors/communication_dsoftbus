@@ -19,7 +19,7 @@
 
 #include "auth_interface.h"
 #include "bus_center_manager.h"
-#include "g_enhance_auth_func_pack.h"
+#include "g_enhance_auth_func.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_ohos_account_adapter.h"
 #include "legacy/softbus_adapter_hitrace.h"

@@ -20,7 +20,6 @@
 #include "disc_log.h"
 #include "disc_manager.h"
 #include "g_enhance_adapter_func.h"
-#include "g_enhance_adapter_func_pack.h"
 #include "softbus_adapter_bt_common.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_adapter_thread.h"
@@ -316,16 +315,6 @@ static void DelayReportBroadcast(void *para)
     }
 }
 
-void SoftbusBleAdapterInitPacked(void)
-{
-    AdapterEnhanceFuncList *pfnAdapterEnhanceFuncList = AdapterEnhanceFuncListGet();
-    if (pfnAdapterEnhanceFuncList->softbusBleAdapterInit == NULL) {
-        DISC_LOGE(DISC_BROADCAST, "go open source func");
-        return SoftbusBleAdapterInit();
-    }
-    return pfnAdapterEnhanceFuncList->softbusBleAdapterInit();
-}
-
 SOFTBUS_VISIBILITY int32_t InitBroadcastMgr(void)
 {
     DISC_LOGI(DISC_BROADCAST, "init enter");
@@ -413,7 +402,7 @@ SOFTBUS_VISIBILITY int32_t DeInitBroadcastMgr(void)
             DISC_LOGE(DISC_BROADCAST, "protocol=%{public}d is not register", i);
         }
     }
-    SoftbusBleAdapterDeInit();
+    SoftbusBleAdapterDeInitPacked();
     SoftbusSleAdapterDeInitPacked();
     return SOFTBUS_OK;
 }

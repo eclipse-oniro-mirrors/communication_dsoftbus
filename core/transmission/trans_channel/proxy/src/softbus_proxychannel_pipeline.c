@@ -22,7 +22,6 @@
 #include "common_list.h"
 #include "conn_log.h"
 #include "g_enhance_conn_func.h"
-#include "g_enhance_conn_func_pack.h"
 #include "lnn_lane_interface.h"
 #include "message_handler.h"
 #include "softbus_adapter_mem.h"

@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "legacy/softbus_hidumper_buscenter.h"
 #include "lnn_heartbeat_ctrl.h"
 #include "lnn_lane.h"

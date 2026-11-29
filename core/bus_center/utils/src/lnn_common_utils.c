@@ -16,7 +16,7 @@
 
 #include <securec.h>
 
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_def.h"
 

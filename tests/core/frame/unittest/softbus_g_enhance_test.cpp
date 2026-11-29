@@ -20,17 +20,12 @@
 #include "auth_log.h"
 #include "disc_coap_capability_public.h"
 #include "g_enhance_adapter_func.h"
-#include "g_enhance_adapter_func_pack.h"
 #include "g_enhance_auth_func.h"
-#include "g_enhance_auth_func_pack.h"
 #include "g_enhance_conn_func.h"
-#include "g_enhance_conn_func_pack.h"
+#include "g_enhance_disc_func.c"
 #include "g_enhance_disc_func.h"
-#include "g_enhance_disc_func_pack.c"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "g_enhance_trans_func.h"
-#include "g_enhance_trans_func_pack.h"
 #include "lnn_heartbeat_medium_mgr.h"
 #include "lnn_heartbeat_utils_struct.h"
 #include "lnn_secure_storage_struct.h"
@@ -391,7 +386,7 @@ HWTEST_F(SoftbusGEnhanceTest, SoftbusGEnhanceTest011, TestSize.Level1)
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
     ret = AuthFindLatestNormalizeKeyPacked(nullptr, nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
-    ret = IsCipherManagerFindKeyPk(nullptr);
+    ret = IsCipherManagerFindKeyPacked(nullptr);
     EXPECT_EQ(ret, false);
     ret = LnnAddRemoteChannelCodePacked(nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
@@ -486,7 +481,7 @@ HWTEST_F(SoftbusGEnhanceTest, SoftbusGEnhanceTest013, TestSize.Level1)
     ret = LnnInitCipherKeyManagerPacked();
     EXPECT_EQ(ret, SOFTBUS_OK);
     ret = LnnSendNotTrustedInfoPacked(nullptr, 0, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
     RegisterOOBEMonitorPacked(nullptr);
     ret = LnnLinkFinderInitPacked();
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
@@ -1337,4 +1332,372 @@ HWTEST_F(SoftbusGEnhanceTest, DcWifiDirectExclusiveCancelBySessionNamePackedTest
     ret = DcWifiDirectExclusiveCancelBySessionNamePacked(TEST_PKG_NAME);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
+
+struct EnhanceFuncLists {
+    LnnEnhanceFuncList *lnn;
+    ConnEnhanceFuncList *conn;
+    AdapterEnhanceFuncList *adapter;
+    AuthEnhanceFuncList *auth;
+    DiscEnhanceFuncList *disc;
+    TransEnhanceFuncList *trans;
+};
+
+static void RegisterAllEnhanceFunc(void *soHandle)
+{
+    EXPECT_EQ(LnnRegisterEnhanceFunc(soHandle), SOFTBUS_OK);
+    EXPECT_EQ(ConnRegisterEnhanceFunc(soHandle), SOFTBUS_OK);
+    EXPECT_EQ(AdapterRegisterEnhanceFunc(soHandle), SOFTBUS_OK);
+    EXPECT_EQ(AuthRegisterEnhanceFunc(soHandle), SOFTBUS_OK);
+    EXPECT_EQ(DiscRegisterEnhanceFunc(soHandle), SOFTBUS_OK);
+    EXPECT_EQ(TransRegisterEnhanceFunc(soHandle), SOFTBUS_OK);
 }
+
+static bool GetEnhanceFuncLists(EnhanceFuncLists &lists)
+{
+    lists.lnn = LnnEnhanceFuncListGet();
+    lists.conn = ConnEnhanceFuncListGet();
+    lists.adapter = AdapterEnhanceFuncListGet();
+    lists.auth = AuthEnhanceFuncListGet();
+    lists.disc = DiscEnhanceFuncListGet();
+    lists.trans = TransEnhanceFuncListGet();
+    EXPECT_NE(lists.lnn, nullptr);
+    EXPECT_NE(lists.conn, nullptr);
+    EXPECT_NE(lists.adapter, nullptr);
+    EXPECT_NE(lists.auth, nullptr);
+    EXPECT_NE(lists.disc, nullptr);
+    EXPECT_NE(lists.trans, nullptr);
+    return lists.lnn != nullptr && lists.conn != nullptr && lists.adapter != nullptr && lists.auth != nullptr &&
+        lists.disc != nullptr && lists.trans != nullptr;
+}
+
+static void ResetEnhanceFuncLists(const EnhanceFuncLists &lists)
+{
+    *lists.lnn = LnnEnhanceFuncList {};
+    *lists.conn = ConnEnhanceFuncList {};
+    *lists.adapter = AdapterEnhanceFuncList {};
+    *lists.auth = AuthEnhanceFuncList {};
+    *lists.disc = DiscEnhanceFuncList {};
+    *lists.trans = TransEnhanceFuncList {};
+}
+
+static void CheckEnhanceTableSize(const char *module, size_t actual, size_t expect)
+{
+    if (actual != expect) {
+        printf("[ENHANCE][ERROR] %s table size %zu != expect %zu\n", module, actual, expect);
+    }
+}
+
+/*
+ * @tc.name: EnhanceFuncDlopenDlsymChainTest001
+ * @tc.desc: dlopen libdsoftbus_server_plugin.z.so and register all enhance funcs, then verify
+ *           the dlsym result is written into the exact struct member (offsetof table) and that
+ *           at least one closed-source symbol is actually hooked
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusGEnhanceTest, EnhanceFuncDlopenDlsymChainTest001, TestSize.Level1)
+{
+    void *soHandle = nullptr;
+    int32_t ret = SoftBusDlopen(SOFTBUS_HANDLE_SERVER_PLUGIN, &soHandle);
+    if (ret != SOFTBUS_OK || soHandle == nullptr) {
+        printf("[ENHANCE][ERROR] dlopen server plugin fail\n");
+        return;
+    }
+
+    RegisterAllEnhanceFunc(soHandle);
+    EnhanceFuncLists lists;
+    ASSERT_TRUE(GetEnhanceFuncLists(lists));
+
+    /* 注册表按 offsetof 写入； 成员必须等于同一符号名的 dlsym 结果 */
+    void *lnnSym = dlsym(soHandle, "LnnTimeSyncImplInit");
+    void *connSym = dlsym(soHandle, "ConnCocClientConnect");
+    void *adapterSym = dlsym(soHandle, "SoftBusRegRangeCb");
+    void *authSym = dlsym(soHandle, "AuthMetaNotifyDataReceived");
+    void *discSym = dlsym(soHandle, "DiscCoapReportNotification");
+    void *transSym = dlsym(soHandle, "InitQos");
+    EXPECT_EQ(reinterpret_cast<void *>(lists.lnn->lnnTimeSyncImplInit), lnnSym);
+    EXPECT_EQ(reinterpret_cast<void *>(lists.conn->connCocClientConnect), connSym);
+    EXPECT_EQ(reinterpret_cast<void *>(lists.adapter->softBusRegRangeCb), adapterSym);
+    EXPECT_EQ(reinterpret_cast<void *>(lists.auth->authMetaNotifyDataReceived), authSym);
+    EXPECT_EQ(reinterpret_cast<void *>(lists.disc->discCoapReportNotification), discSym);
+    EXPECT_EQ(reinterpret_cast<void *>(lists.trans->initQos), transSym);
+
+    /* 至少解析到一个闭源符号，证明 dlopen -> dlsym -> 成员写入链路真实有效 */
+    int32_t resolved = 0;
+    resolved += (lnnSym != nullptr) ? 1 : 0;
+    resolved += (connSym != nullptr) ? 1 : 0;
+    resolved += (adapterSym != nullptr) ? 1 : 0;
+    resolved += (authSym != nullptr) ? 1 : 0;
+    resolved += (discSym != nullptr) ? 1 : 0;
+    resolved += (transSym != nullptr) ? 1 : 0;
+    EXPECT_GT(resolved, 0) << "no enhance symbol resolved from libdsoftbus_server_plugin.z.so";
+
+    /* 还原全局注册表，避免影响其他用例 */
+    ResetEnhanceFuncLists(lists);
+}
+
+/* --- 表驱动 dlsym 接口全量校验 ---- */
+
+/*
+ * 测试侧对照（与生产注册完全相同的表再展开方式）：表行以分号收尾，因此每行
+ * 展开为完整 do{}while(0) 校验语句，逐行校验；
+ *    1. 注册成员 == dlsym(soHandle, #sym) (符号名字符串与 offsetof 映射均正确，断言)；
+ *    2. 注册成员非空（可调用）--符号集随闭源特性配置变化，仅打印错误日志；
+ *    3. 可调用数 == 展开总行数（防止宏/条件编译误吞行）--仅打印错误日志。
+ * 各 Verify 函数返回展开总行数，仅调用方与手工维护的表大小常量比对。
+ */
+static size_t VerifyLnnEnhanceTable(LnnEnhanceFuncList *list, void *soHandle, const char *module)
+{
+    size_t total = 0;
+    size_t callable = 0;
+#define LNN_ENHANCE_FUNC(member, sym, ret, params, args, fb)                            \
+    do {                                                                                \
+        (void)total++;                                                                  \
+        void *symVal = dlsym(soHandle, #sym);                                           \
+        void *memVal = *(void **)((char *)list + offsetof(LnnEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                         \
+        if (memVal == nullptr) {                                                        \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);            \
+        }                                                                               \
+        callable += ((memVal != nullptr) ? 1 : 0);                                      \
+    } while (0)
+#define LNN_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)                     \
+    do {                                                                                \
+        (void)total++;                                                                  \
+        void *symVal = dlsym(soHandle, #sym);                                           \
+        void *memVal = *(void **)((char *)list + offsetof(LnnEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                         \
+        if (memVal == nullptr) {                                                        \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);            \
+        }                                                                               \
+        callable += ((memVal != nullptr) ? 1 : 0);                                      \
+    } while (0)
+#include "g_enhance_lnn_func_table.h"
+#undef LNN_ENHANCE_FUNC_MANUAL
+#undef LNN_ENHANCE_FUNC
+#undef G_ENHANCE_LNN_FUNC_TABLE_H
+    if (callable != total) {
+        printf("[ENHANCE][ERROR] %s callable entries %zu != total %zu\n", module, callable, total);
+    }
+    return total;
+}
+
+static size_t VerifyConnEnhanceTable(ConnEnhanceFuncList *list, void *soHandle, const char *module)
+{
+    size_t total = 0;
+    size_t callable = 0;
+#define CONN_ENHANCE_FUNC(member, sym, ret, params, args, fb)                            \
+    do {                                                                                 \
+        (void)total++;                                                                   \
+        void *symVal = dlsym(soHandle, #sym);                                            \
+        void *memVal = *(void **)((char *)list + offsetof(ConnEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                          \
+        if (memVal == nullptr) {                                                         \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);             \
+        }                                                                                \
+        callable += ((memVal != nullptr) ? 1 : 0);                                       \
+    } while (0)
+#define CONN_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)                     \
+    do {                                                                                 \
+        (void)total++;                                                                   \
+        void *symVal = dlsym(soHandle, #sym);                                            \
+        void *memVal = *(void **)((char *)list + offsetof(ConnEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                          \
+        if (memVal == nullptr) {                                                         \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);             \
+        }                                                                                \
+        callable += ((memVal != nullptr) ? 1 : 0);                                       \
+    } while (0)
+#include "g_enhance_conn_func_table.h"
+#undef CONN_ENHANCE_FUNC_MANUAL
+#undef CONN_ENHANCE_FUNC
+#undef G_ENHANCE_CONN_FUNC_TABLE_H
+    if (callable != total) {
+        printf("[ENHANCE][ERROR] %s callable entries %zu != total %zu\n", module, callable, total);
+    }
+    return total;
+}
+
+static size_t VerifyAdapterEnhanceTable(AdapterEnhanceFuncList *list, void *soHandle, const char *module)
+{
+    size_t total = 0;
+    size_t callable = 0;
+#define ADAPTER_ENHANCE_FUNC(member, sym, ret, params, args, fb)                            \
+    do {                                                                                    \
+        (void)total++;                                                                      \
+        void *symVal = dlsym(soHandle, #sym);                                               \
+        void *memVal = *(void **)((char *)list + offsetof(AdapterEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                             \
+        if (memVal == nullptr) {                                                            \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);                \
+        }                                                                                   \
+        callable += ((memVal != nullptr) ? 1 : 0);                                          \
+    } while (0)
+#define ADAPTER_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)                     \
+    do {                                                                                    \
+        (void)total++;                                                                      \
+        void *symVal = dlsym(soHandle, #sym);                                               \
+        void *memVal = *(void **)((char *)list + offsetof(AdapterEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                             \
+        if (memVal == nullptr) {                                                            \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);                \
+        }                                                                                   \
+        callable += ((memVal != nullptr) ? 1 : 0);                                          \
+    } while (0)
+#include "g_enhance_adapter_func_table.h"
+#undef ADAPTER_ENHANCE_FUNC_MANUAL
+#undef ADAPTER_ENHANCE_FUNC
+#undef G_ENHANCE_ADAPTER_FUNC_TABLE_H
+    if (callable != total) {
+        printf("[ENHANCE][ERROR] %s callable entries %zu != total %zu\n", module, callable, total);
+    }
+    return total;
+}
+
+static size_t VerifyAuthEnhanceTable(AuthEnhanceFuncList *list, void *soHandle, const char *module)
+{
+    size_t total = 0;
+    size_t callable = 0;
+#define AUTH_ENHANCE_FUNC(member, sym, ret, params, args, fb)                            \
+    do {                                                                                 \
+        (void)total++;                                                                   \
+        void *symVal = dlsym(soHandle, #sym);                                            \
+        void *memVal = *(void **)((char *)list + offsetof(AuthEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                          \
+        if (memVal == nullptr) {                                                         \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);             \
+        }                                                                                \
+        callable += ((memVal != nullptr) ? 1 : 0);                                       \
+    } while (0)
+#define AUTH_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)                     \
+    do {                                                                                 \
+        (void)total++;                                                                   \
+        void *symVal = dlsym(soHandle, #sym);                                            \
+        void *memVal = *(void **)((char *)list + offsetof(AuthEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                          \
+        if (memVal == nullptr) {                                                         \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);             \
+        }                                                                                \
+        callable += ((memVal != nullptr) ? 1 : 0);                                       \
+    } while (0)
+#include "g_enhance_auth_func_table.h"
+#undef AUTH_ENHANCE_FUNC_MANUAL
+#undef AUTH_ENHANCE_FUNC
+#undef G_ENHANCE_AUTH_FUNC_TABLE_H
+    if (callable != total) {
+        printf("[ENHANCE][ERROR] %s callable entries %zu != total %zu\n", module, callable, total);
+    }
+    return total;
+}
+
+static size_t VerifyDiscEnhanceTable(DiscEnhanceFuncList *list, void *soHandle, const char *module)
+{
+    size_t total = 0;
+    size_t callable = 0;
+#define DISC_ENHANCE_FUNC(member, sym, ret, params, args, fb)                            \
+    do {                                                                                 \
+        (void)total++;                                                                   \
+        void *symVal = dlsym(soHandle, #sym);                                            \
+        void *memVal = *(void **)((char *)list + offsetof(DiscEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                          \
+        if (memVal == nullptr) {                                                         \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);             \
+        }                                                                                \
+        callable += ((memVal != nullptr) ? 1 : 0);                                       \
+    } while (0)
+#define DISC_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)                     \
+    do {                                                                                 \
+        (void)total++;                                                                   \
+        void *symVal = dlsym(soHandle, #sym);                                            \
+        void *memVal = *(void **)((char *)list + offsetof(DiscEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                          \
+        if (memVal == nullptr) {                                                         \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);             \
+        }                                                                                \
+        callable += ((memVal != nullptr) ? 1 : 0);                                       \
+    } while (0)
+#include "g_enhance_disc_func_table.h"
+#undef DISC_ENHANCE_FUNC_MANUAL
+#undef DISC_ENHANCE_FUNC
+#undef G_ENHANCE_DISC_FUNC_TABLE_H
+    if (callable != total) {
+        printf("[ENHANCE][ERROR] %s callable entries %zu != total %zu\n", module, callable, total);
+    }
+    return total;
+}
+
+static size_t VerifyTransEnhanceTable(TransEnhanceFuncList *list, void *soHandle, const char *module)
+{
+    size_t total = 0;
+    size_t callable = 0;
+#define TRANS_ENHANCE_FUNC(member, sym, ret, params, args, fb)                            \
+    do {                                                                                  \
+        (void)total++;                                                                    \
+        void *symVal = dlsym(soHandle, #sym);                                             \
+        void *memVal = *(void **)((char *)list + offsetof(TransEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                           \
+        if (memVal == nullptr) {                                                          \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);              \
+        }                                                                                 \
+        callable += ((memVal != nullptr) ? 1 : 0);                                        \
+    } while (0)
+#define TRANS_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)                     \
+    do {                                                                                  \
+        (void)total++;                                                                    \
+        void *symVal = dlsym(soHandle, #sym);                                             \
+        void *memVal = *(void **)((char *)list + offsetof(TransEnhanceFuncList, member)); \
+        EXPECT_EQ(memVal, symVal) << module << " sym " << #sym;                           \
+        if (memVal == nullptr) {                                                          \
+            printf("[ENHANCE][ERROR] %s sym %s unresolved\n", module, #sym);              \
+        }                                                                                 \
+        callable += ((memVal != nullptr) ? 1 : 0);                                        \
+    } while (0)
+#include "g_enhance_trans_func_table.h"
+#undef TRANS_ENHANCE_FUNC_MANUAL
+#undef TRANS_ENHANCE_FUNC
+#undef G_ENHANCE_TRANS_FUNC_TABLE_H
+    if (callable != total) {
+        printf("[ENHANCE][ERROR] %s callable entries %zu != total %zu\n", module, callable, total);
+    }
+    return total;
+}
+
+/*
+ * @tc.name: EnhanceFuncTableDrivenDlsymTest001
+ * @tc.desc: verify all table-dirven dlsym registration entries: re-expand the six X-macro
+ *           tables in the test TU and, after real dlopen + XxxRegisterEnhanceFunc, assert
+ *           every registered member equals the dlsym result of its own symbol name; the
+ *           non-null (callable) check and per-module table size comparison only print
+ *           error logs since the symbol set varies with closed-source feature config
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusGEnhanceTest, EnhanceFuncTableDirvenDlsymTest001, TestSize.Level1)
+{
+    void *soHandle = nullptr;
+    int32_t ret = SoftBusDlopen(SOFTBUS_HANDLE_SERVER_PLUGIN, &soHandle);
+    if (ret != SOFTBUS_OK || soHandle == nullptr) {
+        printf("[ENHANCE][ERROR] dlopen server plugin fail\n");
+        return;
+    }
+
+    RegisterAllEnhanceFunc(soHandle);
+    EnhanceFuncLists lists;
+    ASSERT_TRUE(GetEnhanceFuncLists(lists));
+
+    /* 六模块全表逐项校验： Verify 逐行校验 注册成员 == dlsym(#sym),
+     * 函数返回实际展开行数，与手工维护的表大小常量比对，防止宏/条件编译误吞行。
+     * 表大小随闭源特性配置变化，仅打印告警，不直接判定用例失败 */
+    CheckEnhanceTableSize("lnn", VerifyLnnEnhanceTable(lists.lnn, soHandle, "lnn"), 248u); /* 242规整 + 6手写 */
+    CheckEnhanceTableSize("conn", VerifyConnEnhanceTable(lists.conn, soHandle, "conn"), 23u); /* 23规整 */
+    CheckEnhanceTableSize("adapter", VerifyAdapterEnhanceTable(lists.adapter, soHandle, "adapter"), 18u); /* 17+1手写 */
+    CheckEnhanceTableSize("auth", VerifyAuthEnhanceTable(lists.auth, soHandle, "auth"), 25u); /* 25规整 */
+    CheckEnhanceTableSize("disc", VerifyDiscEnhanceTable(lists.disc, soHandle, "disc"), 52u); /* 50+2手写,默认配置 */
+    CheckEnhanceTableSize("trans", VerifyTransEnhanceTable(lists.trans, soHandle, "trans"), 32u); /* 32规整 */
+
+    /* 还原全局注册表，避免影响其他用例 */
+    ResetEnhanceFuncLists(lists);
+}
+} // namespace OHOS

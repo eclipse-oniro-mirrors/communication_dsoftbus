@@ -20,7 +20,7 @@
 #include "anonymizer.h"
 #include "auth_interface.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 
 #define LNN_DISC_CAPABILITY "ddmpCapability"
 #define LNN_SUBSCRIBE_ID 0

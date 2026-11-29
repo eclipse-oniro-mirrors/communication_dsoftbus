@@ -25,7 +25,7 @@
 #include "lnn_heartbeat_ctrl.h"
 #include "lnn_huks_utils.h"
 #include "sqlite3_utils.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 
 #include "softbus_adapter_file.h"
 #include "softbus_adapter_mem.h"

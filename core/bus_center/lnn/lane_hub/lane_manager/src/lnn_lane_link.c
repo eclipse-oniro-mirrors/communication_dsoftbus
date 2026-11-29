@@ -17,7 +17,7 @@
 
 #include "anonymizer.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_lane_link_p2p.h"
 #include "lnn_lane_link_wifi_direct.h"

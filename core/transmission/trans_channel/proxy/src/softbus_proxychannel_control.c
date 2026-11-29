@@ -24,7 +24,7 @@
 #include "bus_center_info_key.h"
 #include "bus_center_manager.h"
 #include "cJSON.h"
-#include "g_enhance_auth_func_pack.h"
+#include "g_enhance_auth_func.h"
 #include "legacy/softbus_hisysevt_transreporter.h"
 #include "softbus_adapter_crypto.h"
 #include "softbus_adapter_mem.h"

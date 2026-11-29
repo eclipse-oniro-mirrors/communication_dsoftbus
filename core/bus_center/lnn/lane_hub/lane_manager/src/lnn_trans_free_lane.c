@@ -18,7 +18,7 @@
 #include <securec.h>
 
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_lane_dfx.h"
 #include "lnn_trans_lane.h"

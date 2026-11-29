@@ -23,7 +23,6 @@
 #include "conn_event.h"
 #include "conn_log.h"
 #include "g_enhance_conn_func.h"
-#include "g_enhance_conn_func_pack.h"
 #include "softbus_adapter_ble_conflict_struct.h"
 #include "softbus_adapter_bt_common.h"
 #include "softbus_adapter_crypto.h"

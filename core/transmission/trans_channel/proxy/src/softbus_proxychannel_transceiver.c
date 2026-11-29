@@ -17,11 +17,9 @@
 
 #include <securec.h>
 
-#include "g_enhance_auth_func_pack.h"
+#include "g_enhance_auth_func.h"
 #include "g_enhance_conn_func.h"
-#include "g_enhance_conn_func_pack.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "legacy/softbus_adapter_hitrace.h"
 #include "legacy/softbus_hisysevt_transreporter.h"
 #include "lnn_async_callback_utils.h"

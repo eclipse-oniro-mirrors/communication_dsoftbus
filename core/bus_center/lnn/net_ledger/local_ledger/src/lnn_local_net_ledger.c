@@ -19,7 +19,7 @@
 #include "auth_common.h"
 #include "bus_center_adapter.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_data_cloud_sync.h"
 #include "lnn_file_utils.h"
 #include "lnn_local_user_info.h"

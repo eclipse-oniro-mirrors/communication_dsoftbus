@@ -17,7 +17,7 @@
 #include "disc_event.h"
 #include "disc_log.h"
 #include "disc_manager.h"
-#include "g_enhance_disc_func_pack.h"
+#include "g_enhance_disc_func.h"
 #include "softbus_error_code.h"
 
 #define DISPATCHER_SIZE 1

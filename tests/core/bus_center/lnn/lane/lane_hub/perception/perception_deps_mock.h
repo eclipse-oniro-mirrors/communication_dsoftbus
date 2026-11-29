@@ -20,7 +20,7 @@
 
 #include "bus_center_event_struct.h"
 #include "bus_center_info_key_struct.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_perception.h"
 #include "perception_advertiser.h"

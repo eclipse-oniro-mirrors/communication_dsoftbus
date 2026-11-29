@@ -20,7 +20,6 @@
 #include "auth_session_message_struct.h"
 #include "bus_center_manager.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_connection_addr_utils.h"
 #include "lnn_distributed_net_ledger_common.h"
@@ -688,7 +687,7 @@ static bool IsNeedConnectOnLine(DeviceInfo *device, HbRespData *hbResp, ConnectO
         LNN_LOGE(LNN_HEART_BEAT, "don't support ble direct online because update device info fail ret=%{public}d", ret);
         return true;
     }
-    if ((deviceInfo.deviceInfo.osType == OH_OS_TYPE) && (!IsCipherManagerFindKeyPk(deviceInfo.deviceInfo.deviceUdid))) {
+    if ((deviceInfo.deviceInfo.osType == OH_OS_TYPE) && (!IsCipherManagerFindKeyPacked(deviceInfo.deviceInfo.deviceUdid))) {
         *connectReason = FIND_REMOTE_CIPHERKEY_FAILED;
         LNN_LOGE(LNN_HEART_BEAT, "don't support ble direct online because broadcast key");
         return true;

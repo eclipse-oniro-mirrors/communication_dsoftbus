@@ -16,7 +16,7 @@
 #include "lnn_feature_capability.h"
 
 
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "softbus_feature_config.h"
 #include "softbus_def.h"
 
