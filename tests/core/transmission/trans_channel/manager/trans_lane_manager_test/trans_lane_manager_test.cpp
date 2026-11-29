@@ -429,24 +429,24 @@ HWTEST_F(TransLaneManagerTest, TransUpdateSocketChannelInfoTest001, TestSize.Lev
 {
     int32_t sessionId = 1;
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
-    int32_t ret = TransUpdateSocketChannelInfo(NULL, 0, false);
+    int32_t ret = TransUpdateSocketChannelInfo(NULL, 0);
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_SESSION_NAME, ret);
 
-    ret = TransUpdateSocketChannelInfo(sessionName, 0, false);
+    ret = TransUpdateSocketChannelInfo(sessionName, 0);
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_SESSION_ID, ret);
 
-    ret = TransUpdateSocketChannelInfo(sessionName, sessionId, false);
+    ret = TransUpdateSocketChannelInfo(sessionName, sessionId);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
 
     ret = TransSocketLaneMgrInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    ret = TransUpdateSocketChannelInfo(sessionName, sessionId, false);
+    ret = TransUpdateSocketChannelInfo(sessionName, sessionId);
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_SESSION_ID, ret);
 
     ret = TransAddSocketChannelInfo(
         sessionName, sessionId, INVALID_CHANNEL_ID, CHANNEL_TYPE_BUTT, CORE_SESSION_STATE_INIT);
     ASSERT_EQ(SOFTBUS_OK, ret);
-    ret = TransUpdateSocketChannelInfo(sessionName, sessionId, false);
+    ret = TransUpdateSocketChannelInfo(sessionName, sessionId);
     EXPECT_EQ(SOFTBUS_OK, ret);
     TransSocketLaneMgrDeinit();
 }
