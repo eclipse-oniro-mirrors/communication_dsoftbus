@@ -547,8 +547,7 @@ int32_t TransUpdateSocketChannelInfo(const char *sessionName, int32_t sessionId)
     if (socketItem != NULL) {
         char *tmpName = NULL;
         Anonymize(sessionName, &tmpName);
-        TRANS_LOGI(TRANS_SVC,
-            "socket lane info existed. socket=%{public}d, sessionName=%{public}s",
+        TRANS_LOGI(TRANS_SVC, "socket lane info existed. socket=%{public}d, sessionName=%{public}s",
             sessionId, AnonymizeWrapper(tmpName));
         AnonymizeFree(tmpName);
         (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
@@ -726,7 +725,7 @@ int32_t TransDeleteSocketChannelInfoByChannel(int32_t channelId, int32_t channel
             socketItem->channelTypeReserve = TYPE_INVALID_CHANNEL;
             socketItem->laneHandleReserve = INVALID_LANE_REQ_ID;
             (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
-            TRANS_LOGI(TRANS_CTRL, "delete mutilpath socket channel info, channelId=%{public}d, channelType=%{public}d",
+            TRANS_LOGI(TRANS_CTRL, "clear reserve channel, channelId=%{public}d, channelType=%{public}d",
                 channelId, channelType);
             return SOFTBUS_OK;
         } else if (socketItem->channelId == channelId && socketItem->channelType == channelType) {
@@ -740,8 +739,7 @@ int32_t TransDeleteSocketChannelInfoByChannel(int32_t channelId, int32_t channel
                 socketItem->laneHandleReserve = INVALID_LANE_REQ_ID;
                 socketItem->stateReserve = CORE_SESSION_STATE_INIT;
                 (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
-                TRANS_LOGI(TRANS_CTRL,
-                    "promote reserve to primary, channelId=%{public}d, channelType=%{public}d",
+                TRANS_LOGI(TRANS_CTRL, "promote reserve to primary, channelId=%{public}d, channelType=%{public}d",
                     socketItem->channelId, socketItem->channelType);
                 return SOFTBUS_OK;
             }
@@ -750,7 +748,7 @@ int32_t TransDeleteSocketChannelInfoByChannel(int32_t channelId, int32_t channel
             g_socketChannelList->cnt--;
             SoftBusFree(socketItem);
             (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
-            TRANS_LOGI(TRANS_CTRL, "delete socket channel info, channelId=%{public}d, channelType=%{public}d",
+            TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d, channelType=%{public}d",
                 channelId, channelType);
             return SOFTBUS_OK;
         }
