@@ -637,6 +637,7 @@ HWTEST_F(TransLaneManagerTest, TransGetSessionParamByChannelIdTest, TestSize.Lev
  */
 HWTEST_F(TransLaneManagerTest, TransGetSessionParamByChannelIdNonMultipath001, TestSize.Level1)
 {
+    TransSocketLaneMgrDeinit();
     int32_t ret = TransSocketLaneMgrInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
     char sessionName[SESSION_NAME_SIZE_MAX] = "testSessionName";
@@ -660,7 +661,7 @@ HWTEST_F(TransLaneManagerTest, TransGetSessionParamByChannelIdNonMultipath001, T
     SessionParam *param = static_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
     ASSERT_TRUE(param != nullptr);
     ret = TransGetSessionParamByChannelId(channelId, param);
-    EXPECT_EQ(SOFTBUS_OK, ret);
+    ASSERT_EQ(SOFTBUS_OK, ret);
     EXPECT_EQ(0, strcmp(param->sessionName, sessionName));
 
     ClearSessionParamMemory(param);
