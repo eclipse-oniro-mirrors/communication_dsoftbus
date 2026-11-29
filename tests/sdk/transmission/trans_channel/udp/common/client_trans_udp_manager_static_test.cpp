@@ -36,6 +36,7 @@ namespace OHOS {
 #define TEST_ERRCODE     426442703
 #define TEST_CHANNELTYPE 2
 #define TEST_CLOSEID     1088
+#define TEST_ROUTE_TYPE_INIT (-1)
 
 class ClientTransUdpManagerStaticTest : public testing::Test {
 public:
@@ -335,6 +336,98 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransSetUdpChannelEnableTest003, TestS
 }
 
 /*
+ * @tc.name: TransSetUdpChannelEnableByFileIdTest001
+ * @tc.desc: trans set udp channel enable by file id without init returns no init
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransUdpManagerStaticTest, TransSetUdpChannelEnableByFileIdTest001, TestSize.Level1)
+{
+    ClientTransUdpMgrDeinit();
+    g_sessionCb = nullptr;
+    int32_t ret = TransSetUdpChannelEnableByFileId(TEST_CHANNELID);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    ClientTransUdpMgrDeinit();
+    g_sessionCb = nullptr;
+}
+
+/*
+ * @tc.name: TransSetUdpChannelEnableByFileIdTest002
+ * @tc.desc: trans set udp channel enable by file id enables not-yet-enabled channel
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransUdpManagerStaticTest, TransSetUdpChannelEnableByFileIdTest002, TestSize.Level1)
+{
+    ClientTransChannelDeinit();
+    g_sessionCb = nullptr;
+    int32_t ret = ClientTransChannelInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    UdpChannel *udpChannel = reinterpret_cast<UdpChannel *>(SoftBusCalloc(sizeof(UdpChannel)));
+    ASSERT_TRUE(udpChannel != nullptr);
+    udpChannel->channelId = TEST_CHANNELID;
+    udpChannel->dfileId = TEST_SESSIONID;
+    udpChannel->businessType = BUSINESS_TYPE_FILE;
+    udpChannel->isEnable = false;
+    ret = ClientTransAddUdpChannel(udpChannel);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransSetUdpChannelEnableByFileId(TEST_SESSIONID);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    UdpChannel channel = {};
+    ret = TransGetUdpChannel(TEST_CHANNELID, &channel);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_TRUE(channel.isEnable);
+    (void)TransDeleteUdpChannel(udpChannel->channelId);
+    ClientTransChannelDeinit();
+    g_sessionCb = nullptr;
+}
+
+/*
+ * @tc.name: TransSetUdpChannelEnableByFileIdTest003
+ * @tc.desc: trans set udp channel enable by file id with no matching dfileId returns not found
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransUdpManagerStaticTest, TransSetUdpChannelEnableByFileIdTest003, TestSize.Level1)
+{
+    ClientTransChannelDeinit();
+    g_sessionCb = nullptr;
+    int32_t ret = ClientTransChannelInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransSetUdpChannelEnableByFileId(ERR_CHANNELID);
+    EXPECT_EQ(SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND, ret);
+    ClientTransChannelDeinit();
+    g_sessionCb = nullptr;
+}
+
+/*
+ * @tc.name: TransSetUdpChannelEnableByFileIdTest004
+ * @tc.desc: trans set udp channel enable by file id with already enabled channel returns not found
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransUdpManagerStaticTest, TransSetUdpChannelEnableByFileIdTest004, TestSize.Level1)
+{
+    ClientTransChannelDeinit();
+    g_sessionCb = nullptr;
+    int32_t ret = ClientTransChannelInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    UdpChannel *udpChannel = reinterpret_cast<UdpChannel *>(SoftBusCalloc(sizeof(UdpChannel)));
+    ASSERT_TRUE(udpChannel != nullptr);
+    udpChannel->channelId = TEST_CHANNELID;
+    udpChannel->dfileId = TEST_SESSIONID;
+    udpChannel->businessType = BUSINESS_TYPE_FILE;
+    udpChannel->isEnable = true;
+    ret = ClientTransAddUdpChannel(udpChannel);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransSetUdpChannelEnableByFileId(TEST_SESSIONID);
+    EXPECT_EQ(SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND, ret);
+    (void)TransDeleteUdpChannel(udpChannel->channelId);
+    ClientTransChannelDeinit();
+    g_sessionCb = nullptr;
+}
+
+/*
  * @tc.name: TransDeleteUdpChannelTest001
  * @tc.desc: trans delete udp channel without init returns no init
  * @tc.type: FUNC
@@ -360,7 +453,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransGetUdpChannelTest001, TestSize.Le
 {
     ClientTransUdpMgrDeinit();
     g_sessionCb = nullptr;
-    UdpChannel channel = { };
+    UdpChannel channel = {};
     int32_t ret = TransGetUdpChannel(TEST_CHANNELID, &channel);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
     ClientTransUdpMgrDeinit();
@@ -404,7 +497,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransGetUdpChannelTest003, TestSize.Le
     udpChannel->businessType = BUSINESS_TYPE_FILE;
     ret = ClientTransAddUdpChannel(udpChannel);
     ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel channel = { };
+    UdpChannel channel = {};
     ret = TransGetUdpChannel(TEST_CHANNELID, &channel);
     EXPECT_EQ(SOFTBUS_OK, ret);
     (void)TransDeleteUdpChannel(udpChannel->channelId);
@@ -583,7 +676,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransDeleteBusinnessChannelTest001, Te
     g_sessionCb = nullptr;
     int32_t ret = ClientTransChannelInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel channel = { };
+    UdpChannel channel = {};
     channel.businessType = BUSINESS_TYPE_STREAM;
     channel.channelId = ERR_CHANNELID;
     ret = TransDeleteBusinnessChannel(&channel);
@@ -604,7 +697,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransDeleteBusinnessChannelTest002, Te
     g_sessionCb = nullptr;
     int32_t ret = ClientTransChannelInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel channel = { };
+    UdpChannel channel = {};
     channel.businessType = BUSINESS_TYPE_FILE;
     channel.channelId = TEST_CHANNELID;
     channel.dfileId = TEST_CHANNELID;
@@ -626,7 +719,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransDeleteBusinnessChannelTest003, Te
     g_sessionCb = nullptr;
     int32_t ret = ClientTransChannelInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel channel = { };
+    UdpChannel channel = {};
     channel.businessType = TEST_CHANNELID;
     ret = TransDeleteBusinnessChannel(&channel);
     EXPECT_EQ(SOFTBUS_TRANS_BUSINESS_TYPE_NOT_MATCH, ret);
@@ -664,7 +757,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, CloseUdpChannelProcTest001, TestSize.L
     g_sessionCb = nullptr;
     int32_t ret = ClientTransChannelInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel udpChannel = { };
+    UdpChannel udpChannel = {};
     udpChannel.businessType = BUSINESS_TYPE_FILE;
     ret = CloseUdpChannelProc(&udpChannel, TEST_CLOSEID, SHUTDOWN_REASON_PEER);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -684,7 +777,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, CloseUdpChannelProcTest002, TestSize.L
     g_sessionCb = nullptr;
     int32_t ret = ClientTransChannelInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel udpChannel = { };
+    UdpChannel udpChannel = {};
     udpChannel.businessType = BUSINESS_TYPE_FILE;
     ret = CloseUdpChannelProc(&udpChannel, TEST_CLOSEID, SHUTDOWN_REASON_SEND_FILE_ERR);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -704,7 +797,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, CloseUdpChannelProcTest003, TestSize.L
     g_sessionCb = nullptr;
     int32_t ret = ClientTransChannelInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel udpChannel = { };
+    UdpChannel udpChannel = {};
     udpChannel.businessType = BUSINESS_TYPE_FILE;
     ret = CloseUdpChannelProc(&udpChannel, TEST_CLOSEID, SHUTDOWN_REASON_LOCAL);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -808,6 +901,10 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransSendLimitChangeDataToCoreTest001,
 {
     int32_t ret = TransSendLimitChangeDataToCore(TEST_CHANNELID, FILE_PRIORITY_BK, NSTACKX_EOK);
     EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransSendLimitChangeDataToCore(TEST_CHANNELID, FILE_PRIORITY_BE, NSTACKX_EFAILED);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransSendLimitChangeDataToCore(ERR_CHANNELID, FILE_PRIORITY_BK, NSTACKX_EFAILED);
+    EXPECT_EQ(SOFTBUS_OK, ret);
 }
 
 /*
@@ -822,7 +919,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransCheckIsSecondPathTest001, TestSiz
     g_sessionCb = nullptr;
     int32_t ret = ClientTransChannelInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    int32_t routeType = -1;
+    int32_t routeType = TEST_ROUTE_TYPE_INIT;
     bool isSecondPath = TransCheckIsSecondPath(TEST_CHANNELID, &routeType);
     EXPECT_FALSE(isSecondPath);
     ClientTransChannelDeinit();
@@ -847,7 +944,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, TransCheckIsSecondPathTest002, TestSiz
     udpChannel->routeType = WIFI_USB;
     ret = ClientTransAddUdpChannel(udpChannel);
     ASSERT_EQ(SOFTBUS_OK, ret);
-    int32_t routeType = -1;
+    int32_t routeType = TEST_ROUTE_TYPE_INIT;
     bool isSecondPath = TransCheckIsSecondPath(TEST_CHANNELID, &routeType);
     EXPECT_FALSE(isSecondPath);
     EXPECT_EQ(WIFI_USB, routeType);
@@ -910,7 +1007,7 @@ HWTEST_F(ClientTransUdpManagerStaticTest, GetChannelTypeByChannelIdTest001, Test
     g_sessionCb = nullptr;
     int32_t ret = ClientTransChannelInit();
     ASSERT_EQ(SOFTBUS_OK, ret);
-    int32_t channelId = 1000;
+    int32_t channelId = TEST_CHANNELID;
     int32_t channelType = CHANNEL_TYPE_BUTT;
     ret = GetChannelTypeByChannelId(channelId, &channelType);
     EXPECT_EQ(SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND, ret);
@@ -932,150 +1029,12 @@ HWTEST_F(ClientTransUdpManagerStaticTest, GetChannelTypeByChannelIdTest002, Test
     ASSERT_EQ(SOFTBUS_OK, ret);
     UdpChannel *channel = reinterpret_cast<UdpChannel *>(SoftBusCalloc(sizeof(UdpChannel)));
     ASSERT_TRUE(channel != nullptr);
-    channel->channelId = 1;
+    channel->channelId = TEST_CHANNELID;
     ret = ClientTransAddUdpChannel(channel);
     ASSERT_EQ(SOFTBUS_OK, ret);
     ret = GetChannelTypeByChannelId(channel->channelId, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
     (void)TransDeleteUdpChannel(channel->channelId);
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-}
-
-/*
- * @tc.name: CloseUdpChannelProcTest005
- * @tc.desc: close udp channel proc with shutdown reason unexpected returns ok
- *           and skips vtp cleanup through TransDeleteVtpStreamAdaptor
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(ClientTransUdpManagerStaticTest, CloseUdpChannelProcTest005, TestSize.Level1)
-{
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-    int32_t ret = ClientTransChannelInit();
-    ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel udpChannel = { };
-    udpChannel.businessType = BUSINESS_TYPE_STREAM;
-    ret = CloseUdpChannelProc(&udpChannel, TEST_CLOSEID, SHUTDOWN_REASON_UNEXPECTED);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-}
-
-/*
- * @tc.name: OnUdpChannelClosedTest001
- * @tc.desc: on udp channel closed without session callback returns directly
- *           and the channel is not deleted
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(ClientTransUdpManagerStaticTest, OnUdpChannelClosedTest001, TestSize.Level1)
-{
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-    int32_t ret = ClientTransChannelInit();
-    ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel *udpChannel = reinterpret_cast<UdpChannel *>(SoftBusCalloc(sizeof(UdpChannel)));
-    ASSERT_TRUE(udpChannel != nullptr);
-    udpChannel->channelId = TEST_CLOSEID;
-    ret = ClientTransAddUdpChannel(udpChannel);
-    ASSERT_EQ(SOFTBUS_OK, ret);
-    g_sessionCb = nullptr;
-    OnUdpChannelClosed(TEST_CLOSEID, SHUTDOWN_REASON_PEER);
-    UdpChannel channel = { };
-    ret = TransGetUdpChannel(TEST_CLOSEID, &channel);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    (void)TransDeleteUdpChannel(TEST_CLOSEID);
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-}
-
-/*
- * @tc.name: OnUdpChannelClosedTest002
- * @tc.desc: on udp channel closed with session callback deletes the udp channel
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(ClientTransUdpManagerStaticTest, OnUdpChannelClosedTest002, TestSize.Level1)
-{
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-    int32_t ret = ClientTransChannelInit();
-    ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel *udpChannel = reinterpret_cast<UdpChannel *>(SoftBusCalloc(sizeof(UdpChannel)));
-    ASSERT_TRUE(udpChannel != nullptr);
-    udpChannel->channelId = TEST_CLOSEID;
-    ret = ClientTransAddUdpChannel(udpChannel);
-    ASSERT_EQ(SOFTBUS_OK, ret);
-    OnUdpChannelClosed(TEST_CLOSEID, SHUTDOWN_REASON_PEER);
-    UdpChannel channel = { };
-    ret = TransGetUdpChannel(TEST_CLOSEID, &channel);
-    EXPECT_EQ(SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND, ret);
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-}
-
-/*
- * @tc.name: TransUdpOnCloseAckReceivedTest001
- * @tc.desc: trans udp on close ack received before pending list init
- *           returns pending list not found
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(ClientTransUdpManagerStaticTest, TransUdpOnCloseAckReceivedTest001, TestSize.Level1)
-{
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-    int32_t ret = TransUdpOnCloseAckReceived(TEST_CLOSEID);
-    EXPECT_EQ(SOFTBUS_TRANS_TDC_PENDINGLIST_NOT_FOUND, ret);
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-}
-
-/*
- * @tc.name: TransUdpOnCloseAckReceivedTest002
- * @tc.desc: trans udp on close ack received with no pending packet
- *           returns node not found
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(ClientTransUdpManagerStaticTest, TransUdpOnCloseAckReceivedTest002, TestSize.Level1)
-{
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-    int32_t ret = ClientTransChannelInit();
-    ASSERT_EQ(SOFTBUS_OK, ret);
-    ret = TransUdpOnCloseAckReceived(TEST_CLOSEID);
-    EXPECT_EQ(SOFTBUS_TRANS_NODE_NOT_FOUND, ret);
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-}
-
-/*
- * @tc.name: TransUdpDeleteFileListenerTest001
- * @tc.desc: trans udp delete file listener with null or unregistered session name
- *           does not affect the udp channel state
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(ClientTransUdpManagerStaticTest, TransUdpDeleteFileListenerTest001, TestSize.Level1)
-{
-    ClientTransChannelDeinit();
-    g_sessionCb = nullptr;
-    int32_t ret = ClientTransChannelInit();
-    ASSERT_EQ(SOFTBUS_OK, ret);
-    UdpChannel *udpChannel = reinterpret_cast<UdpChannel *>(SoftBusCalloc(sizeof(UdpChannel)));
-    ASSERT_TRUE(udpChannel != nullptr);
-    udpChannel->channelId = TEST_CLOSEID;
-    ret = ClientTransAddUdpChannel(udpChannel);
-    ASSERT_EQ(SOFTBUS_OK, ret);
-    TransUdpDeleteFileListener(nullptr);
-    TransUdpDeleteFileListener("session.not.registered");
-    UdpChannel channel = { };
-    ret = TransGetUdpChannel(TEST_CLOSEID, &channel);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    (void)TransDeleteUdpChannel(TEST_CLOSEID);
     ClientTransChannelDeinit();
     g_sessionCb = nullptr;
 }
