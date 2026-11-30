@@ -619,6 +619,15 @@ static void NotifyDisconnectedForSink(const struct WifiDirectSinkLink *link)
     }
 }
 
+static bool HasReuseLink(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
+{
+    CONN_LOGD(CONN_WIFI_DIRECT, "enter");
+    CONN_CHECK_AND_RETURN_RET_LOGE(remoteNetworkId != nullptr, false, CONN_WIFI_DIRECT, "remote networkId is null");
+    auto remoteUuid = OHOS::SoftBus::WifiDirectUtils::NetworkIdToUuid(remoteNetworkId);
+    CONN_CHECK_AND_RETURN_RET_LOGE(!remoteUuid.empty(), false, CONN_WIFI_DIRECT, "get remote uuid fail");
+    return OHOS::SoftBus::LinkManager::GetInstance().GetReuseLink(linkType, remoteUuid) != nullptr;
+}
+
 static bool IsNegotiateChannelNeeded(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
 {
     CONN_LOGD(CONN_WIFI_DIRECT, "enter");
@@ -877,6 +886,7 @@ static struct WifiDirectManager g_manager = {
     .isNoneLinkByType = IsNoneLinkByType,
 
     .isNegotiateChannelNeeded = IsNegotiateChannelNeeded,
+    .hasReuseLink = HasReuseLink,
     .refreshRelationShip = RefreshRelationShip,
     .linkHasPtk = LinkHasPtk,
     .savePTK = SavePtk,

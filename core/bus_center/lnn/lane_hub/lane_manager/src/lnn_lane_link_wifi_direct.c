@@ -561,9 +561,10 @@ static int32_t ForceDisconnectWifiDirect(ForceDownType downType, const char *for
     enum WifiDirectLinkType linkType = forceDownLink == LANE_HML ?
         WIFI_DIRECT_LINK_TYPE_HML : WIFI_DIRECT_LINK_TYPE_P2P;
     ret = SOFTBUS_OK;
-    if (!GetWifiDirectManager()->isNegotiateChannelNeeded(forceDownDevId, linkType) ||
+    if (!GetWifiDirectManager()->hasReuseLink(forceDownDevId, linkType) ||
+        !GetWifiDirectManager()->isNegotiateChannelNeeded(forceDownDevId, linkType) ||
         OpenAuthToForceDisconnect(forceDownDevId, forceDownReqId) != SOFTBUS_OK) {
-        LNN_LOGI(LNN_LANE, "no need auth or open auth fail, force disconnect without auth");
+        LNN_LOGI(LNN_LANE, "no reuse link or no need auth or open auth fail, force disconnect without auth");
         ForceDownInfo forceDownInfo;
         (void)memset_s(&forceDownInfo, sizeof(ForceDownInfo), 0, sizeof(ForceDownInfo));
         ret = FindForceDownInfoByReqId(INFO_TYPE_FORCE_DOWN, forceDownReqId, &forceDownInfo);

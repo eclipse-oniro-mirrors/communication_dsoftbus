@@ -37,6 +37,7 @@ constexpr uint64_t DEFAULT_LINK_LATENCY = 30000;
 int32_t g_laneLinkResult = SOFTBUS_INVALID_PARAM;
 int32_t g_connectDeviceTimes = 0;
 bool g_isNeedNegotiateChannel = false;
+bool g_hasReuseLink = true;
 
 class LNNLaneLinkWifiDirectTest : public testing::Test {
 public:
@@ -115,6 +116,13 @@ static int32_t MockForceDisconnectDeviceSyncSuccess(enum WifiDirectLinkType wifi
 static bool IsNegotiateChannelNeeded(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
 {
     return g_isNeedNegotiateChannel;
+}
+
+static bool HasReuseLink(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
+{
+    (void)remoteNetworkId;
+    (void)linkType;
+    return g_hasReuseLink;
 }
 
 static uint32_t GetRequestId(void)
@@ -216,6 +224,7 @@ static int32_t ForceDisconnectDeviceNoCallback(struct WifiDirectForceDisconnectI
 
 static struct WifiDirectManager g_manager = {
     .isNegotiateChannelNeeded= IsNegotiateChannelNeeded,
+    .hasReuseLink = HasReuseLink,
     .getRequestId = GetRequestId,
     .connectDevice = ConnectDeviceForForceDown,
     .disconnectDevice = DisconnectDevice,
@@ -769,6 +778,59 @@ HWTEST_F(LNNLaneLinkWifiDirectTest, WifiDirectForceDown_009, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_LANE_BUILD_LINK_FAIL, g_laneLinkResult);
     LnnDisconnectP2p(NODE_NETWORK_ID, laneReqId);
     LnnDestroyP2p();
+}
+
+/*
+* @tc.name: WifiDirectForceDown_010
+* @tc.desc: test force disconnect without auth when no reuse link
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, WifiDirectForceDown_010, TestSize.Level1)
+{
+    LinkRequest request;
+    (void)memset_s(&request, sizeof(LinkRequest), 0, sizeof(LinkRequest));
+    EXPECT_EQ(strcpy_s(request.peerNetworkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID), EOK);
+    request.linkType = LANE_HML;
+    request.triggerLinkTime = SoftBusGetSysTimeMs();
+    request.availableLinkTime = DEFAULT_LINK_LATENCY;
+    request.actionAddr = 123;
+    uint32_t laneReqId = 27;
+
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    NiceMock<LaneNetCapInterfaceMock> capMock;
+    EXPECT_CALL(capMock, SetRemoteDynamicNetCap).WillRepeatedly(Return());
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillOnce(Return(SOFTBUS_NOT_FIND))
+        .WillOnce(Return(SOFTBUS_NOT_FIND)).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, LnnGetRemoteNumInfo).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(laneLinkMock, GetTransReqInfoByLaneReqId).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, GetWifiDirectManager).WillRepeatedly(Return(&g_manager));
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
+    LinkConflictInfo conflictItem;
+    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    conflictItem.devIdCnt = 1;
+    char (*devId)[NETWORK_ID_BUF_LEN] = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    ASSERT_TRUE(devId != nullptr);
+    EXPECT_EQ(memcpy_s(devId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID, strlen(NODE_NETWORK_ID)), EOK);
+    conflictItem.devIdList = devId;
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfoByDevId)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(conflictItem), Return(SOFTBUS_OK)));
+    EXPECT_CALL(laneLinkMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_NOT_FOUND));
+    EXPECT_CALL(laneLinkMock, RemoveConflictInfoTimelinessMsg).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, DelLinkConflictInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, AuthCloseConn).WillRepeatedly(Return());
+    g_connectDeviceTimes = 0;
+    g_hasReuseLink = false;
+    g_isNeedNegotiateChannel = true;
+
+    int32_t ret = LnnConnectP2p(&request, laneReqId, &g_linkCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(SOFTBUS_OK, g_laneLinkResult);
+    g_hasReuseLink = true;
+    g_isNeedNegotiateChannel = false;
+    EXPECT_NO_FATAL_FAILURE(LnnDisconnectP2p(NODE_NETWORK_ID, laneReqId));
+    EXPECT_NO_FATAL_FAILURE(LnnDestroyP2p());
 }
 
 /*

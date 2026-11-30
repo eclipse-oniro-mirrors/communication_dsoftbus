@@ -58,6 +58,7 @@ struct WifiDirectManager {
     bool (*isNoneLinkByType)(enum WifiDirectLinkType linkType);
 
     bool (*isNegotiateChannelNeeded)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
+    bool (*hasReuseLink)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
     void (*refreshRelationShip)(const char *remoteUuid, const char *remoteMac);
     bool (*linkHasPtk)(const char *remoteDeviceId);
     int32_t (*savePTK)(const char *remoteDeviceId, const char *ptk);
