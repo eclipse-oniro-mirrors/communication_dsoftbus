@@ -1216,6 +1216,7 @@ static const SrvTypeChannelMap SRV_TYPE_CHANNEL_MAP[] = {
     { SRV_TYPE_RAW,              CHANEL_STEADY         },
     { SRV_TYPE_SHARE,            CHANEL_SHARE          },
     { SRV_TYPE_TOUCH,            CHANEL_SHARE          },
+    { SRV_TYPE_HWDL,             CHANEL_SHARE          },
     { SRV_TYPE_HB,               CHANEL_UNSTEADY       },
     { SRV_TYPE_DIS,              CHANEL_UNSTEADY       },
     { SRV_TYPE_OOP,              CHANEL_UNSTEADY       },
