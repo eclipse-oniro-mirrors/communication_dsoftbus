@@ -632,10 +632,10 @@ int32_t TransMultipathOpenSecondChannel(int32_t channelId, uint64_t laneId, bool
     param.isMultiNeg = true;
     int32_t ret = TransGetSessionParamByChannelId(channelId, &param);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "get session param is failed.");
+        TRANS_LOGE(TRANS_CTRL, "get session param failed");
         return ret;
     }
-    TRANS_LOGI(TRANS_CTRL, "server TransOpenChannelSecond, sessionId=%{public}d", param.sessionId);
+    TRANS_LOGI(TRANS_CTRL, "server, sessionId=%{public}d", param.sessionId);
     uint32_t laneHandle = INVALID_LANE_REQ_ID;
     AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
     if (appInfo == NULL) {
@@ -652,9 +652,9 @@ int32_t TransMultipathOpenSecondChannel(int32_t channelId, uint64_t laneId, bool
     appInfo->linkedChannelId = channelId;
     TRANS_LOGI(TRANS_CTRL, "linkedChannelId=%{public}d, channelId=%{public}d", appInfo->linkedChannelId, channelId);
     TransSetSocketChannelStateReserveBySession(param.sessionName, param.sessionId, CORE_SESSION_STATE_INIT);
-    ret = TransUpdateSocketChannelInfo(param.sessionName, param.sessionId, true);
+    ret = TransUpdateSocketChannelInfo(param.sessionName, param.sessionId);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "Add socket channel record failed");
+        TRANS_LOGE(TRANS_CTRL, "update socket channel info failed");
         goto EXIT_CLEAR;
     }
     TransOpenChannelSecondDFXEvent(&param, appInfo);

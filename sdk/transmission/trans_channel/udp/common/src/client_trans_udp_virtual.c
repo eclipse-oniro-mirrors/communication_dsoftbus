@@ -83,6 +83,12 @@ int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
     return SOFTBUS_FUNC_NOT_SUPPORT;
 }
 
+int32_t TransSetUdpChannelEnableByFileId(int32_t dfileId)
+{
+    (void)dfileId;
+    return SOFTBUS_FUNC_NOT_SUPPORT;
+}
+
 void TransCloseUdpChannelByFileId(int32_t dfileId, ShutdownReason reason)
 {
     (void)dfileId;

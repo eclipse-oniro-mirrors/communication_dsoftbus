@@ -55,7 +55,7 @@ int32_t TransAddSocketChannelInfo(
 int32_t TransAddSocketChannelInfoMultipath(
     const char *sessionName, int32_t sessionId, int32_t channelId, int32_t channelType, CoreSessionState state);
 
-int32_t TransUpdateSocketChannelInfo(const char *sessionName, int32_t sessionId, bool isUserReserve);
+int32_t TransUpdateSocketChannelInfo(const char *sessionName, int32_t sessionId);
 
 int32_t TransDeleteSocketChannelInfoBySession(const char *sessionName, int32_t sessionId);
 
