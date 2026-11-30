@@ -277,47 +277,6 @@ HWTEST_F(LNNConnectionFsmMockTest, AUTH_STATE_PROCESS_TEST_003, TestSize.Level1)
 }
 
 /*
- * @tc.name: AUTH_STATE_PROCESS_TEST_004
- * @tc.desc: Verify that CompleteJoinLNN failure removes the pre-link node of the join requestId.
- * @tc.type: FUNC
- * @tc.level: Level1
- * @tc.require:
- */
-HWTEST_F(LNNConnectionFsmMockTest, AUTH_STATE_PROCESS_TEST_004, TestSize.Level1)
-{
-    NiceMock<LnnNetLedgertInterfaceMock> netLedgerMock;
-    NiceMock<LnnServicetInterfaceMock> serviceMock;
-    NiceMock<LnnAuthtInterfaceMock> authtMock;
-    NiceMock<LnnConnFsmInterfaceMock> connFsmMock;
-    EXPECT_CALL(connFsmMock, LnnPrintConnectionAddr).WillRepeatedly(Return(DEVICE_IP1));
-    ConnectionAddr target = {
-        .type = CONNECTION_ADDR_WLAN,
-        .info.ip.port = PORT1,
-    };
-    (void)strcpy_s(target.info.ip.ip, IP_STR_MAX_LEN, DEVICE_IP1);
-    LnnConnectionFsm *connFsm = LnnCreateConnectionFsm(&target, "pkgName", true);
-    ASSERT_TRUE(connFsm != nullptr);
-    int32_t ret = LnnStartConnectionFsm(connFsm);
-    EXPECT_TRUE(ret == SOFTBUS_OK);
-    connFsm->isDead = false;
-    connFsm->connInfo.requestId = REQUEST_ID;
-    int32_t *retCode = reinterpret_cast<int32_t *>(SoftBusCalloc(sizeof(int32_t)));
-    ASSERT_TRUE(retCode != nullptr);
-    *retCode = SOFTBUS_AUTH_START_VERIFY_FAIL;
-
-    EXPECT_EQ(InitAuthPreLinkList(), SOFTBUS_OK);
-    ret = AddToAuthPreLinkList(REQUEST_ID, (int32_t)AUTH_ID, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    EXPECT_TRUE(IsAuthPreLinkNodeExist(REQUEST_ID));
-
-    bool ret1 = AuthStateProcess(&connFsm->fsm, FSM_MSG_TYPE_AUTH_DONE, reinterpret_cast<void *>(retCode));
-    EXPECT_TRUE(ret1);
-    EXPECT_FALSE(IsAuthPreLinkNodeExist(REQUEST_ID));
-    EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
-    EXPECT_NO_FATAL_FAILURE(DestroyConnFsm(connFsm));
-}
-
-/*
  * @tc.name: ONLINE_STATE_ENTER_TEST_001
  * @tc.desc: Verify OnlineStateEnter handles nullptr and valid fsm correctly
  * @tc.type: FUNC

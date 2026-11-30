@@ -204,6 +204,7 @@ HWTEST_F(AuthSessionFsmTest, RECOVERY_DEVICE_KEY_TEST_001, TestSize.Level1)
  */
 HWTEST_F(AuthSessionFsmTest, HANDLE_COMMON_MSG_PRE_LINK_CLEAN_TEST_001, TestSize.Level1)
 {
+    NiceMock<AuthSessionFsmInterfaceMock> mock;
     AuthFsm authFsm;
     (void)memset_s(&authFsm, sizeof(AuthFsm), 0, sizeof(AuthFsm));
     authFsm.info.requestId = 666;
