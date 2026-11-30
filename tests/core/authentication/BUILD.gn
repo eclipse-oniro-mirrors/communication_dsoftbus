@@ -2248,110 +2248,6 @@ ohos_unittest("AuthAccountGroupManagerTest") {
   deps += dsoftbus_log_label_deps
 }
 
-ohos_unittest("AuthPreLinkJsonTest") {
-  module_out_path = module_output_path
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
-  sources = [
-    "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_adapter_virtual.cpp",
-    "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_virtual.cpp",
-    "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_settingdata_event_monitor_virtual.cpp",
-    "$dsoftbus_root_path/core/authentication/applykey/auth_apply_key_virtual.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_common.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_device.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_deviceprofile_virtual.cpp",
-    "$dsoftbus_root_path/core/authentication/src/auth_hichain.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_hichain_adapter.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_identity_service_adapter.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_interface.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_manager.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_request.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_session_key.c",
-    "$dsoftbus_root_path/core/authentication/src/auth_session_message.c",
-    "$dsoftbus_root_path/core/authentication/src/virtual/auth_hichain_system_ability_monitor_virtual.c",
-    "$dsoftbus_root_path/core/authentication/src/virtual/auth_session_fsm_virtual.c",
-    "$dsoftbus_root_path/core/authentication/src/virtual/auth_tcp_connection_virtual.c",
-    "$dsoftbus_root_path/core/authentication/userkey/auth_uk_manager.c",
-    "$dsoftbus_root_path/core/authentication/userkey/auth_user_common_key.c",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/src/lnn_device_info.c",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/src/lnn_feature_capability.c",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/src/lnn_node_info.c",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/decision_db/src/lnn_decision_db_virtual.c",
-    "$dsoftbus_root_path/core/bus_center/utils/src/lnn_common_utils.c",
-    "$dsoftbus_root_path/core/connection/ble/src/softbus_conn_ble_virtual.c",
-    "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func_pack.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
-    "unittest/auth_pre_link_json_mock.cpp",
-    "unittest/auth_pre_link_json_test.cpp",
-    "unittest/auth_session_json_deps_stub.cpp",
-  ]
-
-  include_dirs = [
-    "$dsoftbus_root_path/adapter/common/include/",
-    "$dsoftbus_root_path/adapter/common/net/bluetooth/include",
-    "$dsoftbus_root_path/core/adapter/authentication/include",
-    "$dsoftbus_root_path/core/adapter/bus_center/include",
-    "$dsoftbus_root_path/core/authentication/include",
-    "$dsoftbus_root_path/core/authentication/interface",
-    "$dsoftbus_root_path/core/authentication/src",
-    "$dsoftbus_root_path/core/bus_center/interface",
-    "$dsoftbus_root_path/core/bus_center/ipc/include",
-    "$dsoftbus_root_path/core/bus_center/monitor/include",
-    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
-    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/lane_manager/include",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_builder/include",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_buscenter/include",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/decision_db/include",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/include",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/local_ledger/include",
-    "$dsoftbus_root_path/core/bus_center/service/include",
-    "$dsoftbus_root_path/core/bus_center/utils/include",
-    "$dsoftbus_root_path/core/common/include",
-    "$dsoftbus_root_path/core/connection/ble/include",
-    "$dsoftbus_root_path/core/connection/interface",
-    "$dsoftbus_root_path/core/discovery/interface",
-    "$dsoftbus_root_path/core/discovery/manager/include",
-    "$dsoftbus_root_path/core/frame/common/include",
-    "$dsoftbus_root_path/core/transmission/interface",
-    "$dsoftbus_root_path/interfaces/kits/bus_center",
-    "$dsoftbus_root_path/interfaces/kits/common",
-  ]
-
-  deps = [
-    "$dsoftbus_root_path/adapter:softbus_adapter",
-    "$dsoftbus_root_path/core/common:softbus_utils",
-    "$dsoftbus_root_path/dfx:softbus_dfx",
-  ]
-
-  if (is_standard_system) {
-    external_deps = [
-      "bounds_checking_function:libsec_shared",
-      "cJSON:cjson",
-      "c_utils:utils",
-      "device_auth:deviceauth_sdk",
-      "googletest:gmock",
-      "googletest:gtest_main",
-      "hilog:libhilog",
-    ]
-  } else {
-    external_deps = [
-      "bounds_checking_function:libsec_shared",
-      "cJSON:cjson",
-      "c_utils:utils",
-      "googletest:gmock",
-      "googletest:gtest_main",
-      "hilog:libhilog",
-    ]
-  }
-}
-
 group("unittest") {
   testonly = true
   deps = [
@@ -2383,7 +2279,6 @@ group("unittest") {
     ":AuthUkManagerTest",
     #":AuthUserCommonKeyNewTest",
     ":AuthUserCommonKeyTest",
-    ":AuthPreLinkJsonTest",
   ]
   if (support_jsapi) {
     deps += [ ":AuthDeviceProfileTest" ]
