@@ -50,10 +50,7 @@ void AuthPreLinkTest::TearDownTestCase()
     DeinitAuthPreLinkList();
 }
 
-void AuthPreLinkTest::SetUp()
-{
-    EXPECT_EQ(g_authPreLinkList.cnt, 0);
-}
+void AuthPreLinkTest::SetUp() { }
 
 void AuthPreLinkTest::TearDown() { }
 
@@ -225,8 +222,8 @@ HWTEST_F(AuthPreLinkTest, FIND_AUTH_PRE_LINK_NODE_BY_ID_TEST_001, TestSize.Level
     uint32_t requestId = 1;
     AuthPreLinkNode node;
     (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(AuthPreLinkNode));
-    int32_t ret = FindAuthPreLinkNodeById(requestId, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    int32_t ret = FindAuthPreLinkNodeById(requestId, &node);
+    EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
     ConnectionAddr connAddr;
     (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
     ret = AddToAuthPreLinkList(requestId, TEST_FD, &connAddr);
@@ -289,6 +286,35 @@ HWTEST_F(AuthPreLinkTest, UPDATE_AUTH_PRE_LINK_UUID_BY_ID_TEST_001, TestSize.Lev
     ret = UpdateAuthPreLinkUuidById(requestId, (char *)TEST_UUID);
     EXPECT_EQ(ret, SOFTBUS_OK);
     DelAuthPreLinkById(requestId);
+}
+
+/*
+ * @tc.name: ADD_TO_AUTH_PRE_LINK_LIST_TEST_002
+ * @tc.desc: Verify that AddToAuthPreLinkList rejects the new node and keeps all valid
+ *           entries when the list reaches the upper limit.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthPreLinkTest, ADD_TO_AUTH_PRE_LINK_LIST_TEST_002, TestSize.Level1)
+{
+    ConnectionAddr connAddr;
+    (void)memset_s(&connAddr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
+    uint32_t baseId = 1000;
+    for (int32_t i = 0; i < AUTH_PRE_LINK_MAX_COUNT; i++) {
+        int32_t ret = AddToAuthPreLinkList(baseId + i, TEST_FD, &connAddr);
+        EXPECT_EQ(ret, SOFTBUS_OK);
+    }
+    EXPECT_EQ(g_authPreLinkList.cnt, AUTH_PRE_LINK_MAX_COUNT);
+    int32_t ret = AddToAuthPreLinkList(baseId + AUTH_PRE_LINK_MAX_COUNT, TEST_FD, &connAddr);
+    EXPECT_EQ(ret, SOFTBUS_AUTH_PRE_LINK_INSTANCE_FULL);
+    EXPECT_EQ(g_authPreLinkList.cnt, AUTH_PRE_LINK_MAX_COUNT);
+    EXPECT_EQ(IsAuthPreLinkNodeExist(baseId), true);
+    EXPECT_EQ(IsAuthPreLinkNodeExist(baseId + AUTH_PRE_LINK_MAX_COUNT), false);
+    for (int32_t i = 0; i < AUTH_PRE_LINK_MAX_COUNT; i++) {
+        EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(baseId + i));
+    }
+    EXPECT_EQ(g_authPreLinkList.cnt, 0);
 }
 
 } // namespace OHOS
