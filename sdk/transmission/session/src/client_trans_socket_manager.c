@@ -134,7 +134,7 @@ DestroySessionInfo *CreateDestroySessionNode(SessionInfo *sessionNode, const Cli
     }
     DestroySessionInfo *destroyNode = (DestroySessionInfo *)SoftBusCalloc(sizeof(DestroySessionInfo));
     if (destroyNode == NULL) {
-        TRANS_LOGE(TRANS_SDK, "destroyList malloc fail.");
+        TRANS_LOGE(TRANS_SDK, "calloc destroyNode failed.");
         return NULL;
     }
     destroyNode->sessionId = sessionNode->sessionId;
@@ -181,7 +181,7 @@ SOFTBUS_VISIBILITY void ClientDestroySession(const ListNode *destroyList, Shutdo
         return;
     }
     if (IsListEmpty(destroyList)) {
-        TRANS_LOGD(TRANS_SDK, "destroyList is empty fail.");
+        TRANS_LOGD(TRANS_SDK, "destroyList is empty.");
         return;
     }
     DestroySessionInfo *destroyNode = NULL;
@@ -360,7 +360,7 @@ static bool ClientTransCheckHmlIp(const char *ip)
 static int32_t ClientCheckFuncPointer(void *func)
 {
     if (func == NULL) {
-        TRANS_LOGE(TRANS_SDK, "enhance func not register");
+        TRANS_LOGE(TRANS_SDK, "enhance func not registered");
         return SOFTBUS_FUNC_NOT_REGISTER;
     }
     return SOFTBUS_OK;
@@ -560,7 +560,7 @@ SessionServerInfo *CreateSessionServerInfoNode(const ClientSessionServer *client
 
     SessionServerInfo *infoNode = (SessionServerInfo *)SoftBusCalloc(sizeof(SessionServerInfo));
     if (infoNode == NULL) {
-        TRANS_LOGE(TRANS_SDK, "failed to malloc SessionServerInfo.");
+        TRANS_LOGE(TRANS_SDK, "failed to calloc SessionServerInfo.");
         return NULL;
     }
 
@@ -913,7 +913,7 @@ void ClientUpdateIdleTimeout(const ClientSessionServer *serverNode, SessionInfo 
 
     DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, serverNode, false);
     if (destroyNode == NULL) {
-        TRANS_LOGE(TRANS_SDK, "failed to create destory session Node, sessionId=%{public}d", sessionNode->sessionId);
+        TRANS_LOGE(TRANS_SDK, "failed to create destroy session node, sessionId=%{public}d", sessionNode->sessionId);
         return;
     }
     ListAdd(destroyList, &(destroyNode->node));
@@ -1116,7 +1116,7 @@ int32_t ClientRegisterRelationChecker(IFeatureAbilityRelationChecker *relationCh
     if (g_relationChecker == NULL) {
         g_relationChecker = (IFeatureAbilityRelationChecker *)SoftBusCalloc(sizeof(IFeatureAbilityRelationChecker));
         if (g_relationChecker == NULL) {
-            TRANS_LOGE(TRANS_SDK, "malloc failed.");
+            TRANS_LOGE(TRANS_SDK, "calloc failed.");
             return SOFTBUS_MALLOC_ERR;
         }
     } else {
@@ -1202,7 +1202,7 @@ int32_t DataSeqInfoListAddItem(uint32_t dataSeq, int32_t channelId, int32_t sock
     DataSeqInfo *exitItem = NULL;
     LIST_FOR_EACH_ENTRY(exitItem, &(g_clientDataSeqInfoList->list), DataSeqInfo, node) {
         if (exitItem->channelId == channelId && exitItem->seq == (int32_t)dataSeq) {
-            TRANS_LOGI(TRANS_SDK, "DataSeqInfo add already exist, channelId=%{public}d", channelId);
+            TRANS_LOGI(TRANS_SDK, "DataSeqInfo already exists, channelId=%{public}d", channelId);
             UnlockClientDataSeqInfoList();
             return SOFTBUS_OK;
         }
@@ -1268,13 +1268,13 @@ static void TransOnBindSentProc(ListNode *timeoutItemList)
         }
         if (item->isMessage) {
             if (sessionCallback.socketClient.OnMessageSent == NULL) {
-                TRANS_LOGE(TRANS_SDK, "OnMessageSent not implement");
+                TRANS_LOGE(TRANS_SDK, "OnMessageSent not implemented");
                 continue;
             }
             sessionCallback.socketClient.OnMessageSent(item->socketId, item->seq, SOFTBUS_TRANS_ASYNC_SEND_TIMEOUT);
         } else {
             if (sessionCallback.socketClient.OnBytesSent == NULL) {
-                TRANS_LOGE(TRANS_SDK, "OnBytesSent not implement");
+                TRANS_LOGE(TRANS_SDK, "OnBytesSent not implemented");
                 continue;
             }
             sessionCallback.socketClient.OnBytesSent(item->socketId, item->seq, SOFTBUS_TRANS_ASYNC_SEND_TIMEOUT);
