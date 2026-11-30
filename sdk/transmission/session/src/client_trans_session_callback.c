@@ -117,7 +117,7 @@ static int32_t AcceptSessionAsServer(
     TRANS_LOGD(TRANS_SDK, "enter.");
     SessionInfo *session = (SessionInfo *)SoftBusCalloc(sizeof(SessionInfo));
     if (session == NULL) {
-        TRANS_LOGE(TRANS_SDK, "malloc failed");
+        TRANS_LOGE(TRANS_SDK, "calloc failed");
         return SOFTBUS_MALLOC_ERR;
     }
     int32_t ret = FillSessionInfo(session, channel, flag);
@@ -173,7 +173,7 @@ static int32_t GetSocketCallbackAdapterByChannelId(
     ret = ClientGetSessionCallbackAdapterById(*sessionId, sessionCallback, isServer);
     if (ret != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_SDK,
-            "get socket callback failed, channelId=%{public}d,"
+            "get socket callback failed, channelId=%{public}d, "
             "ret=%{public}d",
             channelId, ret);
         return ret;
@@ -252,7 +252,7 @@ static int32_t TransOnBindFailed(int32_t sessionId, const ISocketListener *socke
         return SOFTBUS_OK;
     }
     if (socketCallback == NULL || socketCallback->OnError == NULL) {
-        TRANS_LOGE(TRANS_SDK, "Invalid OnBind callback function");
+        TRANS_LOGE(TRANS_SDK, "Invalid OnError callback function");
         return SOFTBUS_INVALID_PARAM;
     }
 
@@ -343,7 +343,7 @@ static int32_t TransOnNegotiate2(int32_t socket, const ISocketListener *socketCa
     PeerSocketInfo socketInfo = { 0 };
     int32_t ret = ClientGetPeerSocketInfoById(socket, &socketInfo);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "Get peer access info failed, ret=%{public}d, socket=%{public}d", ret, socket);
+        TRANS_LOGE(TRANS_SDK, "Get peer socket info failed, ret=%{public}d, socket=%{public}d", ret, socket);
         return ret;
     }
 
@@ -502,7 +502,7 @@ static void AnonymizeLogTransOnSessionOpenedInfo(const char *sessionName, const 
     char *tmpName = NULL;
     Anonymize(sessionName, &tmpName);
     TRANS_LOGI(TRANS_SDK,
-        "TransOnSessionOpened: sessionName=%{public}s, channelId=%{public}d, channelType=%{public}d, flag=%{public}d,"
+        "sessionName=%{public}s, channelId=%{public}d, channelType=%{public}d, flag=%{public}d, "
         "isServer=%{public}d, type=%{public}d, crc=%{public}d, keyType=%{public}d",
         AnonymizeWrapper(tmpName), channel->channelId, channel->channelType, flag, channel->isServer,
         channel->routeType, channel->crc, channel->keyType);
@@ -512,7 +512,7 @@ static void AnonymizeLogTransOnSessionOpenedInfo(const char *sessionName, const 
 static int32_t ClientCheckFuncPointer(void *func)
 {
     if (func == NULL) {
-        TRANS_LOGE(TRANS_SDK, "enhance func not register");
+        TRANS_LOGE(TRANS_SDK, "enhance func not registered");
         return SOFTBUS_FUNC_NOT_REGISTER;
     }
     return SOFTBUS_OK;
@@ -648,7 +648,7 @@ int32_t TransOnSessionOpenFailed(int32_t channelId, int32_t channelType, int32_t
         int32_t useType = CHANNEL_USE_CHOOSE_OTHER;
         (void)CheckChannelIsReserveByChannelId(sessionId, channelId, &useType);
         if (useType == CHANNEL_USE_CHOOSE_SECOND) {
-            TRANS_LOGI(TRANS_SDK, "sessionId=%{public}d, sessionId=%{public}d, useType=second", sessionId, channelId);
+            TRANS_LOGI(TRANS_SDK, "sessionId=%{public}d, channelId=%{public}d, useType=second", sessionId, channelId);
             return SOFTBUS_OK;
         }
         (void)ClientSetEnableStatusBySocket(sessionId, ENABLE_STATUS_FAILED);
@@ -666,14 +666,14 @@ int32_t TransOnSessionOpenFailed(int32_t channelId, int32_t channelType, int32_t
         } else { // sync bind
             (void)ClientSignalSyncBind(sessionId, errCode);
         }
-        TRANS_LOGI(TRANS_SDK, "ok, sessionid=%{public}d", sessionId);
+        TRANS_LOGI(TRANS_SDK, "ok, sessionId=%{public}d", sessionId);
         return SOFTBUS_OK;
     }
     if (sessionCallback.session.OnSessionOpened != NULL) {
         (void)sessionCallback.session.OnSessionOpened(sessionId, errCode);
     }
     (void)ClientDeleteSession(sessionId);
-    TRANS_LOGI(TRANS_SDK, "ok, sessionid=%{public}d", sessionId);
+    TRANS_LOGI(TRANS_SDK, "ok, sessionId=%{public}d", sessionId);
     return SOFTBUS_OK;
 }
 
@@ -831,11 +831,11 @@ int32_t TransOnDataReceived(int32_t channelId, int32_t channelType, const void *
             }
             break;
 #else
-            TRANS_LOGW(TRANS_FILE, "file not support, type=%{public}d", type);
+            TRANS_LOGW(TRANS_FILE, "file not supported, type=%{public}d", type);
             return SOFTBUS_FUNC_NOT_SUPPORT;
 #endif
         default:
-            TRANS_LOGE(TRANS_FILE, "revc unknown session type = %{public}d", type);
+            TRANS_LOGE(TRANS_FILE, "recv unknown session type = %{public}d", type);
             return SOFTBUS_TRANS_INVALID_SESSION_TYPE;
     }
 
@@ -910,7 +910,7 @@ int32_t ClientTransOnChannelBind(int32_t channelId, int32_t channelType)
     }
 
     if (!isServer) {
-        TRANS_LOGW(TRANS_SDK, "only server need OnChannelBind channelId=%{public}d", channelId);
+        TRANS_LOGW(TRANS_SDK, "only server needs OnChannelBind channelId=%{public}d", channelId);
         return SOFTBUS_NOT_NEED_UPDATE;
     }
 
@@ -1012,7 +1012,7 @@ int32_t ClientTransOnEvent(
     (void)memset_s(&sessionCallback, sizeof(SessionListenerAdapter), 0, sizeof(SessionListenerAdapter));
     int32_t ret = GetSocketCallbackAdapterByChannelId(channelId, channelType, &socket, &sessionCallback, &isServer);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "get session callback failed channeId=%{public}d", channelId);
+        TRANS_LOGE(TRANS_SDK, "get session callback failed channelId=%{public}d", channelId);
         return ret;
     }
     if (!sessionCallback.isSocketListener) {

@@ -67,7 +67,7 @@ int CheckSendLen(int32_t channelId, int32_t channelType, unsigned int len, int32
             return SOFTBUS_GET_CONFIG_VAL_ERR;
         }
     }
-    TRANS_LOGI(TRANS_SDK, "channelId=%{public}d, len=%{public}u, manLen=%{public}u",
+    TRANS_LOGI(TRANS_SDK, "channelId=%{public}d, len=%{public}u, maxLen=%{public}u",
         channelId, len, dataConfig);
     if (len > dataConfig) {
         TRANS_LOGE(TRANS_SDK, "send data over limit.len=%{public}u", len);
@@ -124,7 +124,7 @@ int SendBytes(int sessionId, const void *data, unsigned int len)
     int ret = CheckPermissionState(sessionId);
     if (ret != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_BYTES,
-            "SendBytes no permission, sessionId=%{public}d, len=%{public}u, ret=%{public}d", sessionId, len, ret);
+            "no permission, sessionId=%{public}d, len=%{public}u, ret=%{public}d", sessionId, len, ret);
         return ret;
     }
 
@@ -204,12 +204,12 @@ int32_t SendBytesAsync(int32_t socket, uint32_t dataSeq, const void *data, uint3
     (void)ClientGetChannelBySessionId(socket, NULL, NULL, &enableStatus);
     ret = CheckAsyncSendBytesFunc(channelId, channelType);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret,
-        TRANS_BYTES, "checkAsyncSendByts fail, socket=%{public}d", socket);
+        TRANS_BYTES, "checkAsyncSendBytes fail, socket=%{public}d", socket);
     ret = CheckBusinessTypeAndOsTypeBySessionId(socket, channelId, channelType, len);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret,
         TRANS_BYTES, "CheckBusinessTypeAndOsTypeBySessionId fail, socket=%{public}d", socket);
     if (enableStatus != ENABLE_STATUS_SUCCESS) {
-        TRANS_LOGE(TRANS_BYTES, "session is not enable, len=%{public}u, socket=%{public}d", len, socket);
+        TRANS_LOGE(TRANS_BYTES, "session is not enabled, len=%{public}u, socket=%{public}d", len, socket);
         return SOFTBUS_TRANS_SESSION_NO_ENABLE;
     }
     (void)ClientResetIdleTimeoutById(socket);
@@ -300,14 +300,14 @@ int32_t SendMessageAsync(int32_t socket, uint16_t dataSeq, const void *data, uin
         TRANS_BYTES, "ClientGetChannelBySessionId fail, socket=%{public}d", socket);
     ret = CheckBusinessTypeBySessionId(socket, channelId, channelType, len);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret,
-        TRANS_BYTES, "CheckBusinessTypeAndOsTypeBySessionId fail, socket=%{public}d", socket);
+        TRANS_BYTES, "CheckBusinessTypeBySessionId fail, socket=%{public}d", socket);
     ret = CheckSendLen(channelId, channelType, len, BUSINESS_TYPE_MESSAGE);
     if (ret != SOFTBUS_OK) {
         return ret;
     }
     if (enableStatus != ENABLE_STATUS_SUCCESS) {
         TRANS_LOGE(TRANS_BYTES,
-            "session is not enable, len=%{public}u, socket=%{public}d", len, socket);
+            "session is not enabled, len=%{public}u, socket=%{public}d", len, socket);
         return SOFTBUS_TRANS_SESSION_NO_ENABLE;
     }
     (void)ClientResetIdleTimeoutById(socket);
@@ -324,7 +324,7 @@ int32_t SendMessage(int sessionId, const void *data, unsigned int len)
     }
     int32_t ret = CheckPermissionState(sessionId);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_MSG, "SendMessage no permission, ret=%{public}d", ret);
+        TRANS_LOGE(TRANS_MSG, "no permission, ret=%{public}d", ret);
         return ret;
     }
 
@@ -361,7 +361,7 @@ int32_t SendStream(int32_t sessionId, const StreamData *data, const StreamData *
     }
     int32_t ret = CheckPermissionState(sessionId);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_STREAM, "SendStream no permission, ret=%{public}d", ret);
+        TRANS_LOGE(TRANS_STREAM, "no permission, ret=%{public}d", ret);
         return ret;
     }
 
@@ -396,7 +396,7 @@ int32_t SendStream(int32_t sessionId, const StreamData *data, const StreamData *
 static int32_t ClientCheckFuncPointer(void *func)
 {
     if (func == NULL) {
-        TRANS_LOGE(TRANS_FILE, "enhance func not register");
+        TRANS_LOGE(TRANS_FILE, "enhance func not registered");
         return SOFTBUS_FUNC_NOT_REGISTER;
     }
     return SOFTBUS_OK;
@@ -469,7 +469,7 @@ int32_t SendFile(int sessionId, const char *sFileList[], const char *dFileList[]
     (void)sFileList;
     (void)dFileList;
     (void)fileCnt;
-    TRANS_LOGW(TRANS_FILE, "SendFile not support, trans_file feature disabled");
+    TRANS_LOGW(TRANS_FILE, "not supported, trans_file feature disabled");
     return SOFTBUS_FUNC_NOT_SUPPORT;
 #else
     if ((sFileList == NULL) || (fileCnt == 0)) {
@@ -478,7 +478,7 @@ int32_t SendFile(int sessionId, const char *sFileList[], const char *dFileList[]
     }
     int32_t ret = CheckPermissionState(sessionId);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret,
-        TRANS_FILE,  "SendFile no permission, sessionId=%{public}d, ret=%{public}d", sessionId, ret);
+        TRANS_FILE,  "no permission, sessionId=%{public}d, ret=%{public}d", sessionId, ret);
     ret = CheckFileSchemaAndSetCallback(sessionId, sFileList, fileCnt);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, TRANS_FILE, "check file schema failed");
     int32_t channelId = INVALID_CHANNEL_ID;

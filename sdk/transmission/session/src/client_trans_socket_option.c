@@ -211,7 +211,7 @@ static int32_t TransSetWirelessLinkCtrl(
         return ret;
     }
     if (wirelessLinkExist) {
-        TRANS_LOGI(TRANS_SDK, "wireless link already exist, skip realloc, socket=%{public}d", socket);
+        TRANS_LOGI(TRANS_SDK, "wireless link already exists, skip realloc, socket=%{public}d", socket);
         return SOFTBUS_TRANS_WIRELESS_LINK_ALREADY_EXIST;
     }
     return ServerIpcSetWirelessLinkCtrl(socket);

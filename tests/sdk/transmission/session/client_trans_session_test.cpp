@@ -2237,4 +2237,116 @@ HWTEST_F(TransClientSessionTest, ClientSetGroupIdBySocketWhiteBoxTest001, TestSi
     SoftBusFree(sessionParam);
     TransClientDeinit();
 }
+
+/*
+ * @tc.name: ClientInitSessionTest001
+ * @tc.desc: test ClientInitSession initializes session fields with default values from param
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionTest, ClientInitSessionTest001, TestSize.Level1)
+{
+    SessionParam *param = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(param != nullptr);
+    TestGenerateCommParam(param);
+    SessionInfo *session = reinterpret_cast<SessionInfo *>(SoftBusCalloc(sizeof(SessionInfo)));
+    ASSERT_TRUE(session != nullptr);
+    ClientInitSession(session, param);
+    EXPECT_EQ(session->sessionId, INVALID_SESSION_ID);
+    EXPECT_EQ(session->channelId, INVALID_CHANNEL_ID);
+    EXPECT_EQ(session->channelType, CHANNEL_TYPE_BUTT);
+    EXPECT_EQ(session->role, SESSION_ROLE_INIT);
+    EXPECT_EQ(session->enableStatus, ENABLE_STATUS_INIT);
+    EXPECT_TRUE(session->isEncrypt);
+    EXPECT_FALSE(session->isAsync);
+    EXPECT_FALSE(session->enableMultipath);
+    EXPECT_EQ(session->keyType, KEY_TYPE_DEFAULT);
+    EXPECT_EQ(session->multipathStrategy, MULTIPATH_STRATEGY_MAX);
+    EXPECT_EQ(session->info.flag, TYPE_BYTES);
+    EXPECT_EQ(session->lifecycle.sessionState, SESSION_STATE_INIT);
+    SoftBusFree(session);
+    SoftBusFree(param);
+}
+
+/*
+ * @tc.name: CheckDMHandleAgingSessionTest001
+ * @tc.desc: test CheckDMHandleAgingSession returns false when channel type is not auth
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionTest, CheckDMHandleAgingSessionTest001, TestSize.Level1)
+{
+    SessionInfo *session = reinterpret_cast<SessionInfo *>(SoftBusCalloc(sizeof(SessionInfo)));
+    ASSERT_TRUE(session != nullptr);
+    session->channelType = CHANNEL_TYPE_PROXY;
+    bool result = CheckDMHandleAgingSession(g_sessionName, session);
+    EXPECT_FALSE(result);
+    SoftBusFree(session);
+}
+
+/*
+ * @tc.name: CheckDMHandleAgingSessionTest002
+ * @tc.desc: test CheckDMHandleAgingSession returns true for auth channel with device manager aging session name
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionTest, CheckDMHandleAgingSessionTest002, TestSize.Level1)
+{
+    SessionInfo *session = reinterpret_cast<SessionInfo *>(SoftBusCalloc(sizeof(SessionInfo)));
+    ASSERT_TRUE(session != nullptr);
+    session->channelType = CHANNEL_TYPE_AUTH;
+    const char *dmAgingSessionName = "ohos.distributedhardware.devicemanager.resident";
+    bool result = CheckDMHandleAgingSession(dmAgingSessionName, session);
+    EXPECT_TRUE(result);
+    SoftBusFree(session);
+}
+
+/*
+ * @tc.name: ClientCleanUpIdleTimeoutSocketTest001
+ * @tc.desc: test ClientCleanUpIdleTimeoutSocket returns early for null and empty destroy list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionTest, ClientCleanUpIdleTimeoutSocketTest001, TestSize.Level1)
+{
+    ClientCleanUpIdleTimeoutSocket(nullptr);
+    ListNode destroyList;
+    ListInit(&destroyList);
+    ClientCleanUpIdleTimeoutSocket(&destroyList);
+    EXPECT_TRUE(IsListEmpty(&destroyList));
+}
+
+/*
+ * @tc.name: LockClientDataSeqInfoListTest001
+ * @tc.desc: test LockClientDataSeqInfoList locks successfully after data seq info list is initialized
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionTest, LockClientDataSeqInfoListTest001, TestSize.Level1)
+{
+    int32_t ret = TransDataSeqInfoListInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = LockClientDataSeqInfoList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    UnlockClientDataSeqInfoList();
+    TransDataSeqInfoListDeinit();
+}
+
+/*
+ * @tc.name: TransAsyncSendBytesTimeoutProcTest001
+ * @tc.desc: test TransAsyncSendBytesTimeoutProc keeps data seq info list empty when no item exists
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionTest, TransAsyncSendBytesTimeoutProcTest001, TestSize.Level1)
+{
+    int32_t ret = TransDataSeqInfoListInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    TransAsyncSendBytesTimeoutProc();
+    ret = LockClientDataSeqInfoList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_TRUE(IsListEmpty(&(g_clientDataSeqInfoList->list)));
+    UnlockClientDataSeqInfoList();
+    TransDataSeqInfoListDeinit();
+}
 }
