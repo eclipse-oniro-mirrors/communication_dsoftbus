@@ -52,6 +52,28 @@ if (defined(ohos_lite)) {
   import("../../../dsoftbus.gni")
   module_output_path = "dsoftbus/soft_bus/adapter"
 
+  ohos_unittest("DsoftbusCryptoCrossCheckTest") {
+    module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+    sources = [ "dsoftbus_crypto_crosscheck_test.cpp" ]
+    include_dirs = [
+      "$dsoftbus_root_path/adapter/common/include",
+      "$dsoftbus_root_path/core/common/include/",
+      "$dsoftbus_root_path/interfaces/kits/common",
+    ]
+    deps = [ "$dsoftbus_root_path/adapter:softbus_adapter" ]
+
+    external_deps = [
+      "bounds_checking_function:libsec_static",
+      "googletest:gtest_main",
+      "hilog:libhilog",
+    ]
+  }
+
   ohos_unittest("AdaptorDsoftbusCryptTest") {
     module_out_path = module_output_path
   sanitize = {
@@ -515,6 +537,7 @@ if (defined(ohos_lite)) {
       ":AdapterWlanExtendTest",
       ":AdaptorDsoftbusCryptTest",
       ":AdaptorDsoftbusFileTest",
+      ":DsoftbusCryptoCrossCheckTest",
       #":SoftbusThreadTest",
       ":SoftbusTimeTest",
     ]

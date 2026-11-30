@@ -234,10 +234,19 @@ if (defined(ohos_lite)) {
       if (is_standard_system) {
         cflags += [ "-DSSL_AND_CRYPTO_INCLUDED" ]
         sources += [ "core/nstackx_openssl.c" ]
-        external_deps += [
-          "c_utils:utils",
-          "openssl:libcrypto_shared",
-        ]
+        if (defined(global_parts_info.thirdparty_openhitls)) {
+          cflags += [ "-DNSTACKX_WITH_OPENHITLS" ]
+          external_deps += [
+            "c_utils:utils",
+            "openhitls:openhitls_bsl",
+            "openhitls:openhitls_crypto",
+          ]
+        } else {
+          external_deps += [
+            "c_utils:utils",
+            "openssl:libcrypto_shared",
+          ]
+        }
       }
       public_configs = [ ":nstackx_util_header" ]
       innerapi_tags = [ "platformsdk_indirect" ]

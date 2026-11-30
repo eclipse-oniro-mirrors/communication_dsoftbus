@@ -308,7 +308,16 @@ if (defined(ohos_lite)) {
           "$softbus_adapter_common/openssl/softbus_adapter_crypto.c",
           "$softbus_adapter_common/openssl/softbus_aes_encrypt.c",
         ]
-        public_external_deps += [ "openssl:libcrypto_shared" ]
+        external_deps += [ "openssl:libcrypto_shared" ]
+      } else if (dsoftbus_feature_encrypt == 2) {
+        sources += [
+          "$softbus_adapter_common/openhitls/softbus_adapter_crypto.c",
+          "$softbus_adapter_common/openhitls/softbus_aes_encrypt.c",
+        ]
+        external_deps += [
+          "openhitls:openhitls_bsl",
+          "openhitls:openhitls_crypto",
+        ]
       }
       public_configs = [ ":config_adapter_common" ]
       public_external_deps += [ "hitrace:libhitracechain" ]

@@ -18,13 +18,6 @@
 
 #include "nstackx_common_header.h"
 
-#ifdef SSL_AND_CRYPTO_INCLUDED
-#include <openssl/ssl.h>
-#include <openssl/aes.h>
-#include <openssl/evp.h>
-#include <openssl/rand.h>
-#endif // SSL_AND_CRYPTO_INCLUDED
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -39,8 +32,9 @@ extern "C" {
 #define CHACHA20_KEY_LENGTH 32
 #define CHACHA20_POLY1305_NAME "chacha20-poly1305"
 
+typedef void NSTACKX_CRYPT_CTX;
+
 #ifndef SSL_AND_CRYPTO_INCLUDED
-typedef void EVP_CIPHER_CTX;
 #undef GCM_TAG_LENGTH
 #define GCM_TAG_LENGTH 0
 #undef GCM_ADDED_LEN
@@ -54,7 +48,7 @@ typedef struct {
     uint32_t ivLen;
     uint8_t aad[GCM_MAX_AAD_LENGTH];
     uint32_t aadLen;
-    EVP_CIPHER_CTX *ctx;
+    NSTACKX_CRYPT_CTX *ctx;
     uint8_t cipherType;
 } CryptPara;
 
@@ -63,8 +57,8 @@ typedef struct {
     uint32_t len;
 } AesVec;
 
-NSTACKX_EXPORT EVP_CIPHER_CTX *CreateCryptCtx(void);
-NSTACKX_EXPORT void ClearCryptCtx(EVP_CIPHER_CTX *ctx);
+NSTACKX_EXPORT NSTACKX_CRYPT_CTX *CreateCryptCtx(void);
+NSTACKX_EXPORT void ClearCryptCtx(NSTACKX_CRYPT_CTX *ctx);
 NSTACKX_EXPORT uint32_t AesGcmEncryptVec(AesVec *vec, uint32_t vecNum, CryptPara *cryptPara,
     uint8_t *outBuf, uint32_t outLen);
 NSTACKX_EXPORT uint32_t AesGcmEncrypt(const uint8_t *inBuff, uint32_t inLen, CryptPara *cryptPara,
