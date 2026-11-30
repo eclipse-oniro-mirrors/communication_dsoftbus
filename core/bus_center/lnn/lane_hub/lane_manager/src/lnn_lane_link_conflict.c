@@ -337,7 +337,7 @@ SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DelLinkConflictInfo(
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
 {
     if (inputInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -369,7 +369,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t AddLinkConflictInfo(const LinkConflictInfo *inputI
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t RemoveDevIdFromLinkConflictInfo(const DevIdentifyInfo *inputInfo,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t RemoveDevIdFromLinkConflictInfo(const DevIdentifyInfo *inputInfo,
     LinkConflictType conflictType, const char *device)
 {
     if (inputInfo == NULL || device == NULL) {
@@ -587,8 +587,8 @@ void DeinitLaneLinkConflict(void)
     (void)SoftBusMutexDestroy(&g_linkConflictList.lock);
 }
 
-SOFTBUS_VISIBILITY int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
-    LinkConflictInfo *outputInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo,
+    LinkConflictType conflictType, LinkConflictInfo *outputInfo)
 {
     if (inputInfo == NULL || outputInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");

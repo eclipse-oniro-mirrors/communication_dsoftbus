@@ -934,7 +934,7 @@ static void NotifyLinkFail(AsyncResultType type, uint32_t requestId, int32_t rea
     }
 }
 
-void NotifyLinkFailForForceDown(uint32_t requestId, int32_t reason)
+SOFTBUS_VISIBILITY void NotifyLinkFailForForceDown(uint32_t requestId, int32_t reason)
 {
     NotifyLinkFail(ASYNC_RESULT_P2P, requestId, reason);
 }
@@ -2753,7 +2753,7 @@ static void GuideChannelSelect(SoftBusMessage *msg)
     }
 }
 
-void RecycleP2pLinkedReqByLinkType(const char *peerNetworkId, LaneLinkType linkType)
+SOFTBUS_VISIBILITY void RecycleP2pLinkedReqByLinkType(const char *peerNetworkId, LaneLinkType linkType)
 {
     if (peerNetworkId == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -2900,7 +2900,7 @@ static int32_t GenerateWifiDirectInfo(const P2pLinkReqList *reqInfo, struct Wifi
     return SOFTBUS_OK;
 }
 
-int32_t WifiDirectReconnectDevice(uint32_t p2pRequestId)
+SOFTBUS_VISIBILITY int32_t WifiDirectReconnectDevice(uint32_t p2pRequestId)
 {
     P2pLinkReqList reqInfo;
     (void)memset_s(&reqInfo, sizeof(P2pLinkReqList), 0, sizeof(P2pLinkReqList));
