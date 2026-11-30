@@ -2523,7 +2523,6 @@ static int32_t ConnectWifiDirectWithReuse(const LinkRequest *request, uint32_t l
     ret = UpdateP2pReuseInfoByReqId(ASYNC_RESULT_P2P, wifiDirectInfo.requestId);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "update p2p reuse info fail, laneReqId=%{public}u", laneReqId);
-        (void)DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, wifiDirectInfo.requestId);
         return ret;
     }
     TryConcurrencyPreLinkConn(request, laneReqId, &wifiDirectInfo);
