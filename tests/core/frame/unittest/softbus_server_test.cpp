@@ -671,6 +671,10 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest027, TestSize.Level1)
     sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
     EXPECT_NE(softBusServer, nullptr);
 
+    NiceMock<SoftbusServerTestInterfaceMock> softbusServerMock;
+    EXPECT_CALL(softbusServerMock, IsValidStringSafe(_, _))
+        .WillRepeatedly(Return(true));
+
     ConnectionAddr addr;
     (void)memset_s(&addr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
     addr.type = CONNECTION_ADDR_NCM;
