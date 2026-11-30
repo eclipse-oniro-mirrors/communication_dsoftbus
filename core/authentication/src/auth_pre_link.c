@@ -426,9 +426,6 @@ void DeinitAuthPreLinkList(void)
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         return;
     }
-    if (g_authPreLinkList.cnt > 0) {
-        AUTH_LOGW(AUTH_CONN, "deinit with residual pre link nodes, cnt=%{public}u", g_authPreLinkList.cnt);
-    }
     LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_authPreLinkList.list, AuthPreLinkNode, node) {
         ListDelete(&item->node);
         g_authPreLinkList.cnt--;
