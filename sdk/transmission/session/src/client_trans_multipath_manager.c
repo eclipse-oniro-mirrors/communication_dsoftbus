@@ -234,7 +234,9 @@ int32_t TransMultipathUpdateReserveChannel(int32_t sessionId, const ChannelInfo 
         sessionNode->channelIdReserve = channel->channelId;
         sessionNode->channelTypeReserve = (ChannelType)channel->channelType;
         sessionNode->routeTypeReserve = channel->routeType;
-        (void)TransMultipathMarkUpOnNode(sessionNode, channel->routeType);
+        if (!channel->isServer) {
+            (void)TransMultipathMarkUpOnNode(sessionNode, channel->routeType);
+        }
     }
     TRANS_LOGI(TRANS_SDK,
         "mp socketId=%{public}d, channelId=%{public}d, channelIdReserve=%{public}d, routeType=%{public}d, "
@@ -647,6 +649,37 @@ int32_t TransMultipathMarkDown(int32_t sessionId, int32_t channelId)
         return ret;
     }
     ret = TransMultipathMarkDownOnNode(sessionNode, channelId);
+    UnlockClientSessionServerList();
+    return ret;
+}
+
+int32_t TransMultipathMarkUp(int32_t sessionId, int32_t channelId)
+{
+    int32_t ret = LockClientSessionServerList();
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "lock failed, ret=%{public}d", ret);
+        return ret;
+    }
+
+    ClientSessionServer *serverNode = NULL;
+    SessionInfo *sessionNode = NULL;
+    ret = GetSessionById(sessionId, &serverNode, &sessionNode);
+    if (ret != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "socketFd=%{public}d not found, ret=%{public}d", sessionId, ret);
+        return ret;
+    }
+    int32_t routeType = INVALID_ROUTE_TYPE;
+    if (sessionNode->channelId == channelId) {
+        routeType = sessionNode->routeType;
+    } else if (sessionNode->channelIdReserve == channelId) {
+        routeType = sessionNode->routeTypeReserve;
+    } else {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "channelId=%{public}d not match, socketFd=%{public}d", channelId, sessionId);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    ret = TransMultipathMarkUpOnNode(sessionNode, routeType);
     UnlockClientSessionServerList();
     return ret;
 }

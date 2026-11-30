@@ -81,6 +81,8 @@ int32_t TransMultipathGetOtherCtrlChannel(
 
 int32_t TransMultipathMarkDown(int32_t sessionId, int32_t channelId);
 
+int32_t TransMultipathMarkUp(int32_t sessionId, int32_t channelId);
+
 /* ========== Channel close handling ========== */
 
 bool TransMultipathIsOtherUp(int32_t sessionId, int32_t channelId);
