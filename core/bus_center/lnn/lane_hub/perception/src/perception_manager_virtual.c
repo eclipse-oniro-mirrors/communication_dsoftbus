@@ -17,19 +17,21 @@
 
 #include "lnn_log.h"
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 
-int32_t PerceptionManagerInit(void)
+SOFTBUS_VISIBILITY int32_t PerceptionManagerInit(void)
 {
     LNN_LOGI(LNN_INIT, "perception manager stub init");
     return SOFTBUS_OK;
 }
 
-void PerceptionManagerDeinit(void)
+SOFTBUS_VISIBILITY void PerceptionManagerDeinit(void)
 {
     LNN_LOGI(LNN_INIT, "perception manager stub deinit");
 }
 
-int32_t LnnStartPerceptionAdv(const char *pkgName, PerceptionType type, const PerceptionAdvParam *param)
+SOFTBUS_VISIBILITY int32_t LnnStartPerceptionAdv(const char *pkgName, PerceptionType type,
+    const PerceptionAdvParam *param)
 {
     (void)pkgName;
     (void)type;
@@ -37,7 +39,8 @@ int32_t LnnStartPerceptionAdv(const char *pkgName, PerceptionType type, const Pe
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnSetPerceptionAdvHighFreq(const char *pkgName, PerceptionType type, const PerceptionAdvParam *param)
+SOFTBUS_VISIBILITY int32_t LnnSetPerceptionAdvHighFreq(const char *pkgName, PerceptionType type,
+    const PerceptionAdvParam *param)
 {
     (void)pkgName;
     (void)type;
@@ -45,14 +48,14 @@ int32_t LnnSetPerceptionAdvHighFreq(const char *pkgName, PerceptionType type, co
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnStopPerceptionAdv(const char *pkgName, PerceptionType type)
+SOFTBUS_VISIBILITY int32_t LnnStopPerceptionAdv(const char *pkgName, PerceptionType type)
 {
     (void)pkgName;
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnStartPerceptionScan(const char *pkgName, PerceptionType type, PerceptionCycle cycle)
+SOFTBUS_VISIBILITY int32_t LnnStartPerceptionScan(const char *pkgName, PerceptionType type, PerceptionCycle cycle)
 {
     (void)pkgName;
     (void)type;
@@ -60,14 +63,14 @@ int32_t LnnStartPerceptionScan(const char *pkgName, PerceptionType type, Percept
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnStopPerceptionScan(const char *pkgName, PerceptionType type)
+SOFTBUS_VISIBILITY int32_t LnnStopPerceptionScan(const char *pkgName, PerceptionType type)
 {
     (void)pkgName;
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnGetPerceptionDeviceList(
+SOFTBUS_VISIBILITY int32_t LnnGetPerceptionDeviceList(
     const char *pkgName, PerceptionType type, PerceptionDeviceInfo **list, uint32_t *count)
 {
     (void)pkgName;

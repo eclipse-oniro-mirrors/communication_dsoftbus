@@ -840,7 +840,7 @@ static void PrintUserInfo(const UserInfo *userInfo)
     }
     char *anonyAccountId = NULL;
     Anonymize(accountId, &anonyAccountId);
-    LNN_LOGI(LNN_BUILDER, "UserInfo: ACCOUNT_HASH=[%{public}02X, %{public}02X], USER_ID=%{public}d, "
+    LNN_LOGI(LNN_BUILDER, "UserInfo: ACCOUNT_HASH=[%{public}02X, %{public}02X], PEER_USER_ID=%{public}d, "
         "ACCOUNT_ID=%{public}s, DISPLAY_ID=%{public}" PRIu64 ", UPDATE_TIME=%{public}" PRIu64 "",
         userInfo->accountHash[0], userInfo->accountHash[1], userInfo->userId,
         AnonymizeWrapper(anonyAccountId), userInfo->displayId, userInfo->updateTimestamp);
@@ -1381,7 +1381,8 @@ static int32_t PutCloudSyncData(const char *putKey, NodeInfo *info, cJSON *json)
         LNN_LOGE(LNN_BUILDER, "fail:data batch sync to DB fail, errorcode=%{public}d", ret);
         return SOFTBUS_KV_PUT_DB_FAIL;
     }
-    LNN_LOGI(LNN_BUILDER, "sync all data to db success. stateVersion=%{public}d", info->stateVersion);
+    LNN_LOGI(LNN_BUILDER, "sync all data to db success. stateVersion=%{public}d, strlen=%{public}zu",
+        info->stateVersion, strlen(putValue));
     ret = LnnCloudSync(dbId);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "fail:data batch cloud sync fail, errorcode=%{public}d", ret);
@@ -1503,7 +1504,7 @@ SOFTBUS_VISIBILITY int32_t LnnDeleteSyncToDB(int32_t userId, int64_t accountId, 
             return SOFTBUS_SPRINTF_ERR;
         }
     } else {
-        int32_t existUserId = (userId == 0) ? localCacheInfo.localUserId : userId;
+        int32_t existUserId = (userId == 0) ? localCacheInfo.userId : userId;
         if (sprintf_s(key, KEY_MAX_LEN, "%ld#%s#%d", existAccountId,
             localCacheInfo.deviceInfo.deviceUdid, existUserId) < 0) {
             LNN_LOGE(LNN_BUILDER, "sprintf_s key fail, include userId");
@@ -1526,7 +1527,7 @@ SOFTBUS_VISIBILITY int32_t LnnDeleteSyncToDB(int32_t userId, int64_t accountId, 
     return SOFTBUS_OK;
 }
 
-int32_t LnnDeleteDevInfoSyncToDB(const char *udid, int64_t accountId)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnDeleteDevInfoSyncToDB(const char *udid, int64_t accountId)
 {
     if (udid == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -1580,7 +1581,7 @@ static void KvDataRegisterRetryCallback(void *para)
     if (ret == SOFTBUS_OK) {
         ret = LnnRegisterDataChangeListener(dbId, APPID, strlen(APPID), STOREID, strlen(STOREID));
         if (ret == SOFTBUS_OK) {
-            LNN_LOGE(LNN_BUILDER, "register data change listener success after retry");
+            LNN_LOGI(LNN_BUILDER, "register data change listener success after retry");
             g_dbId = dbId;
             SoftBusFree(retryCount);
             return;
@@ -1626,7 +1627,7 @@ void LnnInitCloudSyncModule(void)
     }
 }
 
-void LnnDeInitCloudSyncModule(void)
+SOFTBUS_VISIBILITY void LnnDeInitCloudSyncModule(void)
 {
     LNN_LOGI(LNN_BUILDER, "enter.");
     int32_t dbId = g_dbId;

@@ -216,7 +216,10 @@ int32_t TransNegotiateSessionKey(const AuthConnInfo *authConnInfo, int32_t chann
     int32_t ret = AuthCheckSessionKeyValidByConnInfo(peerNetworkId, authConnInfo);
     if (ret == SOFTBUS_AUTH_SESSION_KEY_INVALID || ret == SOFTBUS_AUTH_SESSION_KEY_TOO_OLD) {
         uint32_t authRequestId = AuthGenRequestId();
-        bool isFastAuth = true;
+        __attribute__((unused)) AuthConnVerifyParam connParam = {
+            .module = AUTH_MODULE_TRANS, .isFastAuth = true,
+            .peerUserId = AUTH_INVALID_USER_ID, .localUserId = AUTH_INVALID_USER_ID
+        };
         if (ret == SOFTBUS_AUTH_SESSION_KEY_TOO_OLD) {
             TRANS_LOGI(TRANS_SVC, "sessionKey older, update it, authRequestId=%{public}u", authRequestId);
             TransProxyNegoSessionKeySucc(channelId); // if sessionKey older, use old key to handshake first
@@ -224,7 +227,7 @@ int32_t TransNegotiateSessionKey(const AuthConnInfo *authConnInfo, int32_t chann
                 .onConnOpened = OnUpdateSessionKeySucc,
                 .onConnOpenFailed = OnUpdateSessionKeyFail,
             };
-            AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, AUTH_MODULE_TRANS, isFastAuth);
+            AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, NULL);
             return SOFTBUS_OK;
         }
         TRANS_LOGI(TRANS_SVC, "no session key, start generation, authRequestId=%{public}u", authRequestId);
@@ -232,7 +235,7 @@ int32_t TransNegotiateSessionKey(const AuthConnInfo *authConnInfo, int32_t chann
             .onConnOpened = OnAuthSessionKeyGenSucc,
             .onConnOpenFailed = OnAuthSessionKeyGenFail,
         };
-        AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, AUTH_MODULE_TRANS, isFastAuth);
+        AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, NULL);
         return WaitingForAuthNegoToBeDone(authRequestId, channelId);
     }
     TransProxyNegoSessionKeySucc(channelId);
@@ -244,13 +247,16 @@ SOFTBUS_VISIBILITY int32_t TransReNegotiateSessionKey(const AuthConnInfo *authCo
     TRANS_CHECK_AND_RETURN_RET_LOGE(authConnInfo != NULL, SOFTBUS_INVALID_PARAM, TRANS_SVC, "invalid param");
 
     uint32_t authRequestId = AuthGenRequestId();
-    bool isFastAuth = true;
+    __attribute__((unused)) AuthConnVerifyParam connParam = {
+        .module = AUTH_MODULE_TRANS, .isFastAuth = true,
+        .peerUserId = AUTH_INVALID_USER_ID, .localUserId = AUTH_INVALID_USER_ID
+    };
     TRANS_LOGI(TRANS_SVC, "server side no session key, renegotiate, authRequestId=%{public}u", authRequestId);
     AuthConnCallback authCallback = {
         .onConnOpened = OnAuthSessionKeyGenSucc,
         .onConnOpenFailed = OnAuthSessionKeyGenFail,
     };
-    AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, AUTH_MODULE_TRANS, isFastAuth);
+    AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, NULL);
     return WaitingForAuthNegoToBeDone(authRequestId, channelId);
 }
 

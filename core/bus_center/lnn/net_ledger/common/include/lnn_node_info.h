@@ -25,7 +25,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 const char *LnnGetDeviceUdid(const NodeInfo *info);
 int32_t LnnSetDeviceUdid(NodeInfo *info, const char *udid);
 const char *LnnGetDeviceUuid(const NodeInfo *info);

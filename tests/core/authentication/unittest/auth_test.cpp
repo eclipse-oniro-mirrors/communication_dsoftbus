@@ -884,9 +884,10 @@ HWTEST_F(AuthTest, AUTH_START_CONN_VERIFY_Test_001, TestSize.Level1)
     int32_t ret;
 
     (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
-    ret = AuthStartConnVerify(nullptr, requestId, &callback, AUTH_MODULE_LNN, true);
+    AuthConnVerifyParam connVerifyParam = {.module = AUTH_MODULE_LNN, .isFastAuth = true};
+    ret = AuthStartConnVerify(nullptr, requestId, &callback, &connVerifyParam);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = AuthStartConnVerify(&connInfo, requestId, &callback, AUTH_MODULE_LNN, true);
+    ret = AuthStartConnVerify(&connInfo, requestId, &callback, &connVerifyParam);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
 

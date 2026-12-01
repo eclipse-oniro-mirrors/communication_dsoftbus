@@ -22,13 +22,14 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY LinkConflictType GetConflictTypeWithErrcode(int32_t conflictErrcode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT LinkConflictType GetConflictTypeWithErrcode(int32_t conflictErrcode)
 {
     (void)conflictErrcode;
     return CONFLICT_BUTT;
 }
 
-SOFTBUS_VISIBILITY uint64_t GenerateLaneId(const char *localUdid, const char *remoteUdid, LaneLinkType linkType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY uint64_t GenerateLaneId(
+    const char *localUdid, const char *remoteUdid, LaneLinkType linkType)
 {
     (void)localUdid;
     (void)remoteUdid;
@@ -36,7 +37,7 @@ SOFTBUS_VISIBILITY uint64_t GenerateLaneId(const char *localUdid, const char *re
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid,
+SOFTBUS_SYMBOL_EXPORT int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid,
     const char *networkId)
 {
     (void)oldLaneId;
@@ -71,20 +72,20 @@ SOFTBUS_SYMBOL_EXPORT void HandleForceDownWifiDirectTrans(const char *udidhashSt
     (void)conflictType;
 }
 
-int32_t UpdateLaneBusinessInfoItem(uint64_t oldLaneId, uint64_t newLaneId)
+SOFTBUS_SYMBOL_EXPORT int32_t UpdateLaneBusinessInfoItem(uint64_t oldLaneId, uint64_t newLaneId)
 {
     (void)oldLaneId;
     (void)newLaneId;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY LnnLaneManager *GetLaneManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT LnnLaneManager *GetLaneManager(void)
 {
     return NULL;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnRequestLane(uint32_t laneReqId, const LaneRequestOption *request, const ILaneListener *listener)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnRequestLane(
+    uint32_t laneReqId, const LaneRequestOption *request, const ILaneListener *listener)
 {
     (void)laneReqId;
     (void)request;
@@ -92,7 +93,7 @@ int32_t LnnRequestLane(uint32_t laneReqId, const LaneRequestOption *request, con
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnFreeLane(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnFreeLane(uint32_t laneReqId)
 {
     (void)laneReqId;
     return SOFTBUS_NOT_IMPLEMENT;
@@ -105,13 +106,13 @@ SOFTBUS_SYMBOL_EXPORT int32_t UpdateReqListLaneId(uint64_t oldLaneId, uint64_t n
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
+SOFTBUS_SYMBOL_EXPORT int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
 {
     (void)inputInfo;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t GetAllDevIdWithLinkType(LaneLinkType type, char **devIdList, uint8_t *devIdCnt)
+SOFTBUS_SYMBOL_EXPORT int32_t GetAllDevIdWithLinkType(LaneLinkType type, char **devIdList, uint8_t *devIdCnt)
 {
     (void)type;
     (void)devIdList;
@@ -119,14 +120,14 @@ int32_t GetAllDevIdWithLinkType(LaneLinkType type, char **devIdList, uint8_t *de
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-bool FindLaneResourceByDevInfo(const DevIdentifyInfo *inputInfo, LaneLinkType type)
+SOFTBUS_SYMBOL_EXPORT bool FindLaneResourceByDevInfo(const DevIdentifyInfo *inputInfo, LaneLinkType type)
 {
     (void)inputInfo;
     (void)type;
     return false;
 }
 
-int32_t QueryOtherLaneResource(const DevIdentifyInfo *inputInfo, LaneLinkType type)
+SOFTBUS_SYMBOL_EXPORT int32_t QueryOtherLaneResource(const DevIdentifyInfo *inputInfo, LaneLinkType type)
 {
     (void)inputInfo;
     (void)type;

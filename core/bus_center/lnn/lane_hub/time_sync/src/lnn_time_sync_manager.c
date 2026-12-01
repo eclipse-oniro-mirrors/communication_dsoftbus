@@ -534,7 +534,7 @@ static void LnnSysTimeChangeEventHandler(const LnnEventBasicInfo *info)
     }
 }
 
-int32_t LnnInitTimeSync(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitTimeSync(void)
 {
     ListInit(&g_timeSyncCtrl.reqList);
     g_timeSyncCtrl.looper = GetLooper(LOOP_TYPE_DEFAULT);
@@ -557,7 +557,7 @@ int32_t LnnInitTimeSync(void)
     return LnnTimeSyncImplInitPacked();
 }
 
-void LnnDeinitTimeSync(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDeinitTimeSync(void)
 {
     if (g_timeSyncCtrl.looper == NULL) {
         LNN_LOGE(LNN_INIT, "time sync not init");
@@ -571,8 +571,9 @@ void LnnDeinitTimeSync(void)
     LnnTimeSyncImplDeinitPacked();
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartTimeSync(const char *pkgName, int32_t callingPid, const char *targetNetworkId,
-    TimeSyncAccuracy accuracy, TimeSyncPeriod period)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStartTimeSync(
+    const char *pkgName, int32_t callingPid, const char *targetNetworkId, TimeSyncAccuracy accuracy,
+    TimeSyncPeriod period)
 {
     StartTimeSyncReqMsgPara *para = NULL;
 
@@ -611,7 +612,8 @@ SOFTBUS_VISIBILITY int32_t LnnStartTimeSync(const char *pkgName, int32_t calling
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopTimeSync(const char *pkgName, const char *targetNetworkId, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStopTimeSync(
+    const char *pkgName, const char *targetNetworkId, int32_t callingPid)
 {
     StopTimeSyncReqMsgPara *para = NULL;
 

@@ -386,8 +386,6 @@ HWTEST_F(SoftbusGEnhanceTest, SoftbusGEnhanceTest011, TestSize.Level1)
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
     ret = AuthFindLatestNormalizeKeyPacked(nullptr, nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
-    ret = IsCipherManagerFindKeyPacked(nullptr);
-    EXPECT_EQ(ret, false);
     ret = LnnAddRemoteChannelCodePacked(nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
     ret = LnnRegistBleHeartbeatMediumMgrPacked();
@@ -480,8 +478,6 @@ HWTEST_F(SoftbusGEnhanceTest, SoftbusGEnhanceTest013, TestSize.Level1)
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
     ret = LnnInitCipherKeyManagerPacked();
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = LnnSendNotTrustedInfoPacked(nullptr, 0, nullptr);
-    EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
     RegisterOOBEMonitorPacked(nullptr);
     ret = LnnLinkFinderInitPacked();
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);

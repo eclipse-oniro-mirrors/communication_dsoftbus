@@ -42,7 +42,7 @@ typedef struct {
     void (*onConnectResult)(uint32_t requestId, uint64_t connId, int32_t result, const AuthConnInfo *connInfo);
     void (*onDisconnected)(uint64_t connId, const AuthConnInfo *connInfo);
     void (*onDataReceived)(
-       uint64_t connId, const AuthConnInfo *connInfo, bool fromServer, const AuthDataHead *head, const uint8_t *data);
+        uint64_t connId, const AuthConnInfo *connInfo, bool fromServer, const AuthDataHead *head, const uint8_t *data);
 } AuthConnListener;
 
 typedef struct {

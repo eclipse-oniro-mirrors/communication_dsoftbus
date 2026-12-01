@@ -246,8 +246,7 @@ SOFTBUS_VISIBILITY int32_t SetSessionKeyAvailable(SessionKeyList *list, int32_t 
     return SOFTBUS_AUTH_SESSION_KEY_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t AddSessionKey(SessionKeyList *list, int32_t index, const SessionKey *key, AuthLinkType type,
-    bool isOldKey)
+SOFTBUS_VISIBILITY int32_t AddSessionKey(SessionKeyList *list, int32_t index, const SessionKey *key, AuthLinkType type, bool isOldKey)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(key != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "key is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(list != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "list is NULL");
@@ -277,8 +276,8 @@ SOFTBUS_VISIBILITY int32_t AddSessionKey(SessionKeyList *list, int32_t index, co
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t GetLatestSessionKey(const SessionKeyList *list, AuthLinkType type, int32_t *index, SessionKey *key)
+SOFTBUS_VISIBILITY int32_t GetLatestSessionKey(const SessionKeyList *list, AuthLinkType type, int32_t *index,
+    SessionKey *key)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(list != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "list is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(index != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "index is NULL");
@@ -362,8 +361,7 @@ int32_t GetSessionKeyByIndex(const SessionKeyList *list, int32_t index, AuthLink
         }
         item->lastUseTime = GetCurrentTimeMs();
         item->useTime[type] = item->lastUseTime;
-        AUTH_LOGI(AUTH_FSM, "get session key succ, index=%{public}d,"
-            " time=%{public}" PRIu64, index, item->lastUseTime);
+        AUTH_LOGI(AUTH_FSM, "get session key succ, index=%{public}d, time=%{public}" PRIu64, index, item->lastUseTime);
         return SOFTBUS_OK;
     }
     AUTH_LOGE(AUTH_FSM, "session key not found, index=%{public}d", index);

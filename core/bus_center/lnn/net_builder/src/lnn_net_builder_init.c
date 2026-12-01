@@ -27,6 +27,7 @@
 #include "lnn_deviceinfo_to_profile.h"
 #include "lnn_devicename_info.h"
 #include "lnn_distributed_net_ledger.h"
+#include "lnn_distributed_user_info.h"
 #include "lnn_kv_adapter_wrapper.h"
 #include "softbus_adapter_json.h"
 #include "lnn_network_info.h"
@@ -97,8 +98,8 @@ static void GetSessionKeyByNodeInfo(const NodeInfo *info, AuthHandle authHandle)
     UpdateDpAclParams aclParams = {
         .accountId = nodeInfo.accountId,
         .deviceId = nodeInfo.deviceInfo.deviceUdid,
-        .peerUserId = nodeInfo.peerUserId,
-        .localUserId = nodeInfo.localUserId
+        .peerUserId = nodeInfo.userId,
+        .localUserId = info->localUserId
     };
     bool isNeedUpdateAclState = false;
     UpdateDpSameAccount(&aclParams, sessionKey, false, info->aclState, &isNeedUpdateAclState);
@@ -124,6 +125,43 @@ static bool IsDeviceOnlineByTargetType(const char *networkId, DiscoveryType onli
     return LnnHasDiscoveryType(&node, onlineType);
 }
 
+static void UpdateExistConnFsmOnReAuth(LnnConnectionFsm *connFsm, const NodeInfo *info, AuthHandle authHandle)
+{
+    if (LnnUpdateGroupType(info) != SOFTBUS_OK || LnnUpdateAccountInfo(info) != SOFTBUS_OK) {
+        return;
+    }
+    if (IsSameAccountId(info->accountId) && IsDeviceOnlineByTargetType(info->networkId, DISCOVERY_TYPE_BLE)) {
+        TriggerSparkGroupJoinAgainPacked(info->deviceInfo.deviceUdid, SPARK_GROUP_DELAY_TIME_MS);
+    }
+    UpdateProfile(info);
+    LnnUpdateRemoteDeviceName(info);
+    GetSessionKeyByNodeInfo(info, authHandle);
+    LnnUpdateDistributedUserInfoOnOnline(info);
+    if ((connFsm->connInfo.flag & LNN_CONN_INFO_FLAG_JOIN_REQUEST) != 0) {
+        LnnNotifyJoinResult(&connFsm->connInfo.addr, connFsm->connInfo.peerNetworkId, SOFTBUS_OK);
+    }
+}
+
+static void StartNewConnFsmOnReAuth(const ConnectionAddr *addr, AuthHandle authHandle,
+    const NodeInfo *info, const AuthRequest *authRequest)
+{
+    LnnConnectionFsm *connFsm = StartNewConnectionFsm(addr, DEFAULT_PKG_NAME, true);
+    if (connFsm == NULL) {
+        return;
+    }
+    connFsm->connInfo.authHandle = authHandle;
+    connFsm->connInfo.nodeInfo = DupNodeInfo(info);
+    connFsm->connInfo.flag |= authRequest->forceJoinInfo.isForceJoin ?
+        LNN_CONN_INFO_FLAG_JOIN_REQUEST : LNN_CONN_INFO_FLAG_JOIN_AUTO;
+    LNN_LOGI(LNN_BUILDER, "fsmId=%{public}u start a connection fsm, authId=%{public}" PRId64,
+        connFsm->id, authHandle.authId);
+    if (LnnSendAuthResultMsgToConnFsm(connFsm, SOFTBUS_OK) != SOFTBUS_OK) {
+        SoftBusFree(connFsm->connInfo.nodeInfo);
+        connFsm->connInfo.nodeInfo = NULL;
+        StopConnectionFsm(connFsm);
+    }
+}
+
 static void OnReAuthVerifyPassed(uint32_t requestId, AuthHandle authHandle, const NodeInfo *info)
 {
     LNN_CHECK_AND_RETURN_LOGE(info != NULL, LNN_BUILDER, "reAuth verify result error");
@@ -146,33 +184,9 @@ static void OnReAuthVerifyPassed(uint32_t requestId, AuthHandle authHandle, cons
     LNN_CHECK_AND_RETURN_LOGE(ret == SOFTBUS_OK, LNN_BUILDER, "gen udidHash fail");
     LnnConnectionFsm *connFsm = FindConnectionFsmByAddr(&addr, true);
     if (connFsm != NULL && !connFsm->isDead && !LnnIsNeedCleanConnectionFsm(info, addr.type)) {
-        if (info != NULL && LnnUpdateGroupType(info) == SOFTBUS_OK && LnnUpdateAccountInfo(info) == SOFTBUS_OK) {
-            if (IsSameAccountId(info->accountId) && IsDeviceOnlineByTargetType(info->networkId, DISCOVERY_TYPE_BLE)) {
-                TriggerSparkGroupJoinAgainPacked(info->deviceInfo.deviceUdid, SPARK_GROUP_DELAY_TIME_MS);
-            }
-            UpdateProfile(info);
-            LnnUpdateRemoteDeviceName(info);
-            GetSessionKeyByNodeInfo(info, authHandle);
-        }
-        if ((connFsm->connInfo.flag & LNN_CONN_INFO_FLAG_JOIN_REQUEST) != 0) {
-            LnnNotifyJoinResult(&connFsm->connInfo.addr, connFsm->connInfo.peerNetworkId, SOFTBUS_OK);
-        }
+        UpdateExistConnFsmOnReAuth(connFsm, info, authHandle);
     } else {
-        connFsm = StartNewConnectionFsm(&addr, DEFAULT_PKG_NAME, true);
-        if (connFsm == NULL) {
-            return;
-        }
-        connFsm->connInfo.authHandle = authHandle;
-        connFsm->connInfo.nodeInfo = DupNodeInfo(info);
-        connFsm->connInfo.flag |= authRequest.forceJoinInfo.isForceJoin ?
-            LNN_CONN_INFO_FLAG_JOIN_REQUEST : LNN_CONN_INFO_FLAG_JOIN_AUTO;
-        LNN_LOGI(LNN_BUILDER, "fsmId=%{public}u start a connection fsm, authId=%{public}" PRId64,
-            connFsm->id, authHandle.authId);
-        if (LnnSendAuthResultMsgToConnFsm(connFsm, SOFTBUS_OK) != SOFTBUS_OK) {
-            SoftBusFree(connFsm->connInfo.nodeInfo);
-            connFsm->connInfo.nodeInfo = NULL;
-            StopConnectionFsm(connFsm);
-        }
+        StartNewConnFsmOnReAuth(&addr, authHandle, info, &authRequest);
     }
 }
 
@@ -203,7 +217,7 @@ static AuthVerifyCallback g_reAuthVerifyCallback = {
     .onVerifyFailed = OnReAuthVerifyFailed,
 };
 
-SOFTBUS_VISIBILITY AuthVerifyCallback *LnnGetReAuthVerifyCallback(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT AuthVerifyCallback *LnnGetReAuthVerifyCallback(void)
 {
     return &g_reAuthVerifyCallback;
 }
@@ -243,10 +257,13 @@ int32_t PostJoinRequestToConnFsm(LnnConnectionFsm *connFsm, const JoinLnnMsgPara
         }
         isCreate = true;
     }
-    if (connFsm != NULL && para->isSession) {
-        connFsm->isSession = true;
+    if (connFsm != NULL) {
+        connFsm->connInfo.peerUserId = para->peerUserId;
+        connFsm->connInfo.localUserId = para->localUserId;
+        if (para->isSession) {
+            connFsm->isSession = true;
+        }
     }
-
     if (connFsm == NULL || LnnSendJoinRequestToConnFsm(connFsm, false) != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "process join lnn request failed");
         if (needReportFailure) {
@@ -285,6 +302,8 @@ void TryRemovePendingJoinRequest(void)
         (void)memset_s(&para, sizeof(JoinLnnMsgPara), 0, sizeof(JoinLnnMsgPara));
         para.isNeedConnect = true;
         para.addr = item->addr;
+        para.peerUserId = item->peerUserId;
+        para.localUserId = item->localUserId;
         if (strcpy_s(para.pkgName, PKG_NAME_SIZE_MAX, DEFAULT_PKG_NAME) != EOK) {
             LNN_LOGE(LNN_BUILDER, "strcpy_s pkgName failed");
             SoftBusFree(item);
@@ -924,7 +943,7 @@ static int32_t InitSyncInfoReg(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitNetBuilder(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitNetBuilder(void)
 {
     if (LnnGetNetBuilder()->isInit == true) {
         LNN_LOGI(LNN_INIT, "init net builder repeatly");
@@ -975,7 +994,7 @@ SOFTBUS_VISIBILITY int32_t LnnInitNetBuilder(void)
     return InitNetBuilderLooper();
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitNetBuilderDelay(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitNetBuilderDelay(void)
 {
     char udid[UDID_BUF_LEN] = { 0 };
     // set master weight and master udid

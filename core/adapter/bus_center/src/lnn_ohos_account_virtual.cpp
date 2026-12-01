@@ -37,8 +37,8 @@ int32_t LnnGetOhosAccountInfoByUserId(int32_t userId, uint8_t *accountHash, uint
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAccountIdByUserId(int32_t userId, int64_t *accountId, uint8_t *accountHash,
-    uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetAccountIdByUserId(int32_t userId, int64_t *accountId,
+    uint8_t *accountHash, uint32_t len)
 {
     (void)userId;
     (void)accountId;
@@ -68,13 +68,14 @@ SOFTBUS_VISIBILITY void LnnUpdateOhosAccount(UpdateAccountReason reason)
     (void)reason;
 }
 
-SOFTBUS_VISIBILITY void LnnOnOhosAccountLogout(void)
+SOFTBUS_VISIBILITY void LnnOnOhosAccountLogout(int32_t userId)
 {
+    (void)userId;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsDefaultOhosAccount(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnIsDefaultOhosAccount(void)
 {
-    return true;
+    return false;
 }
 
 SOFTBUS_VISIBILITY int32_t LnnJudgeDeviceTypeAndGetOsAccountInfo(uint8_t *accountHash, uint32_t len)
@@ -82,4 +83,10 @@ SOFTBUS_VISIBILITY int32_t LnnJudgeDeviceTypeAndGetOsAccountInfo(uint8_t *accoun
     (void)accountHash;
     (void)len;
     return SOFTBUS_OK;
+}
+
+bool SpecifiedAccountIsDefaultAccount(uint8_t *accountHash)
+{
+    (void)accountHash;
+    return false;
 }

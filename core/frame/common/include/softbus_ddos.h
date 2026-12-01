@@ -48,4 +48,3 @@ void DeinitDdos(void);
 }
 #endif
 #endif // SOFTBUS_DDOS_H
-

@@ -366,7 +366,7 @@ int32_t IsNodeInfoScreenStatusSupport(const NodeInfo *info)
     return SOFTBUS_OK;
 }
 
-bool LnnSetRemoteScreenStatusInfo(const char *networkId, bool isScreenOn)
+SOFTBUS_SYMBOL_EXPORT bool LnnSetRemoteScreenStatusInfo(const char *networkId, bool isScreenOn)
 {
     if (networkId == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid arg");
@@ -864,10 +864,10 @@ static int32_t DlGetUserId(const char *networkId, bool checkOnline, void *buf, u
     (void)checkOnline;
     NodeInfo *info = NULL;
     RETURN_IF_GET_NODE_VALID(networkId, buf, info);
-    if (sizeof(info->peerUserId) > len) {
+    if (sizeof(info->userId) > len) {
         return SOFTBUS_INVALID_PARAM;
     }
-    *((int32_t *)buf) = info->peerUserId;
+    *((int32_t *)buf) = info->userId;
     return SOFTBUS_OK;
 }
 
@@ -968,7 +968,7 @@ static DistributedLedgerKeyByIfname g_dlKeyByIfnameTable[] = {
     {NUM_KEY_PROXY_PORT, DlGetProxyPort},
 };
 
-SOFTBUS_VISIBILITY bool LnnSetDLDeviceInfoName(const char *udid, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnSetDLDeviceInfoName(const char *udid, const char *name)
 {
     DoubleHashMap *map = &(LnnGetDistributedNetLedger()->distributedInfo);
     NodeInfo *info = NULL;
@@ -1001,7 +1001,7 @@ EXIT:
     return false;
 }
 
-SOFTBUS_VISIBILITY bool LnnSetDLDeviceNickName(const char *networkId, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnSetDLDeviceNickName(const char *networkId, const char *name)
 {
     NodeInfo *node = NULL;
     if (networkId == NULL || name == NULL) {
@@ -1027,7 +1027,7 @@ EXIT:
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLUnifiedDeviceName(const char *udid, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLUnifiedDeviceName(const char *udid, const char *name)
 {
     DoubleHashMap *map = &(LnnGetDistributedNetLedger()->distributedInfo);
     NodeInfo *info = NULL;
@@ -1061,7 +1061,7 @@ EXIT:
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLUnifiedDefaultDeviceName(const char *udid, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLUnifiedDefaultDeviceName(const char *udid, const char *name)
 {
     DoubleHashMap *map = &(LnnGetDistributedNetLedger()->distributedInfo);
     NodeInfo *info = NULL;
@@ -1095,7 +1095,7 @@ EXIT:
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceNickNameByUdid(const char *udid, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLDeviceNickNameByUdid(const char *udid, const char *name)
 {
     DoubleHashMap *map = &(LnnGetDistributedNetLedger()->distributedInfo);
     NodeInfo *info = NULL;
@@ -1129,7 +1129,7 @@ EXIT:
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceStateVersion(const char *udid, int32_t stateVersion)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLDeviceStateVersion(const char *udid, int32_t stateVersion)
 {
     DoubleHashMap *map = &(LnnGetDistributedNetLedger()->distributedInfo);
     NodeInfo *info = NULL;
@@ -1159,7 +1159,8 @@ EXIT:
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceBroadcastCipherKey(const char *udid, const void *cipherKey)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceBroadcastCipherKey(
+    const char *udid, const void *cipherKey)
 {
     DoubleHashMap *map = &(LnnGetDistributedNetLedger()->distributedInfo);
     NodeInfo *info = NULL;
@@ -1188,7 +1189,7 @@ EXIT:
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceBroadcastCipherIv(const char *udid, const void *cipherIv)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLDeviceBroadcastCipherIv(const char *udid, const void *cipherIv)
 {
     DoubleHashMap *map = &(LnnGetDistributedNetLedger()->distributedInfo);
     NodeInfo *info = NULL;
@@ -1217,7 +1218,7 @@ EXIT:
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceSparkCheck(const char *udid, const void *sparkCheck)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLDeviceSparkCheck(const char *udid, const void *sparkCheck)
 {
     if (udid == NULL || sparkCheck == NULL) {
         LNN_LOGE(LNN_LEDGER, "param error");
@@ -1244,7 +1245,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceSparkCheck(const char *udid, const void
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool LnnSetDLP2pInfo(const char *networkId, const P2pInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnSetDLP2pInfo(const char *networkId, const P2pInfo *info)
 {
     NodeInfo *node = NULL;
     if (networkId == NULL || info == NULL) {
@@ -1273,7 +1274,7 @@ EXIT:
     return false;
 }
 
-bool LnnSetDlPtk(const char *networkId, const char *remotePtk)
+SOFTBUS_SYMBOL_EXPORT bool LnnSetDlPtk(const char *networkId, const char *remotePtk)
 {
     NodeInfo *node = NULL;
     if (networkId == NULL || remotePtk == NULL) {
@@ -1322,7 +1323,8 @@ bool LnnSetDlPtk(const char *networkId, const char *remotePtk)
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteStrInfo(const char *networkId, InfoKey key, char *info, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteStrInfo(
+    const char *networkId, InfoKey key, char *info, uint32_t len)
 {
     uint32_t i;
     int32_t ret;
@@ -1355,8 +1357,8 @@ SOFTBUS_VISIBILITY int32_t LnnGetRemoteStrInfo(const char *networkId, InfoKey ke
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnGetRemoteStrInfoByIfnameIdx(const char *networkId, InfoKey key, char *info, uint32_t len, int32_t ifIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteStrInfoByIfnameIdx(
+    const char *networkId, InfoKey key, char *info, uint32_t len, int32_t ifIdx)
 {
     uint32_t i;
     int32_t ret;
@@ -1389,7 +1391,7 @@ int32_t LnnGetRemoteStrInfoByIfnameIdx(const char *networkId, InfoKey key, char 
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumInfo(const char *networkId, InfoKey key, int32_t *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetRemoteNumInfo(const char *networkId, InfoKey key, int32_t *info)
 {
     uint32_t i;
     int32_t ret;
@@ -1423,8 +1425,8 @@ SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumInfo(const char *networkId, InfoKey ke
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnGetRemoteNumInfoByIfnameIdx(const char *networkId, InfoKey key, int32_t *info, int32_t ifIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumInfoByIfnameIdx(
+    const char *networkId, InfoKey key, int32_t *info, int32_t ifIdx)
 {
     uint32_t i;
     int32_t ret;
@@ -1458,7 +1460,8 @@ int32_t LnnGetRemoteNumInfoByIfnameIdx(const char *networkId, InfoKey key, int32
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumU32Info(const char *networkId, InfoKey key, uint32_t *info)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumU32Info(
+    const char *networkId, InfoKey key, uint32_t *info)
 {
     uint32_t i;
     int32_t ret;
@@ -1492,7 +1495,8 @@ SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumU32Info(const char *networkId, InfoKey
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumU64Info(const char *networkId, InfoKey key, uint64_t *info)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumU64Info(
+    const char *networkId, InfoKey key, uint64_t *info)
 {
     uint32_t i;
     int32_t ret;
@@ -1525,7 +1529,8 @@ SOFTBUS_VISIBILITY int32_t LnnGetRemoteNumU64Info(const char *networkId, InfoKey
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteNum16Info(const char *networkId, InfoKey key, int16_t *info)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteNum16Info(
+    const char *networkId, InfoKey key, int16_t *info)
 {
     uint32_t i;
     int32_t ret;
@@ -1591,17 +1596,18 @@ static int32_t LnnGetRemoteBoolInfoCommon(const char *networkId, bool checkOnlin
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteBoolInfo(const char *networkId, InfoKey key, bool *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetRemoteBoolInfo(const char *networkId, InfoKey key, bool *info)
 {
     return LnnGetRemoteBoolInfoCommon(networkId, true, key, info);
 }
 
-int32_t LnnGetRemoteBoolInfoIgnoreOnline(const char *networkId, InfoKey key, bool *info)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetRemoteBoolInfoIgnoreOnline(const char *networkId, InfoKey key, bool *info)
 {
     return LnnGetRemoteBoolInfoCommon(networkId, false, key, info);
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t LnnGetRemoteByteInfo(const char *networkId, InfoKey key, uint8_t *info, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteByteInfo(
+    const char *networkId, InfoKey key, uint8_t *info, uint32_t len)
 {
     uint32_t i;
     int32_t ret;
@@ -1631,7 +1637,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnGetRemoteByteInfo(const char *networkId, InfoKe
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByBtMac(const char *btMac, char *buf, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetNetworkIdByBtMac(const char *btMac, char *buf, uint32_t len)
 {
     if (btMac == NULL || btMac[0] == '\0' || buf == NULL) {
         LNN_LOGE(LNN_LEDGER, "btMac is empty");
@@ -1672,8 +1678,8 @@ SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByBtMac(const char *btMac, char *buf, 
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnGetNetworkIdByUdidHash(const uint8_t *udidHash, uint32_t udidHashLen, char *buf, uint32_t len,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUdidHash(
+    const uint8_t *udidHash, uint32_t udidHashLen, char *buf, uint32_t len,
     bool needOnline)
 {
     if (udidHash == NULL || buf == NULL || udidHashLen == 0) {
@@ -1722,7 +1728,8 @@ int32_t LnnGetNetworkIdByUdidHash(const uint8_t *udidHash, uint32_t udidHashLen,
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetConnSubFeatureByUdidHashStr(const char *udidHashStr, uint64_t *connSubFeature)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetConnSubFeatureByUdidHashStr(
+    const char *udidHashStr, uint64_t *connSubFeature)
 {
     if (udidHashStr == NULL || udidHashStr[0] == '\0' || connSubFeature == NULL) {
         LNN_LOGE(LNN_LEDGER, "para is empty");
@@ -1765,7 +1772,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetConnSubFeatureByUdidHashStr(const char *udidHas
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUuid(const char *uuid, char *buf, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetNetworkIdByUuid(const char *uuid, char *buf, uint32_t len)
 {
     if (!IsValidString(uuid, ID_MAX_LEN)) {
         LNN_LOGE(LNN_LEDGER, "uuid is invalid");
@@ -1795,7 +1802,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUuid(const char *uuid, char *buf, ui
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUdid(const char *udid, char *buf, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetNetworkIdByUdid(const char *udid, char *buf, uint32_t len)
 {
     if (!IsValidString(udid, ID_MAX_LEN)) {
         LNN_LOGE(LNN_LEDGER, "udid is invalid");
@@ -1842,7 +1849,7 @@ int32_t LnnGetDLOnlineTimestamp(const char *networkId, uint64_t *timestamp)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetDLHeartbeatTimestamp(const char *networkId, uint64_t *timestamp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLHeartbeatTimestamp(const char *networkId, uint64_t *timestamp)
 {
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -1859,7 +1866,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetDLHeartbeatTimestamp(const char *networkId, uin
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLHeartbeatTimestamp(const char *networkId, uint64_t timestamp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLHeartbeatTimestamp(const char *networkId, uint64_t timestamp)
 {
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -1876,7 +1883,49 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLHeartbeatTimestamp(const char *networkId, uin
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLSleHbTimestamp(const char *networkId, const uint64_t timestamp)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLBurstTimestamp(const char *networkId, uint64_t *timestamp)
+{
+    if (networkId == NULL || timestamp == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "lock mutex fail");
+        return SOFTBUS_LOCK_ERR;
+    }
+    NodeInfo *nodeInfo = LnnGetNodeInfoById(networkId, CATEGORY_NETWORK_ID);
+    if (nodeInfo == NULL) {
+        LNN_LOGE(LNN_LEDGER, "get info fail");
+        (void)SoftBusMutexUnlock(&(LnnGetDistributedNetLedger()->lock));
+        return SOFTBUS_NOT_FIND;
+    }
+    *timestamp = nodeInfo->burstTimestamp;
+    (void)SoftBusMutexUnlock(&(LnnGetDistributedNetLedger()->lock));
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLBurstTimestamp(const char *networkId, uint64_t timestamp)
+{
+    if (networkId == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "lock mutex fail");
+        return SOFTBUS_LOCK_ERR;
+    }
+    NodeInfo *nodeInfo = LnnGetNodeInfoById(networkId, CATEGORY_NETWORK_ID);
+    if (nodeInfo == NULL) {
+        LNN_LOGE(LNN_LEDGER, "get info fail");
+        (void)SoftBusMutexUnlock(&(LnnGetDistributedNetLedger()->lock));
+        return SOFTBUS_NOT_FIND;
+    }
+    nodeInfo->burstTimestamp = timestamp;
+    (void)SoftBusMutexUnlock(&(LnnGetDistributedNetLedger()->lock));
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLSleHbTimestamp(const char *networkId, const uint64_t timestamp)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE(networkId != NULL, SOFTBUS_INVALID_PARAM, LNN_LEDGER, "invalid param");
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
@@ -1894,7 +1943,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLSleHbTimestamp(const char *networkId, const u
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetDLSleHbTimestamp(const char *networkId, uint64_t *timestamp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLSleHbTimestamp(const char *networkId, uint64_t *timestamp)
 {
     if (networkId == NULL || timestamp == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -1915,7 +1964,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetDLSleHbTimestamp(const char *networkId, uint64_
     return SOFTBUS_OK;
 }
 
-int32_t LnnGetDLBleDirectTimestamp(const char *networkId, uint64_t *timestamp)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLBleDirectTimestamp(const char *networkId, uint64_t *timestamp)
 {
     if (networkId == NULL || timestamp == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -1936,7 +1985,7 @@ int32_t LnnGetDLBleDirectTimestamp(const char *networkId, uint64_t *timestamp)
     return SOFTBUS_OK;
 }
 
-int32_t LnnGetDLUpdateTimestamp(const char *udid, uint64_t *timestamp)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLUpdateTimestamp(const char *udid, uint64_t *timestamp)
 {
     if (udid == NULL || timestamp == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -1957,7 +2006,7 @@ int32_t LnnGetDLUpdateTimestamp(const char *udid, uint64_t *timestamp)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetDLAuthCapacity(const char *networkId, uint32_t *authCapacity)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLAuthCapacity(const char *networkId, uint32_t *authCapacity)
 {
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -1974,7 +2023,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetDLAuthCapacity(const char *networkId, uint32_t 
     return SOFTBUS_OK;
 }
 
-int32_t LnnSetDLBleDirectTimestamp(const char *networkId, uint64_t timestamp)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLBleDirectTimestamp(const char *networkId, uint64_t timestamp)
 {
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -1991,7 +2040,7 @@ int32_t LnnSetDLBleDirectTimestamp(const char *networkId, uint64_t timestamp)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLConnCapability(const char *networkId, uint32_t connCapability)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLConnCapability(const char *networkId, uint32_t connCapability)
 {
     NodeInfo recoveryInfo;
     (void)memset_s(&recoveryInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
@@ -2031,7 +2080,8 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLConnCapability(const char *networkId, uint32_
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserIdCheckSum(const char *networkId, int32_t userIdCheckSum)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserIdCheckSum(
+    const char *networkId, int32_t userIdCheckSum)
 {
     if (networkId == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -2063,7 +2113,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserIdCheckSum(const char *networkId, int
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserId(const char *networkId, int32_t userId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLConnUserId(const char *networkId, int32_t userId)
 {
     if (networkId == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -2078,7 +2128,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserId(const char *networkId, int32_t use
         (void)SoftBusMutexUnlock(&(LnnGetDistributedNetLedger()->lock));
         return SOFTBUS_NOT_FIND;
     }
-    nodeInfo->peerUserId = userId;
+    nodeInfo->userId = userId;
     int32_t ret = LnnSaveRemoteDeviceInfoPacked(nodeInfo);
     if (ret != SOFTBUS_OK) {
         (void)SoftBusMutexUnlock(&(LnnGetDistributedNetLedger()->lock));
@@ -2089,7 +2139,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserId(const char *networkId, int32_t use
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLBatteryInfo(const char *networkId, const BatteryInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLBatteryInfo(const char *networkId, const BatteryInfo *info)
 {
     if (networkId == NULL || info == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -2110,7 +2160,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLBatteryInfo(const char *networkId, const Batt
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLBssTransInfo(const char *networkId, const BssTransInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLBssTransInfo(const char *networkId, const BssTransInfo *info)
 {
     if (networkId == NULL || info == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -2134,7 +2184,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLBssTransInfo(const char *networkId, const Bss
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLNodeAddr(const char *id, IdCategory type, const char *addr)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLNodeAddr(const char *id, IdCategory type, const char *addr)
 {
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -2154,7 +2204,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLNodeAddr(const char *id, IdCategory type, con
     return ret == EOK ? SOFTBUS_OK : SOFTBUS_STRCPY_ERR;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLProxyPort(const char *id, IdCategory type, int32_t proxyPort)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLProxyPort(const char *id, IdCategory type, int32_t proxyPort)
 {
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -2171,7 +2221,8 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLProxyPort(const char *id, IdCategory type, in
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLSessionPort(const char *id, IdCategory type, int32_t sessionPort)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetDLSessionPort(
+    const char *id, IdCategory type, int32_t sessionPort)
 {
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -2188,7 +2239,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLSessionPort(const char *id, IdCategory type, 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLAuthPort(const char *id, IdCategory type, int32_t authPort)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLAuthPort(const char *id, IdCategory type, int32_t authPort)
 {
     if (SoftBusMutexLock(&(LnnGetDistributedNetLedger()->lock)) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -2205,7 +2256,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLAuthPort(const char *id, IdCategory type, int
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLP2pIp(const char *id, IdCategory type, const char *p2pIp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLP2pIp(const char *id, IdCategory type, const char *p2pIp)
 {
     if (id == NULL || p2pIp == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -2230,7 +2281,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLP2pIp(const char *id, IdCategory type, const 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool LnnSetDLWifiDirectAddr(const char *networkId, const char *addr)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnSetDLWifiDirectAddr(const char *networkId, const char *addr)
 {
     NodeInfo *node = NULL;
     if (networkId == NULL || addr == NULL) {
@@ -2257,7 +2308,7 @@ EXIT:
     return false;
 }
 
-bool LnnSaveBroadcastLinkKey(const char *udid, const BroadcastCipherInfo *info)
+SOFTBUS_SYMBOL_EXPORT bool LnnSaveBroadcastLinkKey(const char *udid, const BroadcastCipherInfo *info)
 {
     if (udid == NULL || info == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");

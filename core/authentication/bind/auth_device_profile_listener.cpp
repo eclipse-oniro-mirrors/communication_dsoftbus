@@ -25,6 +25,7 @@
 #include "device_profile_listener.h"
 #include "lnn_app_bind_interface.h"
 #include "lnn_distributed_net_ledger.h"
+#include "lnn_distributed_user_info.h"
 #include "lnn_decision_db.h"
 #include "lnn_local_net_ledger.h"
 #include "lnn_device_info_struct.h"
@@ -84,6 +85,21 @@ int32_t AuthDeviceProfileListener::OnTrustDeviceProfileAdd(const TrustDeviceProf
         return SOFTBUS_AUTH_DP_CHANGE_LISTENER_INVALID;
     }
     DelNotTrustDevice(profile.GetDeviceId().c_str());
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    std::string deviceId = profile.GetDeviceId();
+    if (deviceId.empty()) {
+        AUTH_LOGE(AUTH_INIT, "OnTrustDeviceProfileAdd udid is empty!");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    const char *udid = deviceId.c_str();
+    char *anonyUdid = nullptr;
+    Anonymize(udid, &anonyUdid);
+    AUTH_LOGI(AUTH_INIT, "OnTrustDeviceProfileAdd start! "
+        "udid=%{public}s, localUserId=%{public}d, peerUserId=%{public}d",
+        AnonymizeWrapper(anonyUdid), profile.GetLocalUserId(), profile.GetPeerUserId());
+    AnonymizeFree(anonyUdid);
+    LnnInsertSpecificTrustedDevInfoByUser(udid, profile.GetLocalUserId());
+#endif
     g_deviceProfileChange.onDeviceProfileAdd(profile.GetDeviceId().c_str(), nullptr);
     AUTH_LOGD(AUTH_INIT, "OnTrustDeviceProfileAdd success!");
     return SOFTBUS_OK;
@@ -121,7 +137,11 @@ int32_t AuthDeviceProfileListener::OnTrustDeviceProfileDelete(const TrustDeviceP
     if (ret == SOFTBUS_OK && nodeInfo.localUserId != 0 && profile.GetLocalUserId() != nodeInfo.localUserId) {
         AUTH_LOGE(AUTH_INIT, "delete deviceprofile not current user");
         if (!DpHasAccessControlProfile(udid, true, profile.GetLocalUserId())) {
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+            LnnDeleteSpecificTrustedDevInfoByUser(udid, profile.GetLocalUserId());
+#else
             LnnDeleteSpecificTrustedDevInfo(udid);
+#endif
         }
         return SOFTBUS_OK;
     }
@@ -269,10 +289,21 @@ int32_t AuthDeviceProfileListener::OnAccountAclDelete(const TrustDeviceProfile &
     if (!GetUdidFromProfile(profile, "OnAccountAclDelete", deviceId)) {
         return SOFTBUS_INVALID_PARAM;
     }
+    if (LnnRemoveDistributedUserByBothUserIds(deviceId.c_str(), profile.GetLocalUserId(),
+        profile.GetPeerUserId()) != SOFTBUS_OK) {
+        AUTH_LOGW(AUTH_INIT,
+            "OnAccountAclDelete remove distributed user fail, localUserId=%{public}d peerUserId=%{public}d",
+            profile.GetLocalUserId(), profile.GetPeerUserId());
+    }
     if (!IsSingleFrameCarDeviceExist(deviceId.c_str())) {
         AUTH_LOGI(AUTH_INIT, "OnAccountAclDelete skip non-single-frame-car");
         return SOFTBUS_OK;
     }
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (!DpHasAccessControlProfile(deviceId.c_str(), true, profile.GetLocalUserId())) {
+        LnnDeleteSpecificTrustedDevInfoByUser(deviceId.c_str(), profile.GetLocalUserId());
+    }
+#endif
     NotifyServiceIdListIfNeeded(deviceId.c_str(), profile);
     AUTH_LOGD(AUTH_INIT, "OnAccountAclDelete success!");
     return SOFTBUS_OK;
@@ -284,10 +315,21 @@ int32_t AuthDeviceProfileListener::OnAccountAclInactive(const TrustDeviceProfile
     if (!GetUdidFromProfile(profile, "OnAccountAclInactive", deviceId)) {
         return SOFTBUS_INVALID_PARAM;
     }
+    if (LnnRemoveDistributedUserByBothUserIds(deviceId.c_str(), profile.GetLocalUserId(),
+        profile.GetPeerUserId()) != SOFTBUS_OK) {
+        AUTH_LOGW(AUTH_INIT,
+            "OnAccountAclInactive remove distributed user fail, localUserId=%{public}d peerUserId=%{public}d",
+            profile.GetLocalUserId(), profile.GetPeerUserId());
+    }
     if (!IsSingleFrameCarDeviceExist(deviceId.c_str())) {
         AUTH_LOGI(AUTH_INIT, "OnAccountAclInactive skip non-single-frame-car");
         return SOFTBUS_OK;
     }
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (!DpHasAccessControlProfile(deviceId.c_str(), true, profile.GetLocalUserId())) {
+        LnnDeleteSpecificTrustedDevInfoByUser(deviceId.c_str(), profile.GetLocalUserId());
+    }
+#endif
     NotifyServiceIdListIfNeeded(deviceId.c_str(), profile);
     AUTH_LOGD(AUTH_INIT, "OnAccountAclInactive success!");
     return SOFTBUS_OK;
@@ -303,6 +345,9 @@ int32_t AuthDeviceProfileListener::OnAccountAclAdd(const TrustDeviceProfile &pro
         AUTH_LOGI(AUTH_INIT, "OnAccountAclAdd skip same account");
         return SOFTBUS_OK;
     }
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    LnnInsertSpecificTrustedDevInfoByUser(deviceId.c_str(), profile.GetLocalUserId());
+#endif
     HandleAccountAclAvailable("OnAccountAclAdd", deviceId.c_str());
     return SOFTBUS_OK;
 }
@@ -317,6 +362,9 @@ int32_t AuthDeviceProfileListener::OnAccountAclActive(const TrustDeviceProfile &
         AUTH_LOGI(AUTH_INIT, "OnAccountAclActive skip same account");
         return SOFTBUS_OK;
     }
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    LnnInsertSpecificTrustedDevInfoByUser(deviceId.c_str(), profile.GetLocalUserId());
+#endif
     HandleAccountAclAvailable("OnAccountAclActive", deviceId.c_str());
     return SOFTBUS_OK;
 }

@@ -69,6 +69,8 @@ typedef struct {
     LnnInvalidCleanInfo *cleanInfo;
     NodeInfo *nodeInfo;
     NodeInfo *dupInfo;
+    int32_t peerUserId;
+    int32_t localUserId;
 } LnnConntionInfo;
 
 struct tagLnnConnectionFsm;

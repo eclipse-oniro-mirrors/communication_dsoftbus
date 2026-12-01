@@ -79,14 +79,13 @@ int32_t ServerIpcStartPerceptionScan(const char *pkgName, PerceptionType type, P
 int32_t ServerIpcStopPerceptionScan(const char *pkgName, PerceptionType type);
 int32_t ServerIpcGetPerceptionDeviceList(
     const char *pkgName, PerceptionType type, PerceptionDeviceInfo **list, uint32_t *count);
+int32_t ServerIpcSetCommand(int32_t code, const char *value, uint32_t inLen);
+int32_t ServerIpcRegisterCommandCb(const char *pkgName);
 
 #ifdef __cplusplus
 #if __cplusplus
 }
 #endif /* __cplusplus */
 #endif /* __cplusplus */
-
-int32_t ServerIpcSetCommand(int32_t code, const char *value, uint32_t inLen);
-int32_t ServerIpcRegisterCommandCb(const char *pkgName);
 
 #endif // BUS_CENTER_SERVER_PROXY_H

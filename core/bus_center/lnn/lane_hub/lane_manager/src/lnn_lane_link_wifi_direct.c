@@ -25,8 +25,8 @@
 #include "lnn_log.h"
 #include "lnn_trans_lane.h"
 #include "softbus_adapter_mem.h"
-#include "wifi_direct_manager.h"
 #include "softbus_def.h"
+#include "wifi_direct_manager.h"
 
 static SoftBusMutex g_linkWifiDirectMutex;
 static ListNode *g_forceDownList = NULL;
@@ -621,7 +621,7 @@ int32_t HandleForceDownWifiDirect(const char *networkId, LinkConflictType confli
     return SOFTBUS_LANE_NOT_FOUND;
 }
 
-int32_t HandleForceDownWifiDirectTrans(const char *udidhashStr, LinkConflictType conflictType)
+SOFTBUS_SYMBOL_EXPORT int32_t HandleForceDownWifiDirectTrans(const char *udidhashStr, LinkConflictType conflictType)
 {
     if (udidhashStr == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -690,7 +690,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t HandleForceDownVirtualLink(void)
     return ret;
 }
 
-int32_t InitLinkWifiDirect(void)
+SOFTBUS_VISIBILITY int32_t InitLinkWifiDirect(void)
 {
     if (SoftBusMutexInit(&g_linkWifiDirectMutex, NULL) != SOFTBUS_OK) {
         LNN_LOGE(LNN_INIT, "mutex init fail");
@@ -706,7 +706,7 @@ int32_t InitLinkWifiDirect(void)
     return SOFTBUS_OK;
 }
 
-void DeInitLinkWifiDirect(void)
+SOFTBUS_VISIBILITY void DeInitLinkWifiDirect(void)
 {
     if (g_forceDownList == NULL) {
         return;

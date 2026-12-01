@@ -225,9 +225,6 @@ LNN_ENHANCE_FUNC(lnnClearAuthExchangeUdid, LnnClearAuthExchangeUdid, void, (cons
 LNN_ENHANCE_FUNC(lnnInitFastOffline, LnnInitFastOffline, int32_t, (void), (), SOFTBUS_OK);
 LNN_ENHANCE_FUNC(lnnDeviceCloudConvergenceInit, LnnDeviceCloudConvergenceInit, int32_t, (void), (), SOFTBUS_OK);
 LNN_ENHANCE_FUNC(lnnDeinitFastOffline, LnnDeinitFastOffline, void, (void), (), );
-LNN_ENHANCE_FUNC(lnnSendNotTrustedInfo, LnnSendNotTrustedInfo, int32_t,
-    (const NotTrustedDelayInfo *info, uint32_t num, LnnSyncInfoMsgComplete complete),
-    (info, num, complete), SOFTBUS_NOT_IMPLEMENT);
 LNN_ENHANCE_FUNC_MANUAL(lnnBleFastOfflineOnceBegin, LnnBleFastOfflineOnceBegin, int32_t, (void), (), );
 LNN_ENHANCE_FUNC(lnnIpAddrChangeEventHandler, LnnIpAddrChangeEventHandler, void, (void), (), );
 LNN_ENHANCE_FUNC(ehLoginEventHandler, EhLoginEventHandler, void, (void), (), );

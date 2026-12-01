@@ -16,6 +16,7 @@
 #include "lnn_heartbeat_medium_mgr.h"
 
 #include "anonymizer.h"
+#include "auth_deviceprofile.h"
 #include "auth_manager.h"
 #include "auth_session_message_struct.h"
 #include "bus_center_manager.h"
@@ -37,6 +38,9 @@
 
 #define INVALID_BR_MAC_ADDR "00:00:00:00:00:00"
 
+#define DEFAULT_USER_ID "0"
+#define PEER_USERID_MIN DEFAULT_PEER_USER_ID
+#define PEER_USERID_MAX (DEFAULT_PEER_USER_ID + 2)
 #define HB_VERSION_V2         0x04
 #define HB_RECV_INFO_SAVE_LEN (60 * 60 * HB_TIME_FACTOR)
 #define HB_REAUTH_TIME        (10 * HB_TIME_FACTOR)
@@ -386,61 +390,163 @@ static bool HbIsRepeatedJoinLnnRequest(LnnHeartbeatRecvInfo *storedInfo, uint64_
     return false;
 }
 
-static int32_t GetPeerUserIdFromHbResp(HbRespData *hbResp, const NodeInfo *deviceInfo)
+static int32_t GetPeerUserIdFromHbResp(const HbRespData *hbResp, const NodeInfo *deviceInfo)
 {
-    int32_t peerUserId = DEFAULT_PEER_USER_ID;
+    int32_t peerUserId = AUTH_INVALID_USER_ID;
     if (hbResp == NULL || deviceInfo == NULL) {
         return peerUserId;
     }
-    uint8_t defaultUserId[USERID_LEN] = { 0 };
+    uint8_t defaultUserId[USERID_LEN] = {0};
     uint8_t noEncryptUserId[USERID_LEN] = {0xFF, 0xFF, 0xFF, 0xFF};
     if (memcmp(hbResp->advUserId, defaultUserId, USERID_LEN) != 0 &&
         memcmp(hbResp->advUserId, noEncryptUserId, USERID_LEN) != 0) {
         NodeInfo tmpNodeInfo;
-        (void)memset_s(&tmpNodeInfo, sizeof(tmpNodeInfo), 0, sizeof(tmpNodeInfo));
+        (void)memset_s(&tmpNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
         if (memcpy_s(tmpNodeInfo.cipherInfo.key, SESSION_KEY_LENGTH,
             deviceInfo->cipherInfo.key, SESSION_KEY_LENGTH) == EOK &&
             memcpy_s(tmpNodeInfo.cipherInfo.iv, BLE_BROADCAST_IV_LEN,
             deviceInfo->cipherInfo.iv, BLE_BROADCAST_IV_LEN) == EOK &&
-            DecryptUserIdPacked(&tmpNodeInfo, hbResp->advUserId, USERID_LEN) == SOFTBUS_OK) {
-            peerUserId = tmpNodeInfo.peerUserId;
+            DecryptUserIdPacked(&tmpNodeInfo, (uint8_t *)hbResp->advUserId, USERID_LEN) == SOFTBUS_OK) {
+            peerUserId = tmpNodeInfo.userId;
         } else {
             LNN_LOGE(LNN_HEART_BEAT, "decrypt advUserId fail");
+        }
+        if (peerUserId < PEER_USERID_MIN || peerUserId > PEER_USERID_MAX) {
+            int32_t advUserIdInt = (int32_t)((uint32_t)hbResp->advUserId[0] |
+                ((uint32_t)hbResp->advUserId[1] << 8) |
+                ((uint32_t)hbResp->advUserId[2] << 16) |
+                ((uint32_t)hbResp->advUserId[3] << 24));
+            LNN_LOGI(LNN_HEART_BEAT, "decrypted userId=%{public}d out of range, fallback to advUserId=%{public}d",
+                peerUserId, advUserIdInt);
+            peerUserId = advUserIdInt;
         }
     }
     return peerUserId;
 }
 
-static bool HbIsNeedReAuth(const NodeInfo *nodeInfo, const char *newAccountHash, HbRespData *hbResp)
+static bool HbIsSameAccountUser(int32_t userId, const uint8_t *peerAccountHash,
+    const uint8_t *defaultAccountHash, bool hasDefaultHash);
+
+static bool HbIsUserNotNetworkedWithPeer(int32_t localUserId, const char *peerUdid, int32_t peerUserId);
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static bool HbCheckReAuthForAllLocalUsers(const NodeInfo *nodeInfo, const char *newAccountHash,
+    int32_t peerUserId, const char *anonyNetworkId, int32_t *outLocalUserId)
+{
+    int32_t *localUserIds = NULL;
+    uint32_t localUserIdsLen = 0;
+    if (GetAllForegroundAccountIds(&localUserIds, &localUserIdsLen) != SOFTBUS_OK || localUserIdsLen == 0) {
+        SoftBusFree(localUserIds);
+        return false;
+    }
+    for (uint32_t i = 0; i < localUserIdsLen; i++) {
+        UserInfo storedUserInfo;
+        (void)memset_s(&storedUserInfo, sizeof(UserInfo), 0, sizeof(UserInfo));
+        if (LnnFindUserByBothUserIds(nodeInfo->deviceInfo.deviceUdid, localUserIds[i], peerUserId,
+            &storedUserInfo) != SOFTBUS_OK) {
+            if (HbIsSameAccountUser(localUserIds[i], (const uint8_t *)newAccountHash, NULL, false)) {
+                LNN_LOGI(LNN_HEART_BEAT,
+                    "reauth networkId=%{public}s, localUserId=%{public}d same account but not networked",
+                    AnonymizeWrapper(anonyNetworkId), localUserIds[i]);
+                *outLocalUserId = localUserIds[i];
+                SoftBusFree(localUserIds);
+                return true;
+            }
+            continue;
+        }
+        if (!HbIsSameAccountUser(localUserIds[i], (const uint8_t *)newAccountHash, NULL, false)) {
+            continue;
+        }
+        if (!storedUserInfo.isOnline ||
+            memcmp(storedUserInfo.accountHash, newAccountHash, HB_SHORT_ACCOUNT_HASH_LEN) != 0) {
+            LNN_LOGI(LNN_HEART_BEAT,
+                "reauth networkId=%{public}s, localUserId=%{public}d not online or accountHash changed",
+                AnonymizeWrapper(anonyNetworkId), localUserIds[i]);
+            *outLocalUserId = localUserIds[i];
+            SoftBusFree(localUserIds);
+            return true;
+        }
+    }
+    SoftBusFree(localUserIds);
+    int32_t p2pUserId = GetDpPointToPointLocalUserIdByFilter(nodeInfo->deviceInfo.deviceUdid,
+        peerUserId, HbIsUserNotNetworkedWithPeer);
+    if (p2pUserId > 0) {
+        LNN_LOGI(LNN_HEART_BEAT,
+            "reauth networkId=%{public}s, p2p trusted localUserId=%{public}d but not networked",
+            AnonymizeWrapper(anonyNetworkId), p2pUserId);
+        *outLocalUserId = p2pUserId;
+        return true;
+    }
+    return false;
+}
+#else
+static bool HbIsNeedReAuthByPeerUser(const NodeInfo *nodeInfo, const char *newAccountHash,
+    int32_t peerUserId, const char *anonyNetworkId, int32_t *outLocalUserId)
+{
+    *outLocalUserId = AUTH_INVALID_USER_ID;
+    if (peerUserId > DEFAULT_PEER_USER_ID) {
+        int32_t localUserId = JudgeDeviceTypeAndGetOsAccountIds();
+        if (!HbIsSameAccountUser(localUserId, (const uint8_t *)newAccountHash, NULL, false)) {
+            LNN_LOGI(LNN_HEART_BEAT,
+                "reauth networkId=%{public}s, localUserId=%{public}d account not match, skip",
+                AnonymizeWrapper(anonyNetworkId), localUserId);
+            return false;
+        }
+        UserInfo storedUserInfo;
+        bool isNeedReAuth = true;
+        (void)memset_s(&storedUserInfo, sizeof(UserInfo), 0, sizeof(UserInfo));
+        if (LnnFindUserByBothUserIds(nodeInfo->deviceInfo.deviceUdid, localUserId, peerUserId,
+            &storedUserInfo) == SOFTBUS_OK) {
+            if (!storedUserInfo.isOnline ||
+                memcmp(storedUserInfo.accountHash, newAccountHash, HB_SHORT_ACCOUNT_HASH_LEN) != 0) {
+                LNN_LOGI(LNN_HEART_BEAT,
+                    "reauth networkId=%{public}s, localUserId=%{public}d not online or accountHash changed, "
+                    "accountHash:%{public}02X%{public}02X->%{public}02X%{public}02X",
+                    AnonymizeWrapper(anonyNetworkId), localUserId,
+                    storedUserInfo.accountHash[0], storedUserInfo.accountHash[1],
+                    newAccountHash[0], newAccountHash[1]);
+                *outLocalUserId = localUserId;
+                return true;
+            }
+            isNeedReAuth = false;
+        } else {
+            LNN_LOGI(LNN_HEART_BEAT,
+                "reauth networkId=%{public}s, localUserId=%{public}d same account but not networked",
+                AnonymizeWrapper(anonyNetworkId), localUserId);
+            if (outLocalUserId != NULL) {
+                *outLocalUserId = localUserId;
+            }
+            return true;
+        }
+        return isNeedReAuth;
+    }
+    if (memcmp(nodeInfo->accountHash, newAccountHash, HB_SHORT_ACCOUNT_HASH_LEN) != 0) {
+        LNN_LOGI(LNN_HEART_BEAT,
+            "reauth networkId=%{public}s, accountHash:%{public}02X%{public}02X->%{public}02X%{public}02X",
+            AnonymizeWrapper(anonyNetworkId), nodeInfo->accountHash[0], nodeInfo->accountHash[1],
+            newAccountHash[0], newAccountHash[1]);
+        return true;
+    }
+    return false;
+}
+#endif
+
+static bool HbIsNeedReAuth(const NodeInfo *nodeInfo, const char *newAccountHash,
+    int32_t peerUserId, int32_t *outLocalUserId)
 {
     char *anonyNetworkId = NULL;
     Anonymize(nodeInfo->networkId, &anonyNetworkId);
-
-    int32_t peerUserId = GetPeerUserIdFromHbResp(hbResp, nodeInfo);
-    if (peerUserId != DEFAULT_PEER_USER_ID) {
-        UserInfo storedUserInfo;
-        (void)memset_s(&storedUserInfo, sizeof(storedUserInfo), 0, sizeof(storedUserInfo));
-        if (LnnFindUserByUserIdAndUdid(nodeInfo->deviceInfo.deviceUdid, peerUserId,
-            &storedUserInfo) == SOFTBUS_OK) {
-            bool isNeedReAuth = memcmp(storedUserInfo.accountHash, newAccountHash,
-                HB_SHORT_ACCOUNT_HASH_LEN) != 0;
-            LNN_LOGI(LNN_HEART_BEAT,
-                "reauth networkId=%{public}s,"
-                "userId=%{public}d, accountHash:%{public}02X%{public}02X->%{public}02X%{public}02X"
-                "result=%{public}d", AnonymizeWrapper(anonyNetworkId), peerUserId,
-                storedUserInfo.accountHash[0], storedUserInfo.accountHash[1],
-                newAccountHash[0], newAccountHash[1], isNeedReAuth);
-                AnonymizeFree(anonyNetworkId);
-                return isNeedReAuth;
-        }
-    }
-
-    LNN_LOGI(LNN_HEART_BEAT,
-        "reauth networkId=%{public}s, accountHash:%{public}02X%{public}02X->%{public}02X%{public}02X",
-        AnonymizeWrapper(anonyNetworkId), nodeInfo->accountHash[0], nodeInfo->accountHash[1],
-        newAccountHash[0], newAccountHash[1]);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    bool isNeedReAuth = HbCheckReAuthForAllLocalUsers(nodeInfo, newAccountHash, peerUserId,
+        anonyNetworkId, outLocalUserId);
     AnonymizeFree(anonyNetworkId);
-    return memcmp(nodeInfo->accountHash, newAccountHash, HB_SHORT_ACCOUNT_HASH_LEN) != 0;
+    return isNeedReAuth;
+#else
+    bool isNeedReAuth = HbIsNeedReAuthByPeerUser(nodeInfo, newAccountHash, peerUserId,
+        anonyNetworkId, outLocalUserId);
+    AnonymizeFree(anonyNetworkId);
+    return isNeedReAuth;
+#endif
 }
 
 static void HbDumpRecvDeviceInfo(
@@ -594,7 +700,7 @@ static int32_t UpdateUserIdCheckSum(NodeInfo *deviceInfo, HbRespData *hbResp)
         LNN_LOGE(LNN_HEART_BEAT, "deviceInfo or hbResp is NULL");
         return SOFTBUS_INVALID_PARAM;
     }
-    uint8_t userIdCheckSum[USERID_CHECKSUM_LEN] = { 0 };
+    uint8_t userIdCheckSum[USERID_CHECKSUM_LEN] = {0};
     if (memcmp(hbResp->userIdCheckSum, userIdCheckSum, USERID_CHECKSUM_LEN) == 0) {
         LNN_LOGI(LNN_HEART_BEAT, "checkSum is null no need update");
         return SOFTBUS_OK;
@@ -608,7 +714,7 @@ static int32_t UpdateUserIdCheckSum(NodeInfo *deviceInfo, HbRespData *hbResp)
     if (memcmp(noEncryptUserId, hbResp->advUserId, USERID_LEN) == 0) {
         return SOFTBUS_ENCRYPT_ERR;
     }
-    uint8_t defaultUserId[USERID_LEN] = { 0 };
+    uint8_t defaultUserId[USERID_LEN] = {0};
     if ((memcmp(defaultUserId, hbResp->advUserId, USERID_LEN) != 0) &&
         DecryptUserIdPacked(deviceInfo, hbResp->advUserId, USERID_LEN) != SOFTBUS_OK) {
         return SOFTBUS_DECRYPT_ERR;
@@ -624,14 +730,14 @@ static bool IsAccountChange(DeviceInfo *device, NodeInfo *cacheDeviceInfo, HbRes
     if (LnnFindUserByUserIdAndUdid(cacheDeviceInfo->deviceInfo.deviceUdid,
         peerUserId, &storedUserInfo) != SOFTBUS_OK) {
         LNN_LOGI(LNN_HEART_BEAT, "find user by userId=%{public}d fail, fallback to cache accountId", peerUserId);
-        char accountString[LONG_TO_STRING_MAX_LEN] = { 0 };
+        char accountString[LONG_TO_STRING_MAX_LEN] = {0};
         if (sprintf_s(accountString, LONG_TO_STRING_MAX_LEN, "%" PRId64, cacheDeviceInfo->accountId) == -1) {
             LNN_LOGE(LNN_HEART_BEAT, "long to string fail");
             return true;
         }
-        char accountHash[SHA_256_HASH_LEN] = { 0 };
+        char accountHash[SHA_256_HASH_LEN] = {0};
         if (SoftBusGenerateStrHash((uint8_t *)accountString, strlen(accountString),
-        (unsigned char *)accountHash) != SOFTBUS_OK) {
+            (unsigned char *)accountHash) != SOFTBUS_OK) {
             LNN_LOGE(LNN_HEART_BEAT, "account hash fail");
             return true;
         }
@@ -640,7 +746,7 @@ static bool IsAccountChange(DeviceInfo *device, NodeInfo *cacheDeviceInfo, HbRes
     bool isChange = memcmp(storedUserInfo.accountHash, device->accountHash, HB_SHORT_ACCOUNT_HASH_LEN) != 0;
     if (isChange) {
         LNN_LOGI(LNN_HEART_BEAT, "accountHash compare by userId=%{public}d. "
-        "stored=[%{public}02X, %{public}02X], device->accountHash=[%{public}02X, %{public}02X]",
+            "stored=[%{public}02X, %{public}02X], device=[%{public}02X, %{public}02X]",
             peerUserId, storedUserInfo.accountHash[0], storedUserInfo.accountHash[1],
             device->accountHash[0], device->accountHash[1]);
     }
@@ -1193,7 +1299,7 @@ static bool IsNeedTriggerSparkGroup(const NodeInfo *remoteInfo, LnnHeartbeatRecv
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnCleanTriggerSparkInfo(const char *udid, ConnectionAddrType addrType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnCleanTriggerSparkInfo(const char *udid, ConnectionAddrType addrType)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE(udid != NULL, SOFTBUS_INVALID_PARAM, LNN_HEART_BEAT, "invalid param");
     LNN_CHECK_AND_RETURN_RET_LOGW(addrType == CONNECTION_ADDR_BLE, SOFTBUS_OK, LNN_HEART_BEAT, "no need handle");
@@ -1230,92 +1336,163 @@ SOFTBUS_VISIBILITY int32_t LnnCleanTriggerSparkInfo(const char *udid, Connection
     return SOFTBUS_OK;
 }
 
-static int32_t HbFindLocalUserIdForPeerUser(const uint8_t *peerAccountHash)
+static bool HbIsUserNotNetworkedWithPeer(int32_t localUserId, const char *peerUdid, int32_t peerUserId)
 {
-    if (peerAccountHash == NULL) {
-        return 0;
+    if (peerUdid == NULL) {
+        return true;
     }
+    UserInfo userInfo;
+    (void)memset_s(&userInfo, sizeof(UserInfo), 0, sizeof(UserInfo));
+    if (LnnFindUserByBothUserIds(peerUdid, localUserId, peerUserId, &userInfo) != SOFTBUS_OK) {
+        return true;
+    }
+    return !userInfo.isOnline;
+}
+
+static bool HbIsSameAccountUser(int32_t userId, const uint8_t *peerAccountHash,
+    const uint8_t *defaultAccountHash, bool hasDefaultHash)
+{
+    int64_t accountId = 0;
+    uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
+    if (LnnGetAccountIdByUserId(userId, &accountId, localAccountHash,
+        SHA_256_HASH_LEN) != SOFTBUS_OK || accountId <= 0) {
+        return false;
+    }
+    if (memcmp(localAccountHash, peerAccountHash, HB_SHORT_ACCOUNT_HASH_LEN) != 0) {
+        return false;
+    }
+    if (hasDefaultHash && memcmp(localAccountHash, defaultAccountHash, SHA_256_HASH_LEN) == 0) {
+        return false;
+    }
+    return true;
+}
+
+typedef struct {
+    int32_t sameAccountUserId;
+    int32_t sameAccountAnyUserId;
+} HbSameAccountResult;
+
+static void HbFindSameAccountLocalUserId(const uint8_t *peerAccountHash, const char *peerUdid,
+    int32_t peerUserId, HbSameAccountResult *result)
+{
     int32_t *localUserIds = NULL;
     uint32_t localUserIdsLen = 0;
     if (GetAllForegroundAccountIds(&localUserIds, &localUserIdsLen) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_HEART_BEAT, "get all foreground account ids failed");
-        return 0;
+        LNN_LOGW(LNN_HEART_BEAT, "get all foreground account ids failed");
+        return;
     }
-    int32_t matchedLocalUserId = 0;
+    uint8_t defaultAccountHash[SHA_256_HASH_LEN] = { 0 };
+    bool hasDefaultHash = SoftBusGenerateStrHash((const unsigned char *)DEFAULT_USER_ID, strlen(DEFAULT_USER_ID),
+        defaultAccountHash) == SOFTBUS_OK;
     for (uint32_t i = 0; i < localUserIdsLen; i++) {
-        int64_t accountId = 0;
-        uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
-        if (LnnGetAccountIdByUserId(localUserIds[i], &accountId, accountHash,
-            SHA_256_HASH_LEN) == SOFTBUS_OK && accountId > 0 &&
-            memcmp(accountHash, peerAccountHash, HB_SHORT_ACCOUNT_HASH_LEN) == 0) {
-            matchedLocalUserId = localUserIds[i];
+        if (!HbIsSameAccountUser(localUserIds[i], peerAccountHash, defaultAccountHash, hasDefaultHash)) {
+            continue;
+        }
+        if (result->sameAccountAnyUserId == 0) {
+            result->sameAccountAnyUserId = localUserIds[i];
+        }
+        if (result->sameAccountUserId == 0 && HbIsUserNotNetworkedWithPeer(localUserIds[i], peerUdid, peerUserId)) {
+            result->sameAccountUserId = localUserIds[i];
+            LNN_LOGI(LNN_HEART_BEAT, "sameaccount not-networked localUserId=%{public}d", result->sameAccountUserId);
             break;
         }
     }
     SoftBusFree(localUserIds);
-    return matchedLocalUserId;
 }
 
-static void HbResolveJoinLnnUserIds(DeviceInfo *device, HbRespData *hbResp,
-    int32_t *peerUserId, int32_t *localUserId)
+static int32_t HbFindP2pLocalUserId(const char *peerUdid, int32_t peerUserId)
 {
-    *peerUserId = DEFAULT_PEER_USER_ID;
-    *localUserId = DEFAULT_LOCAL_USER_ID;
-    NodeInfo peerNodeInfo;
-    (void)memset_s(&peerNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-    if (LnnRetrieveDeviceInfoPacked(device->devId, &peerNodeInfo) == SOFTBUS_OK) {
-        *peerUserId = GetPeerUserIdFromHbResp(hbResp, &peerNodeInfo);
+    if (peerUdid == NULL) {
+        return 0;
     }
-    *localUserId = HbFindLocalUserIdForPeerUser((const uint8_t *)device->accountHash);
-    if (*localUserId <= 0) {
-        *localUserId = DEFAULT_LOCAL_USER_ID;
+    int32_t p2pUserId = GetDpPointToPointLocalUserIdByFilter(peerUdid, peerUserId, HbIsUserNotNetworkedWithPeer);
+    LNN_LOGI(LNN_HEART_BEAT, "dp p2p not-networked query, localUserId=%{public}d", p2pUserId);
+    if (p2pUserId > 0) {
+        return p2pUserId;
     }
+    int32_t p2pAnyUserId = GetDpPointToPointLocalUserIdByFilter(peerUdid, peerUserId, NULL);
+    if (p2pAnyUserId > 0) {
+        LNN_LOGI(LNN_HEART_BEAT, "dp p2p fallback, localUserId=%{public}d", p2pAnyUserId);
+        return p2pAnyUserId;
+    }
+    return 0;
 }
 
-static int32_t HbCheckAndAuthPeerUserId(DeviceInfo *device, const NodeInfo *nodeInfo, HbRespData *hbResp)
+static int32_t HbFindLocalUserIdForPeerUser(const uint8_t *peerAccountHash, const char *peerUdid, int32_t peerUserId)
 {
-    if (device == NULL || nodeInfo == NULL || hbResp == NULL) {
-        LNN_LOGE(LNN_HEART_BEAT, "invalid param");
-        return SOFTBUS_INVALID_PARAM;
+    if (peerAccountHash == NULL) {
+        return 0;
     }
-    uint8_t defaultuserId[USERID_LEN] = { 0 };
-    uint8_t noEncryptUserId[USERID_LEN] = {0xFF, 0xFF, 0xFF, 0xFF};
-    if (memcmp(hbResp->advUserId, defaultuserId, USERID_LEN) == 0 ||
-        memcmp(hbResp->advUserId, noEncryptUserId, USERID_LEN) == 0) {
-        LNN_LOGD(LNN_HEART_BEAT, "advUserId not encrypted, skip");
-        return SOFTBUS_OK;
+    HbSameAccountResult result = { 0, 0 };
+    HbFindSameAccountLocalUserId(peerAccountHash, peerUdid, peerUserId, &result);
+    if (result.sameAccountUserId > 0) {
+        return result.sameAccountUserId;
     }
-    int32_t peerUserId = GetPeerUserIdFromHbResp(hbResp, nodeInfo);
-    if (peerUserId == nodeInfo->peerUserId) {
-        LNN_LOGD(LNN_HEART_BEAT, "peerUserIdd same as peerUserId=%{public}d, skip", peerUserId);
-        return SOFTBUS_OK;
+    int32_t p2pUserId = HbFindP2pLocalUserId(peerUdid, peerUserId);
+    if (p2pUserId > 0) {
+        return p2pUserId;
     }
-    UserInfo storedUserInfo;
-    (void)memset_s(&storedUserInfo, sizeof(UserInfo), 0, sizeof(UserInfo));
-    if (LnnFindUserByUserIdAndUdid(nodeInfo->deviceInfo.deviceUdid, peerUserId, &storedUserInfo) != SOFTBUS_OK &&
-        storedUserInfo.isOnline) {
-        LNN_LOGD(LNN_HEART_BEAT, "peerUserId=%{public}d already online, skip", peerUserId);
-        return SOFTBUS_OK;
+    if (result.sameAccountAnyUserId > 0) {
+        LNN_LOGI(LNN_HEART_BEAT, "sameaccount fallback, localUserId=%{public}d", result.sameAccountAnyUserId);
+        return result.sameAccountAnyUserId;
     }
-    int32_t localUserId = HbFindLocalUserIdForPeerUser((const uint8_t *)device->accountHash);
-    if (localUserId <= 0) {
-        LNN_LOGD(LNN_HEART_BEAT, "not matching localUserId for peerUserId=%{public}d, skip", peerUserId);
-        return SOFTBUS_OK;
-    }
-    LNN_LOGI(LNN_HEART_BEAT, "auth unonline peer user, peerUserId=%{public}d, localUserId=%{public}d",
-        peerUserId, localUserId);
-    return HbOnlineNodeAuth(device, peerUserId, localUserId);
+    return 0;
 }
+
+static void HbResolveJoinLnnUserIds(DeviceInfo *device, HbRespData *hbResp, int32_t *peerUserId, int32_t *localUserId)
+{
+    *peerUserId = AUTH_INVALID_USER_ID;
+    *localUserId = AUTH_INVALID_USER_ID;
+    NodeBasicInfo localNodeInfo;
+    (void)memset_s(&localNodeInfo, sizeof(NodeBasicInfo), 0, sizeof(NodeBasicInfo));
+
+    if (LnnGetLocalDeviceInfo(&localNodeInfo) == SOFTBUS_OK && localNodeInfo.deviceTypeId == TYPE_CAR_ID) {
+        if (hbResp != NULL && (hbResp->capabiltiy & SUPPORT_MULTI_FOREGROUND_USER_BIT) != 0) {
+            int32_t resolvedPeerUserId = DEFAULT_PEER_USER_ID;
+            NodeInfo peerNodeInfo;
+            (void)memset_s(&peerNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+            if (LnnRetrieveDeviceInfoPacked(device->devId, &peerNodeInfo) == SOFTBUS_OK) {
+                resolvedPeerUserId = GetPeerUserIdFromHbResp(hbResp, &peerNodeInfo);
+            }
+            *localUserId = HbFindLocalUserIdForPeerUser((const uint8_t *)device->accountHash, device->devId,
+                resolvedPeerUserId);
+            if (*localUserId <= 0) {
+                *localUserId = AUTH_INVALID_USER_ID;
+            }
+        }
+    } else {
+        NodeInfo peerNodeInfo;
+        (void)memset_s(&peerNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+        if (LnnRetrieveDeviceInfoPacked(device->devId, &peerNodeInfo) == SOFTBUS_OK &&
+            peerNodeInfo.deviceInfo.deviceTypeId == TYPE_CAR_ID) {
+            int32_t resolvedPeerUserId = GetPeerUserIdFromHbResp(hbResp, &peerNodeInfo);
+            *peerUserId = resolvedPeerUserId;
+        }
+    }
+    LNN_LOGI(LNN_HEART_BEAT, "get localUserid=%{public}d, peerUserid=%{public}d", *localUserId, *peerUserId);
+}
+
+typedef struct {
+    int32_t peerUserId;
+    int32_t localUserId;
+} HbUserIdInfo;
 
 static bool HbIsNeedReAuthForOnlineNode(const NodeInfo *nodeInfo, DeviceInfo *device,
-    HbRespData *hbResp, bool isDirectlyHb)
+    HbRespData *hbResp, bool isDirectlyHb, HbUserIdInfo *userIdInfo)
 {
+    if (userIdInfo == NULL) {
+        return false;
+    }
+    userIdInfo->localUserId = AUTH_INVALID_USER_ID;
     if (isDirectlyHb) {
         return false;
     }
-    return HbIsNeedReAuth(nodeInfo, device->accountHash, hbResp) ||
-        IsUuidChange(nodeInfo->uuid, hbResp, HB_SHORT_UUID_LEN) ||
-        IsNetworkIdChange(device, nodeInfo, hbResp);
+    bool isNeedReAuth = HbIsNeedReAuth(nodeInfo, device->accountHash, userIdInfo->peerUserId, &userIdInfo->localUserId);
+    if (!isNeedReAuth) {
+        isNeedReAuth = IsUuidChange(nodeInfo->uuid, hbResp, HB_SHORT_UUID_LEN) ||
+            IsNetworkIdChange(device, nodeInfo, hbResp);
+    }
+    return isNeedReAuth;
 }
 
 static int32_t HbNotifyReceiveDevice(DeviceInfo *device, const LnnHeartbeatWeight *mediumWeight,
@@ -1350,25 +1527,23 @@ static int32_t HbNotifyReceiveDevice(DeviceInfo *device, const LnnHeartbeatWeigh
         return res;
     }
     CheckUserIdCheckSumChange(hbResp, &nodeInfo);
-
     if (IsNeedTriggerSparkGroup(&nodeInfo, storedInfo, nowTime)) {
         (void)TriggerSparkGroupJoinAgainPacked(nodeInfo.deviceInfo.deviceUdid, SPARK_GROUP_DELAY_TIME_MS);
     }
-    bool needReAuth = HbIsNeedReAuthForOnlineNode(&nodeInfo, device, hbResp, isDirectlyHb);
+    int32_t peerUserId = GetPeerUserIdFromHbResp(hbResp, &nodeInfo);
+    HbUserIdInfo userIdInfo = {.peerUserId = peerUserId, .localUserId = AUTH_INVALID_USER_ID};
+    bool needReAuth = HbIsNeedReAuthForOnlineNode(&nodeInfo, device, hbResp, isDirectlyHb, &userIdInfo);
     bool isRepeatedReAuth = needReAuth && device->isOnline && HbIsRepeatedReAuthRequest(storedInfo, nowTime);
     (void)SoftBusMutexUnlock(&g_hbRecvList->lock);
-    LNN_LOGD(LNN_HEART_BEAT, "needReAuth=%{public}d, isRepeatedReAuth=%{public}d", needReAuth, isRepeatedReAuth);
-    if (needReAuth || !device->isOnline) {
-        if (!needReAuth) {
-            (void)HbCheckAndAuthPeerUserId(device, &nodeInfo, hbResp);
-        }
+    LNN_LOGD(LNN_HEART_BEAT, "needReAuth=%{public}d, isRepeatedReAuth=%{public}d, peerUserId=%{public}d",
+        needReAuth, isRepeatedReAuth, userIdInfo.peerUserId);
+    if (!needReAuth || !device->isOnline) {
         return HbUpdateOfflineTimingByRecvInfo(nodeInfo.networkId, device->addr[0].type, hbType, nowTime);
     }
     if (isRepeatedReAuth) {
         return SOFTBUS_NETWORK_HEARTBEAT_REPEATED;
     }
-    int32_t localUserId = HbFindLocalUserIdForPeerUser((const uint8_t *)device->accountHash);
-    return HbOnlineNodeAuth(device, nodeInfo.peerUserId, localUserId > 0 ? localUserId : DEFAULT_LOCAL_USER_ID);
+    return HbOnlineNodeAuth(device, userIdInfo.peerUserId, userIdInfo.localUserId);
 }
 
 static int32_t HbMediumMgrRecvProcess(DeviceInfo *device, const LnnHeartbeatWeight *mediumWeight,
@@ -1378,8 +1553,17 @@ static int32_t HbMediumMgrRecvProcess(DeviceInfo *device, const LnnHeartbeatWeig
         LNN_LOGE(LNN_HEART_BEAT, "mgr recv process get invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
-    bool isPotentialTrusted = IsDirectlyHeartBeat(device, hbResp) ?
-        AuthIsPotentialTrusted(device, false) : AuthIsPotentialTrusted(device, true);
+    bool isOnlyPointToPoint = !IsDirectlyHeartBeat(device, hbResp);
+    bool isPotentialTrusted;
+    NodeBasicInfo localNodeInfo;
+    (void)memset_s(&localNodeInfo, sizeof(NodeBasicInfo), 0, sizeof(NodeBasicInfo));
+    if (LnnGetLocalDeviceInfo(&localNodeInfo) == SOFTBUS_OK &&
+        localNodeInfo.deviceTypeId == TYPE_CAR_ID && hbResp != NULL &&
+        (hbResp->capabiltiy & SUPPORT_MULTI_FOREGROUND_USER_BIT) == 0) {
+        isPotentialTrusted = AuthIsCarPeerMultiUserPotentialTrusted(device, isOnlyPointToPoint);
+    } else {
+        isPotentialTrusted = AuthIsPotentialTrusted(device, isOnlyPointToPoint);
+    }
     if (!isPotentialTrusted) {
         char *anonyUdid = NULL;
         Anonymize(device->devId, &anonyUdid);
@@ -1479,41 +1663,12 @@ static void HbMediumMgrRecvSleInfo(const char *networkId, SleDeviceInfo *info)
     AnonymizeFree(anonyNetworkId);
 }
 
-#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static LnnHeartbeatChannel HbMediumMgrGetRelayChannel(
-    const char *udidHash, const uint8_t *accountHash, uint32_t accountHashLen)
-{
-    if (accountHash == NULL || accountHashLen < HB_SHORT_ACCOUNT_HASH_LEN) {
-        return HEARTBEAT_CHANNEL_DEFAULT;
-    }
-    for (int32_t i = 0; i < accountHashLen; i++) {
-        if (!LnnHbChannelIsSupportRelay(i)) {
-            continue;
-        }
-        int32_t channelUserId = 0;
-        if (LnnHbChannelGetUserId(i, &channelUserId) != SOFTBUS_OK || channelUserId <= 0) {
-            continue;
-        }
-        int64_t accountId = 0;
-        uint8_t localHash[SHA_256_HASH_LEN] = { 0 };
-        if (LnnGetAccountIdByUserId(channelUserId, &accountId, localHash, SHA_256_HASH_LEN) != SOFTBUS_OK ||
-            accountId <= 0) {
-            continue;
-        }
-        if (memcmp(localHash, accountHash, SHA_256_HASH_LEN) == 0) {
-            LNN_LOGI(LNN_HEART_BEAT, "relay match same-account, channel=%{public}d, userId=%{public}d",
-                i, channelUserId);
-            return i;
-        }
-    }
-    return HEARTBEAT_CHANNEL_DEFAULT;
-}
-#endif
-
 static void HbMediumMgrRelayProcess(const char *udidHash, ConnectionAddrType type, LnnHeartbeatType hbType,
     const uint8_t *accountHash, uint32_t accountHashLen)
 {
     (void)type;
+    (void)accountHash;
+    (void)accountHashLen;
 
     if (udidHash == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "mgr relay get invalid param");
@@ -1525,10 +1680,19 @@ static void HbMediumMgrRelayProcess(const char *udidHash, ConnectionAddrType typ
         AnonymizeWrapper(anonyUdid), hbType);
     AnonymizeFree(anonyUdid);
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-    LnnHeartbeatChannel channel = HbMediumMgrGetRelayChannel(udidHash, accountHash, accountHashLen);
-    if (LnnStartHbRelayByChannel(hbType | HEARTBEAT_TYPE_BLE_V3, channel) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_HEART_BEAT, "mgr relay process fail, channel=%{public}d", channel);
-        return;
+    for (int32_t i = 0; i < HB_MAX_CHANNEL_COUNT; i++) {
+        if (!LnnHbChannelIsSupportRelay(i)) {
+            LNN_LOGE(LNN_HEART_BEAT, "LnnHbChannelIsSupportRelay fail, channel=%{public}d", i);
+            continue;
+        }
+        int32_t channelUserId = 0;
+        if (LnnHbChannelGetUserId(i, &channelUserId) != SOFTBUS_OK || channelUserId <= 0) {
+            LNN_LOGE(LNN_HEART_BEAT, "LnnHbChannelGetUserId fail, channel=%{public}d", i);
+            continue;
+        }
+        if (LnnStartHbRelayByChannel(hbType | HEARTBEAT_TYPE_BLE_V3, i) != SOFTBUS_OK) {
+            LNN_LOGE(LNN_HEART_BEAT, "mgr relay process fail, channel=%{public}d", i);
+        }
     }
 #else
     if (LnnStartHbByTypeAndStrategy(hbType | HEARTBEAT_TYPE_BLE_V3, STRATEGY_HB_SEND_SINGLE, true) != SOFTBUS_OK) {
@@ -1574,7 +1738,7 @@ static void HbDeinitRecvList(void)
     g_hbRecvList = NULL;
 }
 
-SOFTBUS_VISIBILITY void LnnHbClearRecvList(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnHbClearRecvList(void)
 {
     LnnHeartbeatRecvInfo *item = NULL;
     LnnHeartbeatRecvInfo *nextItem = NULL;
@@ -1595,7 +1759,7 @@ SOFTBUS_VISIBILITY void LnnHbClearRecvList(void)
     (void)SoftBusMutexUnlock(&g_hbRecvList->lock);
 }
 
-void LnnDumpHbMgrRecvList(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDumpHbMgrRecvList(void)
 {
 #define HB_DUMP_UPDATE_INFO_MAX_NUM 10
     int32_t dumpCount = 0;
@@ -1636,7 +1800,7 @@ void LnnDumpHbMgrRecvList(void)
     (void)SoftBusMutexUnlock(&g_hbRecvList->lock);
 }
 
-void LnnDumpHbOnlineNodeList(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDumpHbOnlineNodeList(void)
 {
 #define HB_DUMP_ONLINE_NODE_MAX_NUM 5
     int32_t infoNum = 0;
@@ -1678,7 +1842,7 @@ void LnnDumpHbOnlineNodeList(void)
     SoftBusFree(info);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnHbMediumMgrInit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbMediumMgrInit(void)
 {
     if (LnnRegistBleHeartbeatMediumMgrPacked() != SOFTBUS_OK) {
         LNN_LOGE(LNN_HEART_BEAT, "regist ble heartbeat manager fail");
@@ -1728,7 +1892,7 @@ static bool VisitHbMediumMgrSendBegin(LnnHeartbeatType *typeSet, LnnHeartbeatTyp
     return true;
 }
 
-int32_t LnnHbMediumMgrSendBegin(LnnHeartbeatSendBeginData *custData)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbMediumMgrSendBegin(LnnHeartbeatSendBeginData *custData)
 {
     if (custData == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1778,7 +1942,7 @@ static bool VisitHbMediumMgrSendEnd(LnnHeartbeatType *typeSet, LnnHeartbeatType 
     return true;
 }
 
-int32_t LnnHbMediumMgrSendEnd(LnnHeartbeatSendEndData *custData)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbMediumMgrSendEnd(LnnHeartbeatSendEndData *custData)
 {
     if (!LnnVisitHbTypeSet(VisitHbMediumMgrSendEnd, &custData->hbType, custData)) {
         LNN_LOGE(LNN_HEART_BEAT, "manager hb send end fail. hbType=%{public}d", custData->hbType);
@@ -1814,7 +1978,7 @@ static bool VisitHbMediumMgrStop(LnnHeartbeatType *typeSet, LnnHeartbeatType eac
     return true;
 }
 
-int32_t LnnHbMediumMgrStop(LnnHeartbeatType *type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbMediumMgrStop(LnnHeartbeatType *type)
 {
     if (!LnnVisitHbTypeSet(VisitHbMediumMgrStop, type, NULL)) {
         LNN_LOGE(LNN_HEART_BEAT, "manager stop fail. hbType=%{public}d", *type);
@@ -1841,7 +2005,7 @@ void LnnHbMediumMgrDeinit(void)
     HbDeinitRecvList();
 }
 
-SOFTBUS_VISIBILITY int32_t LnnHbMediumMgrSetParam(void *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbMediumMgrSetParam(void *param)
 {
     int32_t id, ret;
 
@@ -1867,7 +2031,7 @@ SOFTBUS_VISIBILITY int32_t LnnHbMediumMgrSetParam(void *param)
     return SOFTBUS_OK;
 }
 
-int32_t LnnHbMediumMgrUpdateSendInfo(LnnHeartbeatUpdateInfoType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbMediumMgrUpdateSendInfo(LnnHeartbeatUpdateInfoType type)
 {
     int32_t i;
 
@@ -1903,7 +2067,7 @@ static bool VisitRegistHeartbeatMediumMgr(LnnHeartbeatType *typeSet, LnnHeartbea
     return true;
 }
 
-int32_t LnnRegistHeartbeatMediumMgr(LnnHeartbeatMediumMgr *mgr)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnRegistHeartbeatMediumMgr(LnnHeartbeatMediumMgr *mgr)
 {
     // TODO: One-to-one correspondence between LnnHeartbeatMediumMgr and implementation.
     if (mgr == NULL) {

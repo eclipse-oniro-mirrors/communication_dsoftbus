@@ -366,7 +366,7 @@ int32_t AuthDeviceGetVersion(int64_t authId, SoftBusVersion *version)
     return SOFTBUS_OK;
 }
 
-void AuthDeviceNotTrust(const char *peerUdid)
+void AuthDeviceNotTrust(const char *peerUdid, int32_t localUserId)
 {
     if (peerUdid == NULL || strlen(peerUdid) == 0) {
         AUTH_LOGE(AUTH_HICHAIN, "invalid param");
@@ -652,7 +652,7 @@ static int32_t VerifyDevice(AuthRequest *request)
 }
 
 static int32_t StartConnVerifyDevice(uint32_t requestId, const AuthConnInfo *connInfo, const AuthConnCallback *connCb,
-    AuthVerifyModule module, bool isFastAuth)
+    const AuthConnVerifyParam *param)
 {
     if (connInfo == NULL || connCb == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -661,12 +661,12 @@ static int32_t StartConnVerifyDevice(uint32_t requestId, const AuthConnInfo *con
     AuthRequest request;
     (void)memset_s(&request, sizeof(AuthRequest), 0, sizeof(AuthRequest));
     request.connCb = *connCb;
-    request.module = module;
+    request.module = param->module;
     request.requestId = requestId;
     request.connInfo = *connInfo;
     request.authId = AUTH_INVALID_ID;
     request.type = REQUEST_TYPE_VERIFY;
-    request.isFastAuth = isFastAuth;
+    request.isFastAuth = param->isFastAuth;
     return VerifyDevice(&request);
 }
 
@@ -777,6 +777,7 @@ int32_t AuthDeviceOpenConn(const AuthConnInfo *info, uint32_t requestId, const A
     AUTH_LOGI(AUTH_CONN, "open auth conn: connType=%{public}d, requestId=%{public}u", info->type, requestId);
     AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = info->type };
     bool judgeTimeOut = false;
+    AuthConnVerifyParam connParam = { .module = AUTH_MODULE_LNN, .isFastAuth = true };
     switch (info->type) {
         case AUTH_LINK_TYPE_WIFI:
         case AUTH_LINK_TYPE_SESSION_KEY:
@@ -797,7 +798,7 @@ int32_t AuthDeviceOpenConn(const AuthConnInfo *info, uint32_t requestId, const A
             if (authHandle.authId != AUTH_INVALID_ID && AuthCheckSessionKey(&authHandle)) {
                 return AuthStartReconnectDevice(authHandle, info, requestId, callback);
             }
-            return StartConnVerifyDevice(requestId, info, callback, AUTH_MODULE_LNN, true);
+            return StartConnVerifyDevice(requestId, info, callback, &connParam);
         case AUTH_LINK_TYPE_P2P:
         case AUTH_LINK_TYPE_ENHANCED_P2P:
             authHandle.authId = GetActiveAuthIdByConnInfo(info, judgeTimeOut);
@@ -806,7 +807,7 @@ int32_t AuthDeviceOpenConn(const AuthConnInfo *info, uint32_t requestId, const A
                 callback->onConnOpened(requestId, authHandle);
                 break;
             }
-            return StartConnVerifyDevice(requestId, info, callback, AUTH_MODULE_LNN, true);
+            return StartConnVerifyDevice(requestId, info, callback, &connParam);
         default:
             AUTH_LOGE(AUTH_CONN, "unknown connType. type=%{public}d", info->type);
             return SOFTBUS_INVALID_PARAM;
@@ -859,7 +860,7 @@ SOFTBUS_VISIBILITY int32_t AuthStartVerify(const AuthConnInfo *connInfo, const A
 }
 
 int32_t AuthStartConnVerify(const AuthConnInfo *connInfo, uint32_t requestId, const AuthConnCallback *connCallback,
-    AuthVerifyModule module, bool isFastAuth)
+    const AuthConnVerifyParam *param)
 {
     if (connInfo == NULL || !CheckAuthConnCallback(connCallback)) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -867,5 +868,5 @@ int32_t AuthStartConnVerify(const AuthConnInfo *connInfo, uint32_t requestId, co
     }
     AUTH_CHECK_AND_RETURN_RET_LOGE(CheckAuthConnInfoType(connInfo), SOFTBUS_INVALID_PARAM,
         AUTH_FSM, "connInfo type error");
-    return StartConnVerifyDevice(requestId, connInfo, connCallback, module, isFastAuth);
+    return StartConnVerifyDevice(requestId, connInfo, connCallback, param);
 }

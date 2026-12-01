@@ -69,7 +69,7 @@ void SetWatchdogFlag(bool flag)
     g_watchdogFlag = flag;
 }
 
-SOFTBUS_VISIBILITY bool GetWatchdogFlag(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool GetWatchdogFlag(void)
 {
     return g_watchdogFlag;
 }
@@ -256,6 +256,8 @@ int32_t TrySendJoinLNNRequest(const JoinLnnMsgPara *para, bool needReportFailure
     }
     connFsm->connInfo.flag |= (needReportFailure ? LNN_CONN_INFO_FLAG_JOIN_REQUEST : LNN_CONN_INFO_FLAG_JOIN_AUTO);
     connFsm->connInfo.infoReport = para->infoReport;
+    connFsm->connInfo.peerUserId = para->peerUserId;
+    connFsm->connInfo.localUserId = para->localUserId;
     connFsm->isSession = para->isSession ? true : connFsm->isSession;
     if ((connFsm->connInfo.flag & LNN_CONN_INFO_FLAG_ONLINE) != 0) {
         FlushDeviceInfo(connFsm);
@@ -283,6 +285,8 @@ int32_t TrySendJoinLNNRequest(const JoinLnnMsgPara *para, bool needReportFailure
     uint32_t requestId = AuthGenRequestId();
     AuthVerifyParam authVerifyParam;
     SetAuthVerifyParam(&authVerifyParam, requestId);
+    authVerifyParam.peerUserId = connFsm->connInfo.peerUserId;
+    authVerifyParam.localUserId = connFsm->connInfo.localUserId;
     (void)LnnConvertAddrToAuthConnInfo(&addr, &authConn);
     DfxRecordLnnAuthStart(&authConn, para, requestId);
     FreeJoinLnnMsgPara(para);
@@ -344,6 +348,8 @@ bool TryPendingJoinRequest(const JoinLnnMsgPara *para, bool needReportFailure)
     ListInit(&request->node);
     request->addr = para->addr;
     request->needReportFailure = needReportFailure;
+    request->peerUserId = para->peerUserId;
+    request->localUserId = para->localUserId;
     if (IsSamePendingRequest(request)) {
         SoftBusFree(request);
         return true;
@@ -662,7 +668,7 @@ const char *SelectUseUdid(const char *peerUdid, const char *lowerUdid)
     }
 }
 
-void LnnDeleteLinkFinderInfo(const char *peerUdid)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDeleteLinkFinderInfo(const char *peerUdid)
 {
     if (peerUdid == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -795,7 +801,7 @@ static char *CreateNetworkIdMsgPara(const char *networkId)
     return para;
 }
 
-int32_t ConfigLocalLedger(void)
+SOFTBUS_SYMBOL_EXPORT int32_t ConfigLocalLedger(void)
 {
     char uuid[UUID_BUF_LEN] = { 0 };
     char networkId[NETWORK_ID_BUF_LEN] = { 0 };
@@ -1024,7 +1030,8 @@ int32_t JoinLnnWithNodeInfo(ConnectionAddr *addr, NodeInfo *info, bool isSession
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnServerJoin(ConnectionAddr *addr, const char *pkgName, bool isForceJoin)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnServerJoin(
+    ConnectionAddr *addr, const char *pkgName, bool isForceJoin)
 {
     JoinLnnMsgPara *para = NULL;
 
@@ -1087,7 +1094,8 @@ static int32_t PostJoinLnnExtMsg(ConnectionAddr *addr, int32_t connId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnServerJoinExt(ConnectionAddr *addr, LnnServerJoinExtCallBack *callback)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnServerJoinExt(
+    ConnectionAddr *addr, LnnServerJoinExtCallBack *callback)
 {
     if (callback == NULL || addr == NULL || (addr->type != CONNECTION_ADDR_SESSION &&
         addr->type != CONNECTION_ADDR_SESSION_WITH_KEY)) {
@@ -1133,7 +1141,7 @@ int32_t LnnSetReSyncDeviceName(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnServerLeave(const char *networkId, const char *pkgName)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnServerLeave(const char *networkId, const char *pkgName)
 {
     (void)pkgName;
     char *para = NULL;
@@ -1156,7 +1164,7 @@ SOFTBUS_VISIBILITY int32_t LnnServerLeave(const char *networkId, const char *pkg
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnNotifyDiscoveryDevice(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnNotifyDiscoveryDevice(
     const ConnectionAddr *addr, const LnnDfxDeviceInfoReport *infoReport, bool isNeedConnect, int32_t peerUserId,
     int32_t localUserId)
 {
@@ -1180,6 +1188,8 @@ SOFTBUS_VISIBILITY int32_t LnnNotifyDiscoveryDevice(
         LNN_LOGE(LNN_BUILDER, "malloc discovery device message fail");
         return SOFTBUS_MALLOC_ERR;
     }
+    para->peerUserId = peerUserId;
+    para->localUserId = localUserId;
     if (PostBuildMessageToHandler(MSG_TYPE_DISCOVERY_DEVICE, para) != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "post notify discovery device message failed");
         SoftBusFree(para);
@@ -1281,7 +1291,8 @@ int32_t LnnNotifyNodeStateChanged(const ConnectionAddr *addr)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnNotifyMasterElect(const char *networkId, const char *masterUdid, int32_t masterWeight)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnNotifyMasterElect(
+    const char *networkId, const char *masterUdid, int32_t masterWeight)
 {
     ElectMsgPara *para = NULL;
 
@@ -1339,7 +1350,8 @@ int32_t LnnNotifyAuthHandleLeaveLNN(AuthHandle authHandle)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnRequestLeaveByAddrType(const bool *type, uint32_t typeLen, bool hasMcuRequestDisable)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnRequestLeaveByAddrType(
+    const bool *type, uint32_t typeLen, bool hasMcuRequestDisable)
 {
     if (type == NULL) {
         LNN_LOGE(LNN_BUILDER, "para is null");
@@ -1376,8 +1388,8 @@ SOFTBUS_VISIBILITY int32_t LnnRequestLeaveByAddrType(const bool *type, uint32_t 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnRequestLeaveSpecific(const char *networkId, ConnectionAddrType addrType, DeviceLeaveReason leaveReason)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnRequestLeaveSpecific(
+    const char *networkId, ConnectionAddrType addrType, DeviceLeaveReason leaveReason)
 {
     SpecificLeaveMsgPara *para = NULL;
 
@@ -1408,7 +1420,7 @@ int32_t LnnRequestLeaveSpecific(const char *networkId, ConnectionAddrType addrTy
     return SOFTBUS_OK;
 }
 
-int32_t LnnNotifyLeaveLnnByAuthHandle(AuthHandle *authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnNotifyLeaveLnnByAuthHandle(AuthHandle *authHandle)
 {
     AuthHandle *para = NULL;
     para = (AuthHandle *)SoftBusMalloc(sizeof(AuthHandle));
@@ -1425,7 +1437,7 @@ int32_t LnnNotifyLeaveLnnByAuthHandle(AuthHandle *authHandle)
     return SOFTBUS_OK;
 }
 
-int32_t LnnNotifyEmptySessionKey(int64_t authId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnNotifyEmptySessionKey(int64_t authId)
 {
     int64_t *para = NULL;
     para = (int64_t *)SoftBusMalloc(sizeof(int64_t));
@@ -1482,7 +1494,8 @@ static bool LnnBleReportExtraMapInit(void)
     return true;
 }
 
-SOFTBUS_VISIBILITY void AddNodeToLnnBleReportExtraMap(const char *udidHash, const LnnBleReportExtra *bleExtra)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void AddNodeToLnnBleReportExtraMap(
+    const char *udidHash, const LnnBleReportExtra *bleExtra)
 {
     if (!g_lnnDfxReportIsInit || udidHash == NULL || bleExtra == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -1500,7 +1513,8 @@ SOFTBUS_VISIBILITY void AddNodeToLnnBleReportExtraMap(const char *udidHash, cons
     (void)SoftBusMutexUnlock(&g_lnnDfxReportMutex);
 }
 
-SOFTBUS_VISIBILITY int32_t GetNodeFromLnnBleReportExtraMap(const char *udidHash, LnnBleReportExtra *bleExtra)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetNodeFromLnnBleReportExtraMap(
+    const char *udidHash, LnnBleReportExtra *bleExtra)
 {
     if (!g_lnnDfxReportIsInit || udidHash == NULL || bleExtra == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1525,7 +1539,8 @@ SOFTBUS_VISIBILITY int32_t GetNodeFromLnnBleReportExtraMap(const char *udidHash,
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool IsExistLnnDfxNodeByUdidHash(const char *udidHash, LnnBleReportExtra *bleExtra)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool IsExistLnnDfxNodeByUdidHash(
+    const char *udidHash, LnnBleReportExtra *bleExtra)
 {
     if (udidHash == NULL || bleExtra == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -1545,7 +1560,7 @@ SOFTBUS_VISIBILITY bool IsExistLnnDfxNodeByUdidHash(const char *udidHash, LnnBle
     return true;
 }
 
-SOFTBUS_VISIBILITY void DeleteNodeFromLnnBleReportExtraMap(const char *udidHash)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DeleteNodeFromLnnBleReportExtraMap(const char *udidHash)
 {
     if (!g_lnnDfxReportIsInit || udidHash == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -1564,7 +1579,7 @@ SOFTBUS_VISIBILITY void DeleteNodeFromLnnBleReportExtraMap(const char *udidHash)
     (void)SoftBusMutexUnlock(&g_lnnDfxReportMutex);
 }
 
-SOFTBUS_VISIBILITY void ClearLnnBleReportExtraMap(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void ClearLnnBleReportExtraMap(void)
 {
     if (!g_lnnDfxReportIsInit) {
         return;
@@ -1616,7 +1631,7 @@ void AddNodeToPcRestrictMap(const char *udidHash)
     AnonymizeFree(anonyUdid);
 }
 
-SOFTBUS_VISIBILITY void ClearPcRestrictMap(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void ClearPcRestrictMap(void)
 {
     if (!g_lnnDfxPcIsInit) {
         return;
@@ -1630,7 +1645,7 @@ SOFTBUS_VISIBILITY void ClearPcRestrictMap(void)
     (void)SoftBusMutexUnlock(&g_lnnDfxPcMutex);
 }
 
-void DeleteNodeFromPcRestrictMap(const char *udidHash)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DeleteNodeFromPcRestrictMap(const char *udidHash)
 {
     if (!g_lnnDfxPcIsInit || udidHash == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -1653,7 +1668,7 @@ void DeleteNodeFromPcRestrictMap(const char *udidHash)
     AnonymizeFree(anonyUdid);
 }
 
-SOFTBUS_VISIBILITY int32_t GetNodeFromPcRestrictMap(const char *udidHash, uint32_t *count)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetNodeFromPcRestrictMap(const char *udidHash, uint32_t *count)
 {
     if (!g_lnnDfxPcIsInit || udidHash == NULL || count == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1698,7 +1713,8 @@ int32_t UpdateNodeFromPcRestrictMap(const char *udidHash)
     return SOFTBUS_OK;
 }
 
-int32_t AuthFailNotifyProofInfo(int32_t errCode, const char *errorReturn, uint32_t errorReturnLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthFailNotifyProofInfo(
+    int32_t errCode, const char *errorReturn, uint32_t errorReturnLen)
 {
     if (errorReturn == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -1712,7 +1728,8 @@ int32_t AuthFailNotifyProofInfo(int32_t errCode, const char *errorReturn, uint32
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void NotifyForegroundUseridChange(char *networkId, uint32_t discoveryType, bool isChange)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void NotifyForegroundUseridChange(
+    char *networkId, uint32_t discoveryType, bool isChange)
 {
     cJSON *json = cJSON_CreateObject();
     if (json == NULL) {
@@ -1738,7 +1755,7 @@ SOFTBUS_VISIBILITY void NotifyForegroundUseridChange(char *networkId, uint32_t d
     LNN_LOGI(LNN_BUILDER, "notify change to service! isChange:%{public}s", isChange ? "true":"false");
 }
 
-int32_t LnnUpdateLocalUuidAndIrk(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateLocalUuidAndIrk(void)
 {
     char uuid[UUID_BUF_LEN] = { 0 };
     unsigned char irk[LFINDER_IRK_LEN] = { 0 };

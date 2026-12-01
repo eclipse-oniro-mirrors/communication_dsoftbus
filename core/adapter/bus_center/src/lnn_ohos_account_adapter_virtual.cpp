@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,8 +16,8 @@
 #include "lnn_ohos_account_adapter.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
-#define ACCOUNT_ID 0
 #include "softbus_def.h"
+#define ACCOUNT_ID 1
 
 SOFTBUS_VISIBILITY int32_t GetOsAccountId(char *id, uint32_t idLen, uint32_t *len)
 {
@@ -68,7 +68,7 @@ int32_t GetOsAccountUidByUserId(char *id, uint32_t idLen, uint32_t *len, int32_t
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t JudgeDeviceTypeAndGetOsAccountIds(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t JudgeDeviceTypeAndGetOsAccountIds(void)
 {
     return ACCOUNT_ID;
 }
@@ -93,7 +93,7 @@ void LnnClearOsAccountAdapterStatus(void)
 }
 
 #ifndef ENABLE_OS_ACCOUNT_CONSTRAINT
-SOFTBUS_VISIBILITY bool LnnIsOsAccountConstraint(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnIsOsAccountConstraint(void)
 {
     return false;
 }
@@ -103,7 +103,7 @@ void LnnUpdateConstraintMapForCurrentAccount(void)
 {
 }
 
-SOFTBUS_VISIBILITY int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen)
 {
     if (userIds == nullptr || userIdsLen == nullptr) {
         return SOFTBUS_INVALID_PARAM;
@@ -115,4 +115,28 @@ SOFTBUS_VISIBILITY int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_
     }
     (*userIds)[0] = ACCOUNT_ID;
     return SOFTBUS_OK;
+}
+
+bool IsForegroundUserId(int32_t userId)
+{
+    (void)userId;
+    return true;
+}
+
+bool LnnIsOsAccountConstraintByUserId(int32_t userId)
+{
+    (void)userId;
+    return false;
+}
+
+bool IsActiveOsAccountUnlockedByUserId(int32_t userId)
+{
+    (void)userId;
+    return true;
+}
+
+bool IsOsAccountLoggedInByUserId(int32_t userId)
+{
+    (void)userId;
+    return true;
 }

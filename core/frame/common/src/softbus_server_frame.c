@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "softbus_def.h"
 #include "softbus_server_frame.h"
 
 #include <dlfcn.h>
@@ -51,7 +52,6 @@
 #include "softbus_trans_init.h"
 #include "softbus_ddos.h"
 #include "softbus_init_common.h"
-#include "softbus_def.h"
 #include "trans_session_service.h"
 #include "wifi_direct_manager.h"
 
@@ -246,7 +246,7 @@ static void ReclaimMemForSoftBus(void *para)
     close(fd);
 }
 
-__attribute__((visibility("default"))) void InitSoftBusServer(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void InitSoftBusServer(void)
 {
     ServerFuncInit();
     SoftbusConfigInit();

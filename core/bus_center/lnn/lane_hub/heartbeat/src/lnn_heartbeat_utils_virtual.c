@@ -18,7 +18,8 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY int32_t LnnGenerateBtMacHash(const char *btMac, int32_t brMacLen, char *brMacHash, int32_t hashLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGenerateBtMacHash(
+    const char *btMac, int32_t brMacLen, char *brMacHash, int32_t hashLen)
 {
     (void)btMac;
     (void)brMacLen;
@@ -29,7 +30,7 @@ SOFTBUS_VISIBILITY int32_t LnnGenerateBtMacHash(const char *btMac, int32_t brMac
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void LnnDumpLocalBasicInfo(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDumpLocalBasicInfo(void)
 {
     LNN_LOGI(LNN_HEART_BEAT, "heartbeat dump loacl basic info");
 }
@@ -57,12 +58,12 @@ SOFTBUS_SYMBOL_EXPORT bool LnnIsSupportHeartbeatCap(uint32_t hbCapacity, Heartbe
     return false;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsLocalSupportBurstFeature(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsLocalSupportBurstFeature(void)
 {
     return false;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t LnnGetShortAccountHash(uint8_t *accountHash, uint32_t len)
+SOFTBUS_VISIBILITY int32_t LnnGetShortAccountHash(uint8_t *accountHash, uint32_t len)
 {
     (void)accountHash;
     (void)len;
@@ -89,13 +90,13 @@ LnnHeartbeatType LnnConvertConnAddrTypeToHbType(ConnectionAddrType addrType)
     return HEARTBEAT_TYPE_MAX;
 }
 
-SOFTBUS_VISIBILITY ConnectionAddrType LnnConvertHbTypeToConnAddrType(LnnHeartbeatType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT ConnectionAddrType LnnConvertHbTypeToConnAddrType(LnnHeartbeatType type)
 {
     (void)type;
     return CONNECTION_ADDR_MAX;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConvertHbTypeToId(LnnHeartbeatType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnConvertHbTypeToId(LnnHeartbeatType type)
 {
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
@@ -119,11 +120,11 @@ bool LnnIsSupportBurstFeature(const char *networkId)
     return false;
 }
 
-SOFTBUS_VISIBILITY bool LnnVisitHbTypeSet(VisitHbTypeCb callback, LnnHeartbeatType *typeSet, void *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnVisitHbTypeSet(
+    VisitHbTypeCb callback, LnnHeartbeatType *typeSet, void *data)
 {
     (void)callback;
     (void)typeSet;
     (void)data;
     return false;
 }
-

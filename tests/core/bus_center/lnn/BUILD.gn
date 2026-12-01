@@ -685,7 +685,9 @@ ohos_unittest("LNNConnectionFsmTest") {
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_map.c",
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_state_machine.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
+    "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_trans_func.c",
+    "$dsoftbus_root_path/core/bus_center/utils/src/lnn_network_id.c",
     "$dsoftbus_root_path/core/transmission/trans_channel/auth/src/trans_auth_manager.c",
     "$dsoftbus_root_path/core/transmission/trans_channel/manager/src/trans_channel_manager.c",
     "$dsoftbus_root_path/core/transmission/trans_channel/proxy/src/softbus_proxychannel_manager.c",
@@ -696,6 +698,7 @@ ohos_unittest("LNNConnectionFsmTest") {
     "net_builder/src/lnn_auth_mock.cpp",
     "net_builder/src/lnn_connection_fsm_mock.cpp",
     "net_builder/src/lnn_connection_fsm_test.cpp",
+    "net_builder/src/lnn_conn_fsm_stubs.c",
     "net_builder/src/lnn_net_ledger_mock.cpp",
     "net_builder/src/lnn_service_mock.cpp",
   ]
@@ -2046,6 +2049,7 @@ ohos_unittest("LNNLaneExtMockTest") {
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "lane/src/lnn_lane_deps_mock.cpp",
     "lane/src/lnn_lane_ext_test.cpp",
+    "net_builder/src/lnn_lane_stubs.c",
     "lane/src/lnn_lane_power_ctrl_deps_mock.cpp",
     "lane/src/lnn_wifi_adpter_mock.cpp",
   ]
@@ -2151,6 +2155,7 @@ ohos_unittest("LNNLaneSelectTest") {
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane/src/lnn_lane_select_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane/src/lnn_wifi_adpter_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane_link/lnn_lane_link_deps_mock.cpp",
+    "net_builder/src/lnn_lane_link_stubs.c",
   ]
 
   include_dirs = [
@@ -2352,6 +2357,7 @@ ohos_unittest("LNNLaneMockTest") {
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "lane/src/lnn_lane_deps_mock.cpp",
     "lane/src/lnn_lane_test.cpp",
+    "net_builder/src/lnn_lane_stubs.c",
     "lane/src/lnn_wifi_adpter_mock.cpp",
   ]
 
@@ -2689,7 +2695,6 @@ ohos_unittest("LNNHeartBeatTest") {
   sources += [
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_adapter_virtual.cpp",
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_virtual.cpp",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/src/lnn_distributed_user_info_virtual.c",
   ]
 
   include_dirs = [
@@ -2995,6 +3000,7 @@ ohos_unittest("LNNLaneQueryTest") {
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "lane/src/lnn_lane_query_deps_mock.cpp",
     "lane/src/lnn_lane_query_test.cpp",
+    "net_builder/src/lnn_lane_query_stubs.c",
   ]
 
   include_dirs = [
@@ -3803,6 +3809,7 @@ ohos_unittest("LNNLaneListenerTest") {
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane/src/lnn_lane_net_capability_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane_listener/lnn_lane_listener_deps_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane_listener/lnn_lane_listener_test.cpp",
+    "net_builder/src/lnn_lane_init_stubs.c",
   ]
 
   include_dirs = [
@@ -3902,7 +3909,6 @@ if (!defined(ohos_lite)) {
       sources += [ "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_channel_mgr_virtual.c" ]
     }
     sources += [
-      "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/src/lnn_distributed_user_info_virtual.c",
     ]
 
     include_dirs = [
@@ -4153,6 +4159,7 @@ ohos_unittest("LNNLaneLinkWifiDirectTest") {
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane_link/lnn_lane_link_deps_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane_link/lnn_lane_link_wifi_direct_test.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_async_callback_mock.cpp",
+    "net_builder/src/lnn_lane_link_stubs.c",
   ]
 
   if (dsoftbus_feature_conn_pv1 && softbus_communication_wifi_feature) {
@@ -4494,6 +4501,7 @@ ohos_unittest("LNNNetLedgerMockTest") {
   sources = [
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
+    "net_builder/src/lnn_packed_stubs.c",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_ledger/lnn_net_ledger_deps_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_ledger/lnn_net_ledger_mock_test.cpp",
   ]
@@ -4687,6 +4695,7 @@ ohos_unittest("LNNNetLedgerTest") {
   sources = [
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_ledger/lnn_net_ledger_test.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_ledger/lnn_net_ledger_test_mock.cpp",
+    "net_builder/src/lnn_ledger_stubs.c",
   ]
 
   include_dirs = lnn_mock_test_include_dirs
@@ -4699,6 +4708,7 @@ ohos_unittest("LNNNetLedgerTest") {
   deps = [
     "$dsoftbus_dfx_path:softbus_dfx",
     "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/core/common:softbus_utils",
   ]
 

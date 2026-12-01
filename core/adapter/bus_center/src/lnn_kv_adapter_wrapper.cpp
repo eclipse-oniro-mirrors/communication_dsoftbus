@@ -36,7 +36,8 @@ static bool g_isSubscribed = false;
 static std::map<int32_t, std::shared_ptr<OHOS::KVAdapter>> g_dbID2KvAdapter;
 static std::shared_ptr<OHOS::KVAdapter> FindKvStorePtr(int32_t &dbId);
 
-int32_t LnnCreateKvAdapter(int32_t *dbId, const char *appId, int32_t appIdLen, const char *storeId, int32_t storeIdLen)
+SOFTBUS_VISIBILITY int32_t LnnCreateKvAdapter(int32_t *dbId, const char *appId, int32_t appIdLen,
+    const char *storeId, int32_t storeIdLen)
 {
     if (dbId == nullptr || appId == nullptr || appIdLen < MIN_STRING_LEN || appIdLen > MAX_STRING_LEN ||
         storeId == nullptr || storeIdLen < MIN_STRING_LEN || storeIdLen > MAX_STRING_LEN) {
@@ -70,7 +71,7 @@ int32_t LnnCreateKvAdapter(int32_t *dbId, const char *appId, int32_t appIdLen, c
     return SOFTBUS_OK;
 }
 
-int32_t LnnDestroyKvAdapter(int32_t dbId)
+SOFTBUS_VISIBILITY int32_t LnnDestroyKvAdapter(int32_t dbId)
 {
     int32_t unInitRet;
     {
@@ -108,8 +109,8 @@ static std::shared_ptr<KVAdapter> FindKvStorePtr(int32_t &dbId)
     return iter->second;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnPutDBData(int32_t dbId, const char *key, int32_t keyLen, const char *value, int32_t valueLen)
+SOFTBUS_VISIBILITY int32_t LnnPutDBData(int32_t dbId, const char *key, int32_t keyLen, const char *value,
+    int32_t valueLen)
 {
     int32_t putRet;
     {
@@ -194,7 +195,7 @@ int32_t LnnGetDBData(int32_t dbId, const char *key, int32_t keyLen, char **value
     return SOFTBUS_OK;
 }
 
-int32_t LnnDeleteDBDataByPrefix(int32_t dbId, const char *keyPrefix, int32_t keyPrefixLen)
+SOFTBUS_VISIBILITY int32_t LnnDeleteDBDataByPrefix(int32_t dbId, const char *keyPrefix, int32_t keyPrefixLen)
 {
     int32_t deleteRet;
     {
@@ -235,8 +236,8 @@ SOFTBUS_VISIBILITY int32_t LnnCloudSync(int32_t dbId)
     return (kvAdapter->CloudSync());
 }
 
-int32_t LnnRegisterDataChangeListener(int32_t dbId, const char *appId, int32_t appIdLen, const char *storeId,
-    int32_t storeIdLen)
+SOFTBUS_VISIBILITY int32_t LnnRegisterDataChangeListener(int32_t dbId, const char *appId, int32_t appIdLen,
+    const char *storeId, int32_t storeIdLen)
 {
     std::lock_guard<std::mutex> lock(g_kvAdapterWrapperMutex);
     if (dbId < MIN_DBID_COUNT || dbId >= g_dbId) {
@@ -273,7 +274,7 @@ int32_t LnnRegisterDataChangeListener(int32_t dbId, const char *appId, int32_t a
     return SOFTBUS_OK;
 }
 
-void LnnUnRegisterDataChangeListener(int32_t dbId)
+SOFTBUS_VISIBILITY void LnnUnRegisterDataChangeListener(int32_t dbId)
 {
     std::lock_guard<std::mutex> lock(g_kvAdapterWrapperMutex);
     if (dbId < MIN_DBID_COUNT || dbId >= g_dbId) {
@@ -314,7 +315,7 @@ SOFTBUS_VISIBILITY int32_t LnnSubcribeKvStoreService(void)
     return SOFTBUS_OK;
 }
 
-int32_t LnnSetCloudAbilityInner(int32_t dbId, const bool isEnableCloud)
+SOFTBUS_VISIBILITY int32_t LnnSetCloudAbilityInner(int32_t dbId, const bool isEnableCloud)
 {
     std::lock_guard<std::mutex> lock(g_kvAdapterWrapperMutex);
     if (dbId < MIN_DBID_COUNT || dbId >= g_dbId) {

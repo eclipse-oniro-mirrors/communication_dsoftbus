@@ -813,7 +813,6 @@
         GetLocalCipherKey;
         HbGenerateBitPosition;
         HbUpdateBleScanFilter;
-        IsCipherManagerFindKey;
         IsFeatureSupportDetail;
         IsNeedSyncBroadcastLinkKey;
         LnnAddRemoteVapInfo;

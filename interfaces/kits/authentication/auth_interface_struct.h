@@ -132,6 +132,13 @@ typedef struct {
     int32_t localUserId;
 } AuthVerifyParam;
 
+typedef struct {
+    AuthVerifyModule module;
+    bool isFastAuth;
+    int32_t peerUserId;
+    int32_t localUserId;
+} AuthConnVerifyParam;
+
 typedef enum {
     ONLINE_HICHAIN = 0,
     ONLINE_METANODE,

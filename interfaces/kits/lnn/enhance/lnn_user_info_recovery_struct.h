@@ -22,6 +22,7 @@ extern "C" {
 
 #define USER_INFO_ACCOUNT_HASH "accountHash"
 #define USER_INFO_USER_ID "userId"
+#define USER_INFO_LOCAL_USER_ID "localUserId"
 #define USER_INFO_ACCOUNT_ID "accountId"
 #define USER_INFO_TYPE "displayId"
 #define USER_INFO_UPDATE_TIMESTAMP "updateTimestamp"

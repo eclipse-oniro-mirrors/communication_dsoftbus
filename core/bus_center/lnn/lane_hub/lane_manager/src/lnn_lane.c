@@ -170,7 +170,7 @@ SOFTBUS_SYMBOL_EXPORT void RegisterLaneIdListener(const ILaneIdStateListener *li
     Unlock();
 }
 
-void UnregisterLaneIdListener(const ILaneIdStateListener *listener)
+SOFTBUS_SYMBOL_EXPORT void UnregisterLaneIdListener(const ILaneIdStateListener *listener)
 {
     if (listener == NULL) {
         return;
@@ -279,12 +279,12 @@ static bool AllocInfoCheck(const LaneAllocInfo *allocInfo, const LaneAllocListen
 }
 
 /* return laneReqId if the operation is successful, return 0 otherwise. */
-SOFTBUS_VISIBILITY uint32_t ApplyLaneReqId(LaneType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t ApplyLaneReqId(LaneType type)
 {
     return AllocLaneReqId(type);
 }
 
-SOFTBUS_VISIBILITY void FreeLaneReqId(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void FreeLaneReqId(uint32_t laneReqId)
 {
     return DestroyLaneReqId(laneReqId);
 }
@@ -482,12 +482,12 @@ static LnnLaneManager g_laneManager = {
     .unRegisterLaneListener = UnRegisterLaneListener,
 };
 
-SOFTBUS_VISIBILITY LnnLaneManager *GetLaneManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT LnnLaneManager *GetLaneManager(void)
 {
     return &g_laneManager;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnRequestLane(uint32_t laneReqId, const LaneRequestOption *request,
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnRequestLane(uint32_t laneReqId, const LaneRequestOption *request,
     const ILaneListener *listener)
 {
     if (RequestInfoCheck(request, listener) == false) {
@@ -513,7 +513,7 @@ SOFTBUS_VISIBILITY int32_t LnnRequestLane(uint32_t laneReqId, const LaneRequestO
     return result;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnFreeLane(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnFreeLane(uint32_t laneReqId)
 {
     LaneType type;
     if (CheckLaneObject(laneReqId, &type) != SOFTBUS_OK) {
@@ -692,7 +692,7 @@ static int32_t InitLaneSecondStep(void)
     return SOFTBUS_OK;
 }
 
-int32_t InitLane(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t InitLane(void)
 {
     int32_t ret = InitLaneFirstStep();
     if (ret != SOFTBUS_OK) {
@@ -706,7 +706,7 @@ int32_t InitLane(void)
     return SOFTBUS_OK;
 }
 
-void DeinitLane(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DeinitLane(void)
 {
     DeinitLaneModel();
     DeinitLaneLink();

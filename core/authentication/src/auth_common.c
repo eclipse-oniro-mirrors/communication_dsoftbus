@@ -119,8 +119,8 @@ static void HandleAuthMessage(SoftBusMessage *msg)
     handler(msg->obj);
 }
 
-SOFTBUS_VISIBILITY
-int32_t PostAuthEvent(EventType event, EventHandler handler, const void *obj, uint32_t size, uint64_t delayMs)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t PostAuthEvent(EventType event, EventHandler handler, const void *obj,
+    uint32_t size, uint64_t delayMs)
 {
     if (!IsAuthHandlerInit()) {
         return SOFTBUS_NO_INIT;
@@ -212,7 +212,7 @@ uint32_t GetAuthCapacity(void)
 }
 
 /* auth common function */
-uint8_t *DupMemBuffer(const uint8_t *buf, uint32_t size)
+SOFTBUS_SYMBOL_EXPORT uint8_t *DupMemBuffer(const uint8_t *buf, uint32_t size)
 {
     if (buf == NULL || size == 0) {
         AUTH_LOGE(AUTH_CONN, "param err");
@@ -250,7 +250,7 @@ static void UpdateUniqueId(void)
     g_uniqueId = (g_uniqueId << SEQ_TIME_STAMP_BITS) | (SEQ_TIME_STAMP_MASK & timeStamp);
 }
 
-SOFTBUS_VISIBILITY int64_t GenSeq(bool isServer)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int64_t GenSeq(bool isServer)
 {
     if (SoftBusMutexLock(&g_authIdSeqLock) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "seq lock fail");
@@ -319,7 +319,7 @@ uint64_t GetCurrentTimeMs(void)
     return (uint64_t)now.sec * TIME_SEC_TO_MSEC + (uint64_t)now.usec / TIME_MSEC_TO_USEC;
 }
 
-SOFTBUS_VISIBILITY const char *GetAuthSideStr(bool isServer)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT const char *GetAuthSideStr(bool isServer)
 {
     return isServer ? "server" : "client";
 }
@@ -618,7 +618,7 @@ AuthLinkType ConvertToAuthLinkType(DiscoveryType type)
     return AUTH_LINK_TYPE_MAX;
 }
 
-int32_t AuthCommonInit(void)
+SOFTBUS_SYMBOL_EXPORT int32_t AuthCommonInit(void)
 {
     g_authHandler.name = "AuthHandler";
     g_authHandler.HandleMessage = HandleAuthMessage;
@@ -636,7 +636,7 @@ int32_t AuthCommonInit(void)
     return SOFTBUS_OK;
 }
 
-void AuthCommonDeinit(void)
+SOFTBUS_SYMBOL_EXPORT void AuthCommonDeinit(void)
 {
     g_authHandler.looper = NULL;
     g_authHandler.HandleMessage = NULL;
@@ -649,7 +649,7 @@ void AuthCommonDeinit(void)
     }
 }
 
-SOFTBUS_VISIBILITY int32_t GetPeerUdidByNetworkId(const char *networkId, char *udid, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetPeerUdidByNetworkId(const char *networkId, char *udid, uint32_t len)
 {
     if (networkId == NULL || udid == NULL || len < UDID_BUF_LEN) {
         AUTH_LOGW(AUTH_CONN, "param err");
@@ -669,7 +669,8 @@ SOFTBUS_VISIBILITY int32_t GetPeerUdidByNetworkId(const char *networkId, char *u
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t GetIsExchangeUdidByNetworkId(const char *networkId, bool *isExchangeUdid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetIsExchangeUdidByNetworkId(
+    const char *networkId, bool *isExchangeUdid)
 {
     if (networkId == NULL || isExchangeUdid == NULL) {
         AUTH_LOGW(AUTH_CONN, "param err");
@@ -769,7 +770,7 @@ int32_t CheckAclInfoIsAccesser(const AuthACLInfo *acl, bool *isAccesser)
     return SOFTBUS_AUTH_UK_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY void SetDpGroupShare(const NodeInfo *info, AuthHandle authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void SetDpGroupShare(const NodeInfo *info, AuthHandle authHandle)
 {
     if (info == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -788,7 +789,7 @@ SOFTBUS_VISIBILITY void SetDpGroupShare(const NodeInfo *info, AuthHandle authHan
         DelDupAuthManager(auth);
         return;
     }
-    remoteInfo.userId = info->peerUserId;
+    remoteInfo.userId = info->userId;
     if ((strcpy_s(remoteInfo.credId, CRED_ID_STR_LEN, auth->credId) != EOK) ||
         (strcpy_s(remoteInfo.shareCredId, CRED_ID_STR_LEN, auth->shareCredId) != EOK) ||
         (strcpy_s(remoteInfo.udid, UDID_BUF_LEN, info->deviceInfo.deviceUdid) != EOK) ||

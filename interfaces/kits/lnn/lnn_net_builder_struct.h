@@ -85,6 +85,8 @@ typedef struct {
     ListNode node;
     ConnectionAddr addr;
     bool needReportFailure;
+    int32_t peerUserId;
+    int32_t localUserId;
 } PendingJoinRequestNode;
 
 typedef struct {
@@ -143,6 +145,8 @@ typedef struct {
     ConnectionAddr addr;
     NodeInfo *dupInfo;
     LnnDfxDeviceInfoReport infoReport;
+    int32_t peerUserId;
+    int32_t localUserId;
 } JoinLnnMsgPara;
 
 typedef struct {

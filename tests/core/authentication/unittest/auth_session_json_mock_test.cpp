@@ -832,11 +832,11 @@ HWTEST_F(AuthSessionJsonMockTest, PACK_USER_ID_CHECK_SUM_TEST_001, TestSize.Leve
     EXPECT_CALL(mocker, JSON_AddStringToObject)
         .WillOnce(Return(false))
         .WillRepeatedly(Return(true));
-    int32_t ret = PackUserIdCheckSum(&json, &nodeInfo);
+    int32_t ret = PackUserIdCheckSum(&json, &nodeInfo, NULL);
     EXPECT_NE(ret, SOFTBUS_OK);
-    ret = PackUserIdCheckSum(&json, &nodeInfo);
+    ret = PackUserIdCheckSum(&json, &nodeInfo, NULL);
     EXPECT_NE(ret, SOFTBUS_OK);
-    ret = PackUserIdCheckSum(&json, &nodeInfo);
+    ret = PackUserIdCheckSum(&json, &nodeInfo, NULL);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 

@@ -413,22 +413,24 @@ HWTEST_F(AuthHichainMockTest, PACK_EXTERNAL_AUTH_INFO_001, TestSize.Level1)
         .WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(hichainMock, JSON_AddStringToObject).WillOnce(Return(false)).WillRepeatedly(Return(true));
 
-    ret = PackExternalAuthInfo(obj);
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
+    ret = PackExternalAuthInfo(obj, &info);
     EXPECT_EQ(ret, SOFTBUS_NETWORK_GET_LOCAL_NODE_INFO_ERR);
 
-    ret = PackExternalAuthInfo(obj);
+    ret = PackExternalAuthInfo(obj, &info);
     EXPECT_EQ(ret, SOFTBUS_NETWORK_GET_LOCAL_NODE_INFO_ERR);
 
-    ret = PackExternalAuthInfo(obj);
+    ret = PackExternalAuthInfo(obj, &info);
     EXPECT_EQ(ret, SOFTBUS_CREATE_JSON_ERR);
 
-    ret = PackExternalAuthInfo(obj);
+    ret = PackExternalAuthInfo(obj, &info);
     EXPECT_EQ(ret, SOFTBUS_NETWORK_GET_LOCAL_NODE_INFO_ERR);
 
-    ret = PackExternalAuthInfo(obj);
+    ret = PackExternalAuthInfo(obj, &info);
     EXPECT_EQ(ret, SOFTBUS_NETWORK_BYTES_TO_HEX_STR_ERR);
 
-    ret = PackExternalAuthInfo(obj);
+    ret = PackExternalAuthInfo(obj, &info);
     EXPECT_EQ(ret, SOFTBUS_OK);
 
     JSON_Delete(obj);

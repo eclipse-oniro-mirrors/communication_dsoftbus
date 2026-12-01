@@ -235,7 +235,7 @@ static LinkInfoProc g_funcList[LANE_LINK_TYPE_BUTT] = {
     [LANE_SOFTAP_P2P] = SoftApP2pInfoProc,
 };
 
-int32_t LaneInfoProcess(const LaneLinkInfo *linkInfo, LaneConnInfo *connInfo, LaneProfile *profile)
+SOFTBUS_VISIBILITY int32_t LaneInfoProcess(const LaneLinkInfo *linkInfo, LaneConnInfo *connInfo, LaneProfile *profile)
 {
     if ((linkInfo == NULL) || (connInfo == NULL) || (profile == NULL)) {
         LNN_LOGE(LNN_LANE, "laneInfoProcess param invalid");
@@ -263,7 +263,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnCreateData(Map *map, uint32_t key, const void *
     return SOFTBUS_OK;
 }
 
-void *LnnReadData(const Map *map, uint32_t key)
+SOFTBUS_SYMBOL_EXPORT void *LnnReadData(const Map *map, uint32_t key)
 {
     char keyStr[UINT_TO_STR_MAX_LEN] = {0};
     if (sprintf_s(keyStr, UINT_TO_STR_MAX_LEN, "%u", key) < 0) {

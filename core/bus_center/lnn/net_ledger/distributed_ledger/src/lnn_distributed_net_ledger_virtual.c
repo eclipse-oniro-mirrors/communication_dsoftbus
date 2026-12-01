@@ -26,9 +26,10 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnInitDistributedLedger(void)
     return SOFTBUS_OK;
 }
 
-void LnnDeinitDistributedLedger(void) { }
+SOFTBUS_SYMBOL_EXPORT void LnnDeinitDistributedLedger(void) { }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteStrInfo(const char *networkId, InfoKey key, char *info, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteStrInfo(
+    const char *networkId, InfoKey key, char *info, uint32_t len)
 {
     (void)networkId;
     (void)key;
@@ -45,27 +46,27 @@ int32_t LnnGetDLNumInfo(const char *networkId, InfoKey key, int32_t *info)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsLSANode(const NodeBasicInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsLSANode(const NodeBasicInfo *info)
 {
     (void)info;
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAllOnlineNodeInfo(NodeBasicInfo **info, int32_t *infoNum)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAllOnlineNodeInfo(NodeBasicInfo **info, int32_t *infoNum)
 {
     (void)info;
     (void)infoNum;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY NodeInfo *LnnGetNodeInfoById(const char *id, IdCategory type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT NodeInfo *LnnGetNodeInfoById(const char *id, IdCategory type)
 {
     (void)id;
     (void)type;
     return NULL;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByBtMac(const char *btMac, char *buf, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetNetworkIdByBtMac(const char *btMac, char *buf, uint32_t len)
 {
     (void)btMac;
     (void)buf;
@@ -73,8 +74,8 @@ SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByBtMac(const char *btMac, char *buf, 
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnGetNetworkIdByUdidHash(const uint8_t *udidHash, uint32_t udidHashLen, char *buf, uint32_t len,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUdidHash(
+    const uint8_t *udidHash, uint32_t udidHashLen, char *buf, uint32_t len,
     bool needOnline)
 {
     (void)udidHash;
@@ -85,7 +86,7 @@ int32_t LnnGetNetworkIdByUdidHash(const uint8_t *udidHash, uint32_t udidHashLen,
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUuid(const char *uuid, char *buf, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetNetworkIdByUuid(const char *uuid, char *buf, uint32_t len)
 {
     (void)uuid;
     (void)buf;
@@ -93,7 +94,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUuid(const char *uuid, char *buf, ui
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUdid(const char *udid, char *buf, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetNetworkIdByUdid(const char *udid, char *buf, uint32_t len)
 {
     (void)udid;
     (void)buf;
@@ -101,14 +102,15 @@ SOFTBUS_VISIBILITY int32_t LnnGetNetworkIdByUdid(const char *udid, char *buf, ui
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY bool LnnGetOnlineStateById(const char *id, IdCategory type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnGetOnlineStateById(const char *id, IdCategory type)
 {
     (void)id;
     (void)type;
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoById(const char *id, IdCategory type, NodeInfo *info)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoById(
+    const char *id, IdCategory type, NodeInfo *info)
 {
     (void)id;
     (void)type;
@@ -116,102 +118,103 @@ SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoById(const char *id, IdCategory t
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void LnnRemoveNode(const char *udid)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnRemoveNode(const char *udid)
 {
     (void)udid;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateNetworkId(const NodeInfo *newInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateNetworkId(const NodeInfo *newInfo)
 {
     (void)newInfo;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateDistributedNodeInfo(NodeInfo *newInfo, const char *udid)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateDistributedNodeInfo(NodeInfo *newInfo, const char *udid)
 {
     (void)newInfo;
     (void)udid;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceNickNameByUdid(const char *udid, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLDeviceNickNameByUdid(const char *udid, const char *name)
 {
     (void)udid;
     (void)name;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceBroadcastCipherKey(const char *udid, const void *cipherKey)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceBroadcastCipherKey(
+    const char *udid, const void *cipherKey)
 {
     (void)udid;
     (void)cipherKey;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceBroadcastCipherIv(const char *udid, const void *cipherIv)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLDeviceBroadcastCipherIv(const char *udid, const void *cipherIv)
 {
     (void)udid;
     (void)cipherIv;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceSparkCheck(const char *udid, const void *sparkCheck)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLDeviceSparkCheck(const char *udid, const void *sparkCheck)
 {
     (void)udid;
     (void)sparkCheck;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLDeviceStateVersion(const char *udid, int32_t stateVersion)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLDeviceStateVersion(const char *udid, int32_t stateVersion)
 {
     (void)udid;
     (void)stateVersion;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY bool LnnSetDLDeviceInfoName(const char *udid, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnSetDLDeviceInfoName(const char *udid, const char *name)
 {
     (void)udid;
     (void)name;
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLUnifiedDeviceName(const char *udid, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLUnifiedDeviceName(const char *udid, const char *name)
 {
     (void)udid;
     (void)name;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLUnifiedDefaultDeviceName(const char *udid, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLUnifiedDefaultDeviceName(const char *udid, const char *name)
 {
     (void)udid;
     (void)name;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoByKey(const char *key, NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetRemoteNodeInfoByKey(const char *key, NodeInfo *info)
 {
     (void)key;
     (void)info;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetDLAuthCapacity(const char *networkId, uint32_t *authCapacity)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLAuthCapacity(const char *networkId, uint32_t *authCapacity)
 {
     (void)networkId;
     (void)authCapacity;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetOsTypeByNetworkId(const char *networkId, int32_t *osType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetOsTypeByNetworkId(const char *networkId, int32_t *osType)
 {
     (void)networkId;
     (void)osType;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAllOnlineNodeNum(int32_t *nodeNum)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAllOnlineNodeNum(int32_t *nodeNum)
 {
     (void)nodeNum;
     return SOFTBUS_NOT_IMPLEMENT;
@@ -225,7 +228,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnGetOnlineAndOfflineWithinTimeUdids(char **udids
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetConnSubFeatureByUdidHashStr(const char *udidHashStr, uint64_t *connSubFeature)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetConnSubFeatureByUdidHashStr(
+    const char *udidHashStr, uint64_t *connSubFeature)
 {
     (void)udidHashStr;
     (void)connSubFeature;
@@ -238,23 +242,23 @@ bool IsAvailableMeta(const char *peerNetWorkId)
     return false;
 }
 
-bool IsRemoteDeviceSupportBleGuide(const char *id, IdCategory type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsRemoteDeviceSupportBleGuide(const char *id, IdCategory type)
 {
     (void)id;
     (void)type;
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnAddMetaInfo(NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnAddMetaInfo(NodeInfo *info)
 {
     (void)info;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY ReportCategory LnnAddOnlineNode(NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT ReportCategory LnnAddOnlineNode(NodeInfo *info)
 {
     (void)info;
-    return REPORT_CATEGORY_NONE;
+    return REPORT_NONE;
 }
 
 int32_t LnnClearAuthTypeValue(uint32_t *authTypeValue, AuthType type)
@@ -264,7 +268,8 @@ int32_t LnnClearAuthTypeValue(uint32_t *authTypeValue, AuthType type)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConvertDLidToUdid(const char *id, IdCategory type, char *udid, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnConvertDLidToUdid(
+    const char *id, IdCategory type, char *udid, uint32_t len)
 {
     (void)id;
     (void)type;
@@ -273,7 +278,8 @@ SOFTBUS_VISIBILITY int32_t LnnConvertDLidToUdid(const char *id, IdCategory type,
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConvertDlId(const char *srcId, IdCategory srcIdType, IdCategory dstIdType, char *dstIdBuf,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnConvertDlId(
+    const char *srcId, IdCategory srcIdType, IdCategory dstIdType, char *dstIdBuf,
     uint32_t dstIdBufLen)
 {
     (void)srcId;
@@ -284,21 +290,21 @@ SOFTBUS_VISIBILITY int32_t LnnConvertDlId(const char *srcId, IdCategory srcIdTyp
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnDeleteMetaInfo(const char *udid, AuthLinkType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnDeleteMetaInfo(const char *udid, AuthLinkType type)
 {
     (void)udid;
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetBasicInfoByUdid(const char *udid, NodeBasicInfo *basicInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetBasicInfoByUdid(const char *udid, NodeBasicInfo *basicInfo)
 {
     (void)udid;
     (void)basicInfo;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY short LnnGetCnnCode(const char *uuid, DiscoveryType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT short LnnGetCnnCode(const char *uuid, DiscoveryType type)
 {
     (void)uuid;
     (void)type;
@@ -312,7 +318,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLBleDirectTimestamp(const char *networkId, 
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetDLHeartbeatTimestamp(const char *networkId, uint64_t *timestamp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLHeartbeatTimestamp(const char *networkId, uint64_t *timestamp)
 {
     (void)networkId;
     (void)timestamp;
@@ -326,7 +332,7 @@ int32_t LnnGetDLOnlineTimestamp(const char *networkId, uint64_t *timestamp)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetDLSleHbTimestamp(const char *networkId, uint64_t *timestamp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLSleHbTimestamp(const char *networkId, uint64_t *timestamp)
 {
     (void)networkId;
     (void)timestamp;
@@ -340,7 +346,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnGetDLUpdateTimestamp(const char *udid, uint64_t
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLnnRelation(const char *id, IdCategory type, uint8_t *relation, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetLnnRelation(
+    const char *id, IdCategory type, uint8_t *relation, uint32_t len)
 {
     (void)id;
     (void)type;
@@ -356,12 +363,13 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnGetOnlineNodeByUdidHash(const char *recvUdidHas
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsLocalSupportMcuFeature(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsLocalSupportMcuFeature(void)
 {
     return false;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsRemoteSupportAuthCapBit(const char *networkid, AuthCapability capaBit)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnIsRemoteSupportAuthCapBit(
+    const char *networkid, AuthCapability capaBit)
 {
     (void)networkid;
     (void)capaBit;
@@ -390,7 +398,7 @@ int32_t LnnSetAuthTypeValue(uint32_t *authTypeValue, AuthType type)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLAuthPort(const char *id, IdCategory type, int32_t authPort)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLAuthPort(const char *id, IdCategory type, int32_t authPort)
 {
     (void)id;
     (void)type;
@@ -398,7 +406,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLAuthPort(const char *id, IdCategory type, int
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLBatteryInfo(const char *networkId, const BatteryInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLBatteryInfo(const char *networkId, const BatteryInfo *info)
 {
     (void)networkId;
     (void)info;
@@ -412,49 +420,51 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLBleDirectTimestamp(const char *networkId, 
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLBssTransInfo(const char *networkId, const BssTransInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLBssTransInfo(const char *networkId, const BssTransInfo *info)
 {
     (void)networkId;
     (void)info;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLConnCapability(const char *networkId, uint32_t connCapability)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLConnCapability(const char *networkId, uint32_t connCapability)
 {
     (void)networkId;
     (void)connCapability;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserId(const char *networkId, int32_t userId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLConnUserId(const char *networkId, int32_t userId)
 {
     (void)networkId;
     (void)userId;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserIdCheckSum(const char *networkId, int32_t userIdCheckSum)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetDLConnUserIdCheckSum(
+    const char *networkId, int32_t userIdCheckSum)
 {
     (void)networkId;
     (void)userIdCheckSum;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY bool LnnSetDLDeviceNickName(const char *networkId, const char *name)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnSetDLDeviceNickName(const char *networkId, const char *name)
 {
     (void)networkId;
     (void)name;
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLHeartbeatTimestamp(const char *networkId, const uint64_t timestamp)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetDLHeartbeatTimestamp(
+    const char *networkId, const uint64_t timestamp)
 {
     (void)networkId;
     (void)timestamp;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLNodeAddr(const char *id, IdCategory type, const char *addr)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLNodeAddr(const char *id, IdCategory type, const char *addr)
 {
     (void)id;
     (void)type;
@@ -462,14 +472,14 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLNodeAddr(const char *id, IdCategory type, con
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY bool LnnSetDLP2pInfo(const char *networkId, const P2pInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnSetDLP2pInfo(const char *networkId, const P2pInfo *info)
 {
     (void)networkId;
     (void)info;
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLP2pIp(const char *id, IdCategory type, const char *p2pIp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLP2pIp(const char *id, IdCategory type, const char *p2pIp)
 {
     (void)id;
     (void)type;
@@ -477,7 +487,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLP2pIp(const char *id, IdCategory type, const 
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLProxyPort(const char *id, IdCategory type, int32_t proxyPort)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLProxyPort(const char *id, IdCategory type, int32_t proxyPort)
 {
     (void)id;
     (void)type;
@@ -485,7 +495,8 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLProxyPort(const char *id, IdCategory type, in
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLSessionPort(const char *id, IdCategory type, int32_t sessionPort)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetDLSessionPort(
+    const char *id, IdCategory type, int32_t sessionPort)
 {
     (void)id;
     (void)type;
@@ -493,7 +504,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetDLSessionPort(const char *id, IdCategory type, 
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetDLSleHbTimestamp(const char *networkId, const uint64_t timestamp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetDLSleHbTimestamp(const char *networkId, const uint64_t timestamp)
 {
     (void)networkId;
     (void)timestamp;
@@ -509,7 +520,7 @@ int32_t LnnSetDLSleRangeInfo(const char *id, IdCategory type, int32_t sleCap, co
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY bool LnnSetDLWifiDirectAddr(const char *networkId, const char *addr)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnSetDLWifiDirectAddr(const char *networkId, const char *addr)
 {
     (void)networkId;
     (void)addr;
@@ -523,12 +534,13 @@ SOFTBUS_SYMBOL_EXPORT bool LnnSetDlPtk(const char *networkId, const char *remote
     return false;
 }
 
-SOFTBUS_VISIBILITY ReportCategory LnnSetNodeOffline(const char *udid, ConnectionAddrType type, int32_t authId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY ReportCategory LnnSetNodeOffline(
+    const char *udid, ConnectionAddrType type, int32_t authId)
 {
     (void)udid;
     (void)type;
     (void)authId;
-    return REPORT_CATEGORY_NONE;
+    return REPORT_NONE;
 }
 
 SOFTBUS_SYMBOL_EXPORT bool LnnSetRemoteScreenStatusInfo(const char *networkId, bool isScreenOn)
@@ -538,26 +550,26 @@ SOFTBUS_SYMBOL_EXPORT bool LnnSetRemoteScreenStatusInfo(const char *networkId, b
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateAccountInfo(const NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateAccountInfo(const NodeInfo *info)
 {
     (void)info;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateGroupType(const NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateGroupType(const NodeInfo *info)
 {
     (void)info;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateNodeInfo(NodeInfo *newInfo, int32_t connectionType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateNodeInfo(NodeInfo *newInfo, int32_t connectionType)
 {
     (void)newInfo;
     (void)connectionType;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateRemoteDeviceName(const NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateRemoteDeviceName(const NodeInfo *info)
 {
     (void)info;
     return SOFTBUS_NOT_IMPLEMENT;

@@ -29,7 +29,7 @@
 #include "softbus_utils.h"
 #include "wifi_direct_manager.h"
 
-LnnHeartbeatType LnnConvertConnAddrTypeToHbType(ConnectionAddrType addrType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT LnnHeartbeatType LnnConvertConnAddrTypeToHbType(ConnectionAddrType addrType)
 {
     switch (addrType) {
         case CONNECTION_ADDR_WLAN:
@@ -45,7 +45,7 @@ LnnHeartbeatType LnnConvertConnAddrTypeToHbType(ConnectionAddrType addrType)
     return HEARTBEAT_TYPE_MAX;
 }
 
-SOFTBUS_VISIBILITY ConnectionAddrType LnnConvertHbTypeToConnAddrType(LnnHeartbeatType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT ConnectionAddrType LnnConvertHbTypeToConnAddrType(LnnHeartbeatType type)
 {
     switch (type) {
         case HEARTBEAT_TYPE_UDP:
@@ -62,7 +62,7 @@ SOFTBUS_VISIBILITY ConnectionAddrType LnnConvertHbTypeToConnAddrType(LnnHeartbea
     return CONNECTION_ADDR_MAX;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConvertHbTypeToId(LnnHeartbeatType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnConvertHbTypeToId(LnnHeartbeatType type)
 {
     int32_t cnt = -1;
 
@@ -168,7 +168,7 @@ static bool HbHasActiveHmlConnection(const char *networkId)
     return false;
 }
 
-bool LnnHasActiveConnection(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT bool LnnHasActiveConnection(const char *networkId, ConnectionAddrType addrType)
 {
     bool ret = false;
 
@@ -197,7 +197,8 @@ bool LnnHasActiveConnection(const char *networkId, ConnectionAddrType addrType)
     return false;
 }
 
-SOFTBUS_VISIBILITY bool LnnVisitHbTypeSet(VisitHbTypeCb callback, LnnHeartbeatType *typeSet, void *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnVisitHbTypeSet(
+    VisitHbTypeCb callback, LnnHeartbeatType *typeSet, void *data)
 {
     bool isFinish = false;
     LnnHeartbeatType i;
@@ -231,7 +232,8 @@ static bool VisitCheckSupportedHbType(LnnHeartbeatType *typeSet, LnnHeartbeatTyp
     return true;
 }
 
-bool LnnCheckSupportedHbType(LnnHeartbeatType *srcType, LnnHeartbeatType *dstType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnCheckSupportedHbType(
+    LnnHeartbeatType *srcType, LnnHeartbeatType *dstType)
 {
     if (srcType == NULL || dstType == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "HB check supported hbType get invalid param");
@@ -240,7 +242,8 @@ bool LnnCheckSupportedHbType(LnnHeartbeatType *srcType, LnnHeartbeatType *dstTyp
     return LnnVisitHbTypeSet(VisitCheckSupportedHbType, srcType, dstType);
 }
 
-int32_t LnnGenerateHexStringHash(const unsigned char *str, char *hashStr, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGenerateHexStringHash(
+    const unsigned char *str, char *hashStr, uint32_t len)
 {
     int32_t ret;
     uint8_t hashResult[SHA_256_HASH_LEN] = { 0 };
@@ -262,7 +265,7 @@ int32_t LnnGenerateHexStringHash(const unsigned char *str, char *hashStr, uint32
     return SOFTBUS_OK;
 }
 
-int32_t LnnGetShortAccountHash(uint8_t *accountHash, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetShortAccountHash(uint8_t *accountHash, uint32_t len)
 {
     uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
 
@@ -282,7 +285,8 @@ int32_t LnnGetShortAccountHash(uint8_t *accountHash, uint32_t len)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGenerateBtMacHash(const char *btMac, int32_t brMacLen, char *brMacHash, int32_t hashLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGenerateBtMacHash(
+    const char *btMac, int32_t brMacLen, char *brMacHash, int32_t hashLen)
 {
     if (btMac == NULL || brMacHash == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "null point");
@@ -332,7 +336,7 @@ SOFTBUS_VISIBILITY int32_t LnnGenerateBtMacHash(const char *btMac, int32_t brMac
     return SOFTBUS_OK;
 }
 
-bool LnnIsSupportBurstFeature(const char *networkId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsSupportBurstFeature(const char *networkId)
 {
     uint64_t localFeature = 0;
     uint64_t peerFeature = 0;
@@ -349,7 +353,7 @@ bool LnnIsSupportBurstFeature(const char *networkId)
         IsFeatureSupport(peerFeature, BIT_BLE_SUPPORT_LP_HEARTBEAT);
 }
 
-SOFTBUS_VISIBILITY bool LnnIsLocalSupportBurstFeature(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsLocalSupportBurstFeature(void)
 {
     uint64_t localFeature = 0;
     if (LnnGetLocalNumU64Info(NUM_KEY_FEATURE_CAPA, &localFeature) != SOFTBUS_OK) {
@@ -359,7 +363,7 @@ SOFTBUS_VISIBILITY bool LnnIsLocalSupportBurstFeature(void)
     return IsFeatureSupport(localFeature, BIT_BLE_SUPPORT_LP_HEARTBEAT);
 }
 
-SOFTBUS_VISIBILITY void LnnDumpLocalBasicInfo(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDumpLocalBasicInfo(void)
 {
     char *anonyIp = NULL;
     char *anonyBtMac = NULL;
@@ -565,7 +569,7 @@ void LnnDumpOnlineDeviceInfo(void)
     SoftBusFree(info);
 }
 
-uint32_t GenerateRandomNumForHb(uint32_t randMin, uint32_t randMax)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t GenerateRandomNumForHb(uint32_t randMin, uint32_t randMax)
 {
     if (randMin >= randMax) {
         return randMin - randMax;
@@ -598,14 +602,14 @@ static int32_t GetOnlineInfoNum(int32_t *nums)
     return SOFTBUS_OK;
 }
 
-bool LnnIsMultiDeviceOnline(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsMultiDeviceOnline(void)
 {
     int32_t onlineNum = 0;
 
     return GetOnlineInfoNum(&onlineNum) == SOFTBUS_OK && onlineNum >= HB_MULTI_DEVICE_THRESHOLD;
 }
 
-bool LnnIsSupportHeartbeatCap(uint32_t hbCapacity, HeartbeatCapability capaBit)
+SOFTBUS_SYMBOL_EXPORT bool LnnIsSupportHeartbeatCap(uint32_t hbCapacity, HeartbeatCapability capaBit)
 {
     return ((hbCapacity & (1 << (uint32_t) capaBit)) != 0);
 }

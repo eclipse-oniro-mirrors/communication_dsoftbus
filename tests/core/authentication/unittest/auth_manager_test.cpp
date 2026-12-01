@@ -1053,10 +1053,10 @@ HWTEST_F(AuthManagerTest, AUTH_DEVICE_ENCRYPT_TEST_002, TestSize.Level1)
     EXPECT_NO_FATAL_FAILURE(AuthAddNodeToLimitMap(UDID_TEST, SOFTBUS_AUTH_HICHAIN_LOCAL_IDENTITY_NOT_EXIST));
     EXPECT_NO_FATAL_FAILURE(AuthAddNodeToLimitMap(UDID_TEST, SOFTBUS_AUTH_HICHAIN_NO_CANDIDATE_GROUP));
     EXPECT_NO_FATAL_FAILURE(AuthAddNodeToLimitMap(UDID_TEST, SOFTBUS_INVALID_PARAM));
-    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(nullptr));
+    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(nullptr, 0));
     const char *peerUdid = "";
-    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(peerUdid));
-    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(UDID_TEST));
+    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(peerUdid, 0));
+    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(UDID_TEST, 0));
     AuthSessionInfo info;
     (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
     EXPECT_NO_FATAL_FAILURE(SetAuthSessionInfo(&info, CONN_ID, false, AUTH_LINK_TYPE_WIFI));

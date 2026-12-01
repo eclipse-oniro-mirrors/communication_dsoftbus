@@ -349,8 +349,8 @@ static int32_t LaneDetectOnDataEvent(ListenerModule module, int32_t events, int3
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LaneDetectReliability(uint32_t laneReqId, const LaneLinkInfo *linkInfo, const LaneLinkCb *callback)
+SOFTBUS_VISIBILITY int32_t LaneDetectReliability(uint32_t laneReqId, const LaneLinkInfo *linkInfo,
+    const LaneLinkCb *callback)
 {
     if (laneReqId == INVALID_LANE_REQ_ID || linkInfo == NULL || callback == NULL) {
         LNN_LOGE(LNN_LANE, "invalid input parameter");

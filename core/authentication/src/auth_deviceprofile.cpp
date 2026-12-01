@@ -27,7 +27,9 @@
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_log.h"
+#include "lnn_net_builder_struct.h"
 #include "lnn_ohos_account.h"
+#include "lnn_ohos_account_adapter.h"
 #include "ohos_account_kits.h"
 #include "softbus_adapter_crypto.h"
 #include "softbus_adapter_mem.h"
@@ -162,7 +164,7 @@ static bool IsAccountConsistent(const OHOS::DistributedDeviceProfile::AccessCont
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     char localAccountUid[ACCOUNT_UID_LEN_MAX] = {0};
     uint32_t size = 0;
-    if (GetOsAccountUidByUserId(localAccountUid, ACCOUNT_UID_LEN_MAX - 1, &size, localUserId) != SOFTBUS_OK) {
+    if (GetOsAccountUidByUserId(localAccountUid, ACCOUNT_UID_LEN_MAX, &size, localUserId) != SOFTBUS_OK) {
         LNN_LOGE(LNN_STATE, "get local accountUid fail, localUserId=%{public}d", localUserId);
         return false;
     }
@@ -178,7 +180,7 @@ static bool IsAccountConsistent(const OHOS::DistributedDeviceProfile::AccessCont
     LNN_LOGD(LNN_STATE, "account not consistent, localUserId=%{public}d", localUserId);
     return false;
 #else
-    LNN_LOGD(LNN_STATE, "not car device, no need handle, localUserId=%{public}d", localUserId);
+    LNN_LOGD(LNN_STATE, "not car device, no need handle");
     return true;
 #endif
 }
@@ -234,6 +236,52 @@ static bool IsTrustDevice(std::vector<OHOS::DistributedDeviceProfile::AccessCont
     return false;
 }
 
+static bool IsLocalAccountMatchAnyForegroundUser(const char *accountId)
+{
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    int32_t *userIds = nullptr;
+    uint32_t userIdsLen = 0;
+    if (GetAllForegroundAccountIds(&userIds, &userIdsLen) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "get all foreground userIds fail");
+        return false;
+    }
+    for (uint32_t i = 0; i < userIdsLen; i++) {
+        uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
+        char accountString[SHA_256_HEX_HASH_LEN] = { 0 };
+        int64_t localAccountId = 0;
+        if (LnnGetAccountIdByUserId(userIds[i], &localAccountId, accountHash, SHA_256_HASH_LEN) != SOFTBUS_OK ||
+            localAccountId <= 0) {
+            continue;
+        }
+        if (ConvertBytesToHexString(accountString, SHA_256_HEX_HASH_LEN,
+            (unsigned char *)accountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
+            continue;
+        }
+        LNN_LOGI(LNN_STATE, "AccountId=%{public}s, accountString=%{public}s", accountId, accountString);
+        if (StrCmpIgnoreCase(accountId, accountString) == 0) {
+            LNN_LOGI(LNN_STATE, "local account match foreground userId=%{public}d", userIds[i]);
+            SoftBusFree(userIds);
+            return true;
+        }
+    }
+    SoftBusFree(userIds);
+    return false;
+#else
+    uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
+    char localAccountString[SHA_256_HEX_HASH_LEN] = { 0 };
+    if (LnnGetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "get local account hash fail");
+        return false;
+    }
+    if (ConvertBytesToHexString(
+        localAccountString, SHA_256_HEX_HASH_LEN, (unsigned char *)localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "convert account to string fail");
+        return false;
+    }
+    return StrCmpIgnoreCase(accountId, localAccountString) == 0;
+#endif
+}
+
 static bool IsMatchAnyForegroundUserId(const OHOS::DistributedDeviceProfile::AccessControlProfile &aclProfile,
     const std::string &peerUdid, const std::string &localUdid, int32_t peerUserId)
 {
@@ -262,33 +310,23 @@ static bool CompareAclWithPeerDeviceInfo(const OHOS::DistributedDeviceProfile::A
     const char *peerAccountHash, const char *peerUdid, int32_t peerUserId)
 {
     char udid[UDID_BUF_LEN] = { 0 };
-    uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
-    char localAccountString[SHA_256_HEX_HASH_LEN] = { 0 };
     if (LnnGetLocalStrInfo(STRING_KEY_DEV_UDID, udid, UDID_BUF_LEN) != SOFTBUS_OK) {
         LNN_LOGE(LNN_STATE, "get local udid fail");
-        return false;
-    }
-    if (LnnGetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_STATE, "get local account hash fail");
-        return false;
-    }
-    if (ConvertBytesToHexString(
-        localAccountString, SHA_256_HEX_HASH_LEN, (unsigned char *)localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_STATE, "convert account to string fail");
         return false;
     }
     std::string localUdid(udid);
     std::string sourceAccountId = aclProfile.GetAccesser().GetAccesserAccountId();
     std::string sinkAccountId = aclProfile.GetAccessee().GetAccesseeAccountId();
+
     if (strcmp(DEFAULT_ACCOUNT_UID, sourceAccountId.c_str()) != 0) {
         if (StrCmpIgnoreCase(sourceAccountId.c_str(), peerAccountHash) != 0 &&
-            StrCmpIgnoreCase(sourceAccountId.c_str(), localAccountString) != 0) {
+            !IsLocalAccountMatchAnyForegroundUser(sourceAccountId.c_str())) {
             return false;
         }
     }
     if (strcmp(DEFAULT_ACCOUNT_UID, sinkAccountId.c_str()) != 0) {
         if (StrCmpIgnoreCase(sinkAccountId.c_str(), peerAccountHash) != 0 &&
-            StrCmpIgnoreCase(sinkAccountId.c_str(), localAccountString) != 0) {
+            !IsLocalAccountMatchAnyForegroundUser(sinkAccountId.c_str())) {
             return false;
         }
     }
@@ -361,6 +399,70 @@ SOFTBUS_VISIBILITY bool IsPotentialTrustedDeviceDp(const char *deviceIdHash, boo
     return false;
 }
 
+static bool IsPointToPointAclMatched(const OHOS::DistributedDeviceProfile::AccessControlProfile &aclProfile,
+    int32_t localUserId, const char *peerUdid)
+{
+    if (aclProfile.GetBindType() == (uint32_t)OHOS::DistributedDeviceProfile::BindType::SAME_ACCOUNT) {
+        return false;
+    }
+    if (aclProfile.GetDeviceIdType() != (uint32_t)OHOS::DistributedDeviceProfile::DeviceIdType::UDID ||
+        aclProfile.GetTrustDeviceId().empty() ||
+        aclProfile.GetStatus() == (int32_t)OHOS::DistributedDeviceProfile::Status::INACTIVE ||
+        localUserId != GetAclLocalUserId(aclProfile) ||
+        !IsAccountConsistent(aclProfile, localUserId)) {
+        return false;
+    }
+    return aclProfile.GetTrustDeviceId() == peerUdid;
+}
+
+int32_t GetDpPointToPointLocalUserIdByFilter(const char *peerUdid, int32_t peerUserId, HbLocalUserIdFilter filter)
+{
+    if (peerUdid == nullptr) {
+        return 0;
+    }
+    std::vector<OHOS::DistributedDeviceProfile::AccessControlProfile> aclProfiles;
+    int32_t ret = DpClient::GetInstance().GetAllAccessControlProfile(aclProfiles);
+    if (ret != OHOS::DistributedDeviceProfile::DP_NOT_FIND_DATA &&
+        ret != OHOS::DistributedDeviceProfile::DP_SUCCESS) {
+        LNN_LOGE(LNN_STATE, "GetAllAccessControlProfile ret=%{public}d", ret);
+        return 0;
+    }
+    if (aclProfiles.empty()) {
+        LNN_LOGD(LNN_STATE, "aclProfiles is empty");
+        return 0;
+    }
+    int32_t *userIds = nullptr;
+    uint32_t userIdsLen = 0;
+    if (GetAllForegroundAccountIds(&userIds, &userIdsLen) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "get all foreground userId fail");
+        return 0;
+    }
+    int32_t matchedLocalUserId = 0;
+    for (uint32_t idx = 0; idx < userIdsLen; idx++) {
+        int32_t localUserId = userIds[idx];
+        for (const auto &aclProfile : aclProfiles) {
+            if (!IsPointToPointAclMatched(aclProfile, localUserId, peerUdid)) {
+                continue;
+            }
+            if (filter != nullptr && !filter(localUserId, peerUdid, peerUserId)) {
+                continue;
+            }
+            matchedLocalUserId = localUserId;
+            break;
+        }
+        if (matchedLocalUserId > 0) {
+            break;
+        }
+    }
+    SoftBusFree(userIds);
+    return matchedLocalUserId;
+}
+
+int32_t GetDpPointToPointLocalUserId(const char *peerUdid)
+{
+    return GetDpPointToPointLocalUserIdByFilter(peerUdid, 0, nullptr);
+}
+
 bool DpHasAccessControlProfile(const char *udid, bool isNeedUserId, int32_t localUserId)
 {
     if (udid == nullptr) {
@@ -423,8 +525,23 @@ static void DumpAccountId(int64_t localAccountId, int64_t peerAccountId)
     AnonymizeFree(anonyPeerAccountId);
 }
 
-static bool IsSameAccount(int64_t accountId)
+static bool IsSameAccount(int32_t localUserId, int64_t accountId)
 {
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    int32_t userId = (localUserId > 0) ? localUserId : DEFAULT_LOCAL_USER_ID;
+    int64_t localAccountId = 0;
+    uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
+    int32_t ret = LnnGetAccountIdByUserId(userId, &localAccountId, accountHash, SHA_256_HASH_LEN);
+    if (ret != SOFTBUS_OK || localAccountId <= 0) {
+        LNN_LOGE(LNN_STATE, "get accountId by localUserId=%{public}d fail", userId);
+        return false;
+    }
+    DumpAccountId(localAccountId, accountId);
+    if (localAccountId == accountId && !SpecifiedAccountIsDefaultAccount(accountHash)) {
+        return true;
+    }
+    return false;
+#else
     int64_t localAccountId = 0;
     int32_t ret = LnnGetLocalNum64Info(NUM_KEY_ACCOUNT_LONG, &localAccountId);
     if (ret != SOFTBUS_OK) {
@@ -436,6 +553,7 @@ static bool IsSameAccount(int64_t accountId)
         return true;
     }
     return false;
+#endif
 }
 
 static void DumpDpAclInfo(const std::string peerUdid, int32_t localUserId, int32_t peerUserId,
@@ -588,7 +706,7 @@ static UpdateDpAclResult UpgradeDefaultUserAcl(
 }
 
 static UpdateDpAclResult UpdateDpSameAccountAcl(const std::string peerUdid, int32_t peerUserId,
-    int32_t sessionKeyId)
+    int32_t sessionKeyId, int32_t localUserId)
 {
     peerUserId = peerUserId == 0 ? DEFAULT_USERID : peerUserId;
     std::vector<OHOS::DistributedDeviceProfile::AccessControlProfile> aclProfiles;
@@ -596,7 +714,6 @@ static UpdateDpAclResult UpdateDpSameAccountAcl(const std::string peerUdid, int3
     LNN_CHECK_AND_RETURN_RET_LOGE(ret == OHOS::DistributedDeviceProfile::DP_SUCCESS, GET_ALL_ACL_FAIL, LNN_STATE,
         "GetAllAccessControlProfile ret=%{public}d", ret);
     LNN_CHECK_AND_RETURN_RET_LOGE(!aclProfiles.empty(), GET_ALL_ACL_IS_EMPTY, LNN_STATE, "aclProfiles is empty");
-    int32_t localUserId = JudgeDeviceTypeAndGetOsAccountIds();
     char udid[UDID_BUF_LEN] = { 0 };
     if (LnnGetLocalStrInfo(STRING_KEY_DEV_UDID, udid, UDID_BUF_LEN) != SOFTBUS_OK) {
         LNN_LOGE(LNN_STATE, "get local udid fail");
@@ -619,6 +736,36 @@ static UpdateDpAclResult UpdateDpSameAccountAcl(const std::string peerUdid, int3
     return UPDATE_ACL_NOT_MATCH;
 }
 
+static bool GetLocalAccountIdStr(int32_t localUserId, std::string &accountIdStr)
+{
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    auto distributedInfo = OHOS::AccountSA::OhosAccountKits::GetInstance().QueryOsAccountDistributedInfo(localUserId);
+    if (!distributedInfo.first || distributedInfo.second.uid_.empty() ||
+        strcmp(DEFAULT_ACCOUNT_UID, distributedInfo.second.uid_.c_str()) == 0) {
+        LNN_LOGE(LNN_STATE, "QueryOsAccountDistributedInfo fail, localUserId=%{public}d", localUserId);
+        return false;
+    }
+    accountIdStr = distributedInfo.second.uid_;
+#else
+    int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
+    if (localUserId > 0 && localUserId != userId) {
+        LNN_LOGE(LNN_STATE, "userId change, no need write acl.userId=%{public}d, localUserId=%{public}d",
+            userId, localUserId);
+        return false;
+    }
+    OHOS::AccountSA::OhosAccountInfo accountInfo;
+    OHOS::ErrCode ret = OHOS::AccountSA::OhosAccountKits::GetInstance().GetOhosAccountInfo(accountInfo);
+    if (ret != OHOS::ERR_OK || accountInfo.uid_.empty() ||
+        strcmp(DEFAULT_ACCOUNT_UID, accountInfo.uid_.c_str()) == 0) {
+        LNN_LOGE(LNN_STATE, "getOhosAccountInfo fail or uid err, localUserId=%{public}d, ret=%{public}d",
+            localUserId, ret);
+        return false;
+    }
+    accountIdStr = accountInfo.uid_;
+#endif
+    return true;
+}
+
 static void InsertDpSameAccountAcl(const std::string peerUdid, int32_t peerUserId, int32_t sessionKeyId,
     int32_t localUserId)
 {
@@ -631,28 +778,18 @@ static void InsertDpSameAccountAcl(const std::string peerUdid, int32_t peerUserI
     uint64_t currentTime = SoftBusGetSysTimeMs();
     std::string localUdid(udid);
     accesser.SetAccesserDeviceId(localUdid);
-    int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
-    accesser.SetAccesserUserId(userId);
-    LNN_LOGI(LNN_STATE, "userId=%{public}d, localUserId=%{public}d", userId, localUserId);
-    if (localUserId > 0 && localUserId != userId) {
-        LNN_LOGE(LNN_STATE, "userId change, no need write acl.userId=%{public}d, localUserId=%{public}d",
-            userId, localUserId);
+    accesser.SetAccesserUserId(localUserId);
+    std::string accountIdStr;
+    if (!GetLocalAccountIdStr(localUserId, accountIdStr)) {
         return;
     }
-    OHOS::AccountSA::OhosAccountInfo accountInfo;
-    OHOS::ErrCode ret = OHOS::AccountSA::OhosAccountKits::GetInstance().GetOhosAccountInfo(accountInfo);
-    if (ret != OHOS::ERR_OK || accountInfo.uid_.empty() ||
-        strcmp(DEFAULT_ACCOUNT_UID, accountInfo.uid_.c_str()) == 0) {
-        LNN_LOGE(LNN_STATE, "getOhosAccountInfo fail or uid err, ret=%{public}d", ret);
-        return;
-    }
-    accesser.SetAccesserAccountId(accountInfo.uid_);
+    accesser.SetAccesserAccountId(accountIdStr);
     if (sessionKeyId != DEFAULT_USER_KEY_INDEX) {
         accesser.SetAccesserSessionKeyId(sessionKeyId);
         accesser.SetAccesserSKTimeStamp(currentTime);
     }
     char bundleName[MAX_BUNDLE_NAME_LEN] = { 0 };
-    if (GenerateDsoftbusBundleName(peerUdid.c_str(), udid, userId, bundleName) != SOFTBUS_OK) {
+    if (GenerateDsoftbusBundleName(peerUdid.c_str(), udid, localUserId, bundleName) != SOFTBUS_OK) {
         LNN_LOGE(LNN_STATE, "generate dsoftbus bundle name fail.");
         return;
     }
@@ -661,7 +798,7 @@ static void InsertDpSameAccountAcl(const std::string peerUdid, int32_t peerUserI
     if (peerUserId != 0) {
         accessee.SetAccesseeUserId(peerUserId);
     }
-    accessee.SetAccesseeAccountId(accountInfo.uid_);
+    accessee.SetAccesseeAccountId(accountIdStr);
     accessControlProfile.SetBindType((uint32_t)OHOS::DistributedDeviceProfile::BindType::SAME_ACCOUNT);
     accessControlProfile.SetDeviceIdType((uint32_t)OHOS::DistributedDeviceProfile::DeviceIdType::UDID);
     accessControlProfile.SetStatus((uint32_t)OHOS::DistributedDeviceProfile::Status::ACTIVE);
@@ -669,9 +806,9 @@ static void InsertDpSameAccountAcl(const std::string peerUdid, int32_t peerUserI
     accessControlProfile.SetTrustDeviceId(peerUdid);
     accessControlProfile.SetAccesser(accesser);
     accessControlProfile.SetAccessee(accessee);
-    ret = DpClient::GetInstance().PutAccessControlProfile(accessControlProfile);
-    if (ret != OHOS::DistributedDeviceProfile::DP_SUCCESS) {
-        LNN_LOGE(LNN_STATE, "putAccessControlProfile failed, ret=%{public}d", ret);
+    int32_t dpRet = DpClient::GetInstance().PutAccessControlProfile(accessControlProfile);
+    if (dpRet != OHOS::DistributedDeviceProfile::DP_SUCCESS) {
+        LNN_LOGE(LNN_STATE, "putAccessControlProfile failed, ret=%{public}d", dpRet);
         return;
     }
     LNN_LOGI(LNN_STATE, "insert dp same account succ, GetAccesser=%{public}s, GetAccessee=%{public}s",
@@ -713,17 +850,20 @@ SOFTBUS_VISIBILITY void UpdateDpSameAccount(UpdateDpAclParams *aclParams, Sessio
     int32_t sessionKeyId = DEFAULT_USER_KEY_INDEX;
     std::string peerUdid(aclParams->deviceId);
     UpdateDpAclResult ret = UPDATE_ACL_SUCC;
-
+    LNN_LOGI(LNN_STATE, "update dp localuserid=%{public}d, peeruserId=%{public}d",
+        aclParams->localUserId, aclParams->peerUserId);
     if (isNeedUpdateDk) {
-        ret = PutDpAclUkByUserId(JudgeDeviceTypeAndGetOsAccountIds(), sessionKey.value,
+        ret = PutDpAclUkByUserId(aclParams->localUserId, sessionKey.value,
             sessionKey.len, &sessionKeyId);
         if (ret != UPDATE_ACL_SUCC) {
             LNN_LOGW(LNN_STATE, "not need update uk for acl");
         }
     }
-    if (isNeedUpdateDk || IsSameAccount(aclParams->accountId) || (aclState == ACL_CAN_WRITE)) {
+    if (isNeedUpdateDk || IsSameAccount(aclParams->localUserId, aclParams->accountId) ||
+        (aclState == ACL_CAN_WRITE)) {
         *isNeedUpdateAclState = true;
-        if (UpdateDpSameAccountAcl(peerUdid, aclParams->peerUserId, sessionKeyId) != UPDATE_ACL_SUCC) {
+        if (UpdateDpSameAccountAcl(peerUdid, aclParams->peerUserId,
+            sessionKeyId, aclParams->localUserId) != UPDATE_ACL_SUCC) {
             InsertDpSameAccountAcl(peerUdid, aclParams->peerUserId, sessionKeyId, aclParams->localUserId);
         }
     }
@@ -745,9 +885,10 @@ SOFTBUS_VISIBILITY void UpdateDpSameAccountWithoutUserKey(UpdateDpAclParams *acl
     int32_t sessionKeyId = DEFAULT_USER_KEY_INDEX;
     std::string peerUdid(aclParams->deviceId);
 
-    if (IsSameAccount(aclParams->accountId) || (aclState == ACL_CAN_WRITE)) {
+    if (IsSameAccount(aclParams->localUserId, aclParams->accountId) || (aclState == ACL_CAN_WRITE)) {
         *isNeedUpdateAclState = true;
-        if (UpdateDpSameAccountAcl(peerUdid, aclParams->peerUserId, sessionKeyId) != UPDATE_ACL_SUCC) {
+        if (UpdateDpSameAccountAcl(peerUdid, aclParams->peerUserId,
+            sessionKeyId, aclParams->localUserId) != UPDATE_ACL_SUCC) {
             InsertDpSameAccountAcl(peerUdid, aclParams->peerUserId, sessionKeyId, aclParams->localUserId);
         }
     }
@@ -1521,6 +1662,108 @@ bool IsSKIdInvalid(int32_t sessionKeyId, const char *accountHash, const char *ud
     return true;
 }
 
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static bool IsDeviceInList(const std::vector<std::pair<std::string, int32_t>> &deviceList,
+    const std::string &udid, int32_t userId)
+{
+    for (auto &entry : deviceList) {
+        if (entry.first == udid && entry.second == userId) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void SelectAllAclCollectByUser(
+    const std::vector<OHOS::DistributedDeviceProfile::AccessControlProfile> &aclProfiles,
+    const int32_t *userIds, uint32_t userIdsLen,
+    std::vector<std::pair<std::string, int32_t>> &deviceList)
+{
+    for (uint32_t idx = 0; idx < userIdsLen; idx++) {
+        for (auto &aclProfile : aclProfiles) {
+            if (aclProfile.GetDeviceIdType() != (uint32_t)OHOS::DistributedDeviceProfile::DeviceIdType::UDID ||
+                aclProfile.GetTrustDeviceId().empty() || GetAclLocalUserId(aclProfile) != userIds[idx] ||
+                aclProfile.GetBindType() == (uint32_t)OHOS::DistributedDeviceProfile::BindType::SAME_ACCOUNT) {
+                continue;
+            }
+            char *anonyUdid = nullptr;
+            Anonymize(aclProfile.GetTrustDeviceId().c_str(), &anonyUdid);
+            LNN_LOGI(LNN_STATE, "trusted dev info, udid=%{public}s, localUserId=%{public}d",
+                AnonymizeWrapper(anonyUdid), userIds[idx]);
+            AnonymizeFree(anonyUdid);
+            if (!IsDeviceInList(deviceList, aclProfile.GetTrustDeviceId(), userIds[idx])) {
+                deviceList.push_back({aclProfile.GetTrustDeviceId(), userIds[idx]});
+            }
+        }
+    }
+}
+#else
+static void SelectAllAclCollectDevices(
+    const std::vector<OHOS::DistributedDeviceProfile::AccessControlProfile> &aclProfiles,
+    const int32_t *userIds, uint32_t userIdsLen,
+    std::unordered_set<std::string> &deviceSet)
+{
+    for (uint32_t idx = 0; idx < userIdsLen; idx++) {
+        for (auto &aclProfile : aclProfiles) {
+            if (aclProfile.GetDeviceIdType() != (uint32_t)OHOS::DistributedDeviceProfile::DeviceIdType::UDID ||
+                aclProfile.GetTrustDeviceId().empty() || GetAclLocalUserId(aclProfile) != userIds[idx] ||
+                aclProfile.GetBindType() == (uint32_t)OHOS::DistributedDeviceProfile::BindType::SAME_ACCOUNT) {
+                continue;
+            }
+            char *anonyUdid = nullptr;
+            Anonymize(aclProfile.GetTrustDeviceId().c_str(), &anonyUdid);
+            LNN_LOGI(LNN_STATE, "trusted dev info, udid=%{public}s, localUserId=%{public}d",
+                AnonymizeWrapper(anonyUdid), userIds[idx]);
+            AnonymizeFree(anonyUdid);
+            deviceSet.insert(aclProfile.GetTrustDeviceId());
+        }
+    }
+}
+#endif
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static int32_t g_selectAllAclFillResultByUser(std::vector<std::pair<std::string, int32_t>> &deviceList,
+    TrustedInfo **trustedInfoArray, uint32_t *num)
+{
+    if (deviceList.empty()) {
+        LNN_LOGI(LNN_STATE, "deviceList is empty");
+        return SOFTBUS_AUTH_ACL_NOT_FOUND;
+    }
+    *trustedInfoArray = (TrustedInfo *)SoftBusCalloc(deviceList.size() * sizeof(TrustedInfo));
+    LNN_CHECK_AND_RETURN_RET_LOGE(*trustedInfoArray != nullptr, SOFTBUS_MALLOC_ERR, LNN_LEDGER, "malloc fail.");
+    for (const auto &deviceEntry : deviceList) {
+        if (strcpy_s(((*trustedInfoArray) + (*num))->udid, UDID_BUF_LEN, deviceEntry.first.c_str()) != EOK) {
+            LNN_LOGE(LNN_STATE, "udid str cpy fail");
+            SoftBusFree(*trustedInfoArray);
+            return SOFTBUS_STRCPY_ERR;
+        }
+        ((*trustedInfoArray) + (*num))->userId = deviceEntry.second;
+        (*num)++;
+    }
+    return SOFTBUS_OK;
+}
+#else
+static int32_t g_selectAllAclFillResult(std::unordered_set<std::string> &deviceSet,
+    TrustedInfo **trustedInfoArray, uint32_t *num)
+{
+    if (deviceSet.empty()) {
+        LNN_LOGI(LNN_STATE, "deviceSet is empty");
+        return SOFTBUS_AUTH_ACL_NOT_FOUND;
+    }
+    *trustedInfoArray = (TrustedInfo *)SoftBusCalloc(deviceSet.size() * sizeof(TrustedInfo));
+    LNN_CHECK_AND_RETURN_RET_LOGE(*trustedInfoArray != nullptr, SOFTBUS_MALLOC_ERR, LNN_LEDGER, "malloc fail.");
+    for (const auto &deviceUdid : deviceSet) {
+        if (strcpy_s(((*trustedInfoArray) + (*num))->udid, UDID_BUF_LEN, deviceUdid.c_str()) != EOK) {
+            LNN_LOGE(LNN_STATE, "udid str cpy fail");
+            SoftBusFree(*trustedInfoArray);
+            return SOFTBUS_STRCPY_ERR;
+        }
+        (*num)++;
+    }
+    return SOFTBUS_OK;
+}
+#endif
+
 int32_t SelectAllAcl(TrustedInfo **trustedInfoArray, uint32_t *num)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE(num != nullptr && trustedInfoArray != nullptr,
@@ -1538,38 +1781,17 @@ int32_t SelectAllAcl(TrustedInfo **trustedInfoArray, uint32_t *num)
     ret = GetAllForegroundAccountIds(&userIds, &userIdsLen);
     LNN_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK,
         SOFTBUS_NETWORK_QUERY_ACCOUNT_ID_FAILED, LNN_LEDGER, "get all foreground userId fail");
-    std::unordered_set<std::string> deviceSet;
-    for (uint32_t idx = 0; idx < userIdsLen; idx++) {
-        for (auto &aclProfile : aclProfiles) {
-            if (aclProfile.GetDeviceIdType() != (uint32_t)OHOS::DistributedDeviceProfile::DeviceIdType::UDID ||
-                aclProfile.GetTrustDeviceId().empty() || GetAclLocalUserId(aclProfile) != userIds[idx] ||
-                aclProfile.GetBindType() == (uint32_t)OHOS::DistributedDeviceProfile::BindType::SAME_ACCOUNT) {
-                continue;
-            }
-            char *anonyUdid = nullptr;
-            Anonymize(aclProfile.GetTrustDeviceId().c_str(), &anonyUdid);
-            LNN_LOGI(LNN_STATE, "trusted dev info, udid=%{public}s, localUserId=%{public}d",
-                AnonymizeWrapper(anonyUdid), userIds[idx]);
-            AnonymizeFree(anonyUdid);
-            deviceSet.insert(aclProfile.GetTrustDeviceId());
-        }
-    }
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    std::vector<std::pair<std::string, int32_t>> deviceList;
+    SelectAllAclCollectByUser(aclProfiles, userIds, userIdsLen, deviceList);
     SoftBusFree(userIds);
-    if (deviceSet.empty()) {
-        LNN_LOGI(LNN_STATE, "deviceSet is empty");
-        return SOFTBUS_AUTH_ACL_NOT_FOUND;
-    }
-    *trustedInfoArray = (TrustedInfo *)SoftBusCalloc(deviceSet.size() * sizeof(TrustedInfo));
-    LNN_CHECK_AND_RETURN_RET_LOGE(*trustedInfoArray != nullptr, SOFTBUS_MALLOC_ERR, LNN_LEDGER, "malloc fail.");
-    for (const auto &deviceUdid : deviceSet) {
-        if (strcpy_s(((*trustedInfoArray) + (*num))->udid, UDID_BUF_LEN, deviceUdid.c_str()) != EOK) {
-            LNN_LOGE(LNN_STATE, "udid str cpy fail");
-            SoftBusFree(*trustedInfoArray);
-            return SOFTBUS_STRCPY_ERR;
-        }
-        (*num)++;
-    }
-    return SOFTBUS_OK;
+    return g_selectAllAclFillResultByUser(deviceList, trustedInfoArray, num);
+#else
+    std::unordered_set<std::string> deviceSet;
+    SelectAllAclCollectDevices(aclProfiles, userIds, userIdsLen, deviceSet);
+    SoftBusFree(userIds);
+    return g_selectAllAclFillResult(deviceSet, trustedInfoArray, num);
+#endif
 }
 
 static bool CompareAssetAclWithUdid(
@@ -1677,7 +1899,6 @@ int32_t LnnNotifyCommandToDmAuthPassed(const char *peerUdid, int32_t peerUserId,
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-
 static bool UpdateExistRelatedAppAcl(const std::string &peerUdid, const std::string &localUdid,
     int32_t localUserId, const std::string &localAccountId, const char *credId)
 {
@@ -1716,7 +1937,6 @@ static bool UpdateExistRelatedAppAcl(const std::string &peerUdid, const std::str
     }
     return false;
 }
-
 
 static void PutRelatedAppAcl(const std::string &peerUdid, const std::string &localUdid,
     int32_t localUserId, const std::string &localAccountId, const char *credId, int32_t peerUserId)

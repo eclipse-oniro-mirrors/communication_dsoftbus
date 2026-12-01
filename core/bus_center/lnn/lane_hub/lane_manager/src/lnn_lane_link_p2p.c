@@ -250,7 +250,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t CheckIsAuthSessionServer(const char *peerIp, bool 
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t RemoveAuthSessionServer(const char *peerIp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RemoveAuthSessionServer(const char *peerIp)
 {
     if (peerIp == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -3093,7 +3093,8 @@ static void DumpHmlPreferChannel(const LinkRequest *request)
     LNN_LOGI(LNN_LANE, "[HML]prefer channel=%{public}d", preferChannel);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConnectP2p(const LinkRequest *request, uint32_t laneReqId, const LaneLinkCb *callback)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnConnectP2p(
+    const LinkRequest *request, uint32_t laneReqId, const LaneLinkCb *callback)
 {
     if (request == NULL || callback == NULL) {
         LNN_LOGE(LNN_LANE, "invalid null request or callback");
@@ -3134,7 +3135,7 @@ static void DelP2pLinkedByLinkId(int32_t linkId)
     LinkUnlock();
 }
 
-SOFTBUS_VISIBILITY void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
 {
     if (g_p2pLinkedList == NULL) {
         LNN_LOGE(LNN_LANE, "lane link p2p not init, disconn request ignore");
@@ -3173,7 +3174,7 @@ SOFTBUS_VISIBILITY void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
     DelP2pLinkedByLinkId(linkId);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnDisconnectP2p(const char *networkId, uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnDisconnectP2p(const char *networkId, uint32_t laneReqId)
 {
     if (networkId == NULL || g_p2pLinkedList == NULL || g_p2pLinkList == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param or not init");
@@ -3298,13 +3299,13 @@ static void LnnDestroyWifiDirectInfo(void)
     (void)SoftBusMutexDestroy(&g_rawLinkLock);
 }
 
-SOFTBUS_VISIBILITY void LnnDestroyP2p(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDestroyP2p(void)
 {
     LnnDestroyP2pLinkInfo();
     LnnDestroyWifiDirectInfo();
 }
 
-SOFTBUS_VISIBILITY void LnnCancelWifiDirect(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnCancelWifiDirect(uint32_t laneReqId)
 {
     if (LinkLock() != 0) {
         LNN_LOGE(LNN_LANE, "link lock fail");
