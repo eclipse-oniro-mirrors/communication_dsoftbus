@@ -703,6 +703,11 @@ static void DirectChannelCloseSocket(int32_t fd)
     (void)TransLaneMgrDelLane(info.channelId, CHANNEL_TYPE_TCP_DIRECT, fd);
     (void)TransDelTcpChannelInfoByChannelId(info.channelId);
     DelTrigger(g_baseListenerModule, fd, READ_TRIGGER);
+    ret = DeleteSession(fd, info.channelId);
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGI(TRANS_CTRL, "session already deleted, skip shutdown socket, fd=%{public}d", fd);
+        return;
+    }
     ConnShutdownSocket(fd);
 }
 
@@ -725,7 +730,6 @@ static int32_t DirectChannelOnDataEvent(ListenerModule module, int32_t events, i
             TransGetPkgNameByChanId(info.channelId, pkgName);
             DirectChannelCloseSocket(fd);
             TransSrvDelInnerDataBufNode(info.channelId);
-            DeleteSession(fd, info.channelId);
             DirectOnChannelClose(info.channelId, pkgName);
             TRANS_LOGE(TRANS_CTRL, "direct channel receive data fail, fd=%{public}d", fd);
             return ret;
@@ -1213,9 +1217,9 @@ SOFTBUS_SYMBOL_EXPORT void CloseSessionInner(int32_t channelId)
         (void)TransLaneMgrDelLane(channelId, info.channelType, true);
         ret = TransProxyCloseProxyChannel(channelId);
         TRANS_LOGI(TRANS_CTRL, "ret=%{public}d, channelId=%{public}d", ret, channelId);
+        DeleteSession(info.fd, info.channelId);
     }
     TRANS_LOGI(TRANS_CTRL, "fd=%{public}d, channelId=%{public}d", info.fd, channelId);
-    DeleteSession(info.fd, info.channelId);
 }
 
 SOFTBUS_SYMBOL_EXPORT int32_t GetSessionInfo(int32_t channelId, int32_t *fd, int32_t *channelType, char *sessionKey,
