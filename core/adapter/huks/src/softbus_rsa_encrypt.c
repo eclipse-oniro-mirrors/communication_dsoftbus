@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,17 +18,12 @@
 #include <hks_api.h>
 #include <hks_param.h>
 #include <hks_type.h>
-#include <openssl/aes.h>
-#include <openssl/bn.h>
-#include <openssl/ossl_typ.h>
-#include <openssl/pem.h>
-#include <openssl/rsa.h>
-#include <openssl/x509.h>
 #include <securec.h>
 
 #include "comm_log.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
+#include "softbus_rsa_encrypt_backend.h"
 
 static const uint8_t SOFTBUS_RSA_KEY_ALIAS[] = "DsoftbusRsaKey";
 static const struct HksBlob g_rsaKeyAlias = { sizeof(SOFTBUS_RSA_KEY_ALIAS), (uint8_t *)SOFTBUS_RSA_KEY_ALIAS };
@@ -155,128 +150,6 @@ int32_t SoftBusGetPublicKey(uint8_t *publicKey, uint32_t publicKeyLen)
     return SOFTBUS_OK;
 }
 
-static BN_CTX *GetRsaBigNum(const BIGNUM *modNum, BIGNUM **base, BIGNUM **result, uint8_t **buf, int32_t *bufNum)
-{
-    if (modNum == NULL || base == NULL || result == NULL || buf == NULL || bufNum == NULL) {
-        COMM_LOGE(COMM_UTILS, "invalid param.");
-        return NULL;
-    }
-    BN_CTX *ctx = BN_CTX_new();
-    if (ctx == NULL) {
-        return NULL;
-    }
-    BN_CTX_start(ctx);
-    *base = BN_CTX_get(ctx);
-    *result = BN_CTX_get(ctx);
-    if (*base == NULL || *result == NULL) {
-        COMM_LOGE(COMM_UTILS, "BN_CTX_get failed.");
-        BN_CTX_end(ctx);
-        BN_CTX_free(ctx);
-        return NULL;
-    }
-    *bufNum = BN_num_bytes(modNum);
-    if (*bufNum == 0) {
-        COMM_LOGE(COMM_UTILS, "BN_num_bytes failed.");
-        BN_CTX_end(ctx);
-        BN_CTX_free(ctx);
-        return NULL;
-    }
-    if (*buf != NULL) {
-        OPENSSL_clear_free(*buf, *bufNum);
-        *buf = NULL;
-    }
-    *buf = OPENSSL_malloc(*bufNum);
-    if (*buf == NULL) {
-        COMM_LOGE(COMM_UTILS, "OPENSSL_malloc failed.");
-        BN_CTX_end(ctx);
-        BN_CTX_free(ctx);
-        OPENSSL_clear_free(*buf, *bufNum);
-        *buf = NULL;
-        return NULL;
-    }
-    return ctx;
-}
-
-static int32_t EncryptByPublicKey(const uint8_t *src, uint32_t srcLen, const RSA *rsa, uint8_t *out, uint32_t outLen)
-{
-    if (src == NULL || srcLen == 0 || rsa == NULL || out == NULL || outLen < SOFTBUS_RSA_ENCRYPT_LEN) {
-        COMM_LOGE(COMM_UTILS, "invalid param.");
-        return SOFTBUS_INVALID_PARAM;
-    }
-    int32_t ret = SOFTBUS_ENCRYPT_ERR;
-    uint8_t *buf = NULL;
-    int32_t bufNum = 0;
-    BIGNUM *base = NULL;
-    BIGNUM *result = NULL;
-    BN_CTX *ctx = NULL;
-
-    const BIGNUM *modNum = RSA_get0_n(rsa);
-    const BIGNUM *exp = RSA_get0_e(rsa);
-    if ((BN_num_bits(modNum) > OPENSSL_RSA_MAX_MODULUS_BITS) || (BN_ucmp(modNum, exp) <= 0) ||
-        ((BN_num_bits(modNum) > OPENSSL_RSA_SMALL_MODULUS_BITS) && (BN_num_bits(exp) > OPENSSL_RSA_MAX_PUBEXP_BITS))) {
-        COMM_LOGE(COMM_UTILS, "invalid param rsa.");
-        return SOFTBUS_INVALID_PARAM;
-    }
-    do {
-        ctx = GetRsaBigNum(modNum, &base, &result, &buf, &bufNum);
-        if (ctx == NULL) {
-            COMM_LOGE(COMM_UTILS, "GetRsaBigNum failed.");
-            break;
-        }
-        const EVP_MD *md = EVP_sha256();
-        const EVP_MD *mgf1md = EVP_sha1();
-        ret = RSA_padding_add_PKCS1_OAEP_mgf1(buf, bufNum, src, srcLen, NULL, 0, md, mgf1md);
-        if (ret <= 0 || BN_bin2bn(buf, bufNum, base) == NULL || BN_ucmp(base, modNum) >= 0) {
-            COMM_LOGE(COMM_UTILS, "RSA_padding_add_PKCS1_OAEP_mgf1 failed or invalid BIGNUM param .");
-            break;
-        }
-        BN_mod_exp_mont(result, base, exp, modNum, ctx, NULL);
-        ret = BN_bn2binpad(result, out, bufNum);
-        if (ret < 0) {
-            COMM_LOGE(COMM_UTILS, "BN_bn2binpad failed.");
-            break;
-        }
-        ret = SOFTBUS_OK;
-    } while (0);
-    if (ctx != NULL) {
-        BN_CTX_end(ctx);
-        BN_CTX_free(ctx);
-    }
-    OPENSSL_clear_free(buf, bufNum);
-    buf = NULL;
-    return ret;
-}
-
-static int32_t DataToPublicKey(const uint8_t *bufKey, int32_t bufKeyLen, RSA **pubKey)
-{
-    int32_t res;
-    BIO *pBio = NULL;
-
-    if (bufKey == NULL || bufKeyLen < 0 || pubKey == NULL) {
-        COMM_LOGE(COMM_UTILS, "invalid param.");
-        return SOFTBUS_INVALID_PARAM;
-    }
-    pBio = BIO_new(BIO_s_mem());
-    if (pBio == NULL) {
-        COMM_LOGE(COMM_UTILS, "Bio data malloc failed.");
-        return SOFTBUS_BIO_ERR;
-    }
-    res = BIO_write(pBio, bufKey, bufKeyLen);
-    if (res <= 0) {
-        COMM_LOGE(COMM_UTILS, "Bio data write failed.");
-        BIO_free(pBio);
-        return SOFTBUS_BIO_ERR;
-    }
-    *pubKey = d2i_RSA_PUBKEY_bio(pBio, NULL);
-    if (*pubKey == NULL) {
-        COMM_LOGE(COMM_UTILS, "Data transfer public key failed.");
-        BIO_free(pBio);
-        return SOFTBUS_BIO_ERR;
-    }
-    BIO_free(pBio);
-    return SOFTBUS_OK;
-}
-
 int32_t SoftBusRsaEncrypt(const uint8_t *srcData, uint32_t srcDataLen, PublicKey *publicKey, uint8_t **encryptedData,
     uint32_t *encryptedDataLen)
 {
@@ -285,7 +158,7 @@ int32_t SoftBusRsaEncrypt(const uint8_t *srcData, uint32_t srcDataLen, PublicKey
         COMM_LOGE(COMM_UTILS, "invalid param.");
         return SOFTBUS_INVALID_PARAM;
     }
-    RSA *peerPubKey = NULL;
+    RsaPeerPubKey *peerPubKey = NULL;
     if (DataToPublicKey(publicKey->key, publicKey->len, &peerPubKey) != SOFTBUS_OK) {
         COMM_LOGE(COMM_UTILS, "DataToPublicKey failed.");
         return SOFTBUS_BIO_ERR;
@@ -294,12 +167,12 @@ int32_t SoftBusRsaEncrypt(const uint8_t *srcData, uint32_t srcDataLen, PublicKey
     uint8_t *cipherText = (uint8_t *)SoftBusCalloc(cipherTextLen);
     if (cipherText == NULL) {
         COMM_LOGE(COMM_UTILS, "cipherText calloc failed.");
-        RSA_free(peerPubKey);
+        RsaPeerPubKeyFree(peerPubKey);
         return SOFTBUS_MALLOC_ERR;
     }
     if (EncryptByPublicKey(srcData, srcDataLen, peerPubKey, cipherText, cipherTextLen) != SOFTBUS_OK) {
         COMM_LOGE(COMM_UTILS, "EncryptByPublicKey failed.");
-        RSA_free(peerPubKey);
+        RsaPeerPubKeyFree(peerPubKey);
         SoftBusFree(cipherText);
         return SOFTBUS_ENCRYPT_ERR;
     }
@@ -308,20 +181,20 @@ int32_t SoftBusRsaEncrypt(const uint8_t *srcData, uint32_t srcDataLen, PublicKey
     if (*encryptedData == NULL) {
         COMM_LOGE(COMM_UTILS, "encryptedData calloc failed.");
         (void)memset_s(cipherText, cipherTextLen, 0, cipherTextLen);
-        RSA_free(peerPubKey);
+        RsaPeerPubKeyFree(peerPubKey);
         SoftBusFree(cipherText);
         return SOFTBUS_MALLOC_ERR;
     }
     if (memcpy_s(*encryptedData, cipherTextLen, cipherText, cipherTextLen) != EOK) {
         COMM_LOGE(COMM_UTILS, "encryptedData memcpy_s failed.");
         (void)memset_s(cipherText, cipherTextLen, 0, cipherTextLen);
-        RSA_free(peerPubKey);
+        RsaPeerPubKeyFree(peerPubKey);
         SoftBusFree(cipherText);
         SoftBusFree(*encryptedData);
         *encryptedData = NULL;
         return SOFTBUS_MEM_ERR;
     }
-    RSA_free(peerPubKey);
+    RsaPeerPubKeyFree(peerPubKey);
     SoftBusFree(cipherText);
     return SOFTBUS_OK;
 }
@@ -378,4 +251,3 @@ int32_t SoftBusRsaDecrypt(
     SoftBusFree(decryptedBlob.data);
     return SOFTBUS_OK;
 }
-

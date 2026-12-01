@@ -117,6 +117,10 @@ if (defined(ohos_lite)) {
   import(
       "$dsoftbus_feature_product_config_path/feature_config/standard/config.gni")
 
+  if (dsoftbus_feature_encrypt == 2 && !defined(global_parts_info.thirdparty_openhitls)) {
+    dsoftbus_feature_encrypt = 1
+  }
+
   if (build_variant == "root") {
     defines += [ "BUILD_VARIANT_ENG" ]
     dsoftbus_build_eng = true

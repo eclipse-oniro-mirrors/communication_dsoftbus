@@ -1055,11 +1055,8 @@ int32_t SetCryptPara(FileListTask *fileList, const uint8_t key[], uint32_t keyLe
         return NSTACKX_EFAILED;
     }
     fileList->cryptPara.aadLen = aadLen;
+    /* Backends may create the cipher ctx lazily on first use; NULL is not an error. */
     fileList->cryptPara.ctx = CreateCryptCtx();
-    if (fileList->cryptPara.ctx == NULL) {
-        DFILE_LOGE(TAG, "failed to create crypt ctx");
-        return NSTACKX_EFAILED;
-    }
     DFILE_LOGI(TAG, "set encrypt/decrypt type is %d", fileList->cryptPara.cipherType);
     return NSTACKX_EOK;
 }

@@ -14,6 +14,9 @@
  */
 
 #include "nstackx_dfile_dfx.h"
+
+#include <limits.h>
+
 #include "securec.h"
 #include "nstackx_dfile_session.h"
 #include "nstackx_dfile_transfer.h"

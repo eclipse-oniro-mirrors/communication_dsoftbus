@@ -162,8 +162,15 @@ ohos_unittest("AdapterDsoftbusRsaCryptoTest") {
       "googletest:gtest_main",
       "hilog:libhilog",
       "huks:libhukssdk",
-      "openssl:libcrypto_shared",
     ]
+    if (dsoftbus_feature_encrypt == 1) {
+      external_deps += [ "openssl:libcrypto_shared" ]
+    } else if (dsoftbus_feature_encrypt == 2) {
+      external_deps += [
+        "openhitls:openhitls_bsl",
+        "openhitls:openhitls_crypto",
+      ]
+    }
   } else {
     external_deps = [
       "c_utils:utils",
