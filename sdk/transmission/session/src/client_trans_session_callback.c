@@ -68,7 +68,7 @@ static int32_t FillSessionInfo(SessionInfo *session, const ChannelInfo *channel,
     session->channelType = (ChannelType)channel->channelType;
     session->routeType = channel->routeType;
     session->enableMultipath = channel->enableMultipath;
-    if (channel->isServer && channel->channelType != CHANNEL_TYPE_UDP) {
+    if (!channel->isServer || channel->channelType == CHANNEL_TYPE_UDP) {
         (void)TransMultipathMarkUpOnNode(session, channel->routeType);
     }
     session->peerPid = channel->peerPid;

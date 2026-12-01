@@ -234,7 +234,7 @@ int32_t TransMultipathUpdateReserveChannel(int32_t sessionId, const ChannelInfo 
         sessionNode->channelIdReserve = channel->channelId;
         sessionNode->channelTypeReserve = (ChannelType)channel->channelType;
         sessionNode->routeTypeReserve = channel->routeType;
-        if (channel->isServer && channel->channelType != CHANNEL_TYPE_UDP) {
+        if (!channel->isServer || channel->channelType == CHANNEL_TYPE_UDP) {
             (void)TransMultipathMarkUpOnNode(sessionNode, channel->routeType);
         }
     }
