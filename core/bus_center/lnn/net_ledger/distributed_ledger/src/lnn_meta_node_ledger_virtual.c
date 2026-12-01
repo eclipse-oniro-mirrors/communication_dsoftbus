@@ -27,20 +27,20 @@ int32_t LnnInitMetaNodeLedger(void)
 
 void LnnDeinitMetaNodeLedger(void) { }
 
-SOFTBUS_VISIBILITY int32_t LnnActiveMetaNode(const MetaNodeConfigInfo *info, char *metaNodeId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnActiveMetaNode(const MetaNodeConfigInfo *info, char *metaNodeId)
 {
     (void)info;
     (void)metaNodeId;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnDeactiveMetaNode(const char *metaNodeId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnDeactiveMetaNode(const char *metaNodeId)
 {
     (void)metaNodeId;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAllMetaNodeInfo(MetaNodeInfo *infos, int32_t *infoNum)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAllMetaNodeInfo(MetaNodeInfo *infos, int32_t *infoNum)
 {
     (void)infos;
     (void)infoNum;

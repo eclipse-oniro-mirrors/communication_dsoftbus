@@ -29,6 +29,7 @@ extern "C" {
 #define LNN_COMMON_LEN_64 8
 #define SOFTBUS_BUSCENTER_DUMP_REMOTEDEVICEINFO "remote_device_info"
 
+
 #define AONYMIZE(log, key)                                                            \
     do {                                                                              \
         char *anonyKey = NULL;                                                        \
@@ -97,6 +98,7 @@ typedef struct {
     bool newBleBrFlag;
     bool newUsbFlag;
 } NodeInfoAbility;
+
 
 NodeInfo *GetNodeInfoFromMap(const DoubleHashMap *map, const char *id);
 bool IsMetaNode(NodeInfo *info);

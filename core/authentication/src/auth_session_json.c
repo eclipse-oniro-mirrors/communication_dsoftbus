@@ -20,9 +20,10 @@
 
 #include "anonymizer.h"
 #include "auth_connection.h"
-#include "auth_hichain_adapter.h"
 #include "auth_deviceprofile.h"
+#include "auth_hichain_adapter.h"
 #include "auth_identity_service_adapter.h"
+#include "auth_deviceprofile.h"
 #include "auth_log.h"
 #include "auth_pre_link.h"
 #include "bus_center_manager.h"
@@ -33,7 +34,9 @@
 #include "lnn_extdata_config.h"
 #include "lnn_feature_capability.h"
 #include "lnn_local_net_ledger.h"
+#include "lnn_net_builder_struct.h"
 #include "lnn_ohos_account.h"
+#include "lnn_ohos_account_adapter.h"
 #include "lnn_settingdata_event_monitor.h"
 #include "softbus_adapter_bt_common.h"
 #include "softbus_adapter_json.h"
@@ -42,6 +45,7 @@
 #include "softbus_feature_config.h"
 #include "softbus_def.h"
 #include "softbus_socket.h"
+#include "softbus_utils.h"
 
 /* DeviceId */
 #define CMD_TAG               "TECmd"
@@ -156,6 +160,8 @@
 #define AUTH_START_STATE            "AUTH_START_STATE"
 #define SLE_RANGE_CAP               "SLE_RANGE_CAP"
 #define SLE_MAC                     "SLE_MAC"
+#define SUPPORT_USERKEY_NEGO        "SUPPORT_USERKEY_NEGO"
+#define SHARE_CREDID                "SHARE_CREDID"
 #define SPARK_CHECK                 "SPARK_CHECK"
 #define SERVICE_FIND_CAP            "SERVICE_FIND_CAP"
 
@@ -196,17 +202,17 @@
 #define ROOT_CERTS        "ROOT_CERTS"
 #define IS_NEED_PACK_CERT "IS_NEED_PACK_CERT"
 
-/* ble conn close delay time */
-#define BLE_CONN_CLOSE_DELAY_TIME   "BLE_CONN_CLOSE_DELAY_TIME"
-#define BLE_MAC_REFRESH_SWITCH      "BLE_MAC_REFRESH_SWITCH"
-#define BLE_CONNECTION_CLOSE_DELAY  (10 * 1000L)
-#define BLE_MAC_AUTO_REFRESH_SWITCH 1
-
 #define INVALID_BR_MAC_ADDR "00:00:00:00:00:00"
+
+#define HEADLESS_ACCOUNT_UID   "headlessAccountUid"
+#define OHOS_ANONYMOUS_UID     "ohosAnonymousUid"
 
 /* userId */
 #define USERID_CHECKSUM "USERID_CHECKSUM"
 #define USERID          "USERID"
+#define PEER_USERID     "PEER_USERID"
+#define PEER_USERID_MIN DEFAULT_PEER_USER_ID
+#define PEER_USERID_MAX (DEFAULT_PEER_USER_ID + 2)
 
 /* udid short hash */
 #define UDID_SHORT_HASH       "UDID_SHORT_HASH"
@@ -216,13 +222,19 @@
 #define CRED_NEGO_INFO_LEN "CRED_NEGO_INFO_LEN"
 #define CRED_TYPE_INFO "CRED_TYPE_INFO"
 #define CRED_NEGO_STATE "CRED_NEGO_STATE"
-#define EXTERNAL_USER_IDS "EXTERNAL_USER_IDS"
-#define EXTERNAL_USER_IDS_LEN "EXTERNAL_USER_IDS_LEN"
 
 #define CRED_NEGO_INFO_MAX_LEN 512
+#define EXTERNAL_USER_IDS "EXTERNAL_USER_IDS"
+#define EXTERNAL_USER_IDS_LEN "EXTERNAL_USER_IDS_LEN"
 #define EXTERNAL_USER_IDS_MAX_LEN 512
-#define INVALID_USER_ID (-1)
 #define DEFAULT_MAIN_USERID_NUMS 1
+#define EXTERNAL_USER_ID_TAG "userId"
+#define EXTERNAL_USER_ACCOUNT_HASH_TAG "accountHash"
+#define EXTERNAL_ACCOUNT_INFO "EXTERNAL_ACCOUNT_INFO"
+#define EXTERNAL_ACCOUNT_INFO_LEN "EXTERNAL_ACCOUNT_INFO_LEN"
+#define EXTERNAL_ACCOUNT_INFO_MAX_LEN 2048
+#define DEFAULT_USER_ID "0"
+#define EXTERNAL_ACCOUNT_HASH_HEX_LEN 16
 
 typedef bool (*CredNegoFunc)(AuthSessionInfo *info, const char *localUdidHash, const char *peerUdidHash,
     int64_t authSeq);
@@ -233,6 +245,8 @@ typedef struct {
     const char *localUdidHash;
     const char *peerUdidHash;
     bool isSameAccount;
+    const char *accountHash;
+    const cJSON *externalAccountInfo;
 } CredTypeQueryParam;
 
 typedef struct {
@@ -396,7 +410,8 @@ SOFTBUS_VISIBILITY bool GetUdidShortHash(const AuthSessionInfo *info, char *udid
     char udid[UDID_BUF_LEN] = { 0 };
     switch (info->connInfo.type) {
         case AUTH_LINK_TYPE_BR:
-            if (LnnGetUdidByBrMacPacked(info->connInfo.info.brInfo.brMac, udid, UDID_BUF_LEN) != SOFTBUS_OK) {
+            if (LnnGetUdidByBrMacPacked(info->connInfo.info.brInfo.brMac,
+                udid, UDID_BUF_LEN) != SOFTBUS_OK) {
                 AUTH_LOGE(AUTH_FSM, "get udid by brMac fail.");
                 return false;
             }
@@ -915,20 +930,67 @@ SOFTBUS_VISIBILITY bool IsSameAccount(const char *accountHash)
         AUTH_LOGE(AUTH_FSM, "invalid param");
         return false;
     }
-    uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
-    if (LnnGetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
-        AUTH_LOGE(AUTH_FSM, "get local account hash fail");
-        return false;
-    }
-
     uint8_t peerAccountHash[SHA_256_HASH_LEN] = { 0 };
     if (ConvertHexStringToBytes(peerAccountHash, SHA_256_HASH_LEN, accountHash, strlen(accountHash)) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "convert peer account hash to bytes fail");
         return false;
     }
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    int32_t *userIds = NULL;
+    uint32_t userIdsLen = 0;
+    if (GetAllForegroundAccountIds(&userIds, &userIdsLen) != SOFTBUS_OK) {
+        AUTH_LOGE(AUTH_FSM, "get all foreground userIds fail");
+        return false;
+    }
+    for (uint32_t i = 0; i < userIdsLen; i++) {
+        int64_t localAccountId = 0;
+        uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
+        if (LnnGetAccountIdByUserId(userIds[i], &localAccountId, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK ||
+            localAccountId <= 0) {
+            continue;
+        }
+        if (memcmp(localAccountHash, peerAccountHash, SHA_256_HASH_LEN) == 0 &&
+            !SpecifiedAccountIsDefaultAccount(localAccountHash)) {
+            AUTH_LOGI(AUTH_FSM, "same account match foreground userId=%{public}d", userIds[i]);
+            SoftBusFree(userIds);
+            return true;
+        }
+    }
+    SoftBusFree(userIds);
+    return false;
+#else
+    uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
+    if (LnnGetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
+        AUTH_LOGE(AUTH_FSM, "get local account hash fail");
+        return false;
+    }
+    return (memcmp(localAccountHash, peerAccountHash, SHA_256_HASH_LEN) == 0) && (!LnnIsDefaultOhosAccount());
+#endif
+}
 
+bool IsSameAccountByUserId(int32_t localUserId, const char *accountHash)
+{
+    if (accountHash == NULL) {
+        AUTH_LOGE(AUTH_FSM, "invalid param");
+        return false;
+    }
+    uint8_t peerAccountHash[SHA_256_HASH_LEN] = { 0 };
+    if (ConvertHexStringToBytes(peerAccountHash, SHA_256_HASH_LEN, accountHash, strlen(accountHash)) != SOFTBUS_OK) {
+        AUTH_LOGE(AUTH_FSM, "convert peer account hash to bytes fail");
+        return false;
+    }
+    int64_t localAccountId = 0;
+    uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
+    if (LnnGetAccountIdByUserId(localUserId, &localAccountId, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK ||
+        localAccountId <= 0) {
+        AUTH_LOGE(AUTH_FSM, "get account hash by localUserId=%{public}d fail", localUserId);
+        return false;
+    }
+    AUTH_LOGI(AUTH_FSM, "localUserId=%{public}d, peerAccountHash=%{public}02x%{public}02x, "
+        "localAccountHash=%{public}02x%{public}02x", localUserId, peerAccountHash[0], peerAccountHash[1],
+        localAccountHash[0], localAccountHash[1]);
     return (memcmp(localAccountHash, peerAccountHash, SHA_256_HASH_LEN) == 0) &&
-        (!LnnIsDefaultOhosAccount());
+        (!SpecifiedAccountIsDefaultAccount(localAccountHash));
 }
 
 SOFTBUS_VISIBILITY int32_t GetLocalUdidShortHash(char *localUdidHash)
@@ -952,12 +1014,108 @@ SOFTBUS_VISIBILITY int32_t GetLocalUdidShortHash(char *localUdidHash)
 
 static bool PackCredTypeInfo(cJSON *json, int32_t sinkUserId, int32_t credType, int32_t sourceUserId)
 {
+    AUTH_LOGI(AUTH_FSM, "sinkUserId=%{public}d, sourceUserId=%{public}d", sinkUserId, sourceUserId);
     if (!AddNumberToJsonObject(json, SINK_USERID, sinkUserId) ||
         !AddNumberToJsonObject(json, CRED_TYPE, credType) ||
         !AddNumberToJsonObject(json, SOURCE_USERID, sourceUserId)) {
         return false;
     }
     return true;
+}
+
+static char *QueryCredIdWithFallback(int32_t localUserId, int32_t peerUserId, int32_t credType,
+    const char *udidHash, const char *accountHash)
+{
+    char *credId = NULL;
+    const char *primaryAccountId = NULL;
+    bool isDefaultAccount = false;
+    const char *validAccountHash = accountHash;
+
+    if (accountHash != NULL && accountHash[0] != '\0') {
+        size_t hashByteLen = strlen(accountHash) / 2;
+        uint8_t peerAccountHash[SHA_256_HASH_LEN] = { 0 };
+        if (ConvertHexStringToBytes(peerAccountHash, SHA_256_HASH_LEN, accountHash,
+            strlen(accountHash)) == SOFTBUS_OK) {
+            uint8_t defaultAccountHash[SHA_256_HASH_LEN] = { 0 };
+            if (SoftBusGenerateStrHash((const unsigned char *)DEFAULT_USER_ID, strlen(DEFAULT_USER_ID),
+                (unsigned char *)defaultAccountHash) == SOFTBUS_OK &&
+                hashByteLen > 0 && hashByteLen <= SHA_256_HASH_LEN) {
+                isDefaultAccount = (memcmp(peerAccountHash, defaultAccountHash, hashByteLen) == 0);
+            }
+        } else {
+            AUTH_LOGE(AUTH_FSM, "convert accountHash to bytes fail");
+            validAccountHash = NULL;
+        }
+    }
+    primaryAccountId = isDefaultAccount ? HEADLESS_ACCOUNT_UID : validAccountHash;
+
+    if (primaryAccountId != NULL) {
+        credId = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, primaryAccountId);
+        if (credId != NULL) {
+            AUTH_LOGI(AUTH_FSM, "get credId by primaryAccountId");
+            return credId;
+        }
+    }
+    credId = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, OHOS_ANONYMOUS_UID);
+    if (credId != NULL) {
+        AUTH_LOGI(AUTH_FSM, "get credId by ohosAnonymousUid");
+        return credId;
+    }
+    return IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, NULL);
+}
+
+static int32_t GetPeerAccountHashFromExternalUserIds(const cJSON *externalAccountInfo, int32_t peerUserId,
+    char *outHash)
+{
+    if (externalAccountInfo == NULL) {
+        return SOFTBUS_ERR;
+    }
+    int32_t size = GetArrayItemNum((cJSON *)externalAccountInfo);
+    for (int32_t i = 0; i < size; i++) {
+        cJSON *item = GetArrayItemFromArray((cJSON *)externalAccountInfo, i);
+        if (item == NULL) {
+            continue;
+        }
+        cJSON *userIdJson = cJSON_GetObjectItem(item, EXTERNAL_USER_ID_TAG);
+        if (userIdJson == NULL || !cJSON_IsNumber(userIdJson) ||
+            (int32_t)cJSON_GetNumberValue(userIdJson) != peerUserId) {
+            continue;
+        }
+        cJSON *hashJson = cJSON_GetObjectItem(item, EXTERNAL_USER_ACCOUNT_HASH_TAG);
+        if (hashJson == NULL || !cJSON_IsString(hashJson)) {
+            return SOFTBUS_ERR;
+        }
+        const char *hash = cJSON_GetStringValue(hashJson);
+        if (hash == NULL || hash[0] == '\0') {
+            return SOFTBUS_ERR;
+        }
+        if (strcpy_s(outHash, EXTERNAL_ACCOUNT_HASH_HEX_LEN + 1, hash) != EOK) {
+            AUTH_LOGE(AUTH_FSM, "copy peerAccountHash fail");
+            return SOFTBUS_ERR;
+        }
+        return SOFTBUS_OK;
+    }
+    return SOFTBUS_ERR;
+}
+
+static void GetAccountHashForCredType(int32_t credType, const char *infoAccountHash,
+    const cJSON *externalAccountInfo, int32_t peerUserId, char *outHash)
+{
+    static const char allZeroHash[EXTERNAL_ACCOUNT_HASH_HEX_LEN] = { 0 };
+    if (credType != ACCOUNT_UNRELATED) {
+        return;
+    }
+    if (GetPeerAccountHashFromExternalUserIds(externalAccountInfo, peerUserId, outHash) == SOFTBUS_OK) {
+        return;
+    }
+    if (infoAccountHash == NULL || memcmp(infoAccountHash, allZeroHash, EXTERNAL_ACCOUNT_HASH_HEX_LEN) == 0) {
+        AUTH_LOGW(AUTH_FSM, "infoAccountHash is NULL or all zero, no accountHash available");
+        return;
+    }
+    if (memcpy_s(outHash, EXTERNAL_ACCOUNT_HASH_HEX_LEN + 1, infoAccountHash,
+        EXTERNAL_ACCOUNT_HASH_HEX_LEN) != EOK) {
+        AUTH_LOGE(AUTH_FSM, "truncate infoAccountHash fail");
+    }
 }
 
 static bool QueryAllCredTypeByQueryParam(CredTypeQueryParam *queryParam, cJSON *credTypesJson)
@@ -971,7 +1129,11 @@ static bool QueryAllCredTypeByQueryParam(CredTypeQueryParam *queryParam, cJSON *
             continue;
         }
         const char *udidHash = (credType == ACCOUNT_RELATED) ? localUdidHash : peerUdidHash;
-        char *credId = IdServiceGetCredIdByCredType(localUserId, peerUserId, (SoftbusCredType)credType, udidHash);
+        char accountHashBuf[EXTERNAL_ACCOUNT_HASH_HEX_LEN + 1] = { 0 };
+        GetAccountHashForCredType(credType, queryParam->accountHash,
+            queryParam->externalAccountInfo, peerUserId, accountHashBuf);
+        char *credId = QueryCredIdWithFallback(localUserId, peerUserId, (SoftbusCredType)credType,
+            udidHash, accountHashBuf);
         if (credId == NULL) {
             continue;
         }
@@ -1093,7 +1255,7 @@ static CredTypeSortInfo *SortCredTypes(cJSON *peerCredTypesJson, int32_t credTyp
             ret = false;
             break;
         }
-        credTypeArray[i].mainUserId = info->userId;
+        credTypeArray[i].mainUserId = info->peerUserId;
     }
     if (ret == false) {
         SoftBusFree(credTypeArray);
@@ -1119,8 +1281,11 @@ static int32_t ChooseBestCredType(AuthSessionInfo *info, const char *localUdidHa
     }
     for (int32_t i = 0; i < credTypesLen; i++) {
         const char *udidShortHash = (credTypeArray[i].credType == ACCOUNT_RELATED) ? localUdidHash : peerUdidHash;
-        char *credIdTmp = IdServiceGetCredIdByCredType(credTypeArray[i].localUserId, credTypeArray[i].peerUserId,
-            credTypeArray[i].credType, udidShortHash);
+        char accountHashBuf[EXTERNAL_ACCOUNT_HASH_HEX_LEN + 1] = { 0 };
+        GetAccountHashForCredType(credTypeArray[i].credType, info->accountHash,
+            info->externalAccountInfo, credTypeArray[i].peerUserId, accountHashBuf);
+        char *credIdTmp = QueryCredIdWithFallback(credTypeArray[i].localUserId, credTypeArray[i].peerUserId,
+            credTypeArray[i].credType, udidShortHash, accountHashBuf);
         if (credIdTmp == NULL) {
             continue;
         }
@@ -1168,7 +1333,7 @@ static cJSON *BuildPeerUserIdsJson(AuthSessionInfo *info)
         AUTH_LOGE(AUTH_FSM, "create userIdsJson fail");
         return NULL;
     }
-    cJSON *mainPeerUserIdJson = cJSON_CreateNumber(info->userId);
+    cJSON *mainPeerUserIdJson = cJSON_CreateNumber(info->peerUserId);
     if (mainPeerUserIdJson == NULL) {
         AUTH_LOGE(AUTH_FSM, "create mainPeerUserIdJson fail");
         cJSON_Delete(userIdsJson);
@@ -1183,7 +1348,47 @@ static cJSON *BuildPeerUserIdsJson(AuthSessionInfo *info)
     return userIdsJson;
 }
 
-static bool CredNegoStateAskReceiver(AuthSessionInfo *info, const char *localUdidHash,
+static bool CredNegoStateAskReceiverNew(AuthSessionInfo *info, const char *localUdidHash,
+    const char *peerUdidHash, int64_t authSeq)
+{
+    CredTypeQueryParam queryParam = {
+        .localUserId = info->localUserId,
+        .peerUserId = info->peerUserId > 0 ? info->peerUserId : DEFAULT_PEER_USER_ID,
+        .localUdidHash = localUdidHash,
+        .peerUdidHash = peerUdidHash,
+        .isSameAccount = info->isSameAccount,
+        .accountHash = info->accountHash,
+        .externalAccountInfo = info->externalAccountInfo,
+    };
+    cJSON *credTypesJson = cJSON_CreateArray();
+    if (credTypesJson == NULL) {
+        AUTH_LOGE(AUTH_FSM, "create credTypesJson fail");
+        return false;
+    }
+    if (!QueryAllCredTypeByQueryParam(&queryParam, credTypesJson)) {
+        AUTH_LOGE(AUTH_FSM, "query credTypes by userId fail, localUserId=%{public}d, peerUserId=%{public}d",
+            info->localUserId, info->peerUserId);
+        cJSON_Delete(credTypesJson);
+        return false;
+    }
+    if (GetArrayItemNum(credTypesJson) == 0) {
+        AUTH_LOGE(AUTH_FSM, "query empty credTypes by userId, localUserId=%{public}d, peerUserId=%{public}d",
+            info->localUserId, info->peerUserId);
+        cJSON_Delete(credTypesJson);
+        return false;
+    }
+    if (info->credTypeInfo != NULL) {
+        cJSON_Delete(info->credTypeInfo);
+    }
+    info->credTypeInfo = credTypesJson;
+    info->credNegoState = CRED_NEGO_STATE_REPLY;
+    AUTH_LOGI(AUTH_FSM, "credNegoState: STATE_ASK->STATE_REPLY, localUserId=%{public}d, peerUserId=%{public}d, "
+        "credTypesLen=%{public}d, authSeq=%{public}" PRId64,
+        info->localUserId, info->peerUserId, GetArrayItemNum(info->credTypeInfo), authSeq);
+    return true;
+}
+
+static bool CredNegoStateAskReceiverOld(AuthSessionInfo *info, const char *localUdidHash,
     const char *peerUdidHash, int64_t authSeq)
 {
     if (info == NULL) {
@@ -1199,6 +1404,8 @@ static bool CredNegoStateAskReceiver(AuthSessionInfo *info, const char *localUdi
         .localUdidHash = localUdidHash,
         .peerUdidHash = peerUdidHash,
         .isSameAccount = info->isSameAccount,
+        .accountHash = info->accountHash,
+        .externalAccountInfo = info->externalAccountInfo,
     };
     cJSON *credTypesJson = QueryAllCredTypePerPeerUserId(peerUserIdsJson, &queryParam);
     cJSON_Delete(peerUserIdsJson);
@@ -1216,10 +1423,22 @@ static bool CredNegoStateAskReceiver(AuthSessionInfo *info, const char *localUdi
     }
     info->credTypeInfo = credTypesJson;
     info->credNegoState = CRED_NEGO_STATE_REPLY;
-    AUTH_LOGI(AUTH_FSM, "credNegoState: STATE_ASK->STATE_REPLY"
-        ", credTypesLen=%{public}d, authSeq=%{public}"
+    AUTH_LOGI(AUTH_FSM, "credNegoState: STATE_ASK->STATE_REPLY, credTypesLen=%{public}d, authSeq=%{public}"
         PRId64, GetArrayItemNum(info->credTypeInfo), authSeq);
     return true;
+}
+
+static bool CredNegoStateAskReceiver(AuthSessionInfo *info, const char *localUdidHash,
+    const char *peerUdidHash, int64_t authSeq)
+{
+    if (info == NULL) {
+        AUTH_LOGE(AUTH_FSM, "invalid param for ask receiver");
+        return false;
+    }
+    if (info->localUserId != AUTH_INVALID_USER_ID) {
+        return CredNegoStateAskReceiverNew(info, localUdidHash, peerUdidHash, authSeq);
+    }
+    return CredNegoStateAskReceiverOld(info, localUdidHash, peerUdidHash, authSeq);
 }
 
 static bool CredNegoStateReplyReceiver(AuthSessionInfo *info, const char *localUdidHash,
@@ -1241,8 +1460,7 @@ static bool CredNegoStateReplyReceiver(AuthSessionInfo *info, const char *localU
     }
     info->credTypeInfo = chosenCredTypeInfo;
     info->credNegoState = CRED_NEGO_STATE_DECIDE;
-    AUTH_LOGI(AUTH_FSM, "credNegoState: STATE_REPLY->STATE_DECIDE"
-        ", credType=%{public}d, authSeq=%{public}"
+    AUTH_LOGI(AUTH_FSM, "credNegoState: STATE_REPLY->STATE_DECIDE, credType=%{public}d, authSeq=%{public}"
         PRId64, chosenCredType, authSeq);
     return true;
 }
@@ -1274,7 +1492,10 @@ static bool CredNegoStateDecideReceiver(AuthSessionInfo *info, const char *local
         return false;
     }
     const char *udidShortHash = (credType == ACCOUNT_RELATED) ? localUdidHash : peerUdidHash;
-    char *credIdTmp = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidShortHash);
+    char accountHashBuf[EXTERNAL_ACCOUNT_HASH_HEX_LEN + 1] = { 0 };
+    GetAccountHashForCredType(credType, info->accountHash,
+        info->externalAccountInfo, peerUserId, accountHashBuf);
+    char *credIdTmp = QueryCredIdWithFallback(localUserId, peerUserId, credType, udidShortHash, accountHashBuf);
     if (credIdTmp == NULL) {
         AUTH_LOGE(AUTH_FSM, "find no credId by chosenCredTypeJson");
         cJSON_Delete(credTypeJson);
@@ -1366,6 +1587,7 @@ static void UnpackExternalUserId(JsonObj *obj, AuthSessionInfo *info)
         return;
     }
     AUTH_LOGI(AUTH_FSM, "unpack userIds succ, msg=%{public}s", msg);
+
     cJSON *userIdsJson = CreateJsonObjectFromString(msg);
     SoftBusFree(msg);
     if (userIdsJson == NULL) {
@@ -1378,12 +1600,43 @@ static void UnpackExternalUserId(JsonObj *obj, AuthSessionInfo *info)
     info->externalUserIds = userIdsJson;
 }
 
+static void UnpackExternalAccountInfo(JsonObj *obj, AuthSessionInfo *info)
+{
+    int32_t msgLen = 0;
+    if (!JSON_GetInt32FromOject(obj, EXTERNAL_ACCOUNT_INFO_LEN, &msgLen) ||
+        msgLen <= 0 || msgLen > EXTERNAL_ACCOUNT_INFO_MAX_LEN) {
+        return;
+    }
+    char *msg = (char *)SoftBusCalloc(msgLen);
+    if (msg == NULL) {
+        AUTH_LOGE(AUTH_FSM, "malloc accountInfo fail");
+        return;
+    }
+    if (!JSON_GetStringFromObject(obj, EXTERNAL_ACCOUNT_INFO, msg, msgLen)) {
+        AUTH_LOGE(AUTH_FSM, "unpack accountInfo fail");
+        SoftBusFree(msg);
+        return;
+    }
+
+    cJSON *accountInfoJson = CreateJsonObjectFromString(msg);
+    SoftBusFree(msg);
+    if (accountInfoJson == NULL) {
+        AUTH_LOGE(AUTH_FSM, "create accountInfoJson fail");
+        return;
+    }
+    if (info->externalAccountInfo != NULL) {
+        cJSON_Delete(info->externalAccountInfo);
+    }
+    info->externalAccountInfo = accountInfoJson;
+}
+
 static bool UnpackCredNegoInfoByState(JsonObj *obj, AuthSessionInfo *info, cJSON *credNegoInfoJson)
 {
     bool ret = true;
     switch (info->credNegoState) {
         case CRED_NEGO_STATE_ASK:
             UnpackExternalUserId(obj, info);
+            UnpackExternalAccountInfo(obj, info);
             break;
         case CRED_NEGO_STATE_REPLY:
             __attribute__((fallthrough));
@@ -1451,31 +1704,89 @@ static void UnpackCredNegoInfo(JsonObj *obj, AuthSessionInfo *info, int64_t auth
         return;
     }
     ProcessCredInfo(info, authSeq);
-    if (info->normalizedType == NORMALIZED_SUPPORT) {
-        AUTH_LOGI(AUTH_FSM, "credNegoState: %{public}d->STATE_COMPATIBLE, authSeq=%{public}"
-            PRId64, info->credNegoState, authSeq);
-        info->credNegoState = CRED_NEGO_STATE_COMPATIBLE;
-        return;
-    }
 }
 
-static void UnpackExternalAuthInfo(JsonObj *obj, AuthSessionInfo *info, int64_t authSeq)
+static void UnpackExternalAuthInfoNew(JsonObj *obj, AuthSessionInfo *info, int64_t authSeq)
 {
-    OptInt(obj, USERID, &info->userId, 0);
+    OptInt(obj, PEER_USERID, &info->localUserId, info->localUserId);
+    OptInt(obj, USERID, &info->peerUserId, info->peerUserId);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (info->localUserId != AUTH_INVALID_USER_ID &&
+        (info->localUserId < PEER_USERID_MIN || info->localUserId > PEER_USERID_MAX)) {
+        uint8_t advUserId[USERID_LEN];
+        advUserId[0] = (uint8_t)(info->localUserId & 0xFF);
+        advUserId[1] = (uint8_t)((info->localUserId >> 8) & 0xFF);
+        advUserId[2] = (uint8_t)((info->localUserId >> 16) & 0xFF);
+        advUserId[3] = (uint8_t)((info->localUserId >> 24) & 0xFF);
+        NodeInfo tmpNodeInfo;
+        (void)memset_s(&tmpNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+        if (LnnGetLocalByteInfo(BYTE_KEY_BROADCAST_CIPHER_KEY, tmpNodeInfo.cipherInfo.key,
+            SESSION_KEY_LENGTH) == SOFTBUS_OK &&
+            LnnGetLocalByteInfo(BYTE_KEY_BROADCAST_CIPHER_IV, tmpNodeInfo.cipherInfo.iv,
+            BROADCAST_IV_LEN) == SOFTBUS_OK &&
+            DecryptUserIdPacked(&tmpNodeInfo, advUserId, USERID_LEN) == SOFTBUS_OK) {
+            AUTH_LOGI(AUTH_FSM, "re-decrypt PEER_USERID, origin=%{public}d, decrypted=%{public}d",
+                info->localUserId, tmpNodeInfo.userId);
+            info->localUserId = tmpNodeInfo.userId;
+        } else {
+            AUTH_LOGE(AUTH_FSM, "re-decrypt PEER_USERID fail, origin=%{public}d", info->localUserId);
+        }
+    }
+#endif
     if (info->authVersion < AUTH_VERSION_V2) {
         AUTH_LOGD(AUTH_FSM, "lower version dont need unpack auth info");
         return;
     }
-    if (!JSON_GetStringFromObject(obj, UDID_SHORT_HASH, info->udidShortHash, SHA_256_HEX_HASH_LEN)) {
-        AUTH_LOGE(AUTH_FSM, "udid short hash not found");
+    if (!JSON_GetStringFromObject(obj, UDID_SHORT_HASH, info->udidShortHash, SHA_256_HEX_HASH_LEN) ||
+        !JSON_GetStringFromObject(obj, ACCOUNT_HASH, info->accountHash, SHA_256_HEX_HASH_LEN)) {
+        AUTH_LOGE(AUTH_FSM, "udid short hash or account hash not found");
         return;
     }
-    if (!JSON_GetStringFromObject(obj, ACCOUNT_HASH, info->accountHash, SHA_256_HEX_HASH_LEN)) {
-        AUTH_LOGE(AUTH_FSM, "account hash not found");
+    if (info->deviceKeyId.hasDeviceKeyId &&
+        IsSKIdInvalid(info->deviceKeyId.localDeviceKeyId, info->accountHash, info->udidShortHash, info->peerUserId)) {
+        info->deviceKeyId.hasDeviceKeyId = false;
+        info->deviceKeyId.localDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID;
+        info->deviceKeyId.remoteDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID;
+        AUTH_LOGE(AUTH_FSM, "SKId invalid, hasDeviceKeyId=false");
+    }
+    info->isSameAccount = (info->localUserId > 0) ? IsSameAccountByUserId(info->localUserId, info->accountHash) :
+        IsSameAccount(info->accountHash);
+    UnpackCredNegoInfo(obj, info, authSeq);
+}
+
+static void UnpackExternalAuthInfoOld(JsonObj *obj, AuthSessionInfo *info, int64_t authSeq)
+{
+    OptInt(obj, USERID, &info->peerUserId, AUTH_INVALID_USER_ID);
+    if (info->authVersion < AUTH_VERSION_V2) {
+        AUTH_LOGD(AUTH_FSM, "lower version dont need unpack auth info");
         return;
+    }
+    if (!JSON_GetStringFromObject(obj, UDID_SHORT_HASH, info->udidShortHash, SHA_256_HEX_HASH_LEN) ||
+        !JSON_GetStringFromObject(obj, ACCOUNT_HASH, info->accountHash, SHA_256_HEX_HASH_LEN)) {
+        AUTH_LOGE(AUTH_FSM, "udid short hash or account hash not found");
+        return;
+    }
+    if (info->deviceKeyId.hasDeviceKeyId &&
+        IsSKIdInvalid(info->deviceKeyId.localDeviceKeyId, info->accountHash, info->udidShortHash, info->peerUserId)) {
+        info->deviceKeyId.hasDeviceKeyId = false;
+        info->deviceKeyId.localDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID;
+        info->deviceKeyId.remoteDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID;
+        AUTH_LOGE(AUTH_FSM, "SKId invalid, hasDeviceKeyId=false");
     }
     info->isSameAccount = IsSameAccount(info->accountHash);
     UnpackCredNegoInfo(obj, info, authSeq);
+}
+
+static void UnpackExternalAuthInfo(JsonObj *obj, AuthSessionInfo *info, int64_t authSeq)
+{
+    int32_t peerUserId = 0;
+    bool hasPeerUserId = JSON_GetInt32FromOject(obj, PEER_USERID, &peerUserId);
+    if (hasPeerUserId) {
+        UnpackExternalAuthInfoNew(obj, info, authSeq);
+    } else {
+        UnpackExternalAuthInfoOld(obj, info, authSeq);
+    }
+    AUTH_LOGI(AUTH_FSM, "localuserid=%{public}d, peerUserId=%{public}d", info->localUserId, info->peerUserId);
 }
 
 static void PackCompressInfo(JsonObj *obj, const NodeInfo *info)
@@ -1523,7 +1834,7 @@ static bool VerifySessionInfoIdType(const AuthSessionInfo *info, JsonObj *obj, c
         }
         char *anonyNetworkId = NULL;
         Anonymize(networkId, &anonyNetworkId);
-        AUTH_LOGI(AUTH_FSM, "exchangeIdType=%{public}d, networkid=%{public}s", info->idType,
+        AUTH_LOGI(AUTH_FSM, "idType=%{public}d, networkid=%{public}s", info->idType,
             AnonymizeWrapper(anonyNetworkId));
         AnonymizeFree(anonyNetworkId);
     } else {
@@ -1533,7 +1844,7 @@ static bool VerifySessionInfoIdType(const AuthSessionInfo *info, JsonObj *obj, c
         }
         char *anonyUdid = NULL;
         Anonymize(udid, &anonyUdid);
-        AUTH_LOGI(AUTH_FSM, "exchangeIdType=%{public}d, udid=%{public}s", info->idType, AnonymizeWrapper(anonyUdid));
+        AUTH_LOGI(AUTH_FSM, "idType=%{public}d, udid=%{public}s", info->idType, AnonymizeWrapper(anonyUdid));
         AnonymizeFree(anonyUdid);
     }
 
@@ -1600,14 +1911,14 @@ static bool IsNeedNormalizedProcess(AuthSessionInfo *info)
             }
         }
     }
-    if (IsTrustedDeviceFromAccess(info->accountHash, info->udid, info->userId)) {
+    if (IsTrustedDeviceFromAccess(info->accountHash, info->udid, info->peerUserId)) {
         AUTH_LOGI(AUTH_FSM, "has trust device acl");
         return true;
     }
     char *anonyDeviceIdHash = NULL;
     Anonymize(info->udid, &anonyDeviceIdHash);
-    AUTH_LOGE(AUTH_FSM, "device is not trusted in dp, deviceIdHash=%{public}s, userId=%{public}d",
-        AnonymizeWrapper(anonyDeviceIdHash), info->userId);
+    AUTH_LOGE(AUTH_FSM, "device is not trusted in dp, deviceIdHash=%{public}s, peerUserId=%{public}d",
+        AnonymizeWrapper(anonyDeviceIdHash), info->peerUserId);
     AnonymizeFree(anonyDeviceIdHash);
     info->normalizedType = NORMALIZED_KEY_ERROR;
     return false;
@@ -1635,12 +1946,32 @@ static int32_t PackNormalizedData(const AuthSessionInfo *info, JsonObj *obj, con
     return SOFTBUS_OK;
 }
 
-static void PackUserId(JsonObj *json, int32_t userId, NodeInfo *info)
+static void PackUserId(JsonObj *json, const AuthSessionInfo *info)
 {
-    if (!JSON_AddInt32ToObject(json, USERID, userId)) {
-        AUTH_LOGW(AUTH_FSM, "pack userId fail");
+    if (info->localUserId != AUTH_INVALID_USER_ID) {
+        if (!JSON_AddInt32ToObject(json, USERID, info->localUserId)) {
+            AUTH_LOGW(AUTH_FSM, "pack localUserId fail");
+        }
+        ((AuthSessionInfo *)info)->nodeInfo.localUserId = info->localUserId;
+        AUTH_LOGI(AUTH_FSM, "localUserId=%{public}d", info->localUserId);
+    } else if (info->peerUserId != AUTH_INVALID_USER_ID) {
+        if (info->credNegoState != CRED_NEGO_STATE_ASK || !JSON_AddInt32ToObject(json, PEER_USERID, info->peerUserId)) {
+            AUTH_LOGI(AUTH_FSM, "no pack");
+        }
+        int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
+        if (!JSON_AddInt32ToObject(json, USERID, userId)) {
+            AUTH_LOGW(AUTH_FSM, "pack userId fail");
+        }
+        ((AuthSessionInfo *)info)->nodeInfo.localUserId = userId >= 0 ? userId : 0;
+        AUTH_LOGI(AUTH_FSM, "peerUserId=%{public}d, localUserId=%{public}d", info->peerUserId, userId);
+    } else {
+        int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
+        if (!JSON_AddInt32ToObject(json, USERID, userId)) {
+            AUTH_LOGW(AUTH_FSM, "pack userId fail");
+        }
+        ((AuthSessionInfo *)info)->nodeInfo.localUserId = userId >= 0 ? userId : 0;
+        AUTH_LOGI(AUTH_FSM, "old userId=%{public}d", userId);
     }
-    info->localUserId = userId >= 0 ? userId : 0;
 }
 
 static bool PackCredNegoInfoJson(JsonObj *json, cJSON *credNegoInfoJson, int64_t authSeq)
@@ -1710,18 +2041,100 @@ static char *GetAllUserIdsJsonMsg(int32_t *userIds, uint32_t userIdsLen)
         AUTH_LOGE(AUTH_FSM, "create userIdsJson fail");
         return NULL;
     }
-    for (int32_t i = 0; i < userIdsLen; i++) {
-        cJSON *numItem = cJSON_CreateNumber(userIds[i]);
-        if (numItem == NULL) {
-            AUTH_LOGE(AUTH_FSM, "create number item fail");
+    for (uint32_t i = 0; i < userIdsLen; i++) {
+        cJSON *item = cJSON_CreateNumber(userIds[i]);
+        if (item == NULL || !cJSON_AddItemToArray(userIdsJson, item)) {
+            AUTH_LOGE(AUTH_FSM, "add userId to array fail");
+            cJSON_Delete(item);
             cJSON_Delete(userIdsJson);
             return NULL;
         }
-        cJSON_AddItemToArray(userIdsJson, numItem);
     }
     char *msg = cJSON_PrintUnformatted(userIdsJson);
     cJSON_Delete(userIdsJson);
     return msg;
+}
+
+static int32_t GenerateAccountHashByUserId(int32_t userId, uint8_t *accountHash, uint32_t len)
+{
+    if (LnnGetOhosAccountInfoByUserId(userId, accountHash, SHA_256_HASH_LEN) == SOFTBUS_OK) {
+        AUTH_LOGI(AUTH_FSM, "get accountHash by localUserId=%{public}d succ", userId);
+        return SOFTBUS_OK;
+    }
+    if (SoftBusGenerateStrHash((const unsigned char *)DEFAULT_USER_ID, strlen(DEFAULT_USER_ID),
+        (unsigned char *)accountHash) != SOFTBUS_OK) {
+        AUTH_LOGE(AUTH_FSM, "generate default str hash fail, userId=%{public}d", userId);
+        return SOFTBUS_NETWORK_GENERATE_STR_HASH_ERR;
+    }
+    return SOFTBUS_OK;
+}
+
+static char *GetAllAccountInfoJsonMsg(int32_t *userIds, uint32_t userIdsLen)
+{
+    cJSON *accountInfoJson = cJSON_CreateArray();
+    if (accountInfoJson == NULL) {
+        AUTH_LOGE(AUTH_FSM, "create accountInfoJson fail");
+        return NULL;
+    }
+    for (uint32_t i = 0; i < userIdsLen; i++) {
+        cJSON *item = cJSON_CreateObject();
+        if (item == NULL) {
+            AUTH_LOGE(AUTH_FSM, "create accountInfo item fail");
+            cJSON_Delete(accountInfoJson);
+            return NULL;
+        }
+        uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
+        char accountHexHash[SHA_256_HEX_HASH_LEN] = { 0 };
+        if (GenerateAccountHashByUserId(userIds[i], accountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
+            AUTH_LOGE(AUTH_FSM, "generate accountHash by userId=%{public}d fail", userIds[i]);
+            cJSON_Delete(item);
+            continue;
+        }
+        if (ConvertBytesToHexString(accountHexHash, SHA_256_HEX_HASH_LEN, accountHash, SHA_256_HASH_LEN) !=
+            SOFTBUS_OK) {
+            AUTH_LOGE(AUTH_FSM, "get accountHash by userId=%{public}d fail", userIds[i]);
+            cJSON_Delete(item);
+            continue;
+        }
+        char shortAccountHexHash[EXTERNAL_ACCOUNT_HASH_HEX_LEN + 1] = { 0 };
+        if (memcpy_s(shortAccountHexHash, EXTERNAL_ACCOUNT_HASH_HEX_LEN, accountHexHash,
+            EXTERNAL_ACCOUNT_HASH_HEX_LEN) != EOK) {
+            AUTH_LOGE(AUTH_FSM, "truncate accountHash by userId=%{public}d fail", userIds[i]);
+            cJSON_Delete(item);
+            continue;
+        }
+        if (!cJSON_AddNumberToObject(item, EXTERNAL_USER_ID_TAG, userIds[i]) ||
+            !cJSON_AddStringToObject(item, EXTERNAL_USER_ACCOUNT_HASH_TAG, shortAccountHexHash)) {
+            AUTH_LOGE(AUTH_FSM, "add userId/accountHash to item fail");
+            cJSON_Delete(item);
+            cJSON_Delete(accountInfoJson);
+            return NULL;
+        }
+        cJSON_AddItemToArray(accountInfoJson, item);
+    }
+    char *msg = cJSON_PrintUnformatted(accountInfoJson);
+    cJSON_Delete(accountInfoJson);
+    return msg;
+}
+
+static void PackExternalAccountInfo(JsonObj *json, int32_t *userIds, uint32_t userIdsLen)
+{
+    char *accountMsg = GetAllAccountInfoJsonMsg(userIds, userIdsLen);
+    if (accountMsg == NULL) {
+        AUTH_LOGW(AUTH_FSM, "print accountInfoJson fail, skip");
+        return;
+    }
+    size_t accountMsgLen = strlen(accountMsg) + 1;
+    if (accountMsgLen > EXTERNAL_ACCOUNT_INFO_MAX_LEN) {
+        AUTH_LOGE(AUTH_FSM, "accountInfo msg length exceed max");
+        cJSON_free(accountMsg);
+        return;
+    }
+    if (!JSON_AddInt32ToObject(json, EXTERNAL_ACCOUNT_INFO_LEN, accountMsgLen) ||
+        !JSON_AddStringToObject(json, EXTERNAL_ACCOUNT_INFO, accountMsg)) {
+        AUTH_LOGE(AUTH_FSM, "add accountInfo to json fail");
+    }
+    cJSON_free(accountMsg);
 }
 
 static bool PackCredNegoAllUserIds(JsonObj *json)
@@ -1733,7 +2146,7 @@ static bool PackCredNegoAllUserIds(JsonObj *json)
         return true;
     }
     if (userIdsLen == DEFAULT_MAIN_USERID_NUMS) {
-        AUTH_LOGI(AUTH_FSM, "no need pack external userIds");
+        AUTH_LOGD(AUTH_FSM, "no need pack external userIds");
         SoftBusFree(userIds);
         return true;
     }
@@ -1743,6 +2156,7 @@ static bool PackCredNegoAllUserIds(JsonObj *json)
         SoftBusFree(userIds);
         return false;
     }
+    PackExternalAccountInfo(json, userIds, userIdsLen);
     SoftBusFree(userIds);
     size_t msgLen = strlen(msg) + 1;
     if (msgLen > EXTERNAL_USER_IDS_MAX_LEN) {
@@ -1768,7 +2182,10 @@ static void PackCredNegoInfo(JsonObj *json, AuthSessionInfo *info, int64_t authS
     bool ret = true;
     switch (info->credNegoState) {
         case CRED_NEGO_STATE_ASK:
-            ret = PackCredNegoState(json, info, authSeq) && PackCredNegoAllUserIds(json);
+            ret = PackCredNegoState(json, info, authSeq);
+            if (ret && (info->peerUserId == AUTH_INVALID_USER_ID && info->localUserId == AUTH_INVALID_USER_ID)) {
+                ret = PackCredNegoAllUserIds(json);
+            }
             break;
         case CRED_NEGO_STATE_REPLY:
             __attribute__((fallthrough));
@@ -1804,7 +2221,7 @@ static void PackAuthPreLinkNode(JsonObj *obj, const AuthSessionInfo *info)
     }
 }
 
-static int32_t PackExternalAuthInfo(JsonObj *json)
+static int32_t PackExternalAuthInfo(JsonObj *json, const AuthSessionInfo *info)
 {
     char localUdidHash[SHA_256_HEX_HASH_LEN] = { 0 };
     uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
@@ -1819,7 +2236,14 @@ static int32_t PackExternalAuthInfo(JsonObj *json)
         AUTH_LOGE(AUTH_FSM, "pack udid hash fail");
         return SOFTBUS_CREATE_JSON_ERR;
     }
-
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (info != NULL && info->localUserId > 0) {
+        if (GenerateAccountHashByUserId(info->localUserId, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
+            AUTH_LOGE(AUTH_FSM, "generate local account hash fail, localUserId=%{public}d", info->localUserId);
+            return SOFTBUS_NETWORK_GENERATE_STR_HASH_ERR;
+        }
+    } else
+#endif
     if (LnnGetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "get local account hash fail");
         return SOFTBUS_NETWORK_GET_LOCAL_NODE_INFO_ERR;
@@ -1890,8 +2314,9 @@ char *PackDeviceIdJson(const AuthSessionInfo *info, int64_t authSeq)
     }
     PackCompressInfo(obj, nodeInfo);
     PackFastAuth(obj, (AuthSessionInfo *)info);
-    PackUserId(obj, JudgeDeviceTypeAndGetOsAccountIds(), (NodeInfo *)&info->nodeInfo);
-    if ((PackNormalizedData(info, obj, nodeInfo, authSeq) != SOFTBUS_OK) || (PackExternalAuthInfo(obj) != SOFTBUS_OK)) {
+    PackUserId(obj, info);
+    if ((PackNormalizedData(info, obj, nodeInfo, authSeq) != SOFTBUS_OK) ||
+        (PackExternalAuthInfo(obj, info) != SOFTBUS_OK)) {
         JSON_Delete(obj);
         return NULL;
     }
@@ -2488,7 +2913,6 @@ static int32_t PackCommonEx(JsonObj *json, const NodeInfo *info)
         !JSON_AddInt64ToObject(json, WIFI_VERSION, info->wifiVersion) ||
         !JSON_AddInt64ToObject(json, BLE_VERSION, info->bleVersion) ||
         !JSON_AddStringToObject(json, BT_MAC, btMacUpper) ||
-        !JSON_AddStringToObject(json, BLE_MAC, info->connectInfo.bleMacAddr) ||
         !JSON_AddInt32ToObject(json, REMAIN_POWER, info->batteryInfo.batteryLevel) ||
         !JSON_AddBoolToObject(json, IS_CHARGING, info->batteryInfo.isCharging) ||
         !JSON_AddBoolToObject(json, IS_SCREENON, info->isScreenOn) ||
@@ -2660,10 +3084,10 @@ static void ParseCommonJsonOptInfo(const JsonObj *json, NodeInfo *info)
     OptInt64(json, WIFI_VERSION, &info->wifiVersion, 0);
     OptInt64(json, BLE_VERSION, &info->bleVersion, 0);
     OptString(json, BT_MAC, info->connectInfo.macAddr, MAC_LEN, "");
-    OptString(json, BLE_MAC, info->connectInfo.bleMacAddr, MAC_LEN, "");
     OptBool(json, IS_SCREENON, &info->isScreenOn, false);
     OptInt64(json, ACCOUNT_ID, &info->accountId, 0);
     OptString(json, ACCOUNT_UID, info->accountUid, ACCOUNT_UID_STR_LEN, "");
+    OptString(json, SHARE_CREDID, info->shareCredId, CRED_ID_STR_LEN, "");
     OptInt(json, NODE_WEIGHT, &info->masterWeight, DEFAULT_NODE_WEIGHT);
     OptInt(json, OS_TYPE, &info->deviceInfo.osType, -1);
     if ((info->deviceInfo.osType == -1) && info->authCapacity != 0) {
@@ -2824,20 +3248,6 @@ static int32_t PackBt(
         return SOFTBUS_AUTH_PACK_DEVINFO_FAIL;
     }
     AddDiscoveryType(json, remoteUuid);
-    int32_t delayTime = BLE_CONNECTION_CLOSE_DELAY;
-    if (SoftbusGetConfig(SOFTBUS_INT_CONN_BLE_CLOSE_DELAY_TIME, (unsigned char *)(&delayTime), sizeof(delayTime)) !=
-        SOFTBUS_OK) {
-        AUTH_LOGI(AUTH_FSM, "get ble conn close delay time from config file fail");
-    }
-    int32_t bleMacRefreshSwitch = BLE_MAC_AUTO_REFRESH_SWITCH;
-    if (SoftbusGetConfig(SOFTBUS_INT_BLE_MAC_AUTO_REFRESH_SWITCH, (unsigned char *)(&bleMacRefreshSwitch),
-        sizeof(bleMacRefreshSwitch)) != SOFTBUS_OK) {
-        AUTH_LOGI(AUTH_FSM, "get ble mac refresh switch from config file fail");
-    }
-    if (!JSON_AddInt32ToObject(json, BLE_CONN_CLOSE_DELAY_TIME, delayTime) ||
-        !JSON_AddInt32ToObject(json, BLE_MAC_REFRESH_SWITCH, bleMacRefreshSwitch)) {
-        AUTH_LOGI(AUTH_FSM, "add ble conn close delay time or refresh switch fail");
-    }
     if (PackCommon(json, info, version, isMetaAuth) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "PackCommon fail");
         return SOFTBUS_AUTH_PACK_DEVINFO_FAIL;
@@ -2864,8 +3274,6 @@ static int32_t UnpackBt(const JsonObj *json, NodeInfo *info, SoftBusVersion vers
     (void)SetDiscType(&info->discoveryType, discTypeStr);
     OptInt64(json, BLE_TIMESTAMP, &info->bleStartTimestamp, DEFAULT_BLE_TIMESTAMP);
     OptInt(json, STATE_VERSION, &info->stateVersion, 0);
-    OptInt(json, BLE_CONN_CLOSE_DELAY_TIME, &info->bleConnCloseDelayTime, BLE_CONNECTION_CLOSE_DELAY);
-    OptInt(json, BLE_MAC_REFRESH_SWITCH, &info->bleMacRefreshSwitch, BLE_MAC_AUTO_REFRESH_SWITCH);
     UnpackCommon(json, info, version, isMetaAuth);
     return SOFTBUS_OK;
 }
@@ -3048,6 +3456,9 @@ static int32_t UnpackDeviceInfoBtV1(const JsonObj *json, NodeInfo *info)
 
 static int32_t PackCertificateInfo(JsonObj *json, const AuthSessionInfo *info)
 {
+    if (info != NULL && info->credId != NULL && info->credIdType == ACCOUNT_SHARED) {
+        (void)JSON_AddStringToObject(json, SHARE_CREDID, info->credId);
+    }
     if (info == NULL || !IsSupportUDIDAbatementPacked() || !info->isNeedPackCert) {
         AUTH_LOGD(AUTH_FSM, "device not support udid abatement or no need");
         return SOFTBUS_OK;
@@ -3088,7 +3499,8 @@ static int32_t PackCertificateInfo(JsonObj *json, const AuthSessionInfo *info)
 
 static int32_t UnpackCertificateInfo(JsonObj *json, NodeInfo *nodeInfo, const AuthSessionInfo *info)
 {
-    if (info == NULL || !IsSupportUDIDAbatementPacked() || !IsNeedUDIDAbatementPacked(info)) {
+    if (info == NULL || !IsSupportUDIDAbatementPacked() ||
+        !IsNeedUDIDAbatementPacked(info)) {
         AUTH_LOGD(AUTH_FSM, "device not support udid abatement or no need");
         return SOFTBUS_OK;
     }
@@ -3160,10 +3572,21 @@ static void UpdateLocalNetBrMac(void)
 }
 
 #define USERID_CHECKSUM_HEXSTRING_LEN 9
-static int32_t PackUserIdCheckSum(JsonObj *json, const NodeInfo *nodeInfo)
+static int32_t PackUserIdCheckSum(JsonObj *json, const NodeInfo *nodeInfo, const AuthSessionInfo *authInfo)
 {
-    if (!JSON_AddInt32ToObject(json, USERID, JudgeDeviceTypeAndGetOsAccountIds())) {
-        AUTH_LOGW(AUTH_FSM, "pack userId fail");
+    if (nodeInfo == NULL) {
+        AUTH_LOGE(AUTH_FSM, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    int32_t localUserId;
+    if (authInfo != NULL) {
+        localUserId = authInfo->localUserId > 0 ? authInfo->localUserId : JudgeDeviceTypeAndGetOsAccountIds();
+    } else {
+        localUserId = JudgeDeviceTypeAndGetOsAccountIds();
+    }
+    AUTH_LOGI(AUTH_FSM, "localuserid=%{public}d", localUserId);
+    if (!JSON_AddInt32ToObject(json, USERID, localUserId)) {
+        AUTH_LOGW(AUTH_FSM, "pack localuserId fail");
     }
     char userIdCheckSumHexStr[USERID_CHECKSUM_HEXSTRING_LEN] = { 0 };
     int32_t ret = ConvertBytesToHexString(userIdCheckSumHexStr, USERID_CHECKSUM_HEXSTRING_LEN, nodeInfo->userIdCheckSum,
@@ -3179,15 +3602,34 @@ static int32_t PackUserIdCheckSum(JsonObj *json, const NodeInfo *nodeInfo)
     return SOFTBUS_OK;
 }
 
-char *PackDeviceInfoMessage(const AuthConnInfo *connInfo, SoftBusVersion version, bool isMetaAuth,
+static void OverrideAccountIdByLocalUserId(JsonObj *json, const AuthSessionInfo *info, const NodeInfo *nodeInfo)
+{
+    if (info == NULL || info->localUserId <= 0 || json == NULL || nodeInfo == NULL) {
+        return;
+    }
+    int64_t accountId = 0;
+    uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
+    if (LnnGetAccountIdByUserId(info->localUserId, &accountId, accountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
+        AUTH_LOGW(AUTH_FSM, "get accountId by localUserId=%{public}d fail, fallback to accountId=0", info->localUserId);
+        accountId = 0;
+    }
+    if (accountId == nodeInfo->accountId) {
+        return;
+    }
+    if (!JSON_AddInt64ToObject(json, ACCOUNT_ID, accountId)) {
+        AUTH_LOGE(AUTH_FSM, "override accountId fail, localUserId=%{public}d", info->localUserId);
+        return;
+    }
+    AUTH_LOGI(AUTH_FSM, "override accountId by localUserId=%{public}d, accountId changed", info->localUserId);
+}
+
+SOFTBUS_SYMBOL_EXPORT char *PackDeviceInfoMessage(const AuthConnInfo *connInfo, SoftBusVersion version, bool isMetaAuth,
     const char *remoteUuid, const AuthSessionInfo *info)
 {
-    // uuid and info is null in meta, no need check param
     if (connInfo == NULL) {
         AUTH_LOGE(AUTH_FSM, "conninfo is null");
         return NULL;
     }
-    AUTH_LOGI(AUTH_FSM, "connType=%{public}d", connInfo->type);
     UpdateLocalNetBrMac();
     const NodeInfo *nodeInfo = LnnGetLocalNodeInfo();
     if (nodeInfo == NULL) {
@@ -3215,12 +3657,13 @@ char *PackDeviceInfoMessage(const AuthConnInfo *connInfo, SoftBusVersion version
     }
     PackWifiDirectInfo(connInfo, json, nodeInfo, remoteUuid, isMetaAuth);
     PackServiceFindCap(json, nodeInfo);
+    OverrideAccountIdByLocalUserId(json, info, nodeInfo);
     if (PackCertificateInfo(json, info) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "packCertificateInfo fail");
         JSON_Delete(json);
         return NULL;
     }
-    ret = PackUserIdCheckSum(json, nodeInfo);
+    ret = PackUserIdCheckSum(json, nodeInfo, info);
     if (ret != SOFTBUS_OK) {
         JSON_Delete(json);
         return NULL;
@@ -3282,9 +3725,10 @@ static void UpdatePeerDeviceName(NodeInfo *peerNodeInfo)
 static void UnpackUserIdCheckSum(JsonObj *json, NodeInfo *nodeInfo)
 {
     char userIdCheckSumHexStr[USERID_CHECKSUM_HEXSTRING_LEN] = { 0 };
-    OptInt(json, USERID, &nodeInfo->peerUserId, 0);
+    OptInt(json, USERID, &nodeInfo->userId, 0);
+    AUTH_LOGI(AUTH_FSM, "peerUserId=%{public}d", nodeInfo->userId);
     if (!JSON_GetStringFromObject(json, USERID_CHECKSUM, userIdCheckSumHexStr, sizeof(userIdCheckSumHexStr))) {
-        AUTH_LOGE(AUTH_FSM, "JSON_GetStringFromObject fail!");
+        AUTH_LOGD(AUTH_FSM, "JSON_GetStringFromObject fail!");
         return;
     }
     int32_t ret = ConvertHexStringToBytes(
@@ -3292,6 +3736,29 @@ static void UnpackUserIdCheckSum(JsonObj *json, NodeInfo *nodeInfo)
     if (ret != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "ConvertHexStringToBytes fail! ret=%{public}d", ret);
     }
+}
+
+static bool IsInvalidExternalAuthInfo(JsonObj *obj, NodeInfo *nodeInfo, const AuthSessionInfo *info)
+{
+    char udidHash[SHA_256_HEX_HASH_LEN] = { 0 };
+    if (!GenerateUdidShortHash(nodeInfo->deviceInfo.deviceUdid, udidHash, SHA_256_HEX_HASH_LEN)) {
+        AUTH_LOGE(AUTH_FSM, "get local udid hash fail");
+        return false;
+    }
+    if (strcmp(udidHash, info->udidShortHash) != 0) {
+        AUTH_LOGE(AUTH_FSM, "udidHash change!");
+        return true;
+    }
+    char accountHash[SHA_256_HEX_HASH_LEN] = { 0 };
+    if (GenerateAccountHash(nodeInfo->accountId, accountHash, SHA_256_HEX_HASH_LEN) != SOFTBUS_OK) {
+        AUTH_LOGE(AUTH_FSM, "gen accountHash fail");
+        return false;
+    }
+    if (strcmp(accountHash, info->accountHash) != 0) {
+        AUTH_LOGE(AUTH_FSM, "accountHash change!");
+        return true;
+    }
+    return false;
 }
 
 static int32_t UnpackDeviceInfoMsgInner(
@@ -3308,29 +3775,6 @@ static int32_t UnpackDeviceInfoMsgInner(
         ret = UnpackBt(json, nodeInfo, devInfo->version, isMetaAuth);
     }
     return ret;
-}
-
-static bool IsInvalidExternalAuthInfo(JsonObj *obj, NodeInfo *nodeInfo, const AuthSessionInfo *info)
-{
-    char udidHash[SHA_256_HEX_HASH_LEN] = { 0 };
-    char accountHash[SHA_256_HEX_HASH_LEN] = { 0 };
-    if (!GenerateUdidShortHash(nodeInfo->deviceInfo.deviceUdid, udidHash, SHA_256_HEX_HASH_LEN)) {
-        AUTH_LOGE(AUTH_FSM, "get local udid hash fail");
-        return false;
-    }
-    if (strcmp(udidHash, info->udidShortHash) != 0) {
-        AUTH_LOGE(AUTH_FSM, "udidHash change!");
-        return true;
-    }
-    if (GenerateAccountHash(nodeInfo->accountId, accountHash, SHA_256_HEX_HASH_LEN) != SOFTBUS_OK) {
-        AUTH_LOGE(AUTH_FSM, "gen accountHash fail");
-        return false;
-    }
-    if (strcmp(accountHash, info->accountHash) != 0) {
-        AUTH_LOGE(AUTH_FSM, "accountHash change!");
-        return true;
-    }
-    return false;
 }
 
 static bool OldVersionInvalidExternalAuthInfo(const AuthSessionInfo *info)
@@ -3410,10 +3854,14 @@ SOFTBUS_SYMBOL_EXPORT int32_t UnpackDeviceInfoMessage(
         return SOFTBUS_AUTH_UNPACK_DEVINFO_FAIL;
     }
     JSON_Delete(json);
-    if ((info != NULL) && (nodeInfo->peerUserId != 0) && (nodeInfo->peerUserId != info->userId)) {
-        AUTH_LOGE(AUTH_FSM, "deviceIdUserId=%{public}d, deviceInfoUserId=%{public}d",
-            info->userId, nodeInfo->peerUserId);
+    if ((info != NULL) && (nodeInfo->userId != 0) && (info->peerUserId != AUTH_INVALID_USER_ID) &&
+        (nodeInfo->userId != info->peerUserId)) {
+        AUTH_LOGE(AUTH_FSM, "infoUserId=%{public}d, nodeInfoUserId=%{public}d",
+            info->peerUserId, nodeInfo->userId);
         return SOFTBUS_AUTH_UNPACK_DEVINFO_FAIL;
+    }
+    if ((info != NULL) && (info->peerUserId == AUTH_INVALID_USER_ID) && (nodeInfo->userId > 0)) {
+        ((AuthSessionInfo *)info)->peerUserId = nodeInfo->userId;
     }
     int32_t stateVersion;
     if (LnnGetLocalNumInfo(NUM_KEY_STATE_VERSION, &stateVersion) == SOFTBUS_OK) {

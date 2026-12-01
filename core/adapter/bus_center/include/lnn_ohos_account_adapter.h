@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -36,14 +36,13 @@ int32_t LnnInitOsAccountAdapter(void);
 void LnnDeinitOsAccountAdapter(void);
 void LnnClearOsAccountAdapterStatus(void);
 bool LnnIsOsAccountConstraint(void);
+bool LnnIsOsAccountConstraintByUserId(int32_t userId);
 void LnnUpdateConstraintMapForCurrentAccount(void);
-
 int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen);
 bool IsForegroundUserId(int32_t userId);
-bool IsOsAccountLoggedInByUserId(int32_t userId);
 bool IsActiveOsAccountUnlockedByUserId(int32_t userId);
-bool LnnIsOsAccountConstraintByUserId(int32_t userId);
-
+bool IsOsAccountLoggedInByUserId(int32_t userId);
+bool LnnIsAnyForegroundAccountLoggedIn(void);
 #ifdef __cplusplus
 }
 #endif

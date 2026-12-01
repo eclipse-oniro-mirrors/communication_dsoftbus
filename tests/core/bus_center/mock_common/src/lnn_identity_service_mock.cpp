@@ -53,10 +53,11 @@ bool IdServiceIsPotentialTrustedDevice(const char *shortUdidHash, const char *sh
         shortAccountIdHash, isSameAccount);
 }
 
-char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType, const char *udidHash)
+char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType, const char *udidHash,
+    const char *peerAccountId)
 {
     return GetIdentityServiceInterface()->IdServiceGetCredIdByCredType(localUserId,
-        peerUserId, credType, udidHash);
+        peerUserId, credType, udidHash, peerAccountId);
 }
 
 int32_t IdServiceQueryCredential(int32_t userId, const char *udidHash, const char *accountidHash,

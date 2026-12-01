@@ -30,8 +30,7 @@ SOFTBUS_VISIBILITY int32_t IdServiceQueryCredential(int32_t userId, const char *
 }
 
 SOFTBUS_VISIBILITY int32_t AuthIdServiceQueryCredential(int32_t peerUserId, const char *udidHash,
-    const char *accountidHash,
-    bool isSameAccount, char **credList)
+    const char *accountidHash, bool isSameAccount, char **credList)
 {
     (void)peerUserId;
     (void)udidHash;
@@ -115,12 +114,13 @@ int32_t IdServiceGetCredTypeByCredId(int32_t userId, const char *credId, int32_t
 }
 
 SOFTBUS_VISIBILITY char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType,
-    const char *udidHash)
+    const char *udidHash, const char *peerAccountId)
 {
     (void)localUserId;
     (void)peerUserId;
     (void)credType;
     (void)udidHash;
+    (void)peerAccountId;
     return NULL;
 }
 

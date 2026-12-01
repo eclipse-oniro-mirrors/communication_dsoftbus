@@ -27,6 +27,7 @@
 #include "lnn_trans_lane.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_utils.h"
+#include "softbus_def.h"
 
 #define TYPE_BUF_LEN 2
 #define LANE_ID_BUF_LEN (UDID_BUF_LEN + UDID_BUF_LEN + TYPE_BUF_LEN)
@@ -34,7 +35,7 @@
 
 typedef int32_t (*LaneLinkByType)(uint32_t reqId, const LinkRequest *reqInfo, const LaneLinkCb *callback);
 
-uint64_t GenerateLaneId(const char *localUdid, const char *remoteUdid, LaneLinkType linkType)
+SOFTBUS_SYMBOL_EXPORT uint64_t GenerateLaneId(const char *localUdid, const char *remoteUdid, LaneLinkType linkType)
 {
     if (localUdid == NULL || remoteUdid == NULL) {
         LNN_LOGE(LNN_LANE, "udid is NULL");

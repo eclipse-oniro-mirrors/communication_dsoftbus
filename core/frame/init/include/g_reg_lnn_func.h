@@ -25,6 +25,7 @@ extern "C" {
 typedef struct TagLnnOpenFuncList {
     // heartbeat
     IsHeartbeatEnableFunc isHeartbeatEnable;
+    LnnHbChannelIsEnabledFunc lnnHbChannelIsEnabled;
     LnnRegistHeartbeatMediumMgrFunc lnnRegistHeartbeatMediumMgr;
     LnnSetMediumParamBySpecificTypeFunc lnnSetMediumParamBySpecificType;
     LnnGetMediumParamBySpecificTypeFunc lnnGetMediumParamBySpecificType;
@@ -87,6 +88,8 @@ typedef struct TagLnnOpenFuncList {
     LnnSetRemoteScreenStatusInfoFunc lnnSetRemoteScreenStatusInfo;
     LnnGetDLHeartbeatTimestampFunc lnnGetDLHeartbeatTimestamp;
     LnnGetDLBleDirectTimestampFunc lnnGetDLBleDirectTimestamp;
+    LnnGetDLBurstTimestampFunc lnnGetDLBurstTimestamp;
+    LnnSetDLBurstTimestampFunc lnnSetDLBurstTimestamp;
     LnnGetDLUpdateTimestampFunc lnnGetDLUpdateTimestamp;
     LnnSetDLBleDirectTimestampFunc lnnSetDLBleDirectTimestamp;
     LnnIsRemoteSupportAuthCapBitFunc lnnIsRemoteSupportAuthCapBit;
@@ -105,6 +108,9 @@ typedef struct TagLnnOpenFuncList {
     LnnHasDiscoveryTypeFunc lnnHasDiscoveryType;
     LnnDumpRemotePtkFunc lnnDumpRemotePtk;
     LnnGetTrustedDevInfoFromDbFunc lnnGetTrustedDevInfoFromDb;
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    LnnGetTrustedDevInfoFromDbByUserFunc lnnGetTrustedDevInfoFromDbByUser;
+#endif
     LnnGetRemoteNodeInfoByKeyFunc lnnGetRemoteNodeInfoByKey;
     LnnConvertDlIdFunc lnnConvertDlId;
     LnnGetOnlineStateByIdFunc lnnGetOnlineStateById;
@@ -205,6 +211,7 @@ typedef struct TagLnnOpenFuncList {
     GetOsAccountUidFunc getOsAccountUid;
     LnnIsDefaultOhosAccountFunc lnnIsDefaultOhosAccount;
     GetActiveOsAccountIdsFunc getActiveOsAccountIds;
+    LnnGetAccountIdByUserIdFunc lnnGetAccountIdByUserId;
     JudgeDeviceTypeAndGetOsAccountIdsFunc judgeDeviceTypeAndGetOsAccountIds;
     LnnNotifyNodeStatusChangedFunc lnnNotifyNodeStatusChanged;
     LnnNotifyOOBEStateChangeEventFunc lnnNotifyOOBEStateChangeEvent;
@@ -214,6 +221,7 @@ typedef struct TagLnnOpenFuncList {
     LnnIsNeedInterceptBroadcastFunc lnnIsNeedInterceptBroadcast;
     FragmentRecvProcessFunc fragmentRecvProcess;
     OnRecvCloudQueryInfoFunc onRecvCloudQueryInfo;
+    GetAllForegroundAccountIdsFunc getAllForegroundAccountIds;
 
     // common
     SoftBusFrequencyToChannelFunc softBusFrequencyToChannel;
@@ -326,6 +334,7 @@ typedef struct TagLnnOpenFuncList {
     SendParamsToLpDeviceFunc sendParamsToLpDevice;
     LnnNotifyVirLinkReportEventFunc lnnNotifyVirLinkReportEvent;
     LnnNotifyDmHookRegisteredEventFunc lnnNotifyDmHookRegisteredEvent;
+    LnnNotifyDeviceLockChangedFunc lnnNotifyDeviceLockChanged;
     BleGetAdvPowerFunc bleGetAdvPower;
     LnnIsAllMultiScreenOffFunc lnnIsAllMultiScreenOff;
     LnnQueryCenterScreenStatusFunc lnnQueryCenterScreenStatus;

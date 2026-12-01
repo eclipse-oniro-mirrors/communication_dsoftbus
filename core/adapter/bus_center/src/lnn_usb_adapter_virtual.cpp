@@ -15,7 +15,7 @@
 #include "lnn_usb_adapter.h"
 #include "softbus_error_code.h"
 
-int32_t StartUsbNcmAdapter(int32_t mode)
+SOFTBUS_SYMBOL_EXPORT int32_t StartUsbNcmAdapter(int32_t mode)
 {
     (void)mode;
     return SOFTBUS_OK;

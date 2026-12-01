@@ -120,8 +120,8 @@ SOFTBUS_VISIBILITY int32_t LnnGetOhosAccountInfoByUserId(int32_t userId, uint8_t
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAccountIdByUserId(int32_t userId, int64_t *accountId, uint8_t *accountHash,
-    uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetAccountIdByUserId(int32_t userId, int64_t *accountId,
+    uint8_t *accountHash, uint32_t len)
 {
     if (userId < 0 || accountId == nullptr || accountHash == nullptr || len != SHA_256_HASH_LEN) {
         LNN_LOGE(LNN_STATE, "GetOhosAccount get invalid param");
@@ -273,8 +273,19 @@ SOFTBUS_VISIBILITY void LnnUpdateOhosAccount(UpdateAccountReason reason)
     AccountUpdateProcess(localAccountHash, accountHash, accountId, reason);
 }
 
-SOFTBUS_VISIBILITY void LnnOnOhosAccountLogout(void)
+SOFTBUS_VISIBILITY void LnnOnOhosAccountLogout(int32_t userId)
 {
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (!IsForegroundUserId(userId)) {
+        LNN_LOGE(LNN_STATE, "OnAccountChanged userId invalid, userid=%{public}d", userId);
+        return;
+    }
+    (void)HbMultiUserHandleLogout(userId);
+    if (userId != JudgeDeviceTypeAndGetOsAccountIds()) {
+        LNN_LOGI(LNN_STATE, "OnAccountChanged non-main screen logout, no need handle, userId=%{public}d", userId);
+        return;
+    }
+#endif
     uint8_t accountHash[SHA_256_HASH_LEN] = {0};
     char accountUid[ACCOUNT_UID_STR_LEN] = {0};
     uint32_t size = 0;
@@ -297,7 +308,7 @@ SOFTBUS_VISIBILITY void LnnOnOhosAccountLogout(void)
     LnnUpdateHeartbeatInfo(UPDATE_HB_ACCOUNT_INFO);
 }
 
-SOFTBUS_VISIBILITY bool LnnIsDefaultOhosAccount(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnIsDefaultOhosAccount(void)
 {
     uint8_t localAccountHash[SHA_256_HASH_LEN] = {0};
     uint8_t defaultAccountHash[SHA_256_HASH_LEN] = {0};
@@ -312,6 +323,22 @@ SOFTBUS_VISIBILITY bool LnnIsDefaultOhosAccount(void)
         return false;
     }
     return memcmp(localAccountHash, defaultAccountHash, SHA_256_HASH_LEN) == 0;
+}
+
+SOFTBUS_VISIBILITY bool SpecifiedAccountIsDefaultAccount(uint8_t *accountHash)
+{
+    if (accountHash == nullptr) {
+        LNN_LOGE(LNN_STATE, "invalid param");
+        return false;
+    }
+    uint8_t defaultAccountHash[SHA_256_HASH_LEN] = {0};
+
+    if (SoftBusGenerateStrHash(reinterpret_cast<const unsigned char *>(DEFAULT_USER_ID.c_str()),
+        DEFAULT_USER_ID.length(), reinterpret_cast<unsigned char *>(defaultAccountHash)) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "IsDefaultOhosAccount generate default str hash fail");
+        return false;
+    }
+    return memcmp(accountHash, defaultAccountHash, SHA_256_HASH_LEN) == 0;
 }
 
 bool LnnIsSameAccountGroupDevice(void)

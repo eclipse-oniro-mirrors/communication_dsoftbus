@@ -194,6 +194,7 @@ static int32_t ProcessSingleUser(int32_t userId, int32_t mainScreenUserId, const
     uint64_t displayId = (userId == mainScreenUserId) ? MAIN_SCREEN_USER_TYPE : OTHER_SCREEN_USER_TYPE;
     UserInfo userInfo = {
         .userId = userId,
+        .localUserId = userId,
         .accountId = accountId,
         .displayId = displayId,
         .updateTimestamp = SoftBusGetSysTimeMs()

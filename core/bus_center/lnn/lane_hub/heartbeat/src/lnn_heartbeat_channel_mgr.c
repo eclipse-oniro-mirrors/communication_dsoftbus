@@ -15,10 +15,11 @@
 
 #include "lnn_heartbeat_channel_mgr.h"
 
-#include "lnn_heartbeat_fsm.h"
 #include "lnn_log.h"
 #include "softbus_adapter_mem.h"
+#include "softbus_adapter_thread.h"
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 
 #define HB_ADV_INTERVAL_MIN    160
 #define HB_ADV_INTERVAL_MAX    480
@@ -34,12 +35,14 @@ static const LnnHeartbeatChannelCapability g_defaultChannelCaps[HB_MAX_CHANNEL_C
         .supportTypes = HEARTBEAT_TYPE_BLE_V0 | HEARTBEAT_TYPE_BLE_V1 | HEARTBEAT_TYPE_BLE_V3,
         .advMinInterval = HB_ADV_INTERVAL_MIN,
         .advMaxInterval = HB_ADV_INTERVAL_MAX,
+        .scanInterval = HB_SCAN_INTERVAL,
         .scanWindow = HB_SCAN_WINDOW,
         .txPower = HB_TX_POWER_DEFAULT,
         .supportRelay = true,
         .supportDirectOnline = true,
         .userId = 100,
     },
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     [HEARTBEAT_CHANNEL_1] = {
         .channel = HEARTBEAT_CHANNEL_1,
         .supportTypes = HEARTBEAT_TYPE_BLE_V0 | HEARTBEAT_TYPE_BLE_V1 | HEARTBEAT_TYPE_BLE_V3,
@@ -64,6 +67,7 @@ static const LnnHeartbeatChannelCapability g_defaultChannelCaps[HB_MAX_CHANNEL_C
         .supportDirectOnline = true,
         .userId = 102,
     },
+#endif
 };
 
 static const bool g_channelFeatureFlags[HB_MAX_CHANNEL_COUNT] = {
@@ -87,7 +91,7 @@ typedef struct {
 } LnnHbChannelContext;
 
 static SoftBusMutex g_channelMutex;
-static LnnHbChannelContext g_channel[HB_MAX_CHANNEL_COUNT] = { 0 };
+static LnnHbChannelContext g_channels[HB_MAX_CHANNEL_COUNT] = {0};
 
 int32_t LnnHbChannelMgrInit(void)
 {
@@ -101,11 +105,11 @@ int32_t LnnHbChannelMgrInit(void)
             LNN_LOGD(LNN_HEART_BEAT, "channel %{public}d disabled by feature flag", i);
             continue;
         }
-        g_channel[i].isRegistered = true;
-        g_channel[i].isEnabled = (i == HEARTBEAT_CHANNEL_DEFAULT);
-        g_channel[i].capability = g_defaultChannelCaps[i];
+        g_channels[i].isRegistered = true;
+        g_channels[i].isEnabled = (i == HEARTBEAT_CHANNEL_DEFAULT);
+        g_channels[i].capability = g_defaultChannelCaps[i];
         LNN_LOGI(LNN_HEART_BEAT, "channel %{public}d registered, supportTypes=0x%{public}x",
-            i, g_channel[i].capability.supportTypes);
+            i, g_channels[i].capability.supportTypes);
     }
     return SOFTBUS_OK;
 }
@@ -113,15 +117,15 @@ int32_t LnnHbChannelMgrInit(void)
 void LnnHbChannelMgrDeinit(void)
 {
     for (int32_t i = 0; i < HB_MAX_CHANNEL_COUNT; i++) {
-        g_channel[i].isRegistered = false;
-        g_channel[i].isEnabled = false;
+        g_channels[i].isRegistered = false;
+        g_channels[i].isEnabled = false;
     }
     SoftBusMutexDestroy(&g_channelMutex);
 }
 
 int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable)
 {
-    if (channel >= HB_MAX_CHANNEL_COUNT) {
+    if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
         return SOFTBUS_INVALID_PARAM;
     }
     if (!g_channelFeatureFlags[channel]) {
@@ -131,35 +135,35 @@ int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable)
     if (SoftBusMutexLock(&g_channelMutex) != SOFTBUS_OK) {
         return SOFTBUS_LOCK_ERR;
     }
-    g_channel[channel].isEnabled = enable;
+    g_channels[channel].isEnabled = enable;
     LNN_LOGI(LNN_HEART_BEAT, "channel %{public}d %{public}s", channel, enable ? "enabled" : "disabled");
     (void)SoftBusMutexUnlock(&g_channelMutex);
     return SOFTBUS_OK;
 }
 
-bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel)
 {
-    if (channel >= HB_MAX_CHANNEL_COUNT) {
+    if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
         return false;
     }
     if (SoftBusMutexLock(&g_channelMutex) != SOFTBUS_OK) {
         return false;
     }
-    bool enable = g_channelFeatureFlags[channel] && g_channel[channel].isRegistered &&
-        g_channel[channel].isEnabled;
+    bool enabled = g_channelFeatureFlags[channel] && g_channels[channel].isRegistered &&
+        g_channels[channel].isEnabled;
     (void)SoftBusMutexUnlock(&g_channelMutex);
-    return enable;
+    return enabled;
 }
 
-int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId)
 {
-    if (channel >= HB_MAX_CHANNEL_COUNT) {
+    if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
         return SOFTBUS_INVALID_PARAM;
     }
     if (SoftBusMutexLock(&g_channelMutex) != SOFTBUS_OK) {
         return SOFTBUS_LOCK_ERR;
     }
-    g_channel[channel].capability.userId = userId;
+    g_channels[channel].capability.userId = userId;
     LNN_LOGI(LNN_HEART_BEAT, "set userId=%{public}d, channel=%{public}d", userId, channel);
     (void)SoftBusMutexUnlock(&g_channelMutex);
     return SOFTBUS_OK;
@@ -167,13 +171,13 @@ int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId)
 
 int32_t LnnHbChannelGetUserId(LnnHeartbeatChannel channel, int32_t *userId)
 {
-    if (channel >= HB_MAX_CHANNEL_COUNT || userId == NULL) {
+    if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX || userId == NULL) {
         return SOFTBUS_INVALID_PARAM;
     }
     if (SoftBusMutexLock(&g_channelMutex) != SOFTBUS_OK) {
         return SOFTBUS_LOCK_ERR;
     }
-    *userId = g_channel[channel].capability.userId;
+    *userId = g_channels[channel].capability.userId;
     LNN_LOGI(LNN_HEART_BEAT, "get userId=%{public}d, channel=%{public}d", *userId, channel);
     (void)SoftBusMutexUnlock(&g_channelMutex);
     return SOFTBUS_OK;
@@ -187,9 +191,9 @@ int32_t LnnHbGetChannelByUserId(LnnHeartbeatChannel *channel, int32_t userId)
     if (SoftBusMutexLock(&g_channelMutex) != SOFTBUS_OK) {
         return SOFTBUS_LOCK_ERR;
     }
-    for (int32_t i = 0; i < HB_MAX_CHANNEL_COUNT; i++) {
+    for (int32_t i = 0; i < HEARTBEAT_CHANNEL_MAX; i++) {
         LnnHeartbeatChannel channelTmp = (LnnHeartbeatChannel)i;
-        int32_t channelUserId = g_channel[channelTmp].capability.userId;
+        int32_t channelUserId = g_channels[channelTmp].capability.userId;
         if (channelUserId == userId) {
             *channel = channelTmp;
             break;
@@ -201,7 +205,7 @@ int32_t LnnHbGetChannelByUserId(LnnHeartbeatChannel *channel, int32_t userId)
 
 bool LnnHbChannelIsSupportRelay(LnnHeartbeatChannel channel)
 {
-    if (channel >= HB_MAX_CHANNEL_COUNT) {
+    if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
         return false;
     }
     bool support = false;

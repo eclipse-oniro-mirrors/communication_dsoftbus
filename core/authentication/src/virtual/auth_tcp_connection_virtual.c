@@ -63,15 +63,16 @@ int32_t AuthPostChannelData(int32_t channelId, const AuthChannelData *data)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t SetSocketCallback(const SocketCallback *cb)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SetSocketCallback(const SocketCallback *cb)
 {
     (void)cb;
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void UnsetSocketCallback(void) { }
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void UnsetSocketCallback(void) { }
 
-SOFTBUS_VISIBILITY int32_t SocketConnectDevice(const char *ip, int32_t port, bool isBlockMode, int32_t ifnameIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SocketConnectDevice(
+    const char *ip, int32_t port, bool isBlockMode, int32_t ifnameIdx)
 {
     (void)ip;
     (void)port;
@@ -81,13 +82,14 @@ SOFTBUS_VISIBILITY int32_t SocketConnectDevice(const char *ip, int32_t port, boo
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void SocketDisconnectDevice(ListenerModule module, int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void SocketDisconnectDevice(ListenerModule module, int32_t fd)
 {
     (void)module;
     (void)fd;
 }
 
-SOFTBUS_VISIBILITY int32_t SocketPostBytes(int32_t fd, const AuthDataHead *head, const uint8_t *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SocketPostBytes(
+    int32_t fd, const AuthDataHead *head, const uint8_t *data)
 {
     (void)fd;
     (void)head;
@@ -95,7 +97,8 @@ SOFTBUS_VISIBILITY int32_t SocketPostBytes(int32_t fd, const AuthDataHead *head,
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t SocketGetConnInfo(int32_t fd, AuthConnInfo *connInfo, bool *isServer, int32_t ifnameIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SocketGetConnInfo(
+    int32_t fd, AuthConnInfo *connInfo, bool *isServer, int32_t ifnameIdx)
 {
     (void)fd;
     (void)connInfo;
@@ -104,7 +107,8 @@ SOFTBUS_VISIBILITY int32_t SocketGetConnInfo(int32_t fd, AuthConnInfo *connInfo,
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t StartSocketListening(ListenerModule module, const LocalListenerInfo *info)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t StartSocketListening(
+    ListenerModule module, const LocalListenerInfo *info)
 {
     (void)module;
     (void)info;
@@ -112,38 +116,39 @@ SOFTBUS_VISIBILITY int32_t StartSocketListening(ListenerModule module, const Loc
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void StopSocketListening(ListenerModule moduleId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void StopSocketListening(ListenerModule moduleId)
 {
     (void)moduleId;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthSetTcpKeepaliveOption(int32_t fd, ModeCycle cycle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthSetTcpKeepaliveOption(int32_t fd, ModeCycle cycle)
 {
     (void)fd;
     (void)cycle;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void AuthTcpConnFdLockDeinit(void) { }
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthTcpConnFdLockDeinit(void) { }
 
-SOFTBUS_VISIBILITY int32_t AuthTcpConnFdLockInit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthTcpConnFdLockInit(void)
 {
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void DeleteAuthTcpConnFdItemByConnId(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DeleteAuthTcpConnFdItemByConnId(int32_t fd)
 {
     (void)fd;
     return;
 }
 
-SOFTBUS_VISIBILITY bool IsExistAuthTcpConnFdItemByConnId(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsExistAuthTcpConnFdItemByConnId(int32_t fd)
 {
     (void)fd;
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t NipSocketConnectDevice(ListenerModule module, const char *addr, int32_t port,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t NipSocketConnectDevice(
+    ListenerModule module, const char *addr, int32_t port,
     bool isBlockMode)
 {
     (void)module;
@@ -153,15 +158,15 @@ SOFTBUS_VISIBILITY int32_t NipSocketConnectDevice(ListenerModule module, const c
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void ReleaseAuthTcpConnFdListLock(void) { }
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void ReleaseAuthTcpConnFdListLock(void) { }
 
-SOFTBUS_VISIBILITY bool RequireAuthTcpConnFdListLock(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool RequireAuthTcpConnFdListLock(void)
 {
     return false;
 }
 
-SOFTBUS_VISIBILITY
-int32_t SocketConnectDeviceWithAllIp(const char *localIp, const char *remoteIp, int32_t port, bool isBlockMode)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SocketConnectDeviceWithAllIp(const char *localIp, const char *remoteIp,
+    int32_t port, bool isBlockMode)
 {
     (void)localIp;
     (void)remoteIp;
@@ -170,19 +175,19 @@ int32_t SocketConnectDeviceWithAllIp(const char *localIp, const char *remoteIp, 
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t SocketSetDevice(int32_t fd, bool isBlockMode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SocketSetDevice(int32_t fd, bool isBlockMode)
 {
     (void)fd;
     (void)isBlockMode;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void StopSessionKeyListening(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void StopSessionKeyListening(int32_t fd)
 {
     (void)fd;
 }
 
-SOFTBUS_VISIBILITY int32_t TryDeleteAuthTcpConnFdItemByConnId(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TryDeleteAuthTcpConnFdItemByConnId(int32_t fd)
 {
     (void)fd;
     return SOFTBUS_NOT_IMPLEMENT;

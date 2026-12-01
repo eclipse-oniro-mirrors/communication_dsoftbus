@@ -1450,7 +1450,7 @@ HWTEST_F(LNNConnectionFsmTest, FILTER_RETRIEVE_DEVICE_INFO_TEST_001, TestSize.Le
     NiceMock<LnnConnFsmInterfaceMock> lnnConnMock;
     EXPECT_CALL(lnnConnMock, JudgeDeviceTypeAndGetOsAccountIds).WillRepeatedly(Return(0));
     NodeInfo info = {};
-    EXPECT_NO_FATAL_FAILURE(FilterRetrieveDeviceInfo(&info));
+    EXPECT_NO_FATAL_FAILURE(FilterRetrieveDeviceInfo(&info, nullptr));
     EXPECT_EQ(info.authChannelId[CONNECTION_ADDR_BLE][AUTH_AS_CLIENT_SIDE], 0);
     EXPECT_EQ(info.authChannelId[CONNECTION_ADDR_BLE][AUTH_AS_SERVER_SIDE], 0);
     EXPECT_EQ(info.AuthTypeValue, 0);

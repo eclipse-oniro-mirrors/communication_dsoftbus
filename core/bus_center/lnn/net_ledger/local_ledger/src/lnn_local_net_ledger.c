@@ -1140,12 +1140,12 @@ static int32_t ModifyId(char *dstId, uint32_t dstLen, const char *sourceId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY const NodeInfo *LnnGetLocalNodeInfo(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT const NodeInfo *LnnGetLocalNodeInfo(void)
 {
     return &g_localNetLedger.localInfo;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalNodeInfoSafe(NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalNodeInfoSafe(NodeInfo *info)
 {
     if (SoftBusMutexLock(&g_localNetLedger.lock) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -1329,7 +1329,7 @@ static int32_t UpdateNickName(const void *name)
     return SOFTBUS_OK;
 }
 
-int32_t LnnUpdateLocalNetworkIdTime(int64_t time)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateLocalNetworkIdTime(int64_t time)
 {
     if (SoftBusMutexLock(&g_localNetLedger.lock) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -1340,7 +1340,7 @@ int32_t LnnUpdateLocalNetworkIdTime(int64_t time)
     return SOFTBUS_OK;
 }
 
-int32_t LnnUpdateLocalHuksKeyTime(uint64_t huksKeyTime)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateLocalHuksKeyTime(uint64_t huksKeyTime)
 {
     if (SoftBusMutexLock(&g_localNetLedger.lock) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -1699,7 +1699,7 @@ int32_t LlUpdateNodeAddr(const void *addr)
     return SOFTBUS_OK;
 }
 
-int32_t LnnUpdateLocalNetworkId(const void *id)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateLocalNetworkId(const void *id)
 {
     if (SoftBusMutexLock(&g_localNetLedger.lock) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -1721,7 +1721,7 @@ int32_t LnnUpdateLocalNetworkId(const void *id)
     return SOFTBUS_OK;
 }
 
-int32_t LnnUpdateLocalDeviceName(const DeviceBasicInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateLocalDeviceName(const DeviceBasicInfo *info)
 {
     if (info == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -2062,7 +2062,7 @@ static int32_t UpdateLocalUserId(const void *userId)
     if (userId == NULL) {
         return SOFTBUS_INVALID_PARAM;
     }
-    g_localNetLedger.localInfo.localUserId = *(int32_t *)userId;
+    g_localNetLedger.localInfo.userId = *(int32_t *)userId;
     UpdateLocalDeviceInfoToMlpsPacked(&g_localNetLedger.localInfo);
     return SOFTBUS_OK;
 }
@@ -2098,7 +2098,7 @@ static int32_t L1GetUserId(void *userId, uint32_t len)
     if (userId == NULL || len != sizeof(int32_t)) {
         return SOFTBUS_INVALID_PARAM;
     }
-    *((int32_t *)userId) = g_localNetLedger.localInfo.localUserId;
+    *((int32_t *)userId) = g_localNetLedger.localInfo.userId;
     return SOFTBUS_OK;
 }
 
@@ -2324,7 +2324,7 @@ static LocalLedgerKeyByIfname g_localKeyByIfnameTable[] = {
     {NUM_KEY_PROXY_PORT, -1, LlGetProxyPort, UpdateLocalProxyPort},
 };
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len)
 {
     uint32_t i;
     int32_t ret;
@@ -2354,7 +2354,8 @@ SOFTBUS_VISIBILITY int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t 
     return SOFTBUS_NETWORK_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalStrInfoByIfnameIdx(InfoKey key, char *info, uint32_t len, int32_t ifIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetLocalStrInfoByIfnameIdx(
+    InfoKey key, char *info, uint32_t len, int32_t ifIdx)
 {
     uint32_t i;
     int32_t ret;
@@ -2450,7 +2451,7 @@ static int32_t LnnGetLocalInfoByIfnameIdx(InfoKey key, void* info, uint32_t info
     return SOFTBUS_NETWORK_NOT_FOUND;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalBoolInfo(InfoKey key, bool *info, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalBoolInfo(InfoKey key, bool *info, uint32_t len)
 {
     uint32_t i;
     int32_t ret;
@@ -2485,7 +2486,7 @@ static bool JudgeString(const char *info, int32_t len)
     return (len <= 0) ? false : IsValidString(info, (uint32_t)len);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalUnifiedName(const char *unifiedName)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalUnifiedName(const char *unifiedName)
 {
     if (unifiedName == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -2503,7 +2504,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetLocalUnifiedName(const char *unifiedName)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalStrInfo(InfoKey key, const char *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalStrInfo(InfoKey key, const char *info)
 {
     uint32_t i;
     int32_t ret;
@@ -2536,7 +2537,8 @@ SOFTBUS_VISIBILITY int32_t LnnSetLocalStrInfo(InfoKey key, const char *info)
     return SOFTBUS_NETWORK_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalStrInfoByIfnameIdx(InfoKey key, const char *info, int32_t ifIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetLocalStrInfoByIfnameIdx(
+    InfoKey key, const char *info, int32_t ifIdx)
 {
     uint32_t i;
     int32_t ret;
@@ -2714,7 +2716,7 @@ static int32_t LnnLoadBroadcastCipherInfo(BroadcastCipherKey *broadcastKey)
     return SOFTBUS_OK;
 }
 
-int32_t LnnGenBroadcastCipherInfo(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGenBroadcastCipherInfo(void)
 {
     BroadcastCipherKey broadcastKey;
     int32_t ret = SOFTBUS_NETWORK_GENERATE_CIPHER_INFO_FAILED;
@@ -2756,48 +2758,49 @@ int32_t LnnGenBroadcastCipherInfo(void)
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalNumInfo(InfoKey key, int32_t *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalNumInfo(InfoKey key, int32_t *info)
 {
     return LnnGetLocalInfo(key, (void *)info, sizeof(int32_t));
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalNumInfo(InfoKey key, int32_t info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalNumInfo(InfoKey key, int32_t info)
 {
     return LnnSetLocalInfo(key, (void *)&info);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalNumInfoByIfnameIdx(InfoKey key, int32_t *info, int32_t ifIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetLocalNumInfoByIfnameIdx(
+    InfoKey key, int32_t *info, int32_t ifIdx)
 {
     return LnnGetLocalInfoByIfnameIdx(key, (void *)info, sizeof(int32_t), ifIdx);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalNum64Info(InfoKey key, int64_t *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalNum64Info(InfoKey key, int64_t *info)
 {
     return LnnGetLocalInfo(key, (void *)info, sizeof(int64_t));
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalNumInfoByIfnameIdx(InfoKey key, int32_t info, int32_t ifIdx)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalNumInfoByIfnameIdx(InfoKey key, int32_t info, int32_t ifIdx)
 {
     return LnnSetLocalInfoByIfnameIdx(key, (void *)&info, ifIdx);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalNumU64Info(InfoKey key, uint64_t *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalNumU64Info(InfoKey key, uint64_t *info)
 {
     return LnnGetLocalInfo(key, (void *)info, sizeof(uint64_t));
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalNum64Info(InfoKey key, int64_t info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalNum64Info(InfoKey key, int64_t info)
 {
     return LnnSetLocalInfo(key, (void *)&info);
 }
 
 
-SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalNum16Info(InfoKey key, int16_t *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalNum16Info(InfoKey key, int16_t *info)
 {
     return LnnGetLocalInfo(key, (void *)info, sizeof(int16_t));
 }
 
-int32_t LnnSetLocalNum16Info(InfoKey key, int16_t info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalNum16Info(InfoKey key, int16_t info)
 {
     return LnnSetLocalInfo(key, (void *)&info);
 }
@@ -2807,33 +2810,33 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalNumU16Info(InfoKey key, uint16_t *info)
     return LnnGetLocalInfo(key, (void *)info, sizeof(uint16_t));
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalNumU16Info(InfoKey key, uint16_t info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalNumU16Info(InfoKey key, uint16_t info)
 {
     return LnnSetLocalInfo(key, (void *)&info);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalNumU32Info(InfoKey key, uint32_t *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalNumU32Info(InfoKey key, uint32_t *info)
 {
     return LnnGetLocalInfo(key, (void *)info, sizeof(uint32_t));
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalNumU32Info(InfoKey key, uint32_t info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalNumU32Info(InfoKey key, uint32_t info)
 {
     return LnnSetLocalInfo(key, (void *)&info);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetLocalByteInfo(InfoKey key, const uint8_t *info, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetLocalByteInfo(InfoKey key, const uint8_t *info, uint32_t len)
 {
     (void)len;
     return LnnSetLocalInfo(key, (void *)info);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalByteInfo(InfoKey key, uint8_t *info, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalByteInfo(InfoKey key, uint8_t *info, uint32_t len)
 {
     return LnnGetLocalInfo(key, (void *)info, len);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLocalDeviceInfo(NodeBasicInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetLocalDeviceInfo(NodeBasicInfo *info)
 {
     int32_t rc;
     char type[DEVICE_TYPE_BUF_LEN] = {0};
@@ -2887,7 +2890,7 @@ static void InitUserIdCheckSum(NodeInfo *nodeInfo)
     uint8_t userIdCheckSum[USERID_CHECKSUM_LEN] = {0};
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
     LNN_LOGI(LNN_LEDGER, "get userId:%{public}d", userId);
-    nodeInfo->localUserId = userId;
+    nodeInfo->userId = userId;
     int32_t ret = HbBuildUserIdCheckSumPacked(&userId, 1, userIdCheckSum, USERID_CHECKSUM_LEN);
     if (ret != SOFTBUS_OK) {
         LNN_LOGW(LNN_LEDGER, "get userIdCheckSum failed, ret=%{public}d", ret);
@@ -2963,7 +2966,7 @@ static void GenerateStateVersion(void)
     LNN_LOGI(LNN_LEDGER, "init local stateVersion=%{public}d", g_localNetLedger.localInfo.stateVersion);
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t LnnInitLocalLedger(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitLocalLedger(void)
 {
     NodeInfo *nodeInfo = NULL;
     if (g_localNetLedger.status == LL_INIT_SUCCESS) {
@@ -3012,7 +3015,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnInitLocalLedger(void)
     return SOFTBUS_OK;
 }
 
-int32_t HandleDeviceInfoIfUdidChanged(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t HandleDeviceInfoIfUdidChanged(void)
 {
     NodeInfo localNodeInfo;
     (void)memset_s(&localNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
@@ -3040,7 +3043,7 @@ int32_t HandleDeviceInfoIfUdidChanged(void)
     return SOFTBUS_OK;
 }
 
-int32_t LnnInitLocalLedgerDelay(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitLocalLedgerDelay(void)
 {
     if (SoftBusMutexLock(&g_localNetLedger.lock) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail");
@@ -3062,7 +3065,7 @@ int32_t LnnInitLocalLedgerDelay(void)
     return SOFTBUS_OK;
 }
 
-void LnnDeinitLocalLedger(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDeinitLocalLedger(void)
 {
     LocalLedgerDeinitSleCapacity();
     if (g_localNetLedger.status == LL_INIT_SUCCESS) {
@@ -3085,7 +3088,7 @@ bool LnnIsMasterNode(void)
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateLocalScreenStatus(bool isScreenOn)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateLocalScreenStatus(bool isScreenOn)
 {
     if (SoftBusMutexLock(&g_localNetLedger.lock) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex failed");

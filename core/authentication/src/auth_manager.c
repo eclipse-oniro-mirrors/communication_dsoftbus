@@ -29,10 +29,12 @@
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_feature_capability.h"
 #include "lnn_net_builder.h"
+#include "lnn_ohos_account_adapter.h"
 #include "legacy/softbus_adapter_hitrace.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_adapter_socket.h"
 #include "softbus_tcp_socket.h"
+#include "softbus_utils.h"
 #include "lnn_connection_fsm.h"
 #include "lnn_init_monitor.h"
 #include "softbus_def.h"
@@ -104,14 +106,14 @@ static AuthManager *DupAuthManager(const AuthManager *auth)
     return newAuth;
 }
 
-SOFTBUS_VISIBILITY void DelDupAuthManager(AuthManager *auth)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DelDupAuthManager(AuthManager *auth)
 {
     AUTH_CHECK_AND_RETURN_LOGE(auth != NULL, AUTH_FSM, "auth is null");
     DestroySessionKeyList(&auth->sessionKeyList);
     SoftBusFree(auth);
 }
 
-SOFTBUS_VISIBILITY void DelAuthManager(AuthManager *auth, int32_t type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DelAuthManager(AuthManager *auth, int32_t type)
 {
     AUTH_CHECK_AND_RETURN_LOGE(auth != NULL, AUTH_FSM, "auth is null");
     if (type < AUTH_LINK_TYPE_WIFI || type > AUTH_LINK_TYPE_MAX) {
@@ -439,7 +441,7 @@ static int32_t GetAvailableAuthConnInfoByUuid(const char *uuid, AuthLinkType typ
 }
 
 /* Note: must call DelDupAuthManager(auth) to free. */
-SOFTBUS_VISIBILITY AuthManager *GetAuthManagerByAuthId(int64_t authId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT AuthManager *GetAuthManagerByAuthId(int64_t authId)
 {
     if (!RequireAuthLock()) {
         return NULL;
@@ -750,7 +752,7 @@ static void UpdateSessionKeyScheduled(AuthManager *auth, AuthSessionInfo *info)
     }
 }
 
-SOFTBUS_VISIBILITY bool RawLinkNeedUpdateAuthManager(const char *uuid, bool isServer)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool RawLinkNeedUpdateAuthManager(const char *uuid, bool isServer)
 {
     if (uuid == NULL) {
         AUTH_LOGE(AUTH_FSM, "invalid uuid param");
@@ -782,8 +784,7 @@ SOFTBUS_VISIBILITY bool RawLinkNeedUpdateAuthManager(const char *uuid, bool isSe
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthManagerSetSessionKey(int64_t authSeq, AuthSessionInfo *info,
-    const SessionKey *sessionKey,
+SOFTBUS_VISIBILITY int32_t AuthManagerSetSessionKey(int64_t authSeq, AuthSessionInfo *info, const SessionKey *sessionKey,
     bool isConnect, bool isOldKey)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(info != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "info is NULL");
@@ -832,8 +833,7 @@ SOFTBUS_VISIBILITY int32_t AuthManagerSetSessionKey(int64_t authSeq, AuthSession
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthManagerGetSessionKey(int64_t authSeq, const AuthSessionInfo *info,
-    SessionKey *sessionKey)
+SOFTBUS_VISIBILITY int32_t AuthManagerGetSessionKey(int64_t authSeq, const AuthSessionInfo *info, SessionKey *sessionKey)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(info != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "info is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(sessionKey != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "sessionKey is NULL");
@@ -995,6 +995,31 @@ static void SetCredInfoToAuthManager(AuthManager *auth, const AuthSessionInfo *i
     auth->credIdType = info->credIdType;
 }
 
+static void UpdateAuthP2pMac(AuthManager *auth, const AuthSessionInfo *info, int64_t authSeq)
+{
+    if (info->nodeInfo.p2pInfo.p2pMac[0] != '\0') {
+        if (strcpy_s(auth->p2pMac, sizeof(auth->p2pMac), info->nodeInfo.p2pInfo.p2pMac)) {
+            AUTH_LOGE(AUTH_FSM, "copy p2pMac fail, authSeq=%{public}" PRId64, authSeq);
+        }
+    }
+}
+
+static void UpdateAuthRemotePtk(const AuthSessionInfo *info, int32_t index)
+{
+    if (!LnnSetDlPtk(info->nodeInfo.networkId, info->nodeInfo.remotePtk)) {
+        AUTH_LOGE(AUTH_FSM, "set remote ptk error, index=%{public}d", index);
+    }
+}
+
+static void ClearAuthExchangeUdid(const AuthSessionInfo *info)
+{
+    bool isExchangeUdid = true;
+    if (GetIsExchangeUdidByNetworkId(info->nodeInfo.networkId, &isExchangeUdid) == SOFTBUS_OK && isExchangeUdid) {
+        AUTH_LOGI(AUTH_FSM, "clear isExchangeUdid");
+        LnnClearAuthExchangeUdidPacked(info->nodeInfo.networkId);
+    }
+}
+
 void AuthManagerSetAuthPassed(int64_t authSeq, const AuthSessionInfo *info)
 {
     AUTH_CHECK_AND_RETURN_LOGE(info != NULL, AUTH_FSM, "info is null");
@@ -1029,21 +1054,11 @@ void AuthManagerSetAuthPassed(int64_t authSeq, const AuthSessionInfo *info)
         ReleaseAuthLock();
         return;
     }
-    if (info->nodeInfo.p2pInfo.p2pMac[0] != '\0') {
-        if (strcpy_s(auth->p2pMac, sizeof(auth->p2pMac), info->nodeInfo.p2pInfo.p2pMac)) {
-            AUTH_LOGE(AUTH_FSM, "copy p2pMac fail, authSeq=%{public}" PRId64, authSeq);
-        }
-    }
     AuthHandle authHandle = { .authId = auth->authId, .type = info->connInfo.type };
+    UpdateAuthP2pMac(auth, info, authSeq);
     ReleaseAuthLock();
-    if (!LnnSetDlPtk(info->nodeInfo.networkId, info->nodeInfo.remotePtk)) {
-        AUTH_LOGE(AUTH_FSM, "set remote ptk error, index=%{public}d", TO_INT32(index));
-    }
-    bool isExchangeUdid = true;
-    if (GetIsExchangeUdidByNetworkId(info->nodeInfo.networkId, &isExchangeUdid) == SOFTBUS_OK && isExchangeUdid) {
-        AUTH_LOGI(AUTH_FSM, "clear isExchangeUdid");
-        LnnClearAuthExchangeUdidPacked(info->nodeInfo.networkId);
-    }
+    UpdateAuthRemotePtk(info, TO_INT32(index));
+    ClearAuthExchangeUdid(info);
     NotifyAuthResult(authHandle, info);
 }
 
@@ -1237,6 +1252,8 @@ static void OnConnectResult(uint32_t requestId, uint64_t connId, int32_t result,
         .connId = connId,
         .isServer = false,
         .isFastAuth = request.isFastAuth,
+        .peerUserId = request.peerUserId,
+        .localUserId = request.localUserId,
     };
     int32_t ret = AuthSessionStartAuth(&authInfo, connInfo, &request.deviceKeyId);
     if (ret != SOFTBUS_OK) {
@@ -1335,6 +1352,7 @@ static void HandleDeviceIdData(
         AuthParam authInfo = {
             .authSeq = head->seq, .requestId = AuthGenRequestId(), .connId = connId,
             .isServer = true, .isFastAuth = true,
+            .localUserId = AUTH_INVALID_USER_ID, .peerUserId = AUTH_INVALID_USER_ID,
         };
         DeviceKeyId deviceKeyId = {
             .hasDeviceKeyId = false, .localDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID,
@@ -1731,7 +1749,7 @@ static void OnDataReceived(
     SoftbusHitraceStop();
 }
 
-SOFTBUS_VISIBILITY bool IsHaveAuthIdByConnId(uint64_t connId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsHaveAuthIdByConnId(uint64_t connId)
 {
     int64_t authIds[2];
     uint32_t num = 0;
@@ -1784,12 +1802,12 @@ static void OnDisconnected(uint64_t connId, const AuthConnInfo *connInfo)
     (void)PostAuthEvent(EVENT_AUTH_DISCONNECT, HandleDisconnectedEvent, &connId, sizeof(connId), 0);
 }
 
-SOFTBUS_VISIBILITY uint32_t AuthGenRequestId(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t AuthGenRequestId(void)
 {
     return ConnGetNewRequestId(MODULE_DEVICE_AUTH);
 }
 
-SOFTBUS_VISIBILITY void AuthHandleLeaveLNN(AuthHandle authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthHandleLeaveLNN(AuthHandle authHandle)
 {
     if (authHandle.type < AUTH_LINK_TYPE_WIFI || authHandle.type >= AUTH_LINK_TYPE_MAX) {
         AUTH_LOGE(AUTH_FSM, "authHandle type error");
@@ -1870,7 +1888,7 @@ static int32_t SetLocalTcpKeepalive(const char *uuid, ModeCycle cycle)
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthFlushDevice(const char *uuid, AuthLinkType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthFlushDevice(const char *uuid, AuthLinkType type)
 {
     if (type != AUTH_LINK_TYPE_WIFI) {
         AUTH_LOGE(AUTH_CONN, "invalid auth type");
@@ -1887,7 +1905,7 @@ SOFTBUS_VISIBILITY int32_t AuthFlushDevice(const char *uuid, AuthLinkType type)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthSendKeepaliveOption(const char *uuid, ModeCycle cycle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthSendKeepaliveOption(const char *uuid, ModeCycle cycle)
 {
     if (uuid == NULL || uuid[0] == '\0' || cycle < HIGH_FREQ_CYCLE || cycle > DEFAULT_FREQ_CYCLE) {
         AUTH_LOGE(AUTH_CONN, "uuid is empty or invalid cycle");
@@ -2065,7 +2083,8 @@ int32_t AuthDeviceGetHmlConnInfo(const char *uuid, AuthConnInfo *connInfo)
     return ret;
 }
 
-SOFTBUS_VISIBILITY bool AuthDeviceCheckConnInfo(const char *uuid, AuthLinkType type, bool checkConnection)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool AuthDeviceCheckConnInfo(
+    const char *uuid, AuthLinkType type, bool checkConnection)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(uuid, false, AUTH_CONN, "invalid null uuid");
     AUTH_CHECK_AND_RETURN_RET_LOGE(uuid[0] != '\0', false, AUTH_CONN, "invalid empty uuid");
@@ -2081,8 +2100,8 @@ SOFTBUS_VISIBILITY bool AuthDeviceCheckConnInfo(const char *uuid, AuthLinkType t
     return ret;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthGetLatestAuthSeqListByType(const char *udid, int64_t *seqList, uint64_t *authVerifyTime, DiscoveryType type)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetLatestAuthSeqListByType(
+    const char *udid, int64_t *seqList, uint64_t *authVerifyTime, DiscoveryType type)
 {
     if (udid == NULL || udid[0] == '\0' || seqList == NULL || authVerifyTime == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -2118,7 +2137,8 @@ int32_t AuthGetLatestAuthSeqListByType(const char *udid, int64_t *seqList, uint6
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetLatestAuthSeqList(const char *udid, int64_t *seqList, uint32_t num)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetLatestAuthSeqList(
+    const char *udid, int64_t *seqList, uint32_t num)
 {
     if (udid == NULL || udid[0] == '\0' || seqList == NULL || num != DISCOVERY_TYPE_COUNT) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -2206,7 +2226,7 @@ static uint32_t GetAllHmlOrP2pAuthHandleNum(void)
     return count;
 }
 
-SOFTBUS_VISIBILITY int32_t GetHmlOrP2pAuthHandle(AuthHandle **authHandle, int32_t *num)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetHmlOrP2pAuthHandle(AuthHandle **authHandle, int32_t *num)
 {
     if (authHandle == NULL || num == NULL) {
         AUTH_LOGE(AUTH_CONN, "authHandle is empty");
@@ -2237,7 +2257,8 @@ SOFTBUS_VISIBILITY int32_t GetHmlOrP2pAuthHandle(AuthHandle **authHandle, int32_
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void AuthDeviceGetLatestIdByUuid(const char *uuid, AuthLinkType type, AuthHandle *authHandle)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void AuthDeviceGetLatestIdByUuid(
+    const char *uuid, AuthLinkType type, AuthHandle *authHandle)
 {
     if (uuid == NULL || uuid[0] == '\0' || authHandle == NULL) {
         AUTH_LOGE(AUTH_CONN, "uuid is empty");
@@ -2283,7 +2304,7 @@ SOFTBUS_VISIBILITY void AuthDeviceGetLatestIdByUuid(const char *uuid, AuthLinkTy
     AnonymizeFree(anonyUuid);
 }
 
-SOFTBUS_VISIBILITY int64_t AuthDeviceGetIdByConnInfo(const AuthConnInfo *connInfo, bool isServer)
+int64_t AuthDeviceGetIdByConnInfo(const AuthConnInfo *connInfo, bool isServer)
 {
     if (connInfo == NULL) {
         AUTH_LOGE(AUTH_CONN, "connInfo is null");
@@ -2352,7 +2373,7 @@ int32_t AuthDeviceGetAuthHandleByIndex(const char *udid, bool isServer, int32_t 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY uint32_t AuthGetEncryptSize(int64_t authId, uint32_t inLen)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t AuthGetEncryptSize(int64_t authId, uint32_t inLen)
 {
     AuthManager *auth = GetAuthManagerByAuthId(authId);
     if (auth != NULL) {
@@ -2362,7 +2383,7 @@ SOFTBUS_VISIBILITY uint32_t AuthGetEncryptSize(int64_t authId, uint32_t inLen)
     return inLen + OVERHEAD_LEN;
 }
 
-SOFTBUS_VISIBILITY uint32_t AuthGetDecryptSize(uint32_t inLen)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t AuthGetDecryptSize(uint32_t inLen)
 {
     if (inLen <= OVERHEAD_LEN) {
         return inLen;
@@ -2401,7 +2422,7 @@ int32_t AuthDeviceSetIsCreatedSessionKey(int64_t authId, const bool isCreatedSes
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthDeviceInit(const AuthTransCallback *callback)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthDeviceInit(const AuthTransCallback *callback)
 {
     AUTH_LOGI(AUTH_INIT, "auth init enter");
     if (callback == NULL) {
@@ -2470,7 +2491,7 @@ void DelAuthManagerByConnectionId(uint32_t connectionId)
     (void)AuthSessionHandleDeviceDisconnected(connId, false);
 }
 
-bool IsNeedReOpenAuthConnection(const char *uuid)
+SOFTBUS_SYMBOL_EXPORT bool IsNeedReOpenAuthConnection(const char *uuid)
 {
     if (uuid == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");

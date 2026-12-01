@@ -211,6 +211,7 @@ static void CompleteUpdateTrustedDevInfo(void *para)
     LnnUpdateHeartbeatInfo(UPDATE_HB_NETWORK_INFO);
 }
 
+#ifndef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
 static int32_t DeleteDeviceFromList(const char *udid)
 {
     if (udid == NULL) {
@@ -237,11 +238,13 @@ static int32_t DeleteDeviceFromList(const char *udid)
     DeviceDbListUnlock();
     return SOFTBUS_OK;
 }
+#endif
 
-static int32_t InsertDeviceToList(const TrustedInfo *record)
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static int32_t DeleteDeviceFromListByUser(const char *udid, int32_t userId)
 {
-    if (record == NULL) {
-        LNN_LOGE(LNN_LEDGER, "invalid param: record is null");
+    if (udid == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param: udid is null");
         return SOFTBUS_INVALID_PARAM;
     }
     if (DeviceDbListLock() != SOFTBUS_OK) {
@@ -249,25 +252,68 @@ static int32_t InsertDeviceToList(const TrustedInfo *record)
         return SOFTBUS_LOCK_ERR;
     }
     DeviceDbInfo *item = NULL;
+    DeviceDbInfo *next = NULL;
+    LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_deviceInfoList, DeviceDbInfo, node) {
+        if (strcmp(item->infoRecord.udid, udid) == 0 && item->infoRecord.userId == userId) {
+            char *anonyUdid = NULL;
+            Anonymize(udid, &anonyUdid);
+            LNN_LOGI(LNN_LEDGER, "delete device db from list. udid=%{public}s, userId=%{public}d",
+                AnonymizeWrapper(anonyUdid), userId);
+            AnonymizeFree(anonyUdid);
+            ListDelete(&item->node);
+            SoftBusFree(item);
+        }
+    }
+    DeviceDbListUnlock();
+    return SOFTBUS_OK;
+}
+#endif
+
+static int32_t InsertDeviceToList(const TrustedInfo *record)
+{
+    if (record == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param: record is null");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    char *anonyUdid = NULL;
+    Anonymize(record->udid, &anonyUdid);
+    if (DeviceDbListLock() != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "lock fail, udid=%{public}s", AnonymizeWrapper(anonyUdid));
+        AnonymizeFree(anonyUdid);
+        return SOFTBUS_LOCK_ERR;
+    }
+    DeviceDbInfo *item = NULL;
     LIST_FOR_EACH_ENTRY(item, &g_deviceInfoList, DeviceDbInfo, node) {
-        if (strcmp(item->infoRecord.udid, record->udid) == 0) {
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+        bool isDup = (strcmp(item->infoRecord.udid, record->udid) == 0 &&
+            item->infoRecord.userId == record->userId);
+#else
+        bool isDup = (strcmp(item->infoRecord.udid, record->udid) == 0);
+#endif
+        if (isDup) {
+            LNN_LOGI(LNN_LEDGER, "device already in list, udid=%{public}s", AnonymizeWrapper(anonyUdid));
+            AnonymizeFree(anonyUdid);
             DeviceDbListUnlock();
             return SOFTBUS_OK;
         }
     }
     DeviceDbInfo *info = (DeviceDbInfo *)SoftBusCalloc(sizeof(DeviceDbInfo));
     if (info == NULL) {
-        LNN_LOGE(LNN_BUILDER, "malloc info fail");
+        LNN_LOGE(LNN_LEDGER, "malloc info fail, udid=%{public}s", AnonymizeWrapper(anonyUdid));
+        AnonymizeFree(anonyUdid);
         DeviceDbListUnlock();
         return SOFTBUS_MALLOC_ERR;
     }
     info->infoRecord = *record;
     ListNodeInsert(&g_deviceInfoList, &info->node);
+    LNN_LOGI(LNN_LEDGER, "insert device to list success, udid=%{public}s", AnonymizeWrapper(anonyUdid));
+    AnonymizeFree(anonyUdid);
     DeviceDbListUnlock();
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInsertSpecificTrustedDevInfo(const char *udid)
+#ifndef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInsertSpecificTrustedDevInfo(const char *udid)
 {
     if (udid == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -284,7 +330,30 @@ SOFTBUS_VISIBILITY int32_t LnnInsertSpecificTrustedDevInfo(const char *udid)
     }
     return SOFTBUS_OK;
 }
+#endif
 
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+int32_t LnnInsertSpecificTrustedDevInfoByUser(const char *udid, int32_t userId)
+{
+    if (udid == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    TrustedInfo record;
+    (void)memset_s(&record, sizeof(TrustedInfo), 0, sizeof(TrustedInfo));
+    if (strcpy_s(record.udid, sizeof(record.udid), udid) != EOK) {
+        LNN_LOGE(LNN_LEDGER, "strcpy_s udid failed");
+        return SOFTBUS_STRCPY_ERR;
+    }
+    record.userId = userId;
+    if (InsertDeviceToList(&record) == SOFTBUS_OK) {
+        (void)LnnAsyncCallbackHelper(GetLooper(LOOP_TYPE_DEFAULT), CompleteUpdateTrustedDevInfo, NULL);
+    }
+    return SOFTBUS_OK;
+}
+#endif
+
+#ifndef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
 int32_t LnnDeleteSpecificTrustedDevInfo(const char *udid)
 {
     if (udid == NULL) {
@@ -296,6 +365,21 @@ int32_t LnnDeleteSpecificTrustedDevInfo(const char *udid)
     }
     return SOFTBUS_OK;
 }
+#endif
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+int32_t LnnDeleteSpecificTrustedDevInfoByUser(const char *udid, int32_t userId)
+{
+    if (udid == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (DeleteDeviceFromListByUser(udid, userId) == SOFTBUS_OK) {
+        (void)LnnAsyncCallbackHelper(GetLooper(LOOP_TYPE_DEFAULT), CompleteUpdateTrustedDevInfo, NULL);
+    }
+    return SOFTBUS_OK;
+}
+#endif
 
 static int32_t GetAllDevNums(uint32_t *num)
 {
@@ -306,7 +390,42 @@ static int32_t GetAllDevNums(uint32_t *num)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetTrustedDevInfo(char **udidArray, uint32_t *num)
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static uint32_t CountTrustedDevByUserId(int32_t userId)
+{
+    uint32_t count = 0;
+    DeviceDbInfo *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, &g_deviceInfoList, DeviceDbInfo, node) {
+        if (item->infoRecord.userId == userId) {
+            count++;
+        }
+    }
+    return count;
+}
+
+static int32_t FillTrustedDevByUserId(int32_t userId, char *udidArray, uint32_t capacity, uint32_t *num)
+{
+    uint32_t cur = 0;
+    DeviceDbInfo *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, &g_deviceInfoList, DeviceDbInfo, node) {
+        if (cur >= capacity) {
+            break;
+        }
+        if (userId != LNN_DB_INVALID_USER_ID && item->infoRecord.userId != userId) {
+            continue;
+        }
+        if (strcpy_s(udidArray + cur * UDID_BUF_LEN, UDID_BUF_LEN, item->infoRecord.udid) != EOK) {
+            LNN_LOGE(LNN_LEDGER, "strcpy udid fail.");
+            continue;
+        }
+        cur++;
+    }
+    *num = cur;
+    return SOFTBUS_OK;
+}
+#endif
+
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetTrustedDevInfo(char **udidArray, uint32_t *num)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE((udidArray != NULL) && (num != NULL), SOFTBUS_INVALID_PARAM, LNN_LEDGER,
         "invalid param");
@@ -314,14 +433,16 @@ SOFTBUS_VISIBILITY int32_t LnnGetTrustedDevInfo(char **udidArray, uint32_t *num)
         LNN_LOGE(LNN_LEDGER, "lock fail");
         return SOFTBUS_LOCK_ERR;
     }
-    GetAllDevNums(num);
-    if (*num == 0) {
+    uint32_t count = 0;
+    GetAllDevNums(&count);
+    if (count == 0) {
         LNN_LOGD(LNN_LEDGER, "get none trusted dev info");
         *udidArray = NULL;
+        *num = 0;
         DeviceDbListUnlock();
         return SOFTBUS_OK;
     }
-    *udidArray = (char *)SoftBusCalloc(*num * UDID_BUF_LEN);
+    *udidArray = (char *)SoftBusCalloc(count * UDID_BUF_LEN);
     if (*udidArray == NULL) {
         LNN_LOGW(LNN_LEDGER, "malloc fail");
         *num = 0;
@@ -331,7 +452,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetTrustedDevInfo(char **udidArray, uint32_t *num)
     uint32_t cur = 0;
     DeviceDbInfo *item = NULL;
     LIST_FOR_EACH_ENTRY(item, &g_deviceInfoList, DeviceDbInfo, node) {
-        if (cur >= *num) {
+        if (cur >= count) {
             break;
         }
         if (strcpy_s(*udidArray + cur * UDID_BUF_LEN, UDID_BUF_LEN, item->infoRecord.udid) != EOK) {
@@ -340,9 +461,40 @@ SOFTBUS_VISIBILITY int32_t LnnGetTrustedDevInfo(char **udidArray, uint32_t *num)
         }
         cur++;
     }
+    *num = cur;
     DeviceDbListUnlock();
     return SOFTBUS_OK;
 }
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetTrustedDevInfoByUser(int32_t userId, char **udidArray, uint32_t *num)
+{
+    LNN_CHECK_AND_RETURN_RET_LOGE((udidArray != NULL) && (num != NULL), SOFTBUS_INVALID_PARAM, LNN_LEDGER,
+        "invalid param");
+    if (DeviceDbListLock() != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "lock fail");
+        return SOFTBUS_LOCK_ERR;
+    }
+    uint32_t count = CountTrustedDevByUserId(userId);
+    if (count == 0) {
+        LNN_LOGE(LNN_LEDGER, "get none trusted dev info");
+        *udidArray = NULL;
+        *num = 0;
+        DeviceDbListUnlock();
+        return SOFTBUS_OK;
+    }
+    *udidArray = (char *)SoftBusCalloc(count * UDID_BUF_LEN);
+    if (*udidArray == NULL) {
+        LNN_LOGW(LNN_LEDGER, "malloc fail");
+        *num = 0;
+        DeviceDbListUnlock();
+        return SOFTBUS_MALLOC_ERR;
+    }
+    (void)FillTrustedDevByUserId(userId, *udidArray, count, num);
+    DeviceDbListUnlock();
+    return SOFTBUS_OK;
+}
+#endif
 
 static int32_t RecoveryTrustedDevInfoProcess(void)
 {
@@ -382,7 +534,7 @@ static void ClearRecoveryDeviceList(void)
     DeviceDbListUnlock();
 }
 
-SOFTBUS_VISIBILITY int32_t UpdateRecoveryDeviceInfo(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t UpdateRecoveryDeviceInfo(void)
 {
     if (!g_isDbListInit) {
         return SOFTBUS_NETWORK_NOT_INIT;
@@ -391,7 +543,7 @@ SOFTBUS_VISIBILITY int32_t UpdateRecoveryDeviceInfo(void)
     return RecoveryTrustedDevInfoProcess();
 }
 
-int32_t InitDbListDelay(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t InitDbListDelay(void)
 {
     if (!DeviceDbRecoveryInit()) {
         LNN_LOGE(LNN_LEDGER, "init fail");
@@ -401,6 +553,7 @@ int32_t InitDbListDelay(void)
     return RecoveryTrustedDevInfoProcess();
 }
 
+#ifndef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
 static bool IsDeviceTrusted(const char *udid)
 {
     if (udid == NULL) {
@@ -414,8 +567,26 @@ static bool IsDeviceTrusted(const char *udid)
     }
     return false;
 }
+#endif
 
-SOFTBUS_VISIBILITY bool LnnIsPotentialHomeGroup(const char *udid)
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static bool IsDeviceTrustedByUser(const char *udid, int32_t userId)
+{
+    if (udid == NULL) {
+        return false;
+    }
+    DeviceDbInfo *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, &g_deviceInfoList, DeviceDbInfo, node) {
+        if (strcmp(udid, item->infoRecord.udid) == 0 &&
+            (userId == LNN_DB_INVALID_USER_ID || item->infoRecord.userId == userId)) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsPotentialHomeGroup(const char *udid)
 {
     (void)udid;
 
@@ -423,7 +594,7 @@ SOFTBUS_VISIBILITY bool LnnIsPotentialHomeGroup(const char *udid)
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGenerateCeParams(bool isUnlocked)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGenerateCeParams(bool isUnlocked)
 {
     int32_t ret = LnnGenerateCeKeyByHuks(&g_ceKeyAlias, isUnlocked);
     if (ret != SOFTBUS_OK) {
@@ -443,7 +614,7 @@ int32_t LnnCheckGenerateSoftBusKeyByHuks(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnFindDeviceUdidTrustedInfo(const char *deviceUdid)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnFindDeviceUdidTrustedInfo(const char *deviceUdid)
 {
     if (deviceUdid == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -452,7 +623,12 @@ SOFTBUS_VISIBILITY int32_t LnnFindDeviceUdidTrustedInfo(const char *deviceUdid)
         LNN_LOGE(LNN_LEDGER, "lock fail");
         return SOFTBUS_LOCK_ERR;
     }
-    if (!IsDeviceTrusted(deviceUdid)) {
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    bool isTrusted = IsDeviceTrustedByUser(deviceUdid, LNN_DB_INVALID_USER_ID);
+#else
+    bool isTrusted = IsDeviceTrusted(deviceUdid);
+#endif
+    if (!isTrusted) {
         LNN_LOGE(LNN_LEDGER, "not find trusted in db");
         DeviceDbListUnlock();
         return SOFTBUS_NOT_FIND;
@@ -460,6 +636,26 @@ SOFTBUS_VISIBILITY int32_t LnnFindDeviceUdidTrustedInfo(const char *deviceUdid)
     DeviceDbListUnlock();
     return SOFTBUS_OK;
 }
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+bool LnnHasTrustedRelationByUser(int32_t userId)
+{
+    if (DeviceDbListLock() != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "lock fail");
+        return false;
+    }
+    bool hasTrusted = false;
+    DeviceDbInfo *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, &g_deviceInfoList, DeviceDbInfo, node) {
+        if (item->infoRecord.userId == userId) {
+            hasTrusted = true;
+            break;
+        }
+    }
+    DeviceDbListUnlock();
+    return hasTrusted;
+}
+#endif
 
 static int32_t RetrieveDeviceInfoAndKeys(UpdateKeyRes *res)
 {

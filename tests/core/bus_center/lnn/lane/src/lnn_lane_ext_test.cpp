@@ -884,8 +884,7 @@ HWTEST_F(LNNLaneExtMockTest, LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_001, TestSize.Le
     uint64_t laneIdNew = LANE_ID_BASE + 1;
     ASSERT_EQ(AddLaneResourceToPool(&linkInfo, laneId, false), SOFTBUS_OK);
 
-    const char *updateNetworkId = "UPDATE_LANE_NETWORK_ID";
-    EXPECT_EQ(UpdateLaneResourceLaneId(laneId, laneIdNew, PEER_UDID, updateNetworkId), SOFTBUS_OK);
+    EXPECT_EQ(UpdateLaneResourceLaneId(laneId, laneIdNew, PEER_UDID, NODE_NETWORK_ID), SOFTBUS_OK);
 
     LaneResource resource = {};
     ASSERT_EQ(FindLaneResourceByLaneId(laneIdNew, &resource), SOFTBUS_OK);
@@ -893,7 +892,7 @@ HWTEST_F(LNNLaneExtMockTest, LNN_LANE_UPDATE_LANE_ID_NETWORK_ID_001, TestSize.Le
     NetworkIdInfo *nidItem = NULL;
     bool networkIdAdded = false;
     LIST_FOR_EACH_ENTRY(nidItem, resource.networkIdList, NetworkIdInfo, node) {
-        if (strcmp(nidItem->networkId, updateNetworkId) == 0) {
+        if (strcmp(nidItem->networkId, NODE_NETWORK_ID) == 0) {
             networkIdAdded = true;
             break;
         }

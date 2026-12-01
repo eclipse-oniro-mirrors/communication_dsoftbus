@@ -667,7 +667,7 @@ static void OnGroupDeleted(const char *groupId, int32_t groupType, int32_t userI
     (void)groupId;
     LNN_LOGI(LNN_BUILDER, "OnGroupDeleted, groupType=%{public}d, userId=%{public}d", groupType, userId);
     if (groupType == AUTH_IDENTICAL_ACCOUNT_GROUP) {
-        LnnOnOhosAccountLogout();
+        LnnOnOhosAccountLogout(userId);
     }
     LnnHbOnTrustedRelationReduced();
 }

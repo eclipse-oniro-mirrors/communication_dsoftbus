@@ -37,10 +37,10 @@
 #include "lnn_multi_user_process.h"
 #include "lnn_network_manager.h"
 #include "lnn_ohos_account.h"
+#include "lnn_ohos_account_adapter.h"
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
 #include "lnn_heartbeat_channel_mgr.h"
 #include "lnn_heartbeat_channel_struct.h"
-#include "lnn_ohos_account_adapter.h"
 #endif
 #include "lnn_init_monitor.h"
 #include "softbus_adapter_bt_common.h"
@@ -59,6 +59,7 @@ typedef struct {
     SoftBusNightModeState nightModeState;
     SoftBusOOBEState OOBEState;
     SoftBusDeviceRiskState deviceRiskState;
+    SoftBusDeviceLockState deviceLockState;
     bool hasTrustedRelation;
     bool heartbeatEnable;
     bool isRequestDisable;
@@ -76,11 +77,6 @@ static atomic_bool g_enableStateMcu = false;
 static atomic_bool g_isCloudSyncEnd = false;
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
 #define HB_INVALID_USER_ID (-1)
-static int32_t g_channelUserId[HB_MAX_CHANNEL_COUNT] = {
-    [HEARTBEAT_CHANNEL_DEFAULT] = HB_INVALID_USER_ID,
-    [HEARTBEAT_CHANNEL_1] = HB_INVALID_USER_ID,
-    [HEARTBEAT_CHANNEL_2] = HB_INVALID_USER_ID,
-};
 #endif
 
 static IBleRangeInnerCallback g_bleRangeCallback = {
@@ -106,6 +102,7 @@ static void InitHbConditionState(void)
     g_hbConditionState.heartbeatEnable = false;
     g_hbConditionState.OOBEState = SOFTBUS_OOBE_UNKNOWN;
     g_hbConditionState.deviceRiskState = SOFTBUS_DEVICE_RISK_UNKNOWN;
+    g_hbConditionState.deviceLockState = SOFTBUS_DEVICE_LOCK_STATE_UNKNOWN;
     LNN_LOGI(LNN_INIT, "condition state:heartbeat=%{public}d", g_hbConditionState.heartbeatEnable);
 }
 
@@ -121,7 +118,7 @@ static void InitHbSpecificConditionState(void)
     }
 }
 
-SOFTBUS_VISIBILITY bool IsHeartbeatEnable(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsHeartbeatEnable(void)
 {
     if ((g_hbConditionState.lockState == SOFTBUS_SCREEN_LOCK_UNKNOWN) && IsActiveOsAccountUnlocked()) {
         g_hbConditionState.lockState = SOFTBUS_SCREEN_UNLOCK;
@@ -134,8 +131,9 @@ SOFTBUS_VISIBILITY bool IsHeartbeatEnable(void)
     bool isInitCheckSuc = IsLnnInitCheckSucceed(MONITOR_BLE_NET);
     bool isDeviceRisk = g_hbConditionState.deviceRiskState == SOFTBUS_DEVICE_IS_RISK;
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    bool isDeviceLock = g_hbConditionState.deviceLockState == SOFTBUS_DEVICE_LOCK;
     return g_hbConditionState.heartbeatEnable && isBtOn && !g_hbConditionState.isRequestDisable &&
-        !isNightMode && isOOBEEnd && isInitCheckSuc && !isDeviceRisk;
+        !isNightMode && isOOBEEnd && isInitCheckSuc && !isDeviceRisk && !isDeviceLock;
 #else
     bool isScreenUnlock = g_hbConditionState.lockState == SOFTBUS_SCREEN_UNLOCK;
     bool isLogIn = g_hbConditionState.accountState == SOFTBUS_ACCOUNT_LOG_IN;
@@ -143,24 +141,28 @@ SOFTBUS_VISIBILITY bool IsHeartbeatEnable(void)
     bool isConstraint = LnnIsOsAccountConstraint();
     return g_hbConditionState.heartbeatEnable && isBtOn && isScreenUnlock &&
         !g_hbConditionState.isRequestDisable && (isLogIn || g_hbConditionState.hasTrustedRelation) &&
-            !isBackground && !isNightMode && isOOBEEnd && isInitCheckSuc && !isDeviceRisk && !isConstraint;
+        !isBackground && !isNightMode && isOOBEEnd && isInitCheckSuc && !isDeviceRisk && !isConstraint;
 #endif
 }
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static bool IsHeartbeatEnableForMultiUser(int32_t userId)
+static bool IsHeartbeatEnableForUser(int32_t userId)
 {
     if (userId <= 0) {
         LNN_LOGW(LNN_HEART_BEAT, "invalid userId=%{public}d", userId);
         return false;
     }
-    bool isUserLogIn = IsOsAccountLoggedInByUserId(userId);
-    bool isUserBackground = IsActiveOsAccountUnlockedByUserId(userId);
+    UserInfo userInfo;
+    (void)memset_s(&userInfo, sizeof(UserInfo), 0, sizeof(UserInfo));
+    bool isUserLogIn = (LnnGetUserInfoSafe(userId, &userInfo) == SOFTBUS_OK && userInfo.accountId != 0);
+    bool isUserUnlocked = IsActiveOsAccountUnlockedByUserId(userId);
     bool isUserConstraint = LnnIsOsAccountConstraintByUserId(userId);
-    bool isEnable = !isUserConstraint && ((isUserLogIn || isUserBackground) || g_hbConditionState.hasTrustedRelation);
-    LNN_LOGD(LNN_HEART_BEAT,
-        "userId=%{public}d, LoggedIn=%{public}d, unlocked=%{public}d, constraint=%{public}d, enable=%{public}d",
-        userId, isUserLogIn, isUserBackground, isUserConstraint, isEnable);
+    bool hasTrustedRelation = LnnHasTrustedRelationByUser(userId);
+    bool isEnable = !isUserConstraint && ((isUserLogIn && isUserUnlocked) || hasTrustedRelation);
+    LNN_LOGI(LNN_HEART_BEAT,
+        "userId=%{public}d: loggedIn=%{public}d, unlocked=%{public}d, constraint=%{public}d, "
+        "trustedRelation=%{public}d, enable=%{public}d",
+        userId, isUserLogIn, isUserUnlocked, isUserConstraint, hasTrustedRelation, isEnable);
     return isEnable;
 }
 #endif
@@ -189,22 +191,22 @@ SOFTBUS_SYMBOL_EXPORT bool IsHeartbeatEnableForMcu(void)
         (isLogIn || g_hbConditionState.hasTrustedRelation) && isOOBEEnd && isInitCheckSuc && !isDeviceRisk;
 }
 
-SOFTBUS_VISIBILITY SoftBusScreenState GetScreenState(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SoftBusScreenState GetScreenState(void)
 {
     return g_hbConditionState.screenState;
 }
 
-SOFTBUS_VISIBILITY SoftBusScreenLockState GetScreenLockState(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SoftBusScreenLockState GetScreenLockState(void)
 {
     return g_hbConditionState.lockState;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsCloudSyncEnd(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsCloudSyncEnd(void)
 {
     return g_isCloudSyncEnd;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsNeedInterceptBroadcast(bool disableGlass)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsNeedInterceptBroadcast(bool disableGlass)
 {
     int32_t localDevTypeId = TYPE_UNKNOW_ID;
     if (LnnGetLocalNumInfo(NUM_KEY_DEV_TYPE_ID, &localDevTypeId) == SOFTBUS_OK &&
@@ -216,7 +218,7 @@ SOFTBUS_VISIBILITY bool LnnIsNeedInterceptBroadcast(bool disableGlass)
     return false;
 }
 
-SOFTBUS_VISIBILITY void SetScreenState(SoftBusScreenState state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void SetScreenState(SoftBusScreenState state)
 {
     g_hbConditionState.screenState = state;
 }
@@ -227,9 +229,15 @@ static void HbRefreshConditionState(void)
         g_hbConditionState.btState = SOFTBUS_BLE_TURN_ON;
     }
     LnnUpdateOhosAccount(UPDATE_ACCOUNT_ONLY);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (LnnIsAnyForegroundAccountLoggedIn()) {
+        g_hbConditionState.accountState = SOFTBUS_ACCOUNT_LOG_IN;
+    }
+#else
     if (!LnnIsDefaultOhosAccount()) {
         g_hbConditionState.accountState = SOFTBUS_ACCOUNT_LOG_IN;
     }
+#endif
     if (IsActiveOsAccountUnlocked()) {
         g_hbConditionState.lockState = SOFTBUS_SCREEN_UNLOCK;
     }
@@ -346,20 +354,20 @@ static void HbUpdateChannelEnableState(bool isEnable, bool globalUnchanged)
     bool hasChannelEnabled = false;
     for (int32_t i = 0; i < HEARTBEAT_CHANNEL_MAX; i++) {
         LnnHeartbeatChannel channel = (LnnHeartbeatChannel)i;
-        int32_t userId = g_channelUserId[channel];
-        bool wasEnabled = LnnHbChannelIsEnabled(channel);
-        bool channelEnable = IsHeartbeatEnableForMultiUser(userId);
-        LnnHbChannelEnable(channel, channelEnable);
-        if (channel == HEARTBEAT_CHANNEL_DEFAULT) {
-            continue;
+        int32_t userId = HB_INVALID_USER_ID;
+        if (LnnHbChannelGetUserId(channel, &userId) != SOFTBUS_OK) {
+            LNN_LOGW(LNN_HEART_BEAT, "get userId fail, channel=%{public}d", channel);
         }
+        bool wasEnabled = LnnHbChannelIsEnabled(channel);
+        bool channelEnable = IsHeartbeatEnableForUser(userId);
+        LnnHbChannelEnable(channel, channelEnable);
         if (wasEnabled && !channelEnable) {
             LNN_LOGI(LNN_HEART_BEAT, "channel=%{public}d disabled, userId=%{public}d", channel, userId);
             hasChannelDisabled = true;
         } else if (!wasEnabled && channelEnable) {
             LnnHeartbeatType hbType = HEARTBEAT_TYPE_BLE_V1;
             if (LnnStartHbStrategyFsmForChannel(channel, hbType, userId) != SOFTBUS_OK) {
-                LNN_LOGE(LNN_HEART_BEAT, "start channel=%{public}d fsm fail, userId=%{public}d", channel, userId);
+                LNN_LOGE(LNN_HEART_BEAT, "start channel %{public}d fsm fail, userId=%{public}d", channel, userId);
             } else {
                 LnnStartHeartbeatForChannel(channel, 0);
                 LNN_LOGI(LNN_HEART_BEAT, "channel=%{public}d enabled, userId=%{public}d", channel, userId);
@@ -408,7 +416,7 @@ static void HbConditionChanged(bool isOnlySetState)
     }
     bool isEnable = IsHeartbeatEnable();
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-    HbUpdateChannelEnableState(isEnable, isOnlySetState == isEnable);
+    HbUpdateChannelEnableState(isEnable, g_enableState == isEnable);
 #endif
     if (g_enableState == isEnable) {
         LNN_LOGI(LNN_HEART_BEAT, "ctrl ignore same enable request, isEnable=%{public}d", isEnable);
@@ -443,7 +451,7 @@ static uint64_t GetDisEnableBleDiscoveryTime(uint64_t modeDuration)
     return timeout;
 }
 
-SOFTBUS_VISIBILITY void HbEnableDiscovery(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void HbEnableDiscovery(void)
 {
     LNN_LOGI(LNN_HEART_BEAT, "Enable ble discovery.");
     HbConditionChanged(false);
@@ -490,7 +498,7 @@ static int32_t SameAccountDevDisableDiscoveryProcess(bool hasMcuRequestDisable)
     return LnnSyncBleOfflineMsgPacked();
 }
 
-SOFTBUS_VISIBILITY void LnnRequestBleDiscoveryProcess(int32_t strategy, int64_t timeout)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnRequestBleDiscoveryProcess(int32_t strategy, int64_t timeout)
 {
     LNN_LOGI(LNN_HEART_BEAT, "LnnRequestBleDiscoveryProcess enter, strategy=%{public}d", strategy);
     if (LnnIsLocalSupportMcuFeature()) {
@@ -850,6 +858,38 @@ static void HbDeviceRiskStateEventHandler(const LnnEventBasicInfo *info)
     }
 }
 
+static void HbDeviceLockStateEventHandler(const LnnEventBasicInfo *info)
+{
+    if (info == NULL || info->event != LNN_EVENT_DEVICE_LOCK_CHANGED) {
+        LNN_LOGE(LNN_HEART_BEAT, "device lock state change evt handler get invalid param");
+        return;
+    }
+    const LnnDeviceLockChangedEvent *event = (const LnnDeviceLockChangedEvent *)info;
+    SoftBusDeviceLockState deviceLockState = (SoftBusDeviceLockState)event->state;
+    LNN_LOGI(LNN_HEART_BEAT, "HB handle deviceLockState=%{public}d", deviceLockState);
+    switch (deviceLockState) {
+        case SOFTBUS_DEVICE_LOCK:
+            if (g_hbConditionState.deviceLockState != SOFTBUS_DEVICE_LOCK) {
+                g_hbConditionState.deviceLockState = deviceLockState;
+                HbConditionChanged(false);
+            } else {
+                LNN_LOGI(LNN_HEART_BEAT, "deviceLockState is lock");
+            }
+            break;
+        case SOFTBUS_DEVICE_UNLOCK:
+            if (g_hbConditionState.deviceLockState == SOFTBUS_DEVICE_LOCK) {
+                HbConditionChanged(false);
+            }
+            if (g_hbConditionState.deviceLockState != SOFTBUS_DEVICE_UNLOCK) {
+                g_hbConditionState.deviceLockState = deviceLockState;
+            }
+            break;
+        default:
+            LNN_LOGE(LNN_HEART_BEAT, "error deviceLockState");
+            break;
+    }
+}
+
 static void HbConstraintStateChangeHandler(const LnnEventBasicInfo *info)
 {
     if (info == NULL || info->event != LNN_EVENT_CONSTRAINT_ENABLE) {
@@ -960,7 +1000,6 @@ static void HbMultiScreenStateChangeEventHandler(const LnnEventBasicInfo *info)
         LnnStartHeartbeatForChannel(channel, 0);
     }
 }
-
 #endif
 
 static void HbScreenUnlockAsyncHandler(void)
@@ -985,6 +1024,26 @@ static void HbScreenUnlockAsyncHandler(void)
     }
 }
 
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static void HbNotifyFirstLoggedInForegroundUser(void)
+{
+    int32_t *userIds = NULL;
+    uint32_t userIdsLen = 0;
+    if (GetAllForegroundAccountIds(&userIds, &userIdsLen) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_HEART_BEAT, "get foreground account ids failed");
+        return;
+    }
+    for (uint32_t i = 0; i < userIdsLen; i++) {
+        if (IsOsAccountLoggedInByUserId(userIds[i])) {
+            LnnNotifyAccountStateChangeEvent(SOFTBUS_ACCOUNT_LOG_IN, userIds[i]);
+            SoftBusFree(userIds);
+            return;
+        }
+    }
+    SoftBusFree(userIds);
+}
+#endif
+
 static void HbScreenLockChangeEventHandler(const LnnEventBasicInfo *info)
 {
     if (info == NULL || info->event != LNN_EVENT_SCREEN_LOCK_CHANGED) {
@@ -999,9 +1058,13 @@ static void HbScreenLockChangeEventHandler(const LnnEventBasicInfo *info)
         AuthLoadDeviceKeyPacked();
         AuthRecoveryApplyKey();
         LnnUpdateOhosAccount(UPDATE_ACCOUNT_ONLY);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+        HbNotifyFirstLoggedInForegroundUser();
+#else
         if (!LnnIsDefaultOhosAccount()) {
             LnnNotifyAccountStateChangeEvent(SOFTBUS_ACCOUNT_LOG_IN, JudgeDeviceTypeAndGetOsAccountIds());
         }
+#endif
     }
     lockState = lockState == SOFTBUS_USER_UNLOCK ? SOFTBUS_SCREEN_UNLOCK : lockState;
     if (g_hbConditionState.lockState == SOFTBUS_SCREEN_UNLOCK) {
@@ -1025,10 +1088,14 @@ static void HbScreenLockChangeEventHandler(const LnnEventBasicInfo *info)
 }
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static LnnHeartbeatChannel HbGetChannelByUserId(uint32_t userId)
+static LnnHeartbeatChannel HbGetChannelByUserId(int32_t userId)
 {
-    for (int32_t i = 0; i < HB_MAX_CHANNEL_COUNT; i++) {
-        if (g_channelUserId[i] == userId) {
+    for (int32_t i = 0; i < HEARTBEAT_CHANNEL_MAX; i++) {
+        int32_t channelUserId = HB_INVALID_USER_ID;
+        if (LnnHbChannelGetUserId((LnnHeartbeatChannel)i, &channelUserId) != SOFTBUS_OK) {
+            continue;
+        }
+        if (channelUserId == userId) {
             return (LnnHeartbeatChannel)i;
         }
     }
@@ -1047,13 +1114,12 @@ static void HbStopMultiChannel(int32_t userId)
 
 static void HbHandleAccountLogin(int32_t userId)
 {
-    LNN_LOGI(LNN_HEART_BEAT, "HB handle SOFTBUS_ACCOUNT_LOG_IN");
+    LNN_LOGI(LNN_HEART_BEAT, "HB handle SOFTBUS_ACCOUNT_LOG_IN, userId=%{public}d", userId);
     LnnAsyncCallbackDelayHelper(
         GetLooper(LOOP_TYPE_DEFAULT), HbDelaySetHighScanParam, NULL, HB_CLOUD_SYNC_DELAY_LEN);
     LnnAsyncCallbackDelayHelper(GetLooper(LOOP_TYPE_DEFAULT), HbDelaySetNormalScanParam, NULL,
         HB_CLOUD_SYNC_DELAY_LEN + HB_START_DELAY_LEN + HB_SEND_RELAY_LEN_ONCE);
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-    (void)HbMultiUserHandleLogin();
     LnnAsyncCallbackDelayHelper(GetLooper(LOOP_TYPE_DEFAULT), HbDelayConditionChanged, NULL, 0);
 #else
     LnnAsyncCallbackDelayHelper(GetLooper(LOOP_TYPE_DEFAULT), HbDelayConditionChanged, NULL,
@@ -1072,13 +1138,36 @@ static void HbHandleAccountLogout(int32_t userId)
 #else
     HbStopMultiChannel(userId);
 #endif
-    LnnOnOhosAccountLogout();
+    LnnOnOhosAccountLogout(userId);
     HbConditionChanged(false);
     if (LnnStartHbByTypeAndStrategy(
         HEARTBEAT_TYPE_BLE_V0 | HEARTBEAT_TYPE_BLE_V3, STRATEGY_HB_SEND_SINGLE, false) != SOFTBUS_OK) {
         LNN_LOGE(LNN_HEART_BEAT, "ctrl start single ble heartbeat fail");
     }
 }
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static bool HbIsAnyForegroundAccountLoggedIn(void)
+{
+    int32_t *userIds = NULL;
+    uint32_t userIdsLen = 0;
+    if (GetAllForegroundAccountIds(&userIds, &userIdsLen) != SOFTBUS_OK) {
+        SoftBusFree(userIds);
+        return false;
+    }
+    bool anyLoggedIn = false;
+    for (uint32_t i = 0; i < userIdsLen; i++) {
+        UserInfo userInfo;
+        (void)memset_s(&userInfo, sizeof(UserInfo), 0, sizeof(UserInfo));
+        if (LnnGetUserInfoSafe(userIds[i], &userInfo) == SOFTBUS_OK && userInfo.accountId != 0) {
+            anyLoggedIn = true;
+            break;
+        }
+    }
+    SoftBusFree(userIds);
+    return anyLoggedIn;
+}
+#endif
 
 static void HbAccountStateChangeEventHandler(const LnnEventBasicInfo *info)
 {
@@ -1088,7 +1177,16 @@ static void HbAccountStateChangeEventHandler(const LnnEventBasicInfo *info)
     }
     const LnnMonitorHbStateChangedEvent *event = (const LnnMonitorHbStateChangedEvent *)info;
     SoftBusAccountState accountState = (SoftBusAccountState)event->status;
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (accountState == SOFTBUS_ACCOUNT_LOG_OUT && HbIsAnyForegroundAccountLoggedIn()) {
+        LNN_LOGI(LNN_HEART_BEAT, "other foreground account still logged in, keep LOG_IN state");
+        g_hbConditionState.accountState = SOFTBUS_ACCOUNT_LOG_IN;
+    } else {
+        g_hbConditionState.accountState = accountState;
+    }
+#else
     g_hbConditionState.accountState = accountState;
+#endif
     switch (accountState) {
         case SOFTBUS_ACCOUNT_LOG_IN:
             HbHandleAccountLogin(event->userId);
@@ -1263,6 +1361,12 @@ static void HbUserSwitchedHandler(const LnnEventBasicInfo *info)
                 UpdateRecoveryDeviceInfo();
                 LnnUpdateHeartbeatInfo(UPDATE_HB_NETWORK_INFO);
                 HbConditionChanged(false);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+                (void)HbMultiUserHandleLogin();
+                if (LnnRetryStartChannelFsms() != SOFTBUS_OK) {
+                    LNN_LOGW(LNN_HEART_BEAT, "retry start channel fsms fail on user switch");
+                }
+#endif
                 RefreshBleBroadcastByUserSwitched();
                 if (IsHeartbeatEnable()) {
                     DfxRecordTriggerTime(USER_SWITCHED, EVENT_STAGE_LNN_USER_SWITCHED);
@@ -1346,7 +1450,7 @@ static void PeriodDumpLocalInfo(void *para)
     LnnAsyncCallbackDelayHelper(GetLooper(LOOP_TYPE_DEFAULT), PeriodDumpLocalInfo, NULL, HB_PERIOD_DUMP_LOCAL_INFO_LEN);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartHeartbeatFrameDelay(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartHeartbeatFrameDelay(void)
 {
     LNN_LOGI(LNN_HEART_BEAT, "heartbeat(HB) FSM start");
     LnnAsyncCallbackDelayHelper(GetLooper(LOOP_TYPE_DEFAULT), PeriodDumpLocalInfo, NULL, HB_PERIOD_DUMP_LOCAL_INFO_LEN);
@@ -1360,7 +1464,11 @@ SOFTBUS_VISIBILITY int32_t LnnStartHeartbeatFrameDelay(void)
         return SOFTBUS_NETWORK_FSM_START_FAIL;
     }
     bool hasTrustedRelation = (AuthHasTrustedRelation() == TRUSTED_RELATION_YES) ? true : false;
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (!LnnIsAnyForegroundAccountLoggedIn() && !hasTrustedRelation) {
+#else
     if (LnnIsDefaultOhosAccount() && !hasTrustedRelation) {
+#endif
         LNN_LOGD(LNN_HEART_BEAT, "no trusted relation, heartbeat(HB) process start later");
         return SOFTBUS_OK;
     }
@@ -1371,12 +1479,13 @@ SOFTBUS_VISIBILITY int32_t LnnStartHeartbeatFrameDelay(void)
     return LnnStartHeartbeat(0);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetHeartbeatMediumParam(const LnnHeartbeatMediumParam *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetHeartbeatMediumParam(const LnnHeartbeatMediumParam *param)
 {
     return LnnSetMediumParamBySpecificType(param);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnOfflineTimingByHeartbeat(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnOfflineTimingByHeartbeat(
+    const char *networkId, ConnectionAddrType addrType)
 {
     if (networkId == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "offline timing get invalid param");
@@ -1407,7 +1516,8 @@ SOFTBUS_VISIBILITY int32_t LnnOfflineTimingByHeartbeat(const char *networkId, Co
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnStopOfflineTimingByHeartbeat(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnStopOfflineTimingByHeartbeat(
+    const char *networkId, ConnectionAddrType addrType)
 {
     if (networkId == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "HB stop offline timing get invalid param");
@@ -1442,8 +1552,8 @@ static void ReportBusinessDiscoveryResultEvt(const char *pkgName, int32_t discCn
     }
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnShiftLNNGear(const char *pkgName, const char *callerId, const char *targetNetworkId, const GearMode *mode)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnShiftLNNGear(
+    const char *pkgName, const char *callerId, const char *targetNetworkId, const GearMode *mode)
 {
     char *anonyNetworkId = NULL;
     if (pkgName == NULL || mode == NULL || callerId == NULL) {
@@ -1493,8 +1603,8 @@ int32_t LnnShiftLNNGear(const char *pkgName, const char *callerId, const char *t
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t HmosShiftLNNGear(const char *callerId, const GearMode *mode, LnnHeartbeatStrategyType strategyType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t HmosShiftLNNGear(
+    const char *callerId, const GearMode *mode, LnnHeartbeatStrategyType strategyType)
 {
     if (mode == NULL || callerId == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "shift lnn gear get invalid param");
@@ -1546,7 +1656,8 @@ int32_t HmosShiftLNNGear(const char *callerId, const GearMode *mode, LnnHeartbea
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnTriggerHbRangeForMsdp(const char *pkgName, const RangeConfig *config)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnTriggerHbRangeForMsdp(
+    const char *pkgName, const RangeConfig *config)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE(pkgName != NULL && config != NULL && config->medium != SLE_CONN_HADM,
         SOFTBUS_INVALID_PARAM, LNN_INIT, "invalid param");
@@ -1583,10 +1694,14 @@ SOFTBUS_VISIBILITY int32_t LnnTriggerHbRangeForMsdp(const char *pkgName, const R
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnUpdateHeartbeatInfo(LnnHeartbeatUpdateInfoType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnUpdateHeartbeatInfo(LnnHeartbeatUpdateInfoType type)
 {
     LNN_LOGI(LNN_HEART_BEAT, "update heartbeat infoType=%{public}d", type);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (type == UPDATE_HB_ACCOUNT_INFO && LnnIsAnyForegroundAccountLoggedIn()) {
+#else
     if (type == UPDATE_HB_ACCOUNT_INFO && !LnnIsDefaultOhosAccount()) {
+#endif
         g_hbConditionState.accountState = SOFTBUS_ACCOUNT_LOG_IN;
         LNN_LOGI(LNN_HEART_BEAT, "account is login");
         HbConditionChanged(false);
@@ -1609,14 +1724,18 @@ static void HbDelayCheckTrustedRelation(void *para)
     }
     LNN_LOGI(LNN_HEART_BEAT, "delay check trust relation=%{public}d", g_hbConditionState.hasTrustedRelation);
     HbConditionChanged(false);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (!LnnIsAnyForegroundAccountLoggedIn() && !g_hbConditionState.hasTrustedRelation) {
+#else
     if (LnnIsDefaultOhosAccount() && !g_hbConditionState.hasTrustedRelation) {
+#endif
         LNN_LOGW(LNN_HEART_BEAT, "no trusted relation, heartbeat(HB) process stop");
         LnnStopHeartbeatByType(
             HEARTBEAT_TYPE_UDP | HEARTBEAT_TYPE_BLE_V0 | HEARTBEAT_TYPE_BLE_V1 | HEARTBEAT_TYPE_TCP_FLUSH);
     }
 }
 
-SOFTBUS_VISIBILITY void LnnHbOnTrustedRelationIncreased(int32_t groupType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnHbOnTrustedRelationIncreased(int32_t groupType)
 {
     /* If it is a peer-to-peer group or share group, delay initialization to give BR networking priority. */
     if ((groupType != AUTH_PEER_TO_PEER_GROUP || !IsHeartbeatEnable()) && !IsSupportMcuFeaturePacked()) {
@@ -1633,7 +1752,7 @@ SOFTBUS_VISIBILITY void LnnHbOnTrustedRelationIncreased(int32_t groupType)
     }
 }
 
-SOFTBUS_VISIBILITY void LnnHbOnTrustedRelationReduced(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnHbOnTrustedRelationReduced(void)
 {
     if (LnnAsyncCallbackDelayHelper(GetLooper(LOOP_TYPE_DEFAULT), HbDelayCheckTrustedRelation, NULL,
         CHECK_TRUSTED_RELATION_TIME) != SOFTBUS_OK) {
@@ -1665,6 +1784,8 @@ static int32_t LnnRegisterCommonEvent(void)
     LNN_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, LNN_INIT, "regist device risk state evt handler fail");
     ret = LnnRegisterEventHandler(LNN_EVENT_CONSTRAINT_ENABLE, HbConstraintStateChangeHandler);
     LNN_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, LNN_INIT, "regist constraint state evt handler fail");
+    ret = LnnRegisterEventHandler(LNN_EVENT_DEVICE_LOCK_CHANGED, HbDeviceLockStateEventHandler);
+    LNN_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, LNN_INIT, "regist device lock state evt handler fail");
     return SOFTBUS_OK;
 }
 
@@ -1745,12 +1866,12 @@ static void HbRangeCallback(SoftBusRangeHandle handle, const RangeResult *result
     }
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitHeartbeat(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitHeartbeat(void)
 {
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     if (LnnHbChannelMgrInit() != SOFTBUS_OK) {
         LNN_LOGE(LNN_INIT, "channel mgr init fail");
-        return SOFTBUS_NETWORK_HEARTBEAT_CHANNEL_DISABLE;
+        return SOFTBUS_NETWORK_HEARTBEAT_CHANNEL_DISABLED;
     }
 #endif
     if (LnnHbStrategyInit() != SOFTBUS_OK) {
@@ -1779,7 +1900,7 @@ SOFTBUS_VISIBILITY int32_t LnnInitHeartbeat(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnDeinitHeartbeat(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDeinitHeartbeat(void)
 {
     LnnHbStrategyDeinit();
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
@@ -1806,10 +1927,11 @@ SOFTBUS_VISIBILITY void LnnDeinitHeartbeat(void)
     LnnUnregisterEventHandler(LNN_EVENT_SLE_STATE_CHANGED, HbSleStateEventHandler);
     LnnUnregisterEventHandler(LNN_EVENT_DEVICE_RISK_STATE_CHANGED, HbDeviceRiskStateEventHandler);
     LnnUnregisterEventHandler(LNN_EVENT_CONSTRAINT_ENABLE, HbConstraintStateChangeHandler);
+    LnnUnregisterEventHandler(LNN_EVENT_DEVICE_LOCK_CHANGED, HbDeviceLockStateEventHandler);
     LnnUnregisterEventHandler(LNN_EVENT_ACCOUNT_SWITCH_CHECK, HbAccountSwitchCheckHandler);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnTriggerDataLevelHeartbeat(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnTriggerDataLevelHeartbeat(void)
 {
     if (LnnIsNeedInterceptBroadcast(true)) {
         LNN_LOGI(LNN_HEART_BEAT, "local heartbeat disable");
@@ -1825,7 +1947,7 @@ SOFTBUS_VISIBILITY int32_t LnnTriggerDataLevelHeartbeat(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnTriggerDirectHeartbeat(const char *networkId, uint64_t timeout)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnTriggerDirectHeartbeat(const char *networkId, uint64_t timeout)
 {
     LNN_LOGD(LNN_HEART_BEAT, "LnnTriggerDirectHeartbeat");
     if (networkId == NULL) {
@@ -1841,7 +1963,7 @@ SOFTBUS_VISIBILITY int32_t LnnTriggerDirectHeartbeat(const char *networkId, uint
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnTriggerCloudSyncHeartbeat(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnTriggerCloudSyncHeartbeat(void)
 {
     LNN_LOGD(LNN_HEART_BEAT, "LnnTriggerCloudSyncHeartbeat");
     if (LnnStartHbByTypeAndStrategy(
@@ -1853,17 +1975,17 @@ SOFTBUS_VISIBILITY int32_t LnnTriggerCloudSyncHeartbeat(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnRegDataLevelChangeCb(const IDataLevelChangeCallback *callback)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnRegDataLevelChangeCb(const IDataLevelChangeCallback *callback)
 {
     LnnBleHbRegDataLevelChangeCbPacked(callback);
 }
 
-SOFTBUS_VISIBILITY void LnnUnregDataLevelChangeCb(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnUnregDataLevelChangeCb(void)
 {
     LnnBleHbUnregDataLevelChangeCbPacked();
 }
 
-SOFTBUS_VISIBILITY void LnnRegBleRangeCb(const IBleRangeInnerCallback *callback)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnRegBleRangeCb(const IBleRangeInnerCallback *callback)
 {
     if (callback == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "invalid param");
@@ -1873,12 +1995,12 @@ SOFTBUS_VISIBILITY void LnnRegBleRangeCb(const IBleRangeInnerCallback *callback)
     g_bleRangeCallback.onRangeResult = callback->onRangeResult;
 }
 
-SOFTBUS_VISIBILITY void LnnUnregBleRangeCb(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnUnregBleRangeCb(void)
 {
     g_bleRangeCallback.onRangeResult = NULL;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnTriggerSleHeartbeat(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnTriggerSleHeartbeat(void)
 {
     if (!IsHeartbeatEnable()) {
         LNN_LOGD(LNN_HEART_BEAT, "sle no need handle");
@@ -1901,7 +2023,7 @@ SOFTBUS_VISIBILITY int32_t LnnTriggerSleHeartbeat(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopSleHeartbeat(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStopSleHeartbeat(void)
 {
     if (!g_hbConditionState.isSleEnable) {
         LNN_LOGD(LNN_HEART_BEAT, "sle has stoped");
@@ -1920,7 +2042,8 @@ SOFTBUS_VISIBILITY int32_t LnnStopSleHeartbeat(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnOfflineTimingBySleHb(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnOfflineTimingBySleHb(
+    const char *networkId, ConnectionAddrType addrType)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE(networkId != NULL, SOFTBUS_INVALID_PARAM, LNN_HEART_BEAT, "invalid param");
     LNN_CHECK_AND_RETURN_RET_LOGE(addrType == CONNECTION_ADDR_BLE, SOFTBUS_INVALID_PARAM, LNN_HEART_BEAT,
@@ -1945,7 +2068,8 @@ SOFTBUS_VISIBILITY int32_t LnnOfflineTimingBySleHb(const char *networkId, Connec
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnStopOfflineTimingBySleHb(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnStopOfflineTimingBySleHb(
+    const char *networkId, ConnectionAddrType addrType)
 {
     LNN_CHECK_AND_RETURN_LOGE(networkId != NULL, LNN_HEART_BEAT, "invalid param");
     LNN_CHECK_AND_RETURN_LOGE(addrType == CONNECTION_ADDR_BLE, LNN_HEART_BEAT, "only support ble");

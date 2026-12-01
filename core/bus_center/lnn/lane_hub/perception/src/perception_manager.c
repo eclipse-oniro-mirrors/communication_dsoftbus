@@ -30,6 +30,7 @@
 #include "perception_scanner.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 #include "softbus_utils.h"
 
 static atomic_bool g_mgrInited = false;
@@ -176,7 +177,8 @@ static void PerceptionScreenStateChangeEventHandler(const LnnEventBasicInfo *inf
     }
 }
 
-int32_t LnnStartPerceptionAdv(const char *pkgName, PerceptionType type, const PerceptionAdvParam *param)
+SOFTBUS_VISIBILITY int32_t LnnStartPerceptionAdv(const char *pkgName, PerceptionType type,
+    const PerceptionAdvParam *param)
 {
     int32_t ret = CheckSessionArgs(pkgName, type);
     if (ret != SOFTBUS_OK) {
@@ -193,7 +195,8 @@ int32_t LnnStartPerceptionAdv(const char *pkgName, PerceptionType type, const Pe
     return PerceptionAdvStart(type, param);
 }
 
-int32_t LnnSetPerceptionAdvHighFreq(const char *pkgName, PerceptionType type, const PerceptionAdvParam *param)
+SOFTBUS_VISIBILITY int32_t LnnSetPerceptionAdvHighFreq(const char *pkgName, PerceptionType type,
+    const PerceptionAdvParam *param)
 {
     int32_t ret = CheckSessionArgs(pkgName, type);
     if (ret != SOFTBUS_OK) {
@@ -210,7 +213,7 @@ int32_t LnnSetPerceptionAdvHighFreq(const char *pkgName, PerceptionType type, co
     return PerceptionAdvSetHighFreq(type, param);
 }
 
-int32_t LnnStopPerceptionAdv(const char *pkgName, PerceptionType type)
+SOFTBUS_VISIBILITY int32_t LnnStopPerceptionAdv(const char *pkgName, PerceptionType type)
 {
     int32_t ret = CheckSessionArgs(pkgName, type);
     if (ret != SOFTBUS_OK) {
@@ -219,7 +222,7 @@ int32_t LnnStopPerceptionAdv(const char *pkgName, PerceptionType type)
     return PerceptionAdvStop();
 }
 
-int32_t LnnStartPerceptionScan(const char *pkgName, PerceptionType type, PerceptionCycle cycle)
+SOFTBUS_VISIBILITY int32_t LnnStartPerceptionScan(const char *pkgName, PerceptionType type, PerceptionCycle cycle)
 {
     int32_t ret = CheckSessionArgs(pkgName, type);
     if (ret != SOFTBUS_OK) {
@@ -240,7 +243,7 @@ int32_t LnnStartPerceptionScan(const char *pkgName, PerceptionType type, Percept
     return PerceptionScanStart(type, cycle);
 }
 
-int32_t LnnStopPerceptionScan(const char *pkgName, PerceptionType type)
+SOFTBUS_VISIBILITY int32_t LnnStopPerceptionScan(const char *pkgName, PerceptionType type)
 {
     int32_t ret = CheckSessionArgs(pkgName, type);
     if (ret != SOFTBUS_OK) {
@@ -253,7 +256,7 @@ int32_t LnnStopPerceptionScan(const char *pkgName, PerceptionType type)
     return PerceptionScanStop();
 }
 
-int32_t LnnGetPerceptionDeviceList(
+SOFTBUS_VISIBILITY int32_t LnnGetPerceptionDeviceList(
     const char *pkgName, PerceptionType type, PerceptionDeviceInfo **list, uint32_t *count)
 {
     int32_t ret = CheckSessionArgs(pkgName, type);
@@ -275,7 +278,7 @@ int32_t LnnGetPerceptionDeviceList(
     return PerceptionScanGetDeviceList(type, list, count);
 }
 
-int32_t PerceptionManagerInit(void)
+SOFTBUS_VISIBILITY int32_t PerceptionManagerInit(void)
 {
     if (atomic_load(&g_mgrInited)) {
         return SOFTBUS_OK;
@@ -314,7 +317,7 @@ int32_t PerceptionManagerInit(void)
     return SOFTBUS_OK;
 }
 
-void PerceptionManagerDeinit(void)
+SOFTBUS_VISIBILITY void PerceptionManagerDeinit(void)
 {
     if (!atomic_load(&g_mgrInited)) {
         return;

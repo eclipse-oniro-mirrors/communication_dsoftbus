@@ -26,6 +26,14 @@ extern "C" {
 int32_t LnnInsertSpecificTrustedDevInfo(const char *udid);
 int32_t LnnDeleteSpecificTrustedDevInfo(const char *udid);
 int32_t LnnGetTrustedDevInfo(char **udidArray, uint32_t *num);
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+#define LNN_DB_INVALID_USER_ID (-1)
+
+int32_t LnnInsertSpecificTrustedDevInfoByUser(const char *udid, int32_t userId);
+int32_t LnnDeleteSpecificTrustedDevInfoByUser(const char *udid, int32_t userId);
+int32_t LnnGetTrustedDevInfoByUser(int32_t userId, char **udidArray, uint32_t *num);
+#endif
 bool LnnIsPotentialHomeGroup(const char *udid);
 int32_t UpdateRecoveryDeviceInfo(void);
 
@@ -36,6 +44,9 @@ int32_t DecryptStorageData(LnnEncryptDataLevel level, uint8_t *data, uint32_t le
     uint8_t **out, uint32_t *outLen);
 int32_t LnnGenerateCeParams(bool isUnlocked);
 int32_t LnnFindDeviceUdidTrustedInfo(const char *udid);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+bool LnnHasTrustedRelationByUser(int32_t userId);
+#endif
 int32_t InitDbListDelay(void);
 int32_t UpdateKeyAndLocalInfo(void);
 

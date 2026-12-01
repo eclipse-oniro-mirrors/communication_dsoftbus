@@ -82,8 +82,8 @@ static bool IsZHLanguage(void)
     return true;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnGetDeviceDisplayName(const char *nickName, const char *defaultName, char *deviceName, uint32_t len)
+SOFTBUS_VISIBILITY int32_t LnnGetDeviceDisplayName(const char *nickName, const char *defaultName, char *deviceName,
+    uint32_t len)
 {
     if (nickName == nullptr || defaultName == nullptr || deviceName == nullptr || len == 0) {
         LNN_LOGE(LNN_STATE, "param is invalid.");

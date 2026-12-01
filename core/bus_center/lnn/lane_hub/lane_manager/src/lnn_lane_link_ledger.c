@@ -21,6 +21,7 @@
 #include "lnn_log.h"
 #include "lnn_map.h"
 #include "softbus_adapter_thread.h"
+#include "softbus_def.h"
 
 #define MAX_LINK_BUILD_INFO_NODE_SIZE 20
 static Map g_linkLedgerMap;
@@ -127,7 +128,7 @@ int32_t LnnGetLinkLedgerInfo(const char *udid, LinkLedgerInfo *info)
     return SOFTBUS_OK;
 }
 
-void LnnDeleteLinkLedgerInfo(const char *udid)
+SOFTBUS_VISIBILITY void LnnDeleteLinkLedgerInfo(const char *udid)
 {
     if (udid == NULL || strlen(udid) == 0) {
         LNN_LOGE(LNN_LANE, "invalid param");

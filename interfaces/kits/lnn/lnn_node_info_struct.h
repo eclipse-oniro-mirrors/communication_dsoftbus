@@ -91,8 +91,8 @@ typedef enum {
 typedef enum {
     ACL_WRITE_DEFAULT = 0,
     ACL_CAN_WRITE,
-    ACL_NOT_WRITE,
     ACL_CAN_WRITE_RELATED_APP,
+    ACL_NOT_WRITE,
 } AclWriteState;
 
 typedef struct {
@@ -197,7 +197,7 @@ typedef struct {
     int32_t bleMacRefreshSwitch;
     int32_t bleConnCloseDelayTime;
     int32_t staticCapLen;
-    int32_t peerUserId;
+    int32_t userId;
     uint32_t stateVersionReason;
     int32_t deviceSecurityLevel;
     int32_t authChannelId[CONNECTION_ADDR_MAX][AUTH_SIDE_MAX];
@@ -218,6 +218,7 @@ typedef struct {
     int64_t networkIdTimestamp;
     int64_t authSeqNum;
     uint64_t heartbeatTimestamp;
+    uint64_t burstTimestamp;
     uint64_t bleDirectTimestamp;
     uint64_t sleHbTiemstamp;
     uint64_t onlineTimestamp;
@@ -232,11 +233,13 @@ typedef struct {
     unsigned char sparkCheck[SPARK_CHECK_LENGTH];
     int32_t localUserId;
     uint64_t displayId;
+int32_t peerUserId;
 } NodeInfo;
 
 typedef struct {
     uint8_t accountHash[SHA_256_HASH_LEN];
     int32_t userId;
+    int32_t localUserId;
     int64_t accountId;
     uint64_t displayId;
     uint64_t updateTimestamp;

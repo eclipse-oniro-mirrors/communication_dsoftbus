@@ -1365,7 +1365,8 @@ static uint32_t g_laneBandWidth[BW_TYPE_BUTT][LANE_LINK_TYPE_BUTT + 1] = {
     [LOW_BAND_WIDTH] = {LANE_BR, LANE_P2P, LANE_LINK_TYPE_BUTT},
 };
 
-int32_t GetSupportBandWidth(const char *peerNetworkId, LaneTransType transType, uint32_t *supportBw)
+SOFTBUS_SYMBOL_EXPORT int32_t GetSupportBandWidth(
+    const char *peerNetworkId, LaneTransType transType, uint32_t *supportBw)
 {
     if (peerNetworkId == NULL || supportBw == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -1430,7 +1431,7 @@ static int32_t BuildSupportReuseQosList(LaneLinkType *linkList, uint8_t linkNum,
     return SOFTBUS_OK;
 }
 
-int32_t GetAllSupportReuseBandWidth(const char *peerNetworkId, LaneTransType transType,
+SOFTBUS_SYMBOL_EXPORT int32_t GetAllSupportReuseBandWidth(const char *peerNetworkId, LaneTransType transType,
     uint32_t **supportBw, uint8_t *bwCnt)
 {
     if (peerNetworkId == NULL || supportBw == NULL || bwCnt == NULL) {

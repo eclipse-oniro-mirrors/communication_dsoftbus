@@ -14,10 +14,10 @@
  */
 #include "lnn_log.h"
 #include "lnn_usb_adapter.h"
+#include "softbus_def.h"
 #include "softbus_error_code.h"
 #include "usb_srv_client.h"
 #include "usb_srv_support.h"
-#include "softbus_def.h"
 
 SOFTBUS_SYMBOL_EXPORT int32_t StartUsbNcmAdapter(int32_t mode)
 {

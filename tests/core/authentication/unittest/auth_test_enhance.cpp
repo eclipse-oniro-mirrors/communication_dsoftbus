@@ -207,7 +207,8 @@ HWTEST_F(AuthEnhanceMockTest, CLINET_AUTH_START_VERIFY_Test_001, TestSize.Level1
     ret = AuthStartVerify(&g_connInfo, &authVerifyParam, &g_callback);
     SoftBusSleepMs(MILLIS);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = AuthStartConnVerify(&g_connInfo, g_requestId, &g_connCallback, AUTH_MODULE_TRANS, true);
+    AuthConnVerifyParam connVerifyParam1 = {.module = AUTH_MODULE_TRANS, .isFastAuth = true};
+    ret = AuthStartConnVerify(&g_connInfo, g_requestId, &g_connCallback, &connVerifyParam1);
     SoftBusSleepMs(MILLIS);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
@@ -248,7 +249,8 @@ HWTEST_F(AuthEnhanceMockTest, CLINET_AUTH_START_VERIFY_Test_002, TestSize.Level1
     ret = AuthStartVerify(&g_connInfo2, &authVerifyParam, &g_callback);
     SoftBusSleepMs(MILLIS);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = AuthStartConnVerify(&g_connInfo2, g_requestId, &g_connCallback, AUTH_MODULE_LNN, true);
+    AuthConnVerifyParam connVerifyParam2 = {.module = AUTH_MODULE_LNN, .isFastAuth = true};
+    ret = AuthStartConnVerify(&g_connInfo2, g_requestId, &g_connCallback, &connVerifyParam2);
     SoftBusSleepMs(MILLIS);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }

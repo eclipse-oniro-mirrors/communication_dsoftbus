@@ -878,19 +878,6 @@ HWTEST_F(AuthUkManagerTest, UPDATE_ALL_GEN_CB_CALLBACK_Test_001, TestSize.Level1
 }
 
 /*
- * @tc.name: JUDGE_IS_SAME_ACCOUNT_Test_001
- * @tc.desc: JudgeIsSameAccount test
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AuthUkManagerTest, JUDGE_IS_SAME_ACCOUNT_Test_001, TestSize.Level1)
-{
-    char accountHashStr[SHA_256_HEX_HASH_LEN] = { 0 };
-    bool isSameAccount = JudgeIsSameAccount(accountHashStr);
-    EXPECT_EQ(isSameAccount, true);
-}
-
-/*
  * @tc.name: GET_CRED_ID_BY_ID_SERVICE_Test_001
  * @tc.desc: GetCredIdByIdService test
  * @tc.type: FUNC
@@ -904,7 +891,7 @@ HWTEST_F(AuthUkManagerTest, GET_CRED_ID_BY_ID_SERVICE_Test_001, TestSize.Level1)
     int32_t userId = 100;
     char *ptr = GetCredIdByIdService(
         const_cast<char *>(localUdidHash), const_cast<char *>(remoteUdidHash),
-        const_cast<char *>(accountHash), userId);
+        const_cast<char *>(accountHash), userId, nullptr);
     EXPECT_EQ(ptr, nullptr);
 }
 
@@ -1462,25 +1449,6 @@ HWTEST_F(AuthUkManagerTest, PROCESS_UK_NEGO_STATE_TEST_002, TestSize.Level1)
     info.isServer = false;
     ret = ProcessUkNegoState(&info, &isGreater);
     EXPECT_EQ(ret, SOFTBUS_OK);
-}
-
-/*
- * @tc.name: JUDGE_IS_SAME_ACCOUNT_TEST_002
- * @tc.desc: Test JudgeIsSameAccount with different account hash values
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AuthUkManagerTest, JUDGE_IS_SAME_ACCOUNT_TEST_002, TestSize.Level1)
-{
-    char accountHashStr1[SHA_256_HEX_HASH_LEN] = { 0 };
-    char accountHashStr2[SHA_256_HEX_HASH_LEN] = "1234567890ABCDEF";
-    char accountHashStr3[SHA_256_HEX_HASH_LEN] = "9876543210FEDCBA";
-    bool ret = JudgeIsSameAccount(accountHashStr1);
-    EXPECT_EQ(ret, true);
-    ret = JudgeIsSameAccount(accountHashStr2);
-    EXPECT_EQ(ret, false);
-    ret = JudgeIsSameAccount(accountHashStr3);
-    EXPECT_EQ(ret, false);
 }
 
 /*

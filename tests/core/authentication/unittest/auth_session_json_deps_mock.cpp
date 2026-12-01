@@ -14,6 +14,7 @@
  */
 
 #include "auth_session_json_deps_mock.h"
+#include "softbus_def.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -493,9 +494,9 @@ int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen)
 }
 
 char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType,
-    const char *udidHash)
+    const char *udidHash, const char *peerAccountId)
 {
-    return GetInterface()->IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash);
+    return GetInterface()->IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, peerAccountId);
 }
 
 char *cJSON_PrintUnformatted(const cJSON *item)
@@ -615,7 +616,7 @@ int32_t AuthSessionGetSourceUserId(int64_t authSeq)
     return MOCK_SOURCE_USER_ID;
 }
 
-bool IsForegroundUserId(int32_t userId)
+SOFTBUS_VISIBILITY bool IsForegroundUserId(int32_t userId)
 {
     (void)userId;
     return true;
@@ -626,7 +627,7 @@ int32_t GenerateCertificatePacked(SoftbusCertChain *softbusCertChain, const Auth
     return GetInterface()->GenerateCertificate(softbusCertChain, info);
 }
 
-void DelAuthGenCertParaNodeById(int32_t requestId)
+SOFTBUS_VISIBILITY void DelAuthGenCertParaNodeById(int32_t requestId)
 {
     (void)requestId;
 }

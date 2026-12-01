@@ -28,7 +28,9 @@
 #include "lnn_decision_db.h"
 #include "lnn_deviceinfo_to_profile.h"
 #include "lnn_feature_capability.h"
+#include "lnn_distributed_user_info.h"
 #include "lnn_local_net_ledger.h"
+#include "lnn_local_user_info.h"
 #include "lnn_ohos_account.h"
 #include "softbus_adapter_mem.h"
 #include "legacy/softbus_hidumper_buscenter.h"
@@ -159,7 +161,7 @@ static void DeinitConnectionCode(ConnectionCode *cnnCode)
     return;
 }
 
-void LnnDeinitDistributedLedger(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDeinitDistributedLedger(void)
 {
     if (SoftBusMutexLock(&g_distributedNetLedger.lock) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "lock mutex fail!");
@@ -377,7 +379,7 @@ void PostOnlineNodesToCb(const INodeStateCb *callBack)
     LnnMapDeinitIterator(it);
 }
 
-SOFTBUS_VISIBILITY NodeInfo *LnnGetNodeInfoById(const char *id, IdCategory type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT NodeInfo *LnnGetNodeInfoById(const char *id, IdCategory type)
 {
     NodeInfo *info = NULL;
     DoubleHashMap *map = &g_distributedNetLedger.distributedInfo;
@@ -465,7 +467,8 @@ static NodeInfo *LnnGetNodeInfoByDeviceId(const char *id)
     return NULL;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoById(const char *id, IdCategory type, NodeInfo *info)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoById(
+    const char *id, IdCategory type, NodeInfo *info)
 {
     if (id == NULL || info == NULL) {
         LNN_LOGE(LNN_LEDGER, "param error");
@@ -494,7 +497,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoById(const char *id, IdCategory t
 }
 
 /* key means networkId/udid/uuid/macAddr/ip */
-SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoByKey(const char *key, NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetRemoteNodeInfoByKey(const char *key, NodeInfo *info)
 {
     if (key == NULL || info == NULL) {
         LNN_LOGE(LNN_LEDGER, "param error");
@@ -518,7 +521,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetRemoteNodeInfoByKey(const char *key, NodeInfo *
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool LnnGetOnlineStateById(const char *id, IdCategory type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnGetOnlineStateById(const char *id, IdCategory type)
 {
     bool state = false;
     if (!IsValidString(id, ID_MAX_LEN)) {
@@ -606,7 +609,7 @@ static void RemoveCnnCode(Map *cnnCode, const char *uuid, DiscoveryType type)
     return;
 }
 
-SOFTBUS_VISIBILITY short LnnGetCnnCode(const char *uuid, DiscoveryType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT short LnnGetCnnCode(const char *uuid, DiscoveryType type)
 {
     char *key = CreateCnnCodeKey(uuid, type);
     if (key == NULL) {
@@ -657,7 +660,7 @@ static void MergeLnnInfo(const NodeInfo *oldInfo, NodeInfo *info)
     }
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateNetworkId(const NodeInfo *newInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateNetworkId(const NodeInfo *newInfo)
 {
     const char *udid = NULL;
     DoubleHashMap *map = NULL;
@@ -812,6 +815,7 @@ static int32_t UpdateRemoteNodeInfo(NodeInfo *oldInfo, NodeInfo *newInfo, int32_
     }
     oldInfo->accountId = newInfo->accountId;
     oldInfo->localUserId = newInfo->localUserId;
+    oldInfo->userId = newInfo->userId;
     if (connectionType == CONNECTION_ADDR_BLE) {
         oldInfo->localStateVersion = newInfo->localStateVersion;
         oldInfo->stateVersion = newInfo->stateVersion;
@@ -859,7 +863,7 @@ static int32_t RemoteNodeInfoRetrieve(NodeInfo *newInfo, int32_t connectionType)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsLocalSupportMcuFeature(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsLocalSupportMcuFeature(void)
 {
     uint64_t localFeature = 0;
     if (LnnGetLocalNumU64Info(NUM_KEY_FEATURE_CAPA, &localFeature) != SOFTBUS_OK) {
@@ -891,7 +895,7 @@ static void UpdateDeviceInfoToMlps(const char *udid)
     }
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateNodeInfo(NodeInfo *newInfo, int32_t connectionType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateNodeInfo(NodeInfo *newInfo, int32_t connectionType)
 {
     const char *udid = NULL;
     DoubleHashMap *map = NULL;
@@ -943,7 +947,7 @@ SOFTBUS_VISIBILITY int32_t LnnUpdateNodeInfo(NodeInfo *newInfo, int32_t connecti
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnAddMetaInfo(NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnAddMetaInfo(NodeInfo *info)
 {
     if (info == NULL) {
         LNN_LOGE(LNN_LEDGER, "param error");
@@ -995,7 +999,7 @@ SOFTBUS_VISIBILITY int32_t LnnAddMetaInfo(NodeInfo *info)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnDeleteMetaInfo(const char *udid, AuthLinkType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnDeleteMetaInfo(const char *udid, AuthLinkType type)
 {
     NodeInfo *info = NULL;
     DiscoveryType discType = ConvertToDiscoveryType(type);
@@ -1335,6 +1339,7 @@ static void GetNodeInfoDiscovery(NodeInfo *oldInfo, NodeInfo *info, NodeInfoAbil
         info->discoveryType |= oldInfo->discoveryType;
         info->AuthTypeValue = oldInfo->AuthTypeValue;
         info->heartbeatTimestamp = oldInfo->heartbeatTimestamp;
+        info->burstTimestamp = oldInfo->burstTimestamp;
         MergeLnnInfo(oldInfo, info);
         UpdateProfile(info);
     }
@@ -1421,12 +1426,54 @@ static void UpdateTrustedDb(int64_t accountId, const char *deviceId)
     if ((localAccountId == accountId && LnnIsDefaultOhosAccount()) || localAccountId != accountId) {
         if (LnnFindDeviceUdidTrustedInfo(deviceId) == SOFTBUS_NOT_FIND &&
             DpHasAccessControlProfile(deviceId, true, localUserId)) {
+#ifndef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
             LnnInsertSpecificTrustedDevInfo(deviceId);
+#endif
         }
     }
 }
 
-SOFTBUS_VISIBILITY ReportCategory LnnAddOnlineNode(NodeInfo *info)
+void LnnUpdateDistributedUserInfoOnOnline(const NodeInfo *info)
+{
+    if (info->userId <= 0) {
+        return;
+    }
+    int32_t mainScreenUserId = JudgeDeviceTypeAndGetOsAccountIds();
+    uint64_t displayId = (info->userId == mainScreenUserId) ? MAIN_SCREEN_USER_TYPE : OTHER_SCREEN_USER_TYPE;
+    UserInfo userInfo = {
+        .userId = info->userId,
+        .localUserId = info->localUserId,
+        .accountId = info->accountId,
+        .displayId = displayId,
+        .updateTimestamp = SoftBusGetSysTimeMs(),
+        .isOnline = true
+    };
+    char accountString[LONG_TO_STRING_MAX_LEN] = {0};
+    if (sprintf_s(accountString, LONG_TO_STRING_MAX_LEN, "%" PRId64, info->accountId) == -1) {
+        LNN_LOGE(LNN_LEDGER, "long to string fail");
+        return;
+    }
+    if (SoftBusGenerateStrHash((uint8_t *)accountString, strlen(accountString),
+        (unsigned char *)userInfo.accountHash) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "generate account hash from accountId fail");
+        return;
+    }
+    char *anonyUdid = NULL;
+    char *anonyAccountId = NULL;
+    Anonymize(accountString, &anonyAccountId);
+    Anonymize(info->deviceInfo.deviceUdid, &anonyUdid);
+    LNN_LOGI(LNN_HEART_BEAT,
+        "deviceUdid=%{public}s, userId=%{public}d, localuserId=%{public}d, accountId=%{public}s, "
+        "accountHash:%{public}02X%{public}02X", AnonymizeWrapper(anonyUdid), info->userId, info->localUserId,
+        AnonymizeWrapper(anonyAccountId), userInfo.accountHash[0], userInfo.accountHash[1]);
+    AnonymizeFree(anonyUdid);
+    AnonymizeFree(anonyAccountId);
+    if (LnnUpdateDistributedUserInfo(&userInfo, info->deviceInfo.deviceUdid) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "update distributed user info fail, userId=%{public}d", info->userId);
+    }
+}
+
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT ReportCategory LnnAddOnlineNode(NodeInfo *info)
 {
     if (info == NULL) {
         return REPORT_NONE;
@@ -1477,7 +1524,7 @@ SOFTBUS_VISIBILITY ReportCategory LnnAddOnlineNode(NodeInfo *info)
     return REPORT_NONE;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateAccountInfo(const NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateAccountInfo(const NodeInfo *info)
 {
     if (info == NULL) {
         LNN_LOGE(LNN_LEDGER, "info is null");
@@ -1499,7 +1546,7 @@ SOFTBUS_VISIBILITY int32_t LnnUpdateAccountInfo(const NodeInfo *info)
         isAccountChanged = !(memcmp(oldInfo->accountHash, info->accountHash, sizeof(oldInfo->accountHash)) == 0);
         oldInfo->accountId = info->accountId;
         UpdateNewNodeAccountHash(oldInfo);
-        oldInfo->peerUserId = info->peerUserId;
+        oldInfo->userId = info->userId;
     }
     SoftBusMutexUnlock(&g_distributedNetLedger.lock);
     if (isAccountChanged) {
@@ -1508,7 +1555,7 @@ SOFTBUS_VISIBILITY int32_t LnnUpdateAccountInfo(const NodeInfo *info)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateRemoteDeviceName(const NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateRemoteDeviceName(const NodeInfo *info)
 {
     if (info == NULL) {
         LNN_LOGE(LNN_LEDGER, "info is null");
@@ -1563,7 +1610,7 @@ SOFTBUS_VISIBILITY int32_t LnnUpdateRemoteDeviceName(const NodeInfo *info)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateGroupType(const NodeInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateGroupType(const NodeInfo *info)
 {
     if (info == NULL) {
         LNN_LOGE(LNN_LEDGER, "info is null");
@@ -1643,7 +1690,8 @@ static void LnnClearIpInfo(NodeInfo *info, ConnectionAddrType type)
     LnnClearDiscoveryType(info, LnnConvAddrTypeToDiscType(type));
 }
 
-SOFTBUS_VISIBILITY ReportCategory LnnSetNodeOffline(const char *udid, ConnectionAddrType type, int32_t authId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY ReportCategory LnnSetNodeOffline(
+    const char *udid, ConnectionAddrType type, int32_t authId)
 {
     NodeInfo *info = NULL;
     uint64_t lastCommTimestamp = 0;
@@ -1695,7 +1743,7 @@ SOFTBUS_VISIBILITY ReportCategory LnnSetNodeOffline(const char *udid, Connection
     return REPORT_OFFLINE;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetBasicInfoByUdid(const char *udid, NodeBasicInfo *basicInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetBasicInfoByUdid(const char *udid, NodeBasicInfo *basicInfo)
 {
     if (udid == NULL || basicInfo == NULL) {
         LNN_LOGE(LNN_LEDGER, "PARA ERROR");
@@ -1712,7 +1760,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetBasicInfoByUdid(const char *udid, NodeBasicInfo
     return ret;
 }
 
-SOFTBUS_VISIBILITY void LnnRemoveNode(const char *udid)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnRemoveNode(const char *udid)
 {
     DoubleHashMap *map = &g_distributedNetLedger.distributedInfo;
     if (udid == NULL) {
@@ -1726,7 +1774,8 @@ SOFTBUS_VISIBILITY void LnnRemoveNode(const char *udid)
     SoftBusMutexUnlock(&g_distributedNetLedger.lock);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConvertDLidToUdid(const char *id, IdCategory type, char *udid, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnConvertDLidToUdid(
+    const char *id, IdCategory type, char *udid, uint32_t len)
 {
     NodeInfo *info = NULL;
     const char *tmpUdid = NULL;
@@ -1756,7 +1805,8 @@ SOFTBUS_VISIBILITY int32_t LnnConvertDLidToUdid(const char *id, IdCategory type,
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConvertDlId(const char *srcId, IdCategory srcIdType, IdCategory dstIdType,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnConvertDlId(
+    const char *srcId, IdCategory srcIdType, IdCategory dstIdType,
     char *dstIdBuf, uint32_t dstIdBufLen)
 {
     NodeInfo *info = NULL;
@@ -1802,7 +1852,8 @@ SOFTBUS_VISIBILITY int32_t LnnConvertDlId(const char *srcId, IdCategory srcIdTyp
     return rc;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetLnnRelation(const char *id, IdCategory type, uint8_t *relation, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetLnnRelation(
+    const char *id, IdCategory type, uint8_t *relation, uint32_t len)
 {
     NodeInfo *info = NULL;
 
@@ -1954,7 +2005,7 @@ static bool IsIgnoreUpdateToLedger(
     return isIgnore;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateDistributedNodeInfo(NodeInfo *newInfo, const char *udid)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateDistributedNodeInfo(NodeInfo *newInfo, const char *udid)
 {
     if (newInfo == NULL || udid == NULL) {
         LNN_LOGE(LNN_LEDGER, "param error");
@@ -1989,7 +2040,7 @@ SOFTBUS_VISIBILITY int32_t LnnUpdateDistributedNodeInfo(NodeInfo *newInfo, const
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnUpdateAclState(const char *udid, AclWriteState aclState)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnUpdateAclState(const char *udid, AclWriteState aclState)
 {
     if (udid == NULL) {
         LNN_LOGE(LNN_LEDGER, "param error");
@@ -2057,7 +2108,7 @@ static int32_t GetAllOnlineAndMetaNodeInfo(NodeBasicInfo **info, int32_t *infoNu
     return ret;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsLSANode(const NodeBasicInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsLSANode(const NodeBasicInfo *info)
 {
     NodeInfo nodeInfo;
     (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
@@ -2068,7 +2119,7 @@ SOFTBUS_VISIBILITY bool LnnIsLSANode(const NodeBasicInfo *info)
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAllOnlineNodeNum(int32_t *nodeNum)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAllOnlineNodeNum(int32_t *nodeNum)
 {
     if (nodeNum == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -2152,7 +2203,7 @@ static int32_t FillOnlineAndOfflineWithinTimeUdidsLocked(
     return SOFTBUS_OK;
 }
 
-int32_t LnnGetOnlineAndOfflineWithinTimeUdids(char **udids, int32_t *udidNum, uint64_t timeRange)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetOnlineAndOfflineWithinTimeUdids(char **udids, int32_t *udidNum, uint64_t timeRange)
 {
     if (udids == NULL || udidNum == NULL) {
         LNN_LOGE(LNN_LEDGER, "key params are null");
@@ -2197,12 +2248,12 @@ int32_t LnnGetOnlineAndOfflineWithinTimeUdids(char **udids, int32_t *udidNum, ui
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAllOnlineNodeInfo(NodeBasicInfo **info, int32_t *infoNum)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAllOnlineNodeInfo(NodeBasicInfo **info, int32_t *infoNum)
 {
     return GetAllOnlineAndMetaNodeInfo(info, infoNum, false);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAllOnlineAndMetaNodeInfo(NodeBasicInfo **info, int32_t *infoNum)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAllOnlineAndMetaNodeInfo(NodeBasicInfo **info, int32_t *infoNum)
 {
     return GetAllOnlineAndMetaNodeInfo(info, infoNum, true);
 }
@@ -2225,7 +2276,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDumpBusCenterRemoteDeviceInfo(int32_t fd)
     return SOFTBUS_OK;
 }
 
-int32_t LnnInitDistributedLedger(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitDistributedLedger(void)
 {
     if (g_distributedNetLedger.status == DL_INIT_SUCCESS) {
         LNN_LOGI(LNN_LEDGER, "Distributed Ledger already init");
@@ -2259,7 +2310,7 @@ int32_t LnnInitDistributedLedger(void)
     return SOFTBUS_OK;
 }
 
-int32_t LnnGetOnlineNodeByUdidHash(const char *recvUdidHash, NodeInfo *outNode)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetOnlineNodeByUdidHash(const char *recvUdidHash, NodeInfo *outNode)
 {
     if (recvUdidHash == NULL || outNode == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -2334,7 +2385,7 @@ void LnnRefreshDeviceOnlineStateAndDevIdInfo(const char *pkgName, DeviceInfo *de
     }
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetOsTypeByNetworkId(const char *networkId, int32_t *osType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetOsTypeByNetworkId(const char *networkId, int32_t *osType)
 {
     if (networkId == NULL || osType == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -2372,7 +2423,7 @@ bool IsAvailableMeta(const char *peerNetWorkId)
     return ((uint32_t)value & (1 << ONLINE_METANODE));
 }
 
-bool IsRemoteDeviceSupportBleGuide(const char *id, IdCategory type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsRemoteDeviceSupportBleGuide(const char *id, IdCategory type)
 {
     if (id == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -2402,7 +2453,8 @@ bool IsRemoteDeviceSupportBleGuide(const char *id, IdCategory type)
     return true;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsRemoteSupportAuthCapBit(const char *networkid, AuthCapability capaBit)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnIsRemoteSupportAuthCapBit(
+    const char *networkid, AuthCapability capaBit)
 {
     if (networkid == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -2451,7 +2503,8 @@ static int32_t AuthDeviceGetNetworkId(const char *udid, char **networkIds, uint3
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetAllNetworkId(const char *udid, char **networkIds, uint32_t *networkIdCount)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetAllNetworkId(
+    const char *udid, char **networkIds, uint32_t *networkIdCount)
 {
     if (udid == NULL || networkIds == NULL || networkIdCount == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");

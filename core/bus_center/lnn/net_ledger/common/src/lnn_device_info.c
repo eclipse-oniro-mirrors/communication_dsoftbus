@@ -48,7 +48,7 @@ static TypeToId g_typeToIdMap[] = {
 
 static __thread char g_stringTypeId[DEVICE_TYPE_MAX_LENGTH + 1] = {0};
 
-SOFTBUS_VISIBILITY const char *LnnGetDeviceName(const DeviceBasicInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT const char *LnnGetDeviceName(const DeviceBasicInfo *info)
 {
     if (info == NULL) {
         LNN_LOGE(LNN_LEDGER, "para error");
@@ -131,7 +131,7 @@ static char *ConvertIntToHexString(uint16_t typeId)
     return g_stringTypeId;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConvertDeviceTypeToId(const char *deviceType, uint16_t *typeId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnConvertDeviceTypeToId(const char *deviceType, uint16_t *typeId)
 {
     int mstRet;
     if (deviceType == NULL || typeId == NULL) {
@@ -163,7 +163,7 @@ SOFTBUS_VISIBILITY int32_t LnnConvertDeviceTypeToId(const char *deviceType, uint
     return SOFTBUS_NETWORK_INVALID_DEV_INFO;
 }
 
-SOFTBUS_VISIBILITY char *LnnConvertIdToDeviceType(uint16_t typeId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT char *LnnConvertIdToDeviceType(uint16_t typeId)
 {
     uint32_t count = sizeof(g_typeToIdMap) / sizeof(TypeToId);
     for (uint32_t i = 0; i < count; i++) {

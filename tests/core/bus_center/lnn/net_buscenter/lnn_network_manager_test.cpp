@@ -713,10 +713,10 @@ HWTEST_F(LNNNetworkManagerMockTest, LNN_REGISTER_EVENT_001, TestSize.Level1)
     NiceMock<LnnNetworkManagerInterfaceMock> managerMock;
     const char *groupId = "groupId";
     int32_t groupType = AUTH_IDENTICAL_ACCOUNT_GROUP;
-    EXPECT_CALL(managerMock, LnnOnOhosAccountLogout).WillRepeatedly(Return());
+    EXPECT_CALL(managerMock, LnnOnOhosAccountLogout(_)).WillRepeatedly(Return());
     (void)OnGroupDeleted(groupId, groupType, DEFAULT_MAIN_SCREEN_USER_ID);
     groupType = AUTH_PEER_TO_PEER_GROUP;
-    EXPECT_CALL(managerMock, LnnOnOhosAccountLogout).WillRepeatedly(Return());
+    EXPECT_CALL(managerMock, LnnOnOhosAccountLogout(_)).WillRepeatedly(Return());
     (void)OnGroupDeleted(groupId, groupType, DEFAULT_MAIN_SCREEN_USER_ID);
     int32_t ret = SOFTBUS_OK;
     EXPECT_CALL(managerMock, LnnRegisterEventHandler).WillOnce(Return(SOFTBUS_INVALID_PARAM));

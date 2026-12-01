@@ -349,7 +349,7 @@ HWTEST_F(AuthDeviceProfileTest, IS_SAME_ACCOUNT_TEST_001, TestSize.Level1)
 {
     AuthDeviceProfileInterfaceMock mock;
     EXPECT_CALL(mock, LnnGetLocalNum64Info).WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND));
-    bool result = IsSameAccount(TEST_ACCOUNT_ID);
+    bool result = IsSameAccount(TEST_LOCAL_USER_ID, TEST_ACCOUNT_ID);
     EXPECT_FALSE(result);
 }
 
@@ -367,7 +367,7 @@ HWTEST_F(AuthDeviceProfileTest, IS_SAME_ACCOUNT_TEST_002, TestSize.Level1)
     AuthDeviceProfileInterfaceMock mock;
     EXPECT_CALL(mock, LnnGetLocalNum64Info).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, LnnGetLocalNum64Info).WillOnce(DoAll(SetArgPointee<1>(TEST_ACCOUNT_ID + 1), Return(SOFTBUS_OK)));
-    bool result = IsSameAccount(accountId);
+    bool result = IsSameAccount(TEST_LOCAL_USER_ID, accountId);
     EXPECT_FALSE(result);
     OHOS::DistributedDeviceProfile::AccessControlProfile trustDevices;
     std::string peerUdid = TEST_UDID;
@@ -376,7 +376,7 @@ HWTEST_F(AuthDeviceProfileTest, IS_SAME_ACCOUNT_TEST_002, TestSize.Level1)
     DumpDpAclInfo(peerUdid, localUserId, peerUserId, trustDevices);
     EXPECT_CALL(mock, LnnGetLocalNum64Info).WillOnce(DoAll(SetArgPointee<1>(TEST_ACCOUNT_ID), Return(SOFTBUS_OK)));
     EXPECT_CALL(mock, LnnIsDefaultOhosAccount).WillOnce(Return(false));
-    result = IsSameAccount(accountId);
+    result = IsSameAccount(TEST_LOCAL_USER_ID, accountId);
     EXPECT_TRUE(result);
 }
 
@@ -395,7 +395,7 @@ HWTEST_F(AuthDeviceProfileTest, IS_SAME_ACCOUNT_TEST_003, TestSize.Level1)
     EXPECT_CALL(mock, LnnGetLocalNum64Info)
         .WillRepeatedly(DoAll(SetArgPointee<1>(TEST_ACCOUNT_ID), Return(SOFTBUS_OK)));
     EXPECT_CALL(mock, LnnIsDefaultOhosAccount).WillOnce(Return(false));
-    bool result = IsSameAccount(accountId);
+    bool result = IsSameAccount(TEST_LOCAL_USER_ID, accountId);
     EXPECT_TRUE(result);
 }
 
@@ -460,7 +460,7 @@ HWTEST_F(AuthDeviceProfileTest, UPDATE_DP_SAME_ACCOUNT_ACL_TEST_001, TestSize.Le
     std::string peerUdid = TEST_UDID;
     int32_t peerUserId = TEST_LOCAL_USER_ID;
     int32_t sessionKeyId = TEST_SESSION_KEY_ID;
-    int32_t ret = UpdateDpSameAccountAcl(peerUdid, peerUserId, sessionKeyId);
+    int32_t ret = UpdateDpSameAccountAcl(peerUdid, peerUserId, sessionKeyId, TEST_LOCAL_USER_ID);
     EXPECT_EQ(ret, GET_ALL_ACL_FAIL);
 }
 

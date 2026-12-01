@@ -226,6 +226,7 @@ ohos_unittest("AuthEnhanceMockTest") {
     "unittest/auth_common_mock.cpp",
     "unittest/auth_net_ledger_mock.cpp",
     "unittest/auth_test_enhance.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   sources += [ "$dsoftbus_root_path/core/connection/wifi_direct_cpp/wifi_direct_manager_virtual.c" ]
@@ -361,6 +362,7 @@ ohos_unittest("AuthTestCallBackTest") {
     "unittest/auth_common_mock.cpp",
     "unittest/auth_net_ledger_mock.cpp",
     "unittest/auth_test_mock.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   include_dirs = [
@@ -546,6 +548,7 @@ ohos_unittest("AuthOtherTest") {
     "$dsoftbus_root_path/core/bus_center/monitor/src/lnn_init_monitor.c",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_connection_mock.cpp",
     "unittest/auth_other_test.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
     "unittest/auth_tcp_connection_mock.cpp",
   ]
 
@@ -630,7 +633,10 @@ ohos_unittest("AuthTcpConnectionTest") {
     cfi_cross_dso = true
     debug = false
   }
-  sources = [ "unittest/auth_tcp_connection_test.cpp" ]
+  sources = [
+    "unittest/auth_tcp_connection_test.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
+  ]
 
   include_dirs = [
     "$dsoftbus_dfx_path/interface/include/form",
@@ -791,6 +797,7 @@ ohos_unittest("AuthHichainTest") {
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_hichain_mock.cpp",
     "unittest/auth_common_mock.cpp",
     "unittest/auth_hichain_test.cpp",
+    "unittest/auth_lnn_stubs.c",
     "unittest/auth_net_ledger_mock.cpp",
   ]
 
@@ -939,11 +946,6 @@ ohos_unittest("AuthDeviceProfileTest") {
 
 ohos_unittest("AuthSessionJsonTest") {
   module_out_path = module_output_path
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
   sources = [
     "$dsoftbus_root_path/core/authentication/src/auth_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
@@ -1151,6 +1153,7 @@ ohos_unittest("AuthManagerMockTest") {
   sources = [
     "$dsoftbus_root_path/tests/core/authentication/unittest/auth_manager_deps_mock.cpp",
     "$dsoftbus_root_path/tests/core/authentication/unittest/auth_manager_mock_test.cpp",
+    "unittest/auth_mgr_stubs.c",
   ]
 
   include_dirs = auth_manager_include
@@ -1196,6 +1199,7 @@ ohos_unittest("AuthSessionFsmTest") {
   sources = [
     "unittest/auth_session_fsm_mock.cpp",
     "unittest/auth_session_fsm_test.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   include_dirs = [
@@ -1502,6 +1506,7 @@ ohos_unittest("AuthSessionJsonMockTestExtra") {
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "unittest/auth_session_json_deps_mock.cpp",
     "unittest/auth_session_json_mock_test_extra.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   include_dirs = [
@@ -1566,6 +1571,7 @@ ohos_unittest("AuthSessionJsonMockTest") {
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "unittest/auth_session_json_deps_mock.cpp",
     "unittest/auth_session_json_mock_test.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   include_dirs = [

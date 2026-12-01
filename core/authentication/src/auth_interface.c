@@ -749,6 +749,13 @@ SOFTBUS_SYMBOL_EXPORT bool AuthIsPotentialTrusted(const DeviceInfo *device, bool
     return false;
 }
 
+bool AuthIsCarPeerMultiUserPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint)
+{
+    (void)device;
+    (void)isOnlyPointToPoint;
+    return false;
+}
+
 bool IsSameAccountDevice(const DeviceInfo *device)
 {
     if (device == NULL) {

@@ -408,7 +408,7 @@ int32_t DeleteRequestNode(uint32_t laneReqId)
     return SOFTBUS_LANE_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY bool CheckVirtualLinkByLaneReqId(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool CheckVirtualLinkByLaneReqId(uint32_t laneReqId)
 {
     if (laneReqId == INVALID_LANE_REQ_ID) {
         LNN_LOGE(LNN_LANE, "laneHandle is invalid parameter");
@@ -996,7 +996,8 @@ static int32_t ParseLaneTypeByLaneReqId(uint32_t laneReqId, LaneType *laneType)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t PostNotifyFreeLaneResult(uint32_t laneReqId, int32_t errCode, uint64_t delayMillis)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t PostNotifyFreeLaneResult(
+    uint32_t laneReqId, int32_t errCode, uint64_t delayMillis)
 {
     LNN_LOGI(LNN_LANE, "post notify free lane result message, laneReqId=%{public}u, errCode=%{public}d",
         laneReqId, errCode);
@@ -1030,7 +1031,7 @@ static int32_t CancelLane(uint32_t laneReqId)
     return SOFTBUS_LANE_NOT_FOUND;
 }
 
-int32_t UpdateReqListLaneId(uint64_t oldLaneId, uint64_t newLaneId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t UpdateReqListLaneId(uint64_t oldLaneId, uint64_t newLaneId)
 {
     if (Lock() != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "get lock fail");
@@ -1050,7 +1051,7 @@ int32_t UpdateReqListLaneId(uint64_t oldLaneId, uint64_t newLaneId)
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t UpdateAndGetReqInfoByFree(uint32_t laneReqId, TransReqInfo *reqInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t UpdateAndGetReqInfoByFree(uint32_t laneReqId, TransReqInfo *reqInfo)
 {
     if (Lock() != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "get lock fail");
@@ -1540,7 +1541,7 @@ static void NotifyLinkSucc(uint32_t laneReqId)
     if (GetTransReqInfoByLaneReqId(laneReqId, &transReqInfo) == SOFTBUS_OK) {
         if (strcpy_s(info.networkId, sizeof(info.networkId), transReqInfo.allocInfo.networkId) != EOK) {
             LNN_LOGE(LNN_LANE, "copy networkId fail");
-            ret = SOFTBUS_STRCMP_ERR;
+            ret = SOFTBUS_STRCPY_ERR;
             goto FAIL;
         }
     }
@@ -1912,7 +1913,7 @@ LaneInterface *TransLaneGetInstance(void)
     return &g_transLaneObject;
 }
 
-SOFTBUS_VISIBILITY int32_t GetTransReqInfoByLaneReqId(uint32_t laneReqId, TransReqInfo *reqInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetTransReqInfoByLaneReqId(uint32_t laneReqId, TransReqInfo *reqInfo)
 {
     if (reqInfo == NULL || laneReqId == INVALID_LANE_REQ_ID) {
         return SOFTBUS_INVALID_PARAM;
@@ -1963,14 +1964,16 @@ void RemoveDetectTimeoutMessage(uint32_t detectId)
         RemoveDetectTimeout, &detectId);
 }
 
-SOFTBUS_VISIBILITY int32_t PostDelayDestroyMessage(uint32_t laneReqId, uint64_t laneId, uint64_t delayMillis)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t PostDelayDestroyMessage(
+    uint32_t laneReqId, uint64_t laneId, uint64_t delayMillis)
 {
     LNN_LOGI(LNN_LANE, "post delay destroy message. laneReqId=%{public}u, laneId=%{public}" PRIu64 "",
         laneReqId, laneId);
     return LnnLanePostMsgToHandler(MSG_TYPE_DELAY_DESTROY_LINK, laneReqId, laneId, NULL, delayMillis);
 }
 
-int32_t PostLaneStateChangeMessage(LaneState state, const char *peerUdid, const LaneLinkInfo *laneLinkInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t PostLaneStateChangeMessage(LaneState state, const char *peerUdid,
+    const LaneLinkInfo *laneLinkInfo)
 {
     LNN_LOGI(LNN_LANE, "post lane state change msg, state=%{public}d", state);
     if (peerUdid == NULL || laneLinkInfo == NULL) {
@@ -2013,13 +2016,13 @@ static int32_t RemoveDelayDestroy(const SoftBusMessage *msg, void *data)
     return SOFTBUS_INVALID_PARAM;
 }
 
-SOFTBUS_VISIBILITY void RemoveDelayDestroyMessage(uint64_t laneId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void RemoveDelayDestroyMessage(uint64_t laneId)
 {
     g_laneLoopHandler.looper->RemoveMessageCustom(g_laneLoopHandler.looper, &g_laneLoopHandler,
         RemoveDelayDestroy, &laneId);
 }
 
-SOFTBUS_VISIBILITY void DelLogicAndLaneRelationship(uint64_t laneId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DelLogicAndLaneRelationship(uint64_t laneId)
 {
     if (Lock() != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "get lock fail");
@@ -2098,7 +2101,7 @@ static bool NeedToNotify(const TransReqInfo *info)
     return laneLinkInfo.link.type == LANE_BR;
 }
 
-int32_t HandleLaneQosChange(const LaneLinkInfo *laneLinkInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t HandleLaneQosChange(const LaneLinkInfo *laneLinkInfo)
 {
     if (laneLinkInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");

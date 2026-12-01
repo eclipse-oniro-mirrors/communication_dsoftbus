@@ -117,7 +117,7 @@ int32_t StartAbility(const char *bundleName, const char *abilityName, int32_t us
     if (IsMultiScreenDevice()) {
         OHOS::AAFwk::StartOptions startOptions;
         startOptions.SetDisplayID(MAIN_DISPLAY_ID);
-        ret = client->StartUIAbilityWithDisplayIdPassthrough(want, startOptions, nullptr);
+        ret = client->StartAbility(want);
     } else {
         ret = client->StartAbility(want);
     }

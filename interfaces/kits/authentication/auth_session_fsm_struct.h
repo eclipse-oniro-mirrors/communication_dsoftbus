@@ -78,6 +78,8 @@ typedef struct {
     int64_t authSeq;
     uint64_t connId;
     DeviceKeyId deviceKeyId;
+    int32_t peerUserId;
+    int32_t localUserId;
 } AuthFsmParam;
 
 typedef struct {
@@ -104,7 +106,7 @@ typedef struct {
     DeviceKeyId deviceKeyId;
     int64_t oldIndex;
     int32_t idType;
-    int32_t userId;
+    int32_t localUserId;
     int32_t peerUserId;
     bool isNeedPackCert;
     bool isSameAccount;
@@ -125,6 +127,8 @@ typedef struct {
     cJSON *credTypeInfo;
     uint8_t credNegoState;
     cJSON *externalUserIds;
+    cJSON *externalAccountInfo;
+int32_t userId;
 } AuthSessionInfo;
 
 typedef struct {
@@ -145,6 +149,8 @@ typedef struct {
     uint64_t connId;
     bool isServer;
     bool isFastAuth;
+    int32_t peerUserId;
+    int32_t localUserId;
 } AuthParam;
 
 #ifdef __cplusplus

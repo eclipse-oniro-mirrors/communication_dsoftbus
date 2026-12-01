@@ -14,6 +14,7 @@
  */
 
 #include "auth_device_profile_listener_mock.h"
+#include "lnn_distributed_user_info.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -172,6 +173,14 @@ bool IsForegroundUserId(int32_t userId)
 {
     (void)userId;
     return true;
+}
+
+int32_t LnnRemoveDistributedUserByBothUserIds(const char *udid, int32_t localUserId, int32_t peerUserId)
+{
+    (void)udid;
+    (void)localUserId;
+    (void)peerUserId;
+    return SOFTBUS_NOT_IMPLEMENT;
 }
 }
 } // namespace OHOS

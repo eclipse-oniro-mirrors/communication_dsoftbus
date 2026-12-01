@@ -711,6 +711,7 @@ static int32_t CheckDeviceStrValid(const char *deviceStr, uint32_t strLen, char 
     return SOFTBUS_OK;
 }
 
+SOFTBUS_VISIBILITY
 void LnnAnonymizeDeviceStr(const char *deviceStr, uint32_t strLen, uint32_t defaultLen, char **anonymizedStr)
 {
     if (deviceStr == NULL || !IsDeviceStrLenValid(strLen) || (strLen < HEXIFY_LEN(defaultLen)) ||

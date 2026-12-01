@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2023-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -188,7 +188,7 @@ static int32_t GetActiveOsAccountIdsByDisplayId(int32_t *userId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t GetActiveOsAccountIds(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetActiveOsAccountIds(void)
 {
     std::vector<int32_t> accountId;
     int32_t ret = OHOS::AccountSA::OsAccountManager::QueryActiveOsAccountIds(accountId);
@@ -210,7 +210,7 @@ static bool JudgeDeviceType(int32_t expectedDevTypeId)
     return localDevTypeId == expectedDevTypeId;
 }
 
-SOFTBUS_VISIBILITY int32_t JudgeDeviceTypeAndGetOsAccountIds(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t JudgeDeviceTypeAndGetOsAccountIds(void)
 {
     int32_t userId = 0;
     if (!JudgeDeviceType(TYPE_CAR_ID)) {
@@ -222,7 +222,7 @@ SOFTBUS_VISIBILITY int32_t JudgeDeviceTypeAndGetOsAccountIds(void)
     return userId;
 }
 
-SOFTBUS_VISIBILITY int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen)
 {
     if (userIds == nullptr || userIdsLen == nullptr) {
         LNN_LOGE(LNN_STATE, "invalid param");
@@ -247,7 +247,7 @@ SOFTBUS_VISIBILITY int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_
         LNN_LOGI(LNN_STATE, "foreground user, userId=%{public}d, displayId=%{public}" PRIu64,
             foregroundAccountIds[i].localId, foregroundAccountIds[i].displayId);
     }
-    *userIdsLen = static_cast<uint32_t>(count);
+    *userIdsLen = static_cast<size_t>(count);
     LNN_LOGD(LNN_STATE, "GetAllOsAccountIds succ, count=%{public}d", *userIdsLen);
     return SOFTBUS_OK;
 }
@@ -290,7 +290,7 @@ SOFTBUS_VISIBILITY bool IsActiveOsAccountUnlocked(void)
     return isUnlocked;
 }
 
-SOFTBUS_VISIBILITY int32_t GetOsAccountUid(char *id, uint32_t idLen, uint32_t *len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetOsAccountUid(char *id, uint32_t idLen, uint32_t *len)
 {
     if (id == nullptr || len == nullptr || idLen == 0) {
         LNN_LOGE(LNN_STATE, "invalid parameter");
@@ -521,7 +521,7 @@ static void InitOsAccountAdapterAsync(void *para)
     }
 }
 
-int32_t LnnInitOsAccountAdapter(void)
+SOFTBUS_VISIBILITY int32_t LnnInitOsAccountAdapter(void)
 {
     if (g_isAccountAdapterInit.load()) {
         LNN_LOGI(LNN_STATE, "os account adapter is already inited");
@@ -576,7 +576,7 @@ static bool LnnIsOsAccountConstraintByLocalId(int32_t localId)
     return it->second;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsOsAccountConstraint(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnIsOsAccountConstraint(void)
 {
     int32_t currentId = GetActiveOsAccountIds();
     if (currentId < 0) {
@@ -586,29 +586,12 @@ SOFTBUS_VISIBILITY bool LnnIsOsAccountConstraint(void)
     return LnnIsOsAccountConstraintByLocalId(currentId);
 }
 
-bool IsOsAccountLoggedInByUserId(int32_t userId)
+SOFTBUS_VISIBILITY bool LnnIsOsAccountConstraintByUserId(int32_t userId)
 {
-    if (userId <= 0) {
-        LNN_LOGW(LNN_STATE, "invalid userId=%{public}d", userId);
-        return false;
-    }
-    auto accountInfo = OHOS::AccountSA::OhosAccountKits::GetInstance().QueryOsAccountDistributedInfo(userId);
-    if (!accountInfo.first) {
-        LNN_LOGI(LNN_STATE, "QueryOsAccountDistributedInfo failed, userId=%{public}d not logged in", userId);
-        return false;
-    }
-    if (accountInfo.second.name_.empty()) {
-        LNN_LOGI(LNN_STATE, "accountInfo uid is empty, userId=%{public}d not logged in", userId);
-        return false;
-    }
-    if (memcmp(DEFAULT_ACCOUNT_NAME, accountInfo.second.name_.c_str(), accountInfo.second.name_.length()) == 0) {
-        LNN_LOGI(LNN_STATE, "default account name, userId=%{public}d not logged in", userId);
-        return false;
-    }
-    return true;
+    return LnnIsOsAccountConstraintByLocalId(userId);
 }
 
-bool IsActiveOsAccountUnlockedByUserId(int32_t userId)
+SOFTBUS_VISIBILITY bool IsActiveOsAccountUnlockedByUserId(int32_t userId)
 {
     if (userId < 0) {
         LNN_LOGE(LNN_STATE, "invalid userId=%{public}d", userId);
@@ -620,11 +603,47 @@ bool IsActiveOsAccountUnlockedByUserId(int32_t userId)
         LNN_LOGE(LNN_STATE, "check account verify status failed, res=%{public}d, userId=%{public}d", res, userId);
         return false;
     }
-    LNN_LOGD(LNN_STATE, "account verify status=%{public}d, userId=%{public}d,", isUnlocked, userId);
+    LNN_LOGD(LNN_STATE, "account verified status=%{public}d, userId=%{public}d", isUnlocked, userId);
     return isUnlocked;
 }
 
-bool LnnIsOsAccountConstraintByUserId(int32_t userId)
+SOFTBUS_VISIBILITY bool IsOsAccountLoggedInByUserId(int32_t userId)
 {
-    return LnnIsOsAccountConstraintByLocalId(userId);
+    if (userId <= 0) {
+        LNN_LOGE(LNN_STATE, "invalid userId=%{public}d", userId);
+        return false;
+    }
+    auto accountInfo = OHOS::AccountSA::OhosAccountKits::GetInstance().QueryOsAccountDistributedInfo(userId);
+    if (!accountInfo.first) {
+        LNN_LOGI(LNN_STATE, "QueryOhosAccountInfo failed, userId=%{public}d not logged in", userId);
+        return false;
+    }
+    if (accountInfo.second.name_.empty()) {
+        LNN_LOGI(LNN_STATE, "accountInfo uid is empty, userId=%{public}d not logged in", userId);
+        return false;
+    }
+    if (strcmp(DEFAULT_ACCOUNT_NAME, accountInfo.second.name_.c_str()) == 0) {
+        LNN_LOGI(LNN_STATE, "default account name, userId=%{public}d not logged in", userId);
+        return false;
+    }
+    return true;
+}
+
+bool LnnIsAnyForegroundAccountLoggedIn(void)
+{
+    int32_t *userIds = nullptr;
+    uint32_t userIdsLen = 0;
+    if (GetAllForegroundAccountIds(&userIds, &userIdsLen) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "get foreground account ids failed");
+        return false;
+    }
+    bool isLoggedIn = false;
+    for (uint32_t i = 0; i < userIdsLen; i++) {
+        if (IsOsAccountLoggedInByUserId(userIds[i])) {
+            isLoggedIn = true;
+            break;
+        }
+    }
+    SoftBusFree(userIds);
+    return isLoggedIn;
 }

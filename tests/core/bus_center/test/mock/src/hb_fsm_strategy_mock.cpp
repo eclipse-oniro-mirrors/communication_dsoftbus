@@ -44,7 +44,7 @@ int32_t LnnPostSendEndMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatSendEndData
 }
 
 int32_t LnnPostSendBeginMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatType type, bool wakeupFlag,
-    const LnnProcessSendOnceMsgPara *msgPara, uint64_t delayMillis)
+    LnnProcessSendOnceMsgPara *msgPara, uint64_t delayMillis)
 {
     return HeartBeatFSMStrategyInterfaceInstance()->LnnPostSendBeginMsgToHbFsm(
         hbFsm, type, wakeupFlag, msgPara, delayMillis);

@@ -23,6 +23,7 @@
 #include "g_enhance_lnn_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_log.h"
+#include "softbus_def.h"
 #include "lnn_perception.h"
 #include "message_handler.h"
 #include "perception_const.h"
@@ -326,7 +327,7 @@ void PerceptionScanOnBtStateChanged(bool isBtOn)
     LNN_LOGI(LNN_STATE, "perception scan recover on bt on, ret=%{public}d", ret);
 }
 
-void PerceptionMlpsServicesStateChange(bool isStart)
+SOFTBUS_SYMBOL_EXPORT void PerceptionMlpsServicesStateChange(bool isStart)
 {
     if (!isStart) {
         LNN_LOGI(LNN_STATE, "perception mlps services state change, isStart=false, skip");

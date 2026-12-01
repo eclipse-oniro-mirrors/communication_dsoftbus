@@ -36,7 +36,8 @@ uint32_t AuthGenRequestId(void);
 int32_t AuthStartVerify(const AuthConnInfo *connInfo, const AuthVerifyParam *authVerifyParam,
     const AuthVerifyCallback *callback);
 int32_t AuthStartConnVerify(const AuthConnInfo *connInfo, uint32_t requestId, const AuthConnCallback *connCallback,
-    AuthVerifyModule module, bool isFastAuth);
+    const AuthConnVerifyParam *param);
+bool AuthIsCarPeerMultiUserPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint);
 void AuthHandleLeaveLNN(AuthHandle authHandle);
 int32_t AuthFlushDevice(const char *uuid, AuthLinkType type);
 int32_t AuthSendKeepaliveOption(const char *uuid, ModeCycle cycle);

@@ -269,7 +269,7 @@ typedef struct {
      * @version 2.0
      */
     void (*OnServiceBind)(int32_t socket, ServiceSocketInfo info);
- 
+
     /**
      * @brief Called when a socket is negotiating.
      *

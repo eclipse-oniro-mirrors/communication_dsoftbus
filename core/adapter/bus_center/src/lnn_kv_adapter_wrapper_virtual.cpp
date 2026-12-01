@@ -33,8 +33,8 @@ int32_t LnnDestroyKvAdapter(int32_t dbId)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnPutDBData(int32_t dbId, const char *key, int32_t keyLen, const char *value, int32_t valueLen)
+SOFTBUS_VISIBILITY int32_t LnnPutDBData(int32_t dbId, const char *key, int32_t keyLen, const char *value,
+    int32_t valueLen)
 {
     (void)dbId;
     (void)key;

@@ -50,7 +50,7 @@ static void FreeDistributedUserInfo(DistributedUserInfo *multiUserInfo)
     }
 }
 
-int32_t LnnInitDistributedUserLedger(void)
+SOFTBUS_VISIBILITY int32_t LnnInitDistributedUserLedger(void)
 {
     if (g_isDistributedUserLedgerInit) {
         LNN_LOGI(LNN_LEDGER, "distributed user ledger already init");
@@ -66,7 +66,7 @@ int32_t LnnInitDistributedUserLedger(void)
     return SOFTBUS_OK;
 }
 
-void LnnDeinitDistributedUserLedger(void)
+SOFTBUS_VISIBILITY void LnnDeinitDistributedUserLedger(void)
 {
     if (!g_isDistributedUserLedgerInit) {
         LNN_LOGI(LNN_LEDGER, "distributed user ledger not init");
@@ -96,6 +96,22 @@ void LnnDeinitDistributedUserLedger(void)
     LNN_LOGI(LNN_LEDGER, "deinit distributed user ledger successful");
 }
 
+static void FreeAndRemoveDistributedUserInfoNode(const char *udid)
+{
+    DistributedUserInfo *multiUserInfo = (DistributedUserInfo *)LnnMapGet(&g_distributedUserMap, udid);
+    if (multiUserInfo == NULL) {
+        LNN_LOGW(LNN_LEDGER, "peer udid not online");
+        return;
+    }
+    FreeDistributedUserInfo(multiUserInfo);
+    (void)LnnMapErase(&g_distributedUserMap, udid);
+
+    char *anonyUdid = NULL;
+    Anonymize(udid, &anonyUdid);
+    LNN_LOGI(LNN_LEDGER, "delete udid=%{public}s success", AnonymizeWrapper(anonyUdid));
+    AnonymizeFree(anonyUdid);
+}
+
 SOFTBUS_VISIBILITY void LnnRemoveUserInfoNode(const char *udid)
 {
     if (udid == NULL) {
@@ -106,20 +122,8 @@ SOFTBUS_VISIBILITY void LnnRemoveUserInfoNode(const char *udid)
         LNN_LOGE(LNN_LEDGER, "distributed user ledger lock failed, please check lock");
         return;
     }
-    DistributedUserInfo *multiUserInfo = (DistributedUserInfo *)LnnMapGet(&g_distributedUserMap, udid);
-    if (multiUserInfo == NULL) {
-        LNN_LOGW(LNN_LEDGER, "peer udid not online");
-        (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
-        return;
-    }
-    FreeDistributedUserInfo(multiUserInfo);
-    (void)LnnMapErase(&g_distributedUserMap, udid);
+    FreeAndRemoveDistributedUserInfoNode(udid);
     (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
-
-    char *anonyUdid = NULL;
-    Anonymize(udid, &anonyUdid);
-    LNN_LOGI(LNN_LEDGER, "delete udid=%{public}s success", AnonymizeWrapper(anonyUdid));
-    AnonymizeFree(anonyUdid);
 }
 
 static bool IsIgnoreUpdateUserToLedger(uint64_t oldTimestamp, uint64_t newTimestamp)
@@ -186,6 +190,10 @@ static int32_t InsertNewDistributedUser(const char *udid, const UserInfo *userIn
     return SOFTBUS_OK;
 }
 
+static UserStorageInfo *FindUserByUserId(SoftBusList *list, int32_t userId);
+
+static UserStorageInfo *FindUserByBothUserIds(SoftBusList *list, int32_t localUserId, int32_t peerUserId);
+
 static UserStorageInfo *FindUserByUserId(SoftBusList *list, int32_t userId)
 {
     if (list == NULL) {
@@ -201,25 +209,10 @@ static UserStorageInfo *FindUserByUserId(SoftBusList *list, int32_t userId)
     return NULL;
 }
 
-static UserStorageInfo *FindUserByUserIdAndAccountId(SoftBusList *list, int32_t userId, int64_t accountId)
-{
-    if (list == NULL) {
-        LNN_LOGE(LNN_LEDGER, "list is null, please check list");
-        return NULL;
-    }
-    UserStorageInfo *item = NULL;
-    LIST_FOR_EACH_ENTRY(item, &list->list, UserStorageInfo, node) {
-        if (item->info.userId == userId && item->info.accountId == accountId) {
-            return item;
-        }
-    }
-    return NULL;
-}
-
 static int32_t UpdateExistDistributedUser(DistributedUserInfo *multiUserInfo, const UserInfo *userInfo)
 {
-    UserStorageInfo *existUser = FindUserByUserIdAndAccountId(
-        multiUserInfo->userList, userInfo->userId, userInfo->accountId);
+    UserStorageInfo *existUser = FindUserByBothUserIds(
+        multiUserInfo->userList, userInfo->localUserId, userInfo->userId);
     if (existUser != NULL) {
         if (IsIgnoreUpdateUserToLedger(existUser->info.updateTimestamp, userInfo->updateTimestamp)) {
             return SOFTBUS_OK;
@@ -233,7 +226,7 @@ static int32_t UpdateExistDistributedUser(DistributedUserInfo *multiUserInfo, co
     return AddUserToDistributedList(multiUserInfo->userList, userInfo);
 }
 
-int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid)
+SOFTBUS_VISIBILITY int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid)
 {
     if (userInfo == NULL || udid == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -259,9 +252,9 @@ int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid)
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnFindUserByUserIdAndUdid(const char *udid, int32_t userId, UserInfo *userInfo)
+int32_t LnnSetUserOfflineByUdid(const char *udid, int32_t localUserId, int32_t peerUserId)
 {
-    if (udid == NULL || userInfo == NULL) {
+    if (udid == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
@@ -272,16 +265,134 @@ SOFTBUS_VISIBILITY int32_t LnnFindUserByUserIdAndUdid(const char *udid, int32_t 
     DistributedUserInfo *multiUserInfo = (DistributedUserInfo *)LnnMapGet(&g_distributedUserMap, udid);
     if (multiUserInfo == NULL || multiUserInfo->userList == NULL) {
         (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
-        LNN_LOGE(LNN_LEDGER, "udid not found in distributed user map");
+        LNN_LOGW(LNN_LEDGER, "udid not found in distributed user map");
         return SOFTBUS_NOT_FIND;
     }
-    UserStorageInfo *userNode = FindUserByUserId(multiUserInfo->userList, userId);
-    if (userNode == NULL) {
+    UserStorageInfo *userStorageInfo = FindUserByBothUserIds(multiUserInfo->userList, localUserId, peerUserId);
+    if (userStorageInfo == NULL) {
+        (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+        LNN_LOGW(LNN_LEDGER,
+            "localUserId=%{public}d peerUserId=%{public}d not found for udid", localUserId, peerUserId);
+        return SOFTBUS_NOT_FIND;
+    }
+    userStorageInfo->info.isOnline = false;
+    LNN_LOGI(LNN_LEDGER, "set user offline, localUserId=%{public}d peerUserId=%{public}d", localUserId, peerUserId);
+    (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+    return SOFTBUS_OK;
+}
+
+static void RemoveUserFromList(SoftBusList *userList, UserStorageInfo *userStorageInfo)
+{
+    ListDelete(&userStorageInfo->node);
+    userList->cnt--;
+    SoftBusFree(userStorageInfo);
+}
+
+int32_t LnnRemoveDistributedUserByBothUserIds(const char *udid, int32_t localUserId, int32_t peerUserId)
+{
+    if (udid == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&g_distributedUserLedgerLock) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "distributed user ledger lock failed");
+        return SOFTBUS_LOCK_ERR;
+    }
+    DistributedUserInfo *multiUserInfo = (DistributedUserInfo *)LnnMapGet(&g_distributedUserMap, udid);
+    if (multiUserInfo == NULL || multiUserInfo->userList == NULL) {
+        (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+        LNN_LOGW(LNN_LEDGER, "udid not found in distributed user map");
+        return SOFTBUS_NOT_FIND;
+    }
+    UserStorageInfo *userStorageInfo = FindUserByBothUserIds(multiUserInfo->userList, localUserId, peerUserId);
+    if (userStorageInfo == NULL) {
+        (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+        LNN_LOGW(LNN_LEDGER,
+            "localUserId=%{public}d peerUserId=%{public}d not found for udid", localUserId, peerUserId);
+        return SOFTBUS_NOT_FIND;
+    }
+    RemoveUserFromList(multiUserInfo->userList, userStorageInfo);
+    LNN_LOGI(LNN_LEDGER, "remove user, localUserId=%{public}d peerUserId=%{public}d, restCnt=%{public}d",
+        localUserId, peerUserId, multiUserInfo->userList->cnt);
+    if (multiUserInfo->userList->cnt == 0) {
+        FreeDistributedUserInfo(multiUserInfo);
+        (void)LnnMapErase(&g_distributedUserMap, udid);
+        LNN_LOGI(LNN_LEDGER, "user list empty, remove udid node");
+    }
+    (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_VISIBILITY int32_t LnnFindUserByUserIdAndUdid(const char *udid, int32_t userId, UserInfo *outUserInfo)
+{
+    if (udid == NULL || outUserInfo == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&g_distributedUserLedgerLock) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "distributed user ledger lock failed");
+        return SOFTBUS_LOCK_ERR;
+    }
+    DistributedUserInfo *multiUserInfo = (DistributedUserInfo *)LnnMapGet(&g_distributedUserMap, udid);
+    if (multiUserInfo == NULL || multiUserInfo->userList == NULL) {
+        (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+        LNN_LOGW(LNN_LEDGER, "udid not found in distributed user map");
+        return SOFTBUS_NOT_FIND;
+    }
+    UserStorageInfo *userStorageInfo = FindUserByUserId(multiUserInfo->userList, userId);
+    if (userStorageInfo == NULL) {
         (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
         LNN_LOGW(LNN_LEDGER, "userId=%{public}d not found for udid", userId);
         return SOFTBUS_NOT_FIND;
     }
-    if (memcpy_s(userInfo, sizeof(UserInfo), &userNode->info, sizeof(UserInfo)) != EOK) {
+    if (memcpy_s(outUserInfo, sizeof(UserInfo), &userStorageInfo->info, sizeof(UserInfo)) != EOK) {
+        (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+        LNN_LOGE(LNN_LEDGER, "copy user info failed");
+        return SOFTBUS_MEM_ERR;
+    }
+    (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+    return SOFTBUS_OK;
+}
+
+static UserStorageInfo *FindUserByBothUserIds(SoftBusList *list, int32_t localUserId, int32_t peerUserId)
+{
+    if (list == NULL) {
+        LNN_LOGE(LNN_LEDGER, "list is null, please check list");
+        return NULL;
+    }
+    UserStorageInfo *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, &list->list, UserStorageInfo, node) {
+        if (item->info.localUserId == localUserId && item->info.userId == peerUserId) {
+            return item;
+        }
+    }
+    return NULL;
+}
+
+SOFTBUS_VISIBILITY int32_t LnnFindUserByBothUserIds(const char *udid, int32_t localUserId, int32_t peerUserId,
+    UserInfo *outUserInfo)
+{
+    if (udid == NULL || outUserInfo == NULL) {
+        LNN_LOGE(LNN_LEDGER, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&g_distributedUserLedgerLock) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "distributed user ledger lock failed");
+        return SOFTBUS_LOCK_ERR;
+    }
+    DistributedUserInfo *multiUserInfo = (DistributedUserInfo *)LnnMapGet(&g_distributedUserMap, udid);
+    if (multiUserInfo == NULL || multiUserInfo->userList == NULL) {
+        (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+        LNN_LOGW(LNN_LEDGER, "udid not found in distributed user map");
+        return SOFTBUS_NOT_FIND;
+    }
+    UserStorageInfo *userStorageInfo = FindUserByBothUserIds(multiUserInfo->userList, localUserId, peerUserId);
+    if (userStorageInfo == NULL) {
+        (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
+        LNN_LOGW(LNN_LEDGER, "localUserId=%{public}d peerUserId=%{public}d no found for udid", localUserId, peerUserId);
+        return SOFTBUS_NOT_FIND;
+    }
+    if (memcpy_s(outUserInfo, sizeof(UserInfo), &userStorageInfo->info, sizeof(UserInfo)) != EOK) {
         (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
         LNN_LOGE(LNN_LEDGER, "copy user info failed");
         return SOFTBUS_MEM_ERR;

@@ -300,7 +300,7 @@ typedef struct {
     int32_t fd;
 } AuthTcpConnInstance;
 
-SOFTBUS_VISIBILITY bool RequireAuthTcpConnFdListLock(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool RequireAuthTcpConnFdListLock(void)
 {
     if (SoftBusMutexLock(&g_authTcpConnFdListLock) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "authTcpConnFdList lock fail");
@@ -309,7 +309,7 @@ SOFTBUS_VISIBILITY bool RequireAuthTcpConnFdListLock(void)
     return true;
 }
 
-SOFTBUS_VISIBILITY void ReleaseAuthTcpConnFdListLock(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void ReleaseAuthTcpConnFdListLock(void)
 {
     if (SoftBusMutexUnlock(&g_authTcpConnFdListLock) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "authTcpConnFdList unlock fail");
@@ -346,7 +346,7 @@ static int32_t AddAuthTcpConnFdItem(int32_t fd, ListenerModule module)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool IsExistAuthTcpConnFdItemByConnId(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsExistAuthTcpConnFdItemByConnId(int32_t fd)
 {
     if (!RequireAuthTcpConnFdListLock()) {
         AUTH_LOGE(AUTH_CONN, "RequireAuthTcpConnFdListLock fail");
@@ -392,7 +392,7 @@ SOFTBUS_SYMBOL_EXPORT bool IsExistMetaAuthFdItemWithoutLock(int32_t fd)
     return false;
 }
 
-SOFTBUS_VISIBILITY void DeleteAuthTcpConnFdItemByConnId(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DeleteAuthTcpConnFdItemByConnId(int32_t fd)
 {
     if (!RequireAuthTcpConnFdListLock()) {
         AUTH_LOGE(AUTH_CONN, "RequireAuthTcpConnFdListLock fail");
@@ -411,7 +411,7 @@ SOFTBUS_VISIBILITY void DeleteAuthTcpConnFdItemByConnId(int32_t fd)
     ReleaseAuthTcpConnFdListLock();
 }
 
-SOFTBUS_VISIBILITY int32_t TryDeleteAuthTcpConnFdItemByConnId(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TryDeleteAuthTcpConnFdItemByConnId(int32_t fd)
 {
     if (!RequireAuthTcpConnFdListLock()) {
         AUTH_LOGE(AUTH_CONN, "RequireAuthTcpConnFdListLock fail");
@@ -576,7 +576,7 @@ static int32_t OnDataEvent(ListenerModule module, int32_t events, int32_t fd)
     return SOFTBUS_AUTH_SOCKET_EVENT_INVALID;
 }
 
-SOFTBUS_VISIBILITY int32_t SetSocketCallback(const SocketCallback *cb)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SetSocketCallback(const SocketCallback *cb)
 {
     CHECK_NULL_PTR_RETURN_VALUE(cb, SOFTBUS_INVALID_PARAM);
     if (memcpy_s(&g_callback, sizeof(SocketCallback), cb, sizeof(SocketCallback)) != EOK) {
@@ -586,12 +586,13 @@ SOFTBUS_VISIBILITY int32_t SetSocketCallback(const SocketCallback *cb)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void UnsetSocketCallback(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void UnsetSocketCallback(void)
 {
     (void)memset_s(&g_callback, sizeof(SocketCallback), 0, sizeof(SocketCallback));
 }
 
-SOFTBUS_VISIBILITY int32_t StartSocketListening(ListenerModule module, const LocalListenerInfo *info)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t StartSocketListening(
+    ListenerModule module, const LocalListenerInfo *info)
 {
     SoftbusBaseListener listener = {
         .onConnectEvent = OnConnectEvent,
@@ -605,7 +606,7 @@ SOFTBUS_VISIBILITY int32_t StartSocketListening(ListenerModule module, const Loc
     return port;
 }
 
-SOFTBUS_VISIBILITY void StopSocketListening(ListenerModule moduleId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void StopSocketListening(ListenerModule moduleId)
 {
     AUTH_LOGI(AUTH_CONN, "stop socket listening. moduleId=%{public}d", moduleId);
     if (StopBaseListener(moduleId) != SOFTBUS_OK) {
@@ -671,13 +672,13 @@ static int32_t SocketConnectInner(
     return fd;
 }
 
-SOFTBUS_VISIBILITY
-int32_t SocketConnectDeviceWithAllIp(const char *localIp, const char *peerIp, int32_t port, bool isBlockMode)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SocketConnectDeviceWithAllIp(
+    const char *localIp, const char *peerIp, int32_t port, bool isBlockMode)
 {
     return SocketConnectInner(localIp, peerIp, port, AUTH_RAW_P2P_CLIENT, isBlockMode);
 }
 
-SOFTBUS_VISIBILITY int32_t SocketSetDevice(int32_t fd, bool isBlockMode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SocketSetDevice(int32_t fd, bool isBlockMode)
 {
     if (fd < 0) {
         AUTH_LOGE(AUTH_CONN, "ConnOpenClientSocket fail, fd=%{public}d", fd);
@@ -748,7 +749,8 @@ static int32_t SetTcpKeepaliveAndIpTos(bool isBlockMode, int32_t ifnameIdx, Trig
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SocketConnectDevice(const char *ip, int32_t port, bool isBlockMode, int32_t ifnameIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SocketConnectDevice(
+    const char *ip, int32_t port, bool isBlockMode, int32_t ifnameIdx)
 {
     CHECK_NULL_PTR_RETURN_VALUE(ip, AUTH_INVALID_FD);
     char localIp[MAX_ADDR_LEN] = { 0 };
@@ -796,7 +798,8 @@ SOFTBUS_VISIBILITY int32_t SocketConnectDevice(const char *ip, int32_t port, boo
     return fd;
 }
 
-SOFTBUS_VISIBILITY int32_t NipSocketConnectDevice(ListenerModule module, const char *addr, int32_t port,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t NipSocketConnectDevice(
+    ListenerModule module, const char *addr, int32_t port,
     bool isBlockMode)
 {
     if (addr == NULL) {
@@ -832,7 +835,7 @@ SOFTBUS_VISIBILITY int32_t NipSocketConnectDevice(ListenerModule module, const c
     return fd;
 }
 
-SOFTBUS_VISIBILITY void SocketDisconnectDevice(ListenerModule module, int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void SocketDisconnectDevice(ListenerModule module, int32_t fd)
 {
     if (fd < 0) {
         AUTH_LOGD(AUTH_CONN, "invalid fd, maybe has shutdown. fd=%{public}d", fd);
@@ -842,7 +845,8 @@ SOFTBUS_VISIBILITY void SocketDisconnectDevice(ListenerModule module, int32_t fd
     ConnShutdownSocket(fd);
 }
 
-SOFTBUS_VISIBILITY int32_t SocketPostBytes(int32_t fd, const AuthDataHead *head, const uint8_t *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SocketPostBytes(
+    int32_t fd, const AuthDataHead *head, const uint8_t *data)
 {
     CHECK_NULL_PTR_RETURN_VALUE(head, SOFTBUS_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(data, SOFTBUS_INVALID_PARAM);
@@ -887,7 +891,8 @@ SOFTBUS_VISIBILITY int32_t SocketPostBytes(int32_t fd, const AuthDataHead *head,
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SocketGetConnInfo(int32_t fd, AuthConnInfo *connInfo, bool *isServer, int32_t ifnameIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SocketGetConnInfo(
+    int32_t fd, AuthConnInfo *connInfo, bool *isServer, int32_t ifnameIdx)
 {
     CHECK_NULL_PTR_RETURN_VALUE(connInfo, SOFTBUS_INVALID_PARAM);
     CHECK_NULL_PTR_RETURN_VALUE(isServer, SOFTBUS_INVALID_PARAM);
@@ -1084,7 +1089,7 @@ static int32_t GetTcpKeepaliveOptionByCycle(ModeCycle cycle, TcpKeepaliveOption 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthSetTcpKeepaliveOption(int32_t fd, ModeCycle cycle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthSetTcpKeepaliveOption(int32_t fd, ModeCycle cycle)
 {
     if (fd <= 0 || cycle < HIGH_FREQ_CYCLE || cycle > DEFAULT_FREQ_CYCLE) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -1114,7 +1119,7 @@ SOFTBUS_VISIBILITY int32_t AuthSetTcpKeepaliveOption(int32_t fd, ModeCycle cycle
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthTcpConnFdLockInit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthTcpConnFdLockInit(void)
 {
     if (SoftBusMutexInit(&g_authTcpConnFdListLock, NULL) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "authTcpConnFdList mutex init fail");
@@ -1123,7 +1128,7 @@ SOFTBUS_VISIBILITY int32_t AuthTcpConnFdLockInit(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void AuthTcpConnFdLockDeinit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthTcpConnFdLockDeinit(void)
 {
     if (SoftBusMutexDestroy(&g_authTcpConnFdListLock) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "authTcpConnFdList mutex destroy fail");
@@ -1152,7 +1157,7 @@ static void SetSessionKeyListenerModule(int32_t fd)
     }
 }
 
-SOFTBUS_VISIBILITY void StopSessionKeyListening(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void StopSessionKeyListening(int32_t fd)
 {
     if (fd < 0) {
         AUTH_LOGE(AUTH_CONN, "fd invalid, fd=%{public}d", fd);

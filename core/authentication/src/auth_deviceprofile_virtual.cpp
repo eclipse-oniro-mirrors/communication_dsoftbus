@@ -145,6 +145,20 @@ SOFTBUS_VISIBILITY bool IsTrustedDeviceFromAccess(const char *peerAccountHash, c
     return false;
 }
 
+int32_t GetDpPointToPointLocalUserIdByFilter(const char *peerUdid, int32_t peerUserId, HbLocalUserIdFilter filter)
+{
+    (void)peerUdid;
+    (void)peerUserId;
+    (void)filter;
+    return 0;
+}
+
+int32_t GetDpPointToPointLocalUserId(const char *peerUdid)
+{
+    (void)peerUdid;
+    return 0;
+}
+
 bool IsExistUkInAclProfile(const char *localUdid, const char *peerUdid)
 {
     (void)localUdid;

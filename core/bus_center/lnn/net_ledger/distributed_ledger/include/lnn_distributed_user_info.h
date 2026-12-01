@@ -27,7 +27,10 @@ void LnnDeinitDistributedUserLedger(void);
 
 int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid);
 void LnnRemoveUserInfoNode(const char *udid);
-int32_t LnnFindUserByUserIdAndUdid(const char *udid, int32_t userId, UserInfo *userInfo);
+int32_t LnnSetUserOfflineByUdid(const char *udid, int32_t localUserId, int32_t peerUserId);
+int32_t LnnRemoveDistributedUserByBothUserIds(const char *udid, int32_t localUserId, int32_t peerUserId);
+int32_t LnnFindUserByUserIdAndUdid(const char *udid, int32_t userId, UserInfo *outUserInfo);
+int32_t LnnFindUserByBothUserIds(const char *udid, int32_t localUserId, int32_t peerUserId, UserInfo *outUserInfo);
 
 #ifdef __cplusplus
 }

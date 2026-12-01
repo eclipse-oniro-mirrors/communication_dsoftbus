@@ -15,6 +15,7 @@
 
 #include "lnn_heartbeat_channel_mgr.h"
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 
 int32_t LnnHbChannelMgrInit(void)
 {
@@ -32,22 +33,22 @@ int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable)
     return SOFTBUS_OK;
 }
 
-bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel)
 {
     (void)channel;
     return false;
 }
 
-int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId)
 {
     (void)channel;
     (void)userId;
-    return SOFTBUS_OK;
+    return SOFTBUS_NOT_IMPLEMENT;
 }
 
 int32_t LnnHbChannelGetUserId(LnnHeartbeatChannel channel, int32_t *userId)
 {
     (void)channel;
     (void)userId;
-    return SOFTBUS_OK;
+    return SOFTBUS_NOT_IMPLEMENT;
 }

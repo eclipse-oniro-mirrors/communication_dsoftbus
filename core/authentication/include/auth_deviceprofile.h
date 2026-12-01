@@ -60,6 +60,9 @@ typedef enum {
 
 typedef struct {
     char udid[UDID_BUF_LEN];
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    int32_t userId;
+#endif
 } TrustedInfo;
 
 typedef struct {
@@ -98,10 +101,13 @@ int32_t GetAccessUkByUkId(int32_t sessionKeyId, uint8_t *uk, uint32_t ukLen);
 void UpdateAssetSessionKeyByAcl(
     AuthACLInfo *info, const uint8_t *sessionKey, uint32_t sessionKeyLen, int32_t *sessionKeyId, bool isSameAccount);
 bool IsTrustedDeviceFromAccess(const char *peerAccountHash, const char *peerUdid, int32_t peerUserId);
-bool IsExistUkInAclProfile(const char *localUdid, const char *peerUdid);
-int32_t IsSKIdFindAclInfo(int32_t sessionKeyId, char *peerUdid);
+int32_t GetDpPointToPointLocalUserId(const char *peerUdid);
+typedef bool (*HbLocalUserIdFilter)(int32_t localUserId, const char *peerUdid, int32_t peerUserId);
+int32_t GetDpPointToPointLocalUserIdByFilter(const char *peerUdid, int32_t peerUserId, HbLocalUserIdFilter filter);
 int32_t LnnNotifyCommandToDmAuthPassed(const char *peerUdid, int32_t peerUserId, const char *credId);
 void UpdateDpRelatedAppAcl(const char *peerUdid, int32_t peerUserId, const char *credId);
+bool IsExistUkInAclProfile(const char *localUdid, const char *peerUdid);
+int32_t IsSKIdFindAclInfo(int32_t sessionKeyId, char *peerUdid);
 
 #ifdef __cplusplus
 #if __cplusplus

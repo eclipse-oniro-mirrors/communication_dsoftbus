@@ -18,7 +18,6 @@
 
 #include "lnn_heartbeat_medium_mgr.h"
 #include "lnn_state_machine.h"
-#include "lnn_heartbeat_channel_struct.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -108,7 +107,7 @@ int32_t LnnStopHeartbeatFsm(LnnHeartbeatFsm *hbFsm);
 int32_t LnnPostNextSendOnceMsgToHbFsm(
     LnnHeartbeatFsm *hbFsm, const LnnProcessSendOnceMsgPara *para, uint64_t delayMillis);
 int32_t LnnPostSendBeginMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatType type, bool wakeupFlag,
-    const LnnProcessSendOnceMsgPara *msgPara, uint64_t delayMillis);
+    LnnProcessSendOnceMsgPara *msgPara, uint64_t delayMillis);
 int32_t LnnPostSendEndMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatSendEndData *custData, uint64_t delayMillis);
 int32_t LnnPostStartMsgToHbFsm(LnnHeartbeatFsm *hbFsm, uint64_t delayMillis);
 int32_t LnnPostStopMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatType type);

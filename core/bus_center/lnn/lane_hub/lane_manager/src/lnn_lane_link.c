@@ -66,7 +66,8 @@ static void LaneUnlock(void)
     (void)SoftBusMutexUnlock(&g_laneResource.lock);
 }
 
-SOFTBUS_VISIBILITY uint64_t GenerateLaneId(const char *localUdid, const char *remoteUdid, LaneLinkType linkType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY uint64_t GenerateLaneId(
+    const char *localUdid, const char *remoteUdid, LaneLinkType linkType)
 {
     if (localUdid == NULL || remoteUdid == NULL) {
         LNN_LOGE(LNN_LANE, "udid is NULL");
@@ -395,7 +396,7 @@ static void HandleDetectWifiDirectApply(bool isDisableLowPower,  WifiDirectLinkI
     }
 }
 
-SOFTBUS_VISIBILITY void DetectDisableWifiDirectApply(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DetectDisableWifiDirectApply(void)
 {
     if (!g_enabledLowPower) {
         LNN_LOGI(LNN_LANE, "low power not enabled");
@@ -420,7 +421,7 @@ SOFTBUS_VISIBILITY void DetectDisableWifiDirectApply(void)
     HandleDetectWifiDirectApply(true, &wifiDirectInfo);
 }
 
-SOFTBUS_VISIBILITY void DetectEnableWifiDirectApply(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DetectEnableWifiDirectApply(void)
 {
     int32_t activeHml = 0;
     int32_t rawHml = 0;
@@ -694,7 +695,8 @@ static int32_t UpdateExistLaneResource(LaneResource *resourceItem, bool isServer
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AddLaneResourceToPool(const LaneLinkInfo *linkInfo, uint64_t laneId, bool isServerSide)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AddLaneResourceToPool(
+    const LaneLinkInfo *linkInfo, uint64_t laneId, bool isServerSide)
 {
     if (linkInfo == NULL || laneId == INVALID_LANE_ID) {
         LNN_LOGE(LNN_LANE, "linkInfo is nullptr or invalid laneId");
@@ -814,7 +816,8 @@ static void ProcessVapInfo(void)
     }
 }
 
-SOFTBUS_VISIBILITY int32_t DelLaneResourceByLaneId(uint64_t laneId, bool isServerSide, const char *networkId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DelLaneResourceByLaneId(
+    uint64_t laneId, bool isServerSide, const char *networkId)
 {
     if (LaneLock() != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "lane lock fail");
@@ -835,7 +838,7 @@ SOFTBUS_VISIBILITY int32_t DelLaneResourceByLaneId(uint64_t laneId, bool isServe
     return SOFTBUS_LANE_RESOURCE_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t ClearLaneResourceByLaneId(uint64_t laneId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClearLaneResourceByLaneId(uint64_t laneId)
 {
     if (LaneLock() != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "lane lock fail");
@@ -884,7 +887,8 @@ static int32_t IsLinkRequestValid(const LinkRequest *reqInfo)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t FindLaneResourceByLinkType(const char *peerUdid, LaneLinkType type, LaneResource *resource)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLaneResourceByLinkType(
+    const char *peerUdid, LaneLinkType type, LaneResource *resource)
 {
     if (peerUdid == NULL || type >= LANE_LINK_TYPE_BUTT || resource == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -915,7 +919,8 @@ SOFTBUS_VISIBILITY int32_t FindLaneResourceByLinkType(const char *peerUdid, Lane
     return SOFTBUS_LANE_RESOURCE_NOT_FOUND;
 }
 
-int32_t FindLaneIdByP2pMac(const char *p2pMac, LaneLinkType type, uint64_t *laneId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLaneIdByP2pMac(
+    const char *p2pMac, LaneLinkType type, uint64_t *laneId)
 {
     if (p2pMac == NULL || type >= LANE_LINK_TYPE_BUTT || laneId == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -941,7 +946,8 @@ int32_t FindLaneIdByP2pMac(const char *p2pMac, LaneLinkType type, uint64_t *lane
     return SOFTBUS_LANE_RESOURCE_NOT_FOUND;
 }
 
-int32_t FindLaneResourceByLinkAddr(const LaneLinkInfo *info, LaneResource *resource)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLaneResourceByLinkAddr(
+    const LaneLinkInfo *info, LaneResource *resource)
 {
     if (info == NULL || resource == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -965,7 +971,7 @@ int32_t FindLaneResourceByLinkAddr(const LaneLinkInfo *info, LaneResource *resou
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t FindLaneResourceByLaneId(uint64_t laneId, LaneResource *resource)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t FindLaneResourceByLaneId(uint64_t laneId, LaneResource *resource)
 {
     if (resource == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -992,8 +998,8 @@ SOFTBUS_VISIBILITY int32_t FindLaneResourceByLaneId(uint64_t laneId, LaneResourc
     return SOFTBUS_LANE_RESOURCE_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid,
-    const char *networkId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t UpdateLaneResourceLaneId(
+    uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid, const char *networkId)
 {
     if (oldLaneId == INVALID_LANE_ID || newLaneId == INVALID_LANE_ID || peerUdid == NULL) {
         LNN_LOGE(LNN_LANE, "get invalid laneId");
@@ -1028,7 +1034,8 @@ SOFTBUS_VISIBILITY int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckLaneResourceNumByLinkType(const char *peerUdid, LaneLinkType type, int32_t *laneNum)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t CheckLaneResourceNumByLinkType(
+    const char *peerUdid, LaneLinkType type, int32_t *laneNum)
 {
     if (peerUdid == NULL || type >= LANE_LINK_TYPE_BUTT) {
         return SOFTBUS_INVALID_PARAM;
@@ -1181,7 +1188,7 @@ int32_t GetAllLinkWithDevId(const char *peerUdid, LaneLinkType **linkList, uint8
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool ExistsLaneLinkByType(LaneLinkType linkType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool ExistsLaneLinkByType(LaneLinkType linkType)
 {
     if (linkType >= LANE_LINK_TYPE_BUTT) {
         LNN_LOGE(LNN_LANE, "invalid linkType=%{public}d", linkType);
@@ -2111,7 +2118,8 @@ static LaneLinkByType g_linkTable[LANE_LINK_TYPE_BUTT] = {
     [LANE_SOFTAP_P2P] = LaneLinkOfSoftApP2p,
 };
 
-SOFTBUS_VISIBILITY int32_t BuildLink(const LinkRequest *reqInfo, uint32_t reqId, const LaneLinkCb *callback)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t BuildLink(
+    const LinkRequest *reqInfo, uint32_t reqId, const LaneLinkCb *callback)
 {
     if (IsLinkRequestValid(reqInfo) != SOFTBUS_OK || !LinkTypeCheck(reqInfo->linkType)) {
         LNN_LOGE(LNN_LANE, "the reqInfo or type is invalid");
@@ -2135,7 +2143,8 @@ SOFTBUS_VISIBILITY int32_t BuildLink(const LinkRequest *reqInfo, uint32_t reqId,
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t DestroyLink(const char *networkId, uint32_t laneReqId, LaneLinkType type)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DestroyLink(
+    const char *networkId, uint32_t laneReqId, LaneLinkType type)
 {
     LNN_LOGI(LNN_LANE, "destroy link=%{public}d, laneReqId=%{public}u", type, laneReqId);
     if (networkId == NULL) {
@@ -2158,7 +2167,7 @@ SOFTBUS_VISIBILITY int32_t DestroyLink(const char *networkId, uint32_t laneReqId
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t InitLaneLink(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t InitLaneLink(void)
 {
     LaneInitP2pAddrList();
     if (SoftBusMutexInit(&g_laneResource.lock, NULL) != SOFTBUS_OK) {
@@ -2170,7 +2179,7 @@ SOFTBUS_VISIBILITY int32_t InitLaneLink(void)
     return SOFTBUS_OK;
 }
 
-void DeinitLaneLink(void)
+SOFTBUS_SYMBOL_EXPORT void DeinitLaneLink(void)
 {
     LaneDeinitP2pAddrList();
     if (LaneLock() != SOFTBUS_OK) {

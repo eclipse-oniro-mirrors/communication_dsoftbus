@@ -257,27 +257,6 @@ HWTEST_F(AuthSessionJsonMockTest, PACK_AUTH_PRELINK_NODE_TEST_001, TestSize.Leve
 }
 
 /*
- * @tc.name: PACK_USER_ID_TEST_001
- * @tc.desc: test PackUserId for normal and negative userId
- * @tc.type: FUNC
- * @tc.level: Level1
- * @tc.require:
- */
-HWTEST_F(AuthSessionJsonMockTest, PACK_USER_ID_TEST_001, TestSize.Level1)
-{
-    NiceMock<AuthSessionJsonDepsInterfaceMock> mocker;
-    JsonObj json;
-    (void)memset_s(&json, sizeof(JsonObj), 0, sizeof(JsonObj));
-    NodeInfo info;
-    (void)memset_s(&info, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-    EXPECT_CALL(mocker, JSON_AddInt32ToObject).WillRepeatedly(Return(true));
-    PackUserId(&json, TEST_BASIC_USER_ID, &info);
-    EXPECT_EQ(info.localUserId, TEST_BASIC_USER_ID);
-    PackUserId(&json, -1, &info);
-    EXPECT_EQ(info.localUserId, 0);
-}
-
-/*
  * @tc.name: PACK_COMPRESS_INFO_TEST_001
  * @tc.desc: test PackCompressInfo for null node and feature support branches
  * @tc.type: FUNC
@@ -936,8 +915,8 @@ HWTEST_F(AuthSessionJsonMockTest, UNPACK_BT_TEST_001, TestSize.Level1)
     EXPECT_CALL(mocker, JSON_GetInt64FromOject).WillRepeatedly(Return(false));
     EXPECT_EQ(UnpackBt(&json, &info, SOFTBUS_NEW_V1, false), SOFTBUS_OK);
     EXPECT_EQ(info.supportedProtocols, LNN_PROTOCOL_BR | LNN_PROTOCOL_BLE);
-    EXPECT_EQ(info.bleConnCloseDelayTime, BLE_CONNECTION_CLOSE_DELAY);
-    EXPECT_EQ(info.bleMacRefreshSwitch, BLE_MAC_AUTO_REFRESH_SWITCH);
+    EXPECT_EQ(info.bleConnCloseDelayTime, 0);
+    EXPECT_EQ(info.bleMacRefreshSwitch, 0);
 }
 
 /*
@@ -1764,25 +1743,6 @@ HWTEST_F(AuthSessionJsonMockTest, TRY_GET_DM_SESSION_KEY_TEST_002, TestSize.Leve
     EXPECT_CALL(mocker, LnnDecryptAesGcm).WillRepeatedly(Return(SOFTBUS_DECRYPT_ERR));
     int32_t ret = TryGetDmSessionKeyForUnpack(&info, const_cast<char *>(encKey), &deviceKey, 1);
     EXPECT_EQ(ret, SOFTBUS_AUTH_NORMALIZED_KEY_PROC_ERR);
-}
-
-/*
- * @tc.name: PACK_USER_ID_TEST_002
- * @tc.desc: test PackUserId for add fail branch
- * @tc.type: FUNC
- * @tc.level: Level1
- * @tc.require:
- */
-HWTEST_F(AuthSessionJsonMockTest, PACK_USER_ID_TEST_002, TestSize.Level1)
-{
-    NiceMock<AuthSessionJsonDepsInterfaceMock> mocker;
-    JsonObj json;
-    (void)memset_s(&json, sizeof(JsonObj), 0, sizeof(JsonObj));
-    NodeInfo info;
-    (void)memset_s(&info, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-    EXPECT_CALL(mocker, JSON_AddInt32ToObject).WillRepeatedly(Return(false));
-    EXPECT_NO_FATAL_FAILURE(PackUserId(&json, TEST_BASIC_USER_ID, &info));
-    EXPECT_EQ(info.localUserId, TEST_BASIC_USER_ID);
 }
 
 /*

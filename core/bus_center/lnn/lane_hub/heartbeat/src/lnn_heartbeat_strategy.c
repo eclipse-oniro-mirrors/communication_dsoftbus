@@ -18,11 +18,11 @@
 #include <securec.h>
 
 #include "anonymizer.h"
-#include "lnn_heartbeat_ctrl.h"
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
 #include "lnn_heartbeat_channel_mgr.h"
 #include "lnn_ohos_account_adapter.h"
 #endif
+#include "lnn_heartbeat_ctrl.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_log.h"
 
@@ -55,7 +55,7 @@ typedef struct {
 static SoftBusMutex g_hbStrategyMutex;
 static LnnHeartbeatFsm *g_hbFsm = NULL;
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static LnnHeartbeatFsm *g_channelFsms[HB_MAX_CHANNEL_COUNT] = { 0 };
+static LnnHeartbeatFsm *g_channelFsms[HB_MAX_CHANNEL_COUNT] = {0};
 #endif
 static LnnHeartbeatParamManager *g_hbParamMgr[HB_MAX_TYPE_COUNT] = { 0 };
 
@@ -171,7 +171,8 @@ static LnnHeartbeatParamManager *GetParamMgrByTypeLocked(LnnHeartbeatType type)
     return g_hbParamMgr[id];
 }
 
-int32_t LnnGetGearModeBySpecificType(GearMode *mode, char *callerId, LnnHeartbeatType type)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnGetGearModeBySpecificType(
+    GearMode *mode, char *callerId, LnnHeartbeatType type)
 {
     LnnHeartbeatParamManager *paramMgr = NULL;
 
@@ -242,7 +243,8 @@ static int32_t FirstSetGearModeByCallerId(const char *callerId, int64_t nowTime,
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetGearModeBySpecificType(const char *callerId, const GearMode *mode,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetGearModeBySpecificType(
+    const char *callerId, const GearMode *mode,
     LnnHeartbeatType type)
 {
     int64_t nowTime;
@@ -472,9 +474,9 @@ static int32_t RelayHeartbeatV1Split(
 }
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-#define HB_MULTI_FG_SEND_PHASE_LEN (8 * HB_TIME_FACTOR)
+#define HB_MULTI_FG_SEND_PHASE_LEN  (8 * HB_TIME_FACTOR)
 #define HB_MULTI_FG_SHORT_PHASE_LEN (2 * HB_TIME_FACTOR)
-#define HB_MULTI_FG_SEND_SPLIT_CNT (HB_MULTI_FG_SEND_PHASE_LEN / HB_SEND_EACH_SEPARATELY_LEN)
+#define HB_MULTI_FG_SEND_SPLIT_CNT  (HB_MULTI_FG_SEND_PHASE_LEN / HB_SEND_EACH_SEPARATELY_LEN)
 #define HB_MULTI_FG_SHORT_SPLIT_CNT (HB_MULTI_FG_SHORT_PHASE_LEN / HB_SEND_EACH_SEPARATELY_LEN)
 
 static int32_t MultiFgPostSendPhase(LnnHeartbeatFsm *hbFsm, LnnProcessSendOnceMsgPara *msgPara,
@@ -511,7 +513,7 @@ static int32_t MultiFgPostSendPhase(LnnHeartbeatFsm *hbFsm, LnnProcessSendOnceMs
     }
     endData->hbType = splitHbType;
     endData->isLastEnd = false;
-    endData->isSyncData = false;
+    msgPara->isSyncData = false;
     return SOFTBUS_OK;
 }
 
@@ -519,14 +521,14 @@ static int32_t MultiFgPostShortSendPhase(LnnHeartbeatFsm *hbFsm, LnnProcessSendO
     bool wakeupFlag, LnnHeartbeatType registedHbType, LnnHeartbeatSendEndData *endData, uint32_t baseDelay)
 {
     if (LnnPostSendBeginMsgToHbFsm(hbFsm, registedHbType, wakeupFlag, msgPara, baseDelay) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_HEART_BEAT, "multi-fg short begin fail, base=%{public}u", baseDelay);
+        LNN_LOGE(LNN_HEART_BEAT, "multi-fg short phase begin fail, base=%{public}u", baseDelay);
         return SOFTBUS_NETWORK_POST_MSG_FAIL;
     }
     endData->hbType = registedHbType;
     endData->isLastEnd = true;
     uint32_t phaseEndDelay = baseDelay + HB_MULTI_FG_SHORT_PHASE_LEN;
     if (LnnPostSendEndMsgToHbFsm(hbFsm, endData, phaseEndDelay) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_HEART_BEAT, "multi-fg short end fail");
+        LNN_LOGE(LNN_HEART_BEAT, "multi-fg short phase end fail");
         return SOFTBUS_NETWORK_POST_MSG_FAIL;
     }
     endData->isLastEnd = false;
@@ -545,7 +547,7 @@ static int32_t MultiFgHeartbeatSplit(
         .isLastEnd = false,
         .isMsdpRange = msgPara->isMsdpRange,
     };
-    msgPara->isSyncData = true;
+    msgPara->isFirstBegin = true;
     msgPara->isNeedRestart = true;
     msgPara->hasScanRsp = true;
     if (LnnHbChannelGetUserId(hbFsm->channel, &msgPara->userId) != SOFTBUS_OK) {
@@ -566,9 +568,9 @@ static int32_t MultiFgHeartbeatSplit(
         return SOFTBUS_NETWORK_POST_MSG_FAIL;
     }
     uint32_t longPhase2Base = HB_MULTI_FG_SEND_PHASE_LEN + HB_MULTI_FG_SHORT_PHASE_LEN;
-    if (MultiFgPostShortSendPhase(hbFsm, msgPara, wakeupFlag, registedHbType, &endData, longPhase2Base) !=
+    if (MultiFgPostSendPhase(hbFsm, msgPara, wakeupFlag, registedHbType, splitHbType, &endData, longPhase2Base) !=
         SOFTBUS_OK) {
-        LNN_LOGE(LNN_HEART_BEAT, "MultiFgPostShortSendPhase fail");
+        LNN_LOGE(LNN_HEART_BEAT, "MultiFgPostSendPhase fail");
         return SOFTBUS_NETWORK_POST_MSG_FAIL;
     }
     uint32_t shortPhase2Base = 2 * HB_MULTI_FG_SEND_PHASE_LEN + HB_MULTI_FG_SHORT_PHASE_LEN;
@@ -577,7 +579,7 @@ static int32_t MultiFgHeartbeatSplit(
         LNN_LOGE(LNN_HEART_BEAT, "MultiFgPostShortSendPhase fail");
         return SOFTBUS_NETWORK_POST_MSG_FAIL;
     }
-    LNN_LOGI(LNN_HEART_BEAT, "multi-fg split done, channel=%{public}u", hbFsm->channel);
+    LNN_LOGI(LNN_HEART_BEAT, "multi-fg split done, channel=%{public}d", hbFsm->channel);
     return SOFTBUS_OK;
 }
 #endif
@@ -999,7 +1001,7 @@ void LnnUnRegistParamMgrByType(LnnHeartbeatType type)
     (void)SoftBusMutexUnlock(&g_hbStrategyMutex);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetMediumParamBySpecificType(const LnnHeartbeatMediumParam *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetMediumParamBySpecificType(const LnnHeartbeatMediumParam *param)
 {
     LnnHeartbeatParamManager *paramMgr = NULL;
 
@@ -1043,7 +1045,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetMediumParamBySpecificType(const LnnHeartbeatMed
     return SOFTBUS_OK;
 }
 
-int32_t LnnGetMediumParamBySpecificType(LnnHeartbeatMediumParam *param, LnnHeartbeatType type)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnGetMediumParamBySpecificType(LnnHeartbeatMediumParam *param, LnnHeartbeatType type)
 {
     const LnnHeartbeatParamManager *paramMgr = NULL;
 
@@ -1074,7 +1076,7 @@ int32_t LnnGetMediumParamBySpecificType(LnnHeartbeatMediumParam *param, LnnHeart
     return SOFTBUS_OK;
 }
 
-int32_t LnnGetHbStrategyManager(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetHbStrategyManager(
     LnnHeartbeatStrategyManager *mgr, LnnHeartbeatType hbType, LnnHeartbeatStrategyType strategyType)
 {
     if (mgr == NULL) {
@@ -1092,21 +1094,26 @@ int32_t LnnGetHbStrategyManager(
 }
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static void LnnStartChannelFsmByForegroundUser(void)
+static int32_t LnnStartChannelFsmsByForegroundAccounts(void)
 {
     int32_t *userIds = NULL;
     uint32_t userIdsLen = 0;
     if (GetAllForegroundAccountIds(&userIds, &userIdsLen) != SOFTBUS_OK) {
         LNN_LOGE(LNN_HEART_BEAT, "get all foreground users failed");
-        return;
+        return SOFTBUS_NETWORK_HB_START_STRATEGY_FAIL;
+    }
+    if (userIdsLen == 0) {
+        LNN_LOGW(LNN_HEART_BEAT, "foreground user list is empty, skip set default userId");
+        SoftBusFree(userIds);
+        return SOFTBUS_NETWORK_HB_START_STRATEGY_FAIL;
     }
     if (LnnHbChannelSetUserId(HEARTBEAT_CHANNEL_DEFAULT, userIds[0]) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_HEART_BEAT, "set default userid fail, userId=%{public}d", userIds[0]);
+        LNN_LOGW(LNN_HEART_BEAT, "set default userId fail, userId=%{public}d", userIds[0]);
     }
     uint32_t fsmCount = (userIdsLen < HEARTBEAT_CHANNEL_MAX) ? userIdsLen : HEARTBEAT_CHANNEL_MAX;
     for (uint32_t i = HEARTBEAT_CHANNEL_1; i < fsmCount; i++) {
         LnnHeartbeatChannel channel = (LnnHeartbeatChannel)i;
-        if (g_channelFsms[channel] == NULL) {
+        if (g_channelFsms[channel] != NULL) {
             LNN_LOGW(LNN_HEART_BEAT, "channel %{public}d fsm already exist, skip", channel);
             continue;
         }
@@ -1119,7 +1126,7 @@ static void LnnStartChannelFsmByForegroundUser(void)
         channelFsm->strategyType = STRATEGY_HB_SEND_FIXED_PERIOD;
         channelFsm->channel = channel;
         if (LnnHbChannelSetUserId(channel, userIds[i]) != SOFTBUS_OK) {
-            LNN_LOGW(LNN_HEART_BEAT, "set userid fail, channel=%{public}d, userId=%{public}d",
+            LNN_LOGW(LNN_HEART_BEAT, "set userId fail, channel=%{public}d, userId=%{public}d",
                 channel, userIds[i]);
             LnnDestroyHeartbeatFsm(channelFsm);
             continue;
@@ -1134,10 +1141,21 @@ static void LnnStartChannelFsmByForegroundUser(void)
             channel, userIds[i]);
     }
     SoftBusFree(userIds);
+    return SOFTBUS_OK;
+}
+
+int32_t LnnRetryStartChannelFsms(void)
+{
+    if (g_hbFsm == NULL) {
+        LNN_LOGI(LNN_HEART_BEAT, "retry full strategy fsm start");
+        return LnnStartNewHbStrategyFsm();
+    }
+    LNN_LOGI(LNN_HEART_BEAT, "retry channel fsms for missing channels");
+    return LnnStartChannelFsmsByForegroundAccounts();
 }
 #endif
 
-SOFTBUS_VISIBILITY int32_t LnnStartNewHbStrategyFsm(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartNewHbStrategyFsm(void)
 {
     LnnHeartbeatFsm *hbFsm = NULL;
 
@@ -1160,38 +1178,37 @@ SOFTBUS_VISIBILITY int32_t LnnStartNewHbStrategyFsm(void)
     g_hbFsm = hbFsm;
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     g_channelFsms[HEARTBEAT_CHANNEL_DEFAULT] = hbFsm;
-    LnnStartChannelFsmByForegroundUser();
+    (void)LnnStartChannelFsmsByForegroundAccounts();
 #endif
     hbFsm = NULL;
     return SOFTBUS_OK;
 }
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-int32_t LnnStartHbStrategyFsmForChannel(LnnHeartbeatChannel channel, LnnHeartbeatType hbType,
-    int32_t userId)
+int32_t LnnStartHbStrategyFsmForChannel(LnnHeartbeatChannel channel, LnnHeartbeatType hbType, int32_t userId)
 {
     if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
         return SOFTBUS_INVALID_PARAM;
     }
     if (LnnHbChannelSetUserId(channel, userId) != SOFTBUS_OK) {
-        LNN_LOGW(LNN_HEART_BEAT, "set userid fail, channel=%{public}d, userId=%{public}d", channel, userId);
+        LNN_LOGW(LNN_HEART_BEAT, "set userId fail, channel=%{public}d, userId=%{public}d", channel, userId);
     }
     if (!LnnHbChannelIsEnabled(channel)) {
-        LNN_LOGW(LNN_HEART_BEAT, "channel %{public}d not enabled, skip", channel);
+        LNN_LOGW(LNN_HEART_BEAT, "channel %{public}d not enabled, skip start fsm", channel);
         return SOFTBUS_OK;
     }
     LnnHeartbeatFsm *hbFsm = g_channelFsms[channel];
     if (hbFsm == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "channel=%{public}d fsm not exist", channel);
-        return SOFTBUS_NETWORK_FSM_NOT_EXIST_FAIL;
+        return SOFTBUS_NETWORK_FSM_CREATE_FAIL;
     }
     hbFsm->hbType = hbType;
-    hbFsm->strategyType = STRATEGY_HB_SEND_DIRECT;
+    hbFsm->strategyType = STRATEGY_HB_SEND_FIXED_PERIOD;
     if (LnnStartHeartbeatFsm(hbFsm) != SOFTBUS_OK) {
         LNN_LOGE(LNN_HEART_BEAT, "start fsm fail, channel=%{public}d", channel);
         return SOFTBUS_NETWORK_FSM_START_FAIL;
     }
-    LNN_LOGI(LNN_HEART_BEAT, "start hb fsm success, channel=%{public}d, hbtype=%{public}d", channel, hbFsm->hbType);
+    LNN_LOGI(LNN_HEART_BEAT, "start hb fsm success, channel=%{public}d, hbType=%{public}d", channel, hbType);
     return SOFTBUS_OK;
 }
 
@@ -1200,12 +1217,30 @@ int32_t LnnStartHeartbeatForChannel(LnnHeartbeatChannel channel, uint64_t delayM
     if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
         return SOFTBUS_INVALID_PARAM;
     }
+    if (!LnnHbChannelIsEnabled(channel)) {
+        LNN_LOGW(LNN_HEART_BEAT, "channel %{public}d not enabled", channel);
+        return SOFTBUS_OK;
+    }
     LnnHeartbeatFsm *hbFsm = g_channelFsms[channel];
     if (hbFsm == NULL) {
-        LNN_LOGE(LNN_HEART_BEAT, "channel=%{public}d fsm not exist", channel);
+        LNN_LOGE(LNN_HEART_BEAT, "channel %{public}d fsm not exist", channel);
         return SOFTBUS_INVALID_PARAM;
     }
     return LnnPostStartMsgToHbFsm(hbFsm, delayMillis);
+}
+
+int32_t LnnStopHeartbeatForChannel(LnnHeartbeatChannel channel)
+{
+    if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    LnnHeartbeatFsm *hbFsm = g_channelFsms[channel];
+    if (hbFsm == NULL) {
+        LNN_LOGE(LNN_HEART_BEAT, "channel %{public}d fsm not exist", channel);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    return LnnPostStopMsgToHbFsm(hbFsm,
+        HEARTBEAT_TYPE_BLE_V0 | HEARTBEAT_TYPE_BLE_V1 | HEARTBEAT_TYPE_BLE_V3);
 }
 
 LnnHeartbeatFsm *LnnGetChannelFsm(LnnHeartbeatChannel channel)
@@ -1217,7 +1252,8 @@ LnnHeartbeatFsm *LnnGetChannelFsm(LnnHeartbeatChannel channel)
 }
 #endif
 
-SOFTBUS_VISIBILITY int32_t LnnStartOfflineTimingStrategy(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStartOfflineTimingStrategy(
+    const char *networkId, ConnectionAddrType addrType)
 {
     GearMode mode;
     (void)memset_s(&mode, sizeof(GearMode), 0, sizeof(GearMode));
@@ -1259,7 +1295,8 @@ SOFTBUS_VISIBILITY int32_t LnnStartOfflineTimingStrategy(const char *networkId, 
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopOfflineTimingStrategy(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStopOfflineTimingStrategy(
+    const char *networkId, ConnectionAddrType addrType)
 {
     if (networkId == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1284,7 +1321,8 @@ SOFTBUS_VISIBILITY int32_t LnnStopOfflineTimingStrategy(const char *networkId, C
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartScreenChangeOfflineTiming(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStartScreenChangeOfflineTiming(
+    const char *networkId, ConnectionAddrType addrType)
 {
     LNN_LOGI(LNN_HEART_BEAT, "start screen changed offline timing");
     if (networkId == NULL || addrType >= CONNECTION_ADDR_MAX) {
@@ -1308,7 +1346,7 @@ SOFTBUS_VISIBILITY int32_t LnnStartScreenChangeOfflineTiming(const char *network
         if (g_channelFsms[i] != NULL) {
             if (LnnPostScreenOffCheckDevMsgToHbFsm(g_channelFsms[i], &msgPara,
                 HB_OFFLINE_PERIOD * HB_OFFLINE_TIME) != SOFTBUS_OK) {
-                LNN_LOGW(LNN_HEART_BEAT, "post screen off check dev msg to channel %{public}d fsm fail", i);
+                LNN_LOGW(LNN_HEART_BEAT, "post screen off check to channel %{public}d fsm fail", i);
             }
         }
     }
@@ -1316,7 +1354,8 @@ SOFTBUS_VISIBILITY int32_t LnnStartScreenChangeOfflineTiming(const char *network
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopScreenChangeOfflineTiming(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStopScreenChangeOfflineTiming(
+    const char *networkId, ConnectionAddrType addrType)
 {
     if (networkId == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1341,7 +1380,7 @@ SOFTBUS_VISIBILITY int32_t LnnStopScreenChangeOfflineTiming(const char *networkI
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartSleOfflineTimingStrategy(const char *networkId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartSleOfflineTimingStrategy(const char *networkId)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE(networkId != NULL, SOFTBUS_INVALID_PARAM, LNN_HEART_BEAT, "invalid param");
 
@@ -1356,7 +1395,7 @@ SOFTBUS_VISIBILITY int32_t LnnStartSleOfflineTimingStrategy(const char *networkI
     return LnnPostSleCheckDevStatusMsgToHbFsm(g_hbFsm, &msgPara, (uint64_t)HB_SLE_OFFLINE_TIME);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopSleOfflineTimingStrategy(const char *networkId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStopSleOfflineTimingStrategy(const char *networkId)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE(networkId != NULL, SOFTBUS_INVALID_PARAM, LNN_HEART_BEAT, "invalid param");
     LnnCheckDevStatusMsgPara msgPara = {
@@ -1372,8 +1411,8 @@ SOFTBUS_VISIBILITY int32_t LnnStopSleOfflineTimingStrategy(const char *networkId
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t LnnStartHbByTypeAndStrategy(LnnHeartbeatType hbType, LnnHeartbeatStrategyType strategyType, bool isRelay)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStartHbByTypeAndStrategy(
+    LnnHeartbeatType hbType, LnnHeartbeatStrategyType strategyType, bool isRelay)
 {
     LnnProcessSendOnceMsgPara msgPara = {
         .hbType = hbType,
@@ -1385,14 +1424,15 @@ int32_t LnnStartHbByTypeAndStrategy(LnnHeartbeatType hbType, LnnHeartbeatStrateg
     };
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     int32_t ret = SOFTBUS_OK;
-    for (int32_t i = HEARTBEAT_CHANNEL_1; i < HEARTBEAT_CHANNEL_MAX; i++) {
-        if (g_channelFsms[i] != NULL) {
+    for (int32_t i = 0; i < HEARTBEAT_CHANNEL_MAX; i++) {
+        if (g_channelFsms[i] == NULL) {
             continue;
         }
         if (!LnnHbChannelIsEnabled((LnnHeartbeatChannel)i)) {
             continue;
         }
         if (LnnPostNextSendOnceMsgToHbFsm(g_channelFsms[i], &msgPara, 0) != SOFTBUS_OK) {
+            LNN_LOGW(LNN_HEART_BEAT, "HB start heartbeat to channel=%{public}d fail", i);
             ret = SOFTBUS_NETWORK_POST_MSG_FAIL;
         }
     }
@@ -1415,7 +1455,7 @@ int32_t LnnStartHbRelayByChannel(LnnHeartbeatType hbType, LnnHeartbeatChannel ch
     }
     LnnHeartbeatFsm *targetFsm = g_channelFsms[channel];
     if (targetFsm == NULL) {
-        LNN_LOGE(LNN_HEART_BEAT, "channel %{public}d fsm not available, fallback to default", channel);
+        LNN_LOGW(LNN_HEART_BEAT, "channel %{public}d fsm not available, fallback to default", channel);
         targetFsm = g_hbFsm;
     }
     LnnProcessSendOnceMsgPara msgPara = {
@@ -1434,7 +1474,7 @@ int32_t LnnStartHbRelayByChannel(LnnHeartbeatType hbType, LnnHeartbeatChannel ch
 }
 #endif
 
-SOFTBUS_VISIBILITY int32_t LnnStartHbByTypeAndStrategyEx(LnnProcessSendOnceMsgPara *msgPara)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartHbByTypeAndStrategyEx(LnnProcessSendOnceMsgPara *msgPara)
 {
     if (msgPara == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "invalid param");
@@ -1443,11 +1483,14 @@ SOFTBUS_VISIBILITY int32_t LnnStartHbByTypeAndStrategyEx(LnnProcessSendOnceMsgPa
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     int32_t ret = SOFTBUS_OK;
     for (int32_t i = 0; i < HEARTBEAT_CHANNEL_MAX; i++) {
-        if (g_channelFsms[i] != NULL) {
+        if (g_channelFsms[i] == NULL) {
+            continue;
+        }
+        if (!LnnHbChannelIsEnabled((LnnHeartbeatChannel)i)) {
             continue;
         }
         if (LnnPostNextSendOnceMsgToHbFsm(g_channelFsms[i], msgPara, 0) != SOFTBUS_OK) {
-            LNN_LOGE(LNN_HEART_BEAT, "HB start heartbeat Ex to channel=%{public}d fail", i);
+            LNN_LOGW(LNN_HEART_BEAT, "HB start heartbeat Ex to channel=%{public}d fail", i);
             ret = SOFTBUS_NETWORK_POST_MSG_FAIL;
         }
     }
@@ -1486,12 +1529,15 @@ int32_t LnnStartHbByTypeAndStrategyDirectly(LnnHeartbeatType hbType, LnnHeartbea
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     int32_t ret = SOFTBUS_OK;
     for (int32_t i = 0; i < HEARTBEAT_CHANNEL_MAX; i++) {
-        if (g_channelFsms[i] != NULL) {
+        if (g_channelFsms[i] == NULL) {
+            continue;
+        }
+        if (!LnnHbChannelIsEnabled((LnnHeartbeatChannel)i)) {
             continue;
         }
         if (LnnPostNextSendOnceMsgToHbFsm(g_channelFsms[i], &msgPara, 0) != SOFTBUS_OK) {
-            LNN_LOGE(LNN_HEART_BEAT, "HB start heartbeat directly to channel=%{public}d fail", i);
-            ret = SOFTBUS_NETWORK_POST_MSG_FAIL;
+            LNN_LOGW(LNN_HEART_BEAT, "HB start heartbeat directly to channel=%{public}d fail", i);
+            ret = SOFTBUS_NETWORK_HEARTBEAT_SEND_ERR;
         }
     }
     return ret;
@@ -1504,7 +1550,7 @@ int32_t LnnStartHbByTypeAndStrategyDirectly(LnnHeartbeatType hbType, LnnHeartbea
 #endif
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartHeartbeat(uint64_t delayMillis)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartHeartbeat(uint64_t delayMillis)
 {
     if (LnnIsNeedInterceptBroadcast(true)) {
         LNN_LOGI(LNN_HEART_BEAT, "local heartbeat disable");
@@ -1525,7 +1571,7 @@ int32_t LnnStopV0HeartbeatAndNotTransState()
     for (int32_t i = HEARTBEAT_CHANNEL_1; i < HEARTBEAT_CHANNEL_MAX; i++) {
         if (g_channelFsms[i] != NULL) {
             if (LnnPostStopMsgToHbFsm(g_channelFsms[i], HEARTBEAT_TYPE_BLE_V0) != SOFTBUS_OK) {
-                LNN_LOGW(LNN_HEART_BEAT, "stop V0 to channel %{public}d fail", i);
+                LNN_LOGW(LNN_HEART_BEAT, "stop V0 to channel %{public}d fsm fail", i);
             }
         }
     }
@@ -1534,37 +1580,15 @@ int32_t LnnStopV0HeartbeatAndNotTransState()
 }
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static int32_t PostNoneStateToAllChannelFsm(void)
+static int32_t LnnStopHbByTypeMultiUser(LnnHeartbeatType type)
 {
-    int32_t ret = LnnPostTransStateMsgToHbFsm(g_hbFsm, EVENT_HB_IN_NONE_STATE);
-    for (int32_t i = HEARTBEAT_CHANNEL_1; i < HEARTBEAT_CHANNEL_MAX; i++) {
-        if (g_channelFsms[i] == NULL) {
-            continue;
-        }
-        int32_t channelRet = LnnPostTransStateMsgToHbFsm(g_channelFsms[i], EVENT_HB_IN_NONE_STATE);
-        if (channelRet != SOFTBUS_OK) {
-            LNN_LOGW(LNN_HEART_BEAT, "post none state to channel %{public}d fsm fail", i);
-        }
-    }
-    return ret;
-}
-#endif
-
-SOFTBUS_VISIBILITY int32_t LnnStopHeartbeatByType(LnnHeartbeatType type)
-{
-    if (LnnPostStopMsgToHbFsm(g_hbFsm, type) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_HEART_BEAT, "HB stop heartbeat by type post msg fail");
-        return SOFTBUS_NETWORK_POST_MSG_FAIL;
-    }
-#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-    for (int32_t i = HEARTBEAT_CHANNEL_1; i < HEARTBEAT_CHANNEL_MAX; i++) {
-        if (g_channelFsms[i] != NULL) {
+    for (int32_t i = HEARTBEAT_CHANNEL_DEFAULT; i < HEARTBEAT_CHANNEL_MAX; i++) {
+        if (g_channelFsms[i] != NULL && !LnnHbChannelIsEnabled((LnnHeartbeatChannel)i)) {
             if (LnnPostStopMsgToHbFsm(g_channelFsms[i], type) != SOFTBUS_OK) {
                 LNN_LOGW(LNN_HEART_BEAT, "stop hb to channel %{public}d fsm fail", i);
             }
         }
     }
-#endif
     if ((type & HEARTBEAT_TYPE_SLE) == HEARTBEAT_TYPE_SLE) {
         return SOFTBUS_OK;
     }
@@ -1572,16 +1596,46 @@ SOFTBUS_VISIBILITY int32_t LnnStopHeartbeatByType(LnnHeartbeatType type)
     if (type ==
         (HEARTBEAT_TYPE_UDP | HEARTBEAT_TYPE_BLE_V0 | HEARTBEAT_TYPE_BLE_V1 | HEARTBEAT_TYPE_BLE_V3 |
             HEARTBEAT_TYPE_TCP_FLUSH)) {
-#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-        return PostNoneStateToAllChannelFsm();
-#else
-        return LnnPostTransStateMsgToHbFsm(g_hbFsm, EVENT_HB_IN_NONE_STATE);
-#endif
+        int32_t ret = SOFTBUS_OK;
+        for (int32_t i = HEARTBEAT_CHANNEL_DEFAULT; i < HEARTBEAT_CHANNEL_MAX; i++) {
+            if (g_channelFsms[i] != NULL && !LnnHbChannelIsEnabled((LnnHeartbeatChannel)i)) {
+                ret = LnnPostTransStateMsgToHbFsm(g_channelFsms[i], EVENT_HB_IN_NONE_STATE);
+            }
+        }
+        return ret;
     }
     return SOFTBUS_OK;
 }
+#else
+static int32_t LnnStopHbByTypeDefault(LnnHeartbeatType type)
+{
+    if (LnnPostStopMsgToHbFsm(g_hbFsm, type) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_HEART_BEAT, "HB stop heartbeat by type post msg fail");
+        return SOFTBUS_NETWORK_POST_MSG_FAIL;
+    }
+    if ((type & HEARTBEAT_TYPE_SLE) == HEARTBEAT_TYPE_SLE) {
+        return SOFTBUS_OK;
+    }
+    LnnHbClearRecvList();
+    if (type ==
+        (HEARTBEAT_TYPE_UDP | HEARTBEAT_TYPE_BLE_V0 | HEARTBEAT_TYPE_BLE_V1 | HEARTBEAT_TYPE_BLE_V3 |
+            HEARTBEAT_TYPE_TCP_FLUSH)) {
+        return LnnPostTransStateMsgToHbFsm(g_hbFsm, EVENT_HB_IN_NONE_STATE);
+    }
+    return SOFTBUS_OK;
+}
+#endif
 
-SOFTBUS_VISIBILITY int32_t LnnStopHeartBeatAdvByTypeNow(LnnHeartbeatType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStopHeartbeatByType(LnnHeartbeatType type)
+{
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    return LnnStopHbByTypeMultiUser(type);
+#else
+    return LnnStopHbByTypeDefault(type);
+#endif
+}
+
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStopHeartBeatAdvByTypeNow(LnnHeartbeatType type)
 {
     if (type <= HEARTBEAT_TYPE_MIN || type >= HEARTBEAT_TYPE_MAX) {
         LNN_LOGE(LNN_HEART_BEAT, "HB send once get is not available, hbType=%{public}d", type);
@@ -1624,7 +1678,7 @@ static bool VisitEnableHbType(LnnHeartbeatType *typeSet, LnnHeartbeatType eachTy
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnEnableHeartbeatByType(LnnHeartbeatType type, bool isEnable)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnEnableHeartbeatByType(LnnHeartbeatType type, bool isEnable)
 {
     if (SoftBusMutexLock(&g_hbStrategyMutex) != SOFTBUS_OK) {
         LNN_LOGE(LNN_HEART_BEAT, "HB enable hbType lock mutex fail");
@@ -1635,7 +1689,7 @@ SOFTBUS_VISIBILITY int32_t LnnEnableHeartbeatByType(LnnHeartbeatType type, bool 
     return SOFTBUS_OK;
 }
 
-bool LnnIsHeartbeatEnable(LnnHeartbeatType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsHeartbeatEnable(LnnHeartbeatType type)
 {
     bool ret = false;
     LnnHeartbeatParamManager *paramMgr = NULL;
@@ -1650,10 +1704,10 @@ bool LnnIsHeartbeatEnable(LnnHeartbeatType type)
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetHbAsMasterNodeState(bool isMasterNode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetHbAsMasterNodeState(bool isMasterNode)
 {
-    int32_t ret = LnnPostTransStateMsgToHbFsm(
-        g_hbFsm, isMasterNode ? EVENT_HB_AS_MASTER_NODE : EVENT_HB_AS_NORMAL_NODE);
+    int32_t ret =
+        LnnPostTransStateMsgToHbFsm(g_hbFsm, isMasterNode ? EVENT_HB_AS_MASTER_NODE : EVENT_HB_AS_NORMAL_NODE);
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     for (int32_t i = HEARTBEAT_CHANNEL_1; i < HEARTBEAT_CHANNEL_MAX; i++) {
         if (g_channelFsms[i] != NULL) {
@@ -1668,7 +1722,7 @@ SOFTBUS_VISIBILITY int32_t LnnSetHbAsMasterNodeState(bool isMasterNode)
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateSendInfoStrategy(LnnHeartbeatUpdateInfoType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateSendInfoStrategy(LnnHeartbeatUpdateInfoType type)
 {
     int32_t ret = LnnPostUpdateSendInfoMsgToHbFsm(g_hbFsm, type);
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
@@ -1684,7 +1738,7 @@ SOFTBUS_VISIBILITY int32_t LnnUpdateSendInfoStrategy(LnnHeartbeatUpdateInfoType 
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnHbStrategyInit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbStrategyInit(void)
 {
     if (SoftBusMutexInit(&g_hbStrategyMutex, NULL) != 0) {
         LNN_LOGE(LNN_HEART_BEAT, "HB strategy module init mutex fail!");
@@ -1726,7 +1780,7 @@ void LnnHbStrategyDeinit(void)
     (void)SoftBusMutexDestroy(&g_hbStrategyMutex);
 }
 
-SOFTBUS_VISIBILITY void LnnRemoveV0BroadcastAndCheckDev(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnRemoveV0BroadcastAndCheckDev(void)
 {
     if (g_hbFsm == NULL) {
         LNN_LOGE(LNN_HEART_BEAT, "HB strategy is not init");

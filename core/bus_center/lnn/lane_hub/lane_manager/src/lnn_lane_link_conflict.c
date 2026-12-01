@@ -127,7 +127,8 @@ static int32_t RemoveConflictInfoTimeliness(const SoftBusMessage *msg, void *dat
     return SOFTBUS_INVALID_PARAM;
 }
 
-SOFTBUS_VISIBILITY void RemoveConflictInfoTimelinessMsg(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void RemoveConflictInfoTimelinessMsg(
+    const DevIdentifyInfo *inputInfo, LinkConflictType conflictType)
 {
     if (inputInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -150,7 +151,7 @@ SOFTBUS_VISIBILITY void RemoveConflictInfoTimelinessMsg(const DevIdentifyInfo *i
         &g_linkConflictLoopHandler, RemoveConflictInfoTimeliness, &conflictItem);
 }
 
-SOFTBUS_VISIBILITY LinkConflictType GetConflictTypeWithErrcode(int32_t conflictErrcode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT LinkConflictType GetConflictTypeWithErrcode(int32_t conflictErrcode)
 {
     if (conflictErrcode == SOFTBUS_CONN_ACTIVE_TYPE_P2P_GO_GC_CONFLICT ||
         conflictErrcode == SOFTBUS_CONN_PV1_BOTH_GO_ERR ||
@@ -280,7 +281,8 @@ static int32_t CreateNewLinkConflictInfo(const LinkConflictInfo *inputInfo)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t DelLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DelLinkConflictInfo(
+    const DevIdentifyInfo *inputInfo, LinkConflictType conflictType)
 {
     if (inputInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -321,7 +323,7 @@ SOFTBUS_VISIBILITY int32_t DelLinkConflictInfo(const DevIdentifyInfo *inputInfo,
     return SOFTBUS_LANE_NOT_FOUND;
 }
 
-int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
+SOFTBUS_SYMBOL_EXPORT int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
 {
     if (inputInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -375,7 +377,8 @@ static void GenerateConflictInfoWithDevIdHash(const DevIdentifyInfo *inputInfo, 
     }
 }
 
-SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(
+    const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
     LinkConflictInfo *outputInfo)
 {
     if (inputInfo == NULL || outputInfo == NULL) {
@@ -422,7 +425,7 @@ SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(const DevIdentifyInfo *in
     return SOFTBUS_LANE_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckLinkConflictByReleaseLink(LaneLinkType releaseLink)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t CheckLinkConflictByReleaseLink(LaneLinkType releaseLink)
 {
     if (releaseLink != LANE_HML) {
         LNN_LOGE(LNN_LANE, "invalid releaseLink=%{public}d", releaseLink);

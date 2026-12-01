@@ -349,7 +349,7 @@ static void GetSessionKeyByAuthHandle(const DeviceVerifyPassMsgPara *msgPara, Au
     UpdateDpAclParams aclParams = {
         .accountId = msgPara->nodeInfo->accountId,
         .deviceId = msgPara->nodeInfo->deviceInfo.deviceUdid,
-        .peerUserId = msgPara->nodeInfo->peerUserId,
+        .peerUserId = msgPara->nodeInfo->userId,
         .localUserId = msgPara->nodeInfo->localUserId
     };
     bool isNeedUpdateAclState = false;
@@ -426,6 +426,7 @@ static int32_t ProcessDeviceVerifyPass(const void *para)
         if (LnnUpdateNodeInfo(msgPara->nodeInfo, msgPara->addr.type) != SOFTBUS_OK) {
             LNN_LOGE(LNN_BUILDER, "LnnUpdateNodeInfo failed");
         }
+        LnnUpdateDistributedUserInfoOnOnline(msgPara->nodeInfo);
         TryTriggerSparkGroupBuild(msgPara);
         GetSessionKeyByAuthHandle(msgPara, msgPara->authHandle);
         LNN_LOGI(LNN_BUILDER, "fsmId=%{public}u connection fsm exist, ignore VerifyPass authId=%{public}" PRId64,

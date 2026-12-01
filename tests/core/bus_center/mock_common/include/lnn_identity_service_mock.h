@@ -33,7 +33,7 @@ public:
     virtual bool IdServiceIsPotentialTrustedDevice(const char *shortUdidHash,
         const char *shortAccountIdHash, bool isSameAccount) = 0;
     virtual char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType,
-        const char *udidHash) = 0;
+        const char *udidHash, const char *peerAccountId) = 0;
     virtual int32_t IdServiceQueryCredential(int32_t userId, const char *udidHash, const char *accountidHash,
         bool isSameAccount, char **credList) = 0;
     virtual int32_t AuthIdServiceQueryCredential(int32_t peerUserId, const char *udidHash, const char *accountidHash,
@@ -56,7 +56,7 @@ public:
     MOCK_METHOD0(IdServiceRegCredMgr, int32_t());
     MOCK_METHOD0(IdServiceUnRegCredMgr, void());
     MOCK_METHOD3(IdServiceIsPotentialTrustedDevice, bool(const char *, const char *, bool));
-    MOCK_METHOD4(IdServiceGetCredIdByCredType, char *(int32_t, int32_t, int32_t, const char *));
+    MOCK_METHOD5(IdServiceGetCredIdByCredType, char *(int32_t, int32_t, int32_t, const char *, const char *));
     MOCK_METHOD5(IdServiceQueryCredential, int32_t(int32_t, const char *, const char *, bool, char **));
     MOCK_METHOD5(AuthIdServiceQueryCredential, int32_t(int32_t, const char *, const char *, bool, char **));
     MOCK_METHOD1(IdServiceGenerateAuthParam, char *(HiChainAuthParam *));
