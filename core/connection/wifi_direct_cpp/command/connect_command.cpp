@@ -181,4 +181,9 @@ SOFTBUS_DEFAULT_USED_EXPORT void ConnectCommand::ResetConnectType(WifiDirectConn
         CONN_WIFI_DIRECT, "old connect type=%{public}d, new connect type=%{public}d", oldConnectType, connectType);
     info_.info_.connectType = connectType;
 }
+
+SOFTBUS_DEFAULT_USED_EXPORT bool ConnectCommand::NeedEnableFfrt()
+{
+    return GetLinkType() == WIFI_DIRECT_LINK_TYPE_HML && WifiDirectUtils::GetDeviceType() == TYPE_GLASS_ID;
+}
 } // namespace OHOS::SoftBus

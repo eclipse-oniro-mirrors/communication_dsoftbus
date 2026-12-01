@@ -68,6 +68,7 @@ public:
     bool IsSameCommand(const WifiDirectConnectInfo &info) const;
     WifiDirectLinkType GetLinkType() const;
     void ResetConnectType(WifiDirectConnectType connectType);
+    bool NeedEnableFfrt() override;
 
 protected:
     mutable ConnectInfo info_;

@@ -58,6 +58,7 @@
             "OHOS::SoftBus::ConnectCommand::OnSuccess(WifiDirectLink const&) const";
             "OHOS::SoftBus::ConnectCommand::PreferNegotiateChannel()";
             "OHOS::SoftBus::ConnectCommand::ResetConnectType(WifiDirectConnectType)";
+            "OHOS::SoftBus::ConnectCommand::NeedEnableFfrt()";
             "OHOS::SoftBus::ConnectCommand::SetFailureCallback(std::__h::function<void (int)> const&)";
             "OHOS::SoftBus::ConnectCommand::SetSuccessCallback(std::__h::function<void (WifiDirectLink const&)> const&)";
             "OHOS::SoftBus::ConnectCommand::~ConnectCommand()";
