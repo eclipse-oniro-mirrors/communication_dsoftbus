@@ -707,6 +707,8 @@ bool TransMultipathIsOtherUp(int32_t sessionId, int32_t channelId)
     }
     bool isUp = (sessionNode->ctrlWiredStatus == CTRL_CH_STATUS_UP ||
                  sessionNode->ctrlWirelessStatus == CTRL_CH_STATUS_UP);
+    TRANS_LOGI(TRANS_SDK, "socket=%{public}d, wired=%{public}d, wireless=%{public}d",
+        sessionId, sessionNode->ctrlWiredStatus, sessionNode->ctrlWirelessStatus);
     UnlockClientSessionServerList();
     return isUp;
 }
