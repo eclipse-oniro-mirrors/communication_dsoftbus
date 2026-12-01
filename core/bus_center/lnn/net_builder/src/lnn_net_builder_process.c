@@ -782,9 +782,10 @@ static int32_t ProcessLeaveSpecific(const void *para)
     int32_t rc;
     bool deviceLeave = false;
     LIST_FOR_EACH_ENTRY(item, &LnnGetNetBuilder()->fsmList, LnnConnectionFsm, node) {
-        if (strcmp(item->connInfo.peerNetworkId, msgPara->networkId) != 0 ||
-            (item->connInfo.addr.type != msgPara->addrType &&
-            msgPara->addrType != CONNECTION_ADDR_MAX)) {
+        bool isAddrTypeMatched = (msgPara->addrType == CONNECTION_ADDR_MAX) ||
+            (item->connInfo.addr.type == msgPara->addrType) ||
+            (item->connInfo.addr.type == CONNECTION_ADDR_ETH && msgPara->addrType == CONNECTION_ADDR_WLAN);
+        if (strcmp(item->connInfo.peerNetworkId, msgPara->networkId) != 0 || !isAddrTypeMatched) {
             continue;
         }
         deviceLeave = true;
