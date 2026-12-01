@@ -548,7 +548,7 @@ static int32_t InitLinkConflictLooper(void)
     return SOFTBUS_OK;
 }
 
-int32_t InitLaneLinkConflict(void)
+SOFTBUS_VISIBILITY int32_t InitLaneLinkConflict(void)
 {
     if (InitLinkConflictLooper() != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "init link conflict looper fail");
@@ -569,7 +569,7 @@ int32_t InitLaneLinkConflict(void)
     return SOFTBUS_OK;
 }
 
-void DeinitLaneLinkConflict(void)
+SOFTBUS_VISIBILITY void DeinitLaneLinkConflict(void)
 {
     DeInitLinkWifiDirect();
     g_linkConflictLoopHandler.HandleMessage = NULL;

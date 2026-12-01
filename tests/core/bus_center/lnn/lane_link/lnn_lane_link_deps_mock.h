@@ -56,6 +56,8 @@ public:
         const char *device) = 0;
     virtual void RemoveConflictInfoTimelinessMsg(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType) = 0;
     virtual int32_t DelLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType) = 0;
+    virtual int32_t InitLaneLinkConflict(void) = 0;
+    virtual void DeinitLaneLinkConflict(void) = 0;
     virtual int32_t ClearLaneResourceByLaneId(uint64_t laneId) = 0;
     virtual void RemoveDelayDestroyMessage(uint64_t laneId) = 0;
     virtual void DelLogicAndLaneRelationship(uint64_t laneId) = 0;
@@ -100,6 +102,8 @@ public:
     MOCK_METHOD2(RemoveConflictInfoTimelinessMsg, void (const DevIdentifyInfo *inputInfo,
         LinkConflictType conflictType));
     MOCK_METHOD2(DelLinkConflictInfo, int32_t (const DevIdentifyInfo *inputInfo, LinkConflictType conflictType));
+    MOCK_METHOD0(InitLaneLinkConflict, int32_t (void));
+    MOCK_METHOD0(DeinitLaneLinkConflict, void (void));
     MOCK_METHOD1(ClearLaneResourceByLaneId, int32_t (uint64_t laneId));
     MOCK_METHOD1(RemoveDelayDestroyMessage, void (uint64_t laneId));
     MOCK_METHOD1(DelLogicAndLaneRelationship, void (uint64_t laneId));

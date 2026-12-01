@@ -150,6 +150,16 @@ int32_t DelLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType c
     return GetLaneLinkDepsInterface()->DelLinkConflictInfo(inputInfo, conflictType);
 }
 
+int32_t InitLaneLinkConflict(void)
+{
+    return GetLaneLinkDepsInterface()->InitLaneLinkConflict();
+}
+
+void DeinitLaneLinkConflict(void)
+{
+    GetLaneLinkDepsInterface()->DeinitLaneLinkConflict();
+}
+
 int32_t ClearLaneResourceByLaneId(uint64_t laneId)
 {
     return GetLaneLinkDepsInterface()->ClearLaneResourceByLaneId(laneId);
