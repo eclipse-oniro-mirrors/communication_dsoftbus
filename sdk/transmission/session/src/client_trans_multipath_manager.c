@@ -553,16 +553,11 @@ int32_t TransMultipathGetOtherCtrlChannelOnNode(
     if (!failIsPrimary && !failIsReserve) {
         return SOFTBUS_INVALID_PARAM;
     }
-    int32_t otherId = failIsPrimary ? node->channelIdReserve : node->channelId;
-    int32_t otherType = failIsPrimary ? node->channelTypeReserve : node->channelType;
-    int32_t otherRoute = failIsPrimary ? node->routeTypeReserve : node->routeType;
-    CtrlChannelStatus otherStatus =
-        TransMultipathIsWiredRoute(otherRoute) ? node->ctrlWiredStatus : node->ctrlWirelessStatus;
-    if (otherStatus != CTRL_CH_STATUS_UP) {
+    if (node->ctrlWiredStatus != CTRL_CH_STATUS_UP && node->ctrlWirelessStatus != CTRL_CH_STATUS_UP) {
         return SOFTBUS_TRANS_INVALID_CHANNEL_TYPE;
     }
-    *altChannelId = otherId;
-    *altChannelType = otherType;
+    *altChannelId = failIsPrimary ? node->channelIdReserve : node->channelId;
+    *altChannelType = failIsPrimary ? node->channelTypeReserve : node->channelType;
     return SOFTBUS_OK;
 }
 
@@ -705,8 +700,8 @@ bool TransMultipathIsOtherUp(int32_t sessionId, int32_t channelId)
         UnlockClientSessionServerList();
         return false;
     }
-    bool isUp = (sessionNode->ctrlWiredStatus == CTRL_CH_STATUS_UP ||
-                 sessionNode->ctrlWirelessStatus == CTRL_CH_STATUS_UP);
+    bool isUp =
+        (sessionNode->ctrlWiredStatus == CTRL_CH_STATUS_UP || sessionNode->ctrlWirelessStatus == CTRL_CH_STATUS_UP);
     TRANS_LOGI(TRANS_SDK, "socket=%{public}d, wired=%{public}d, wireless=%{public}d",
         sessionId, sessionNode->ctrlWiredStatus, sessionNode->ctrlWirelessStatus);
     UnlockClientSessionServerList();
@@ -742,10 +737,7 @@ bool TransMultipathHandleChannelClose(int32_t sessionId, int32_t channelId, int3
     }
     *deadRouteType = isPrimary ? sessionNode->routeType : sessionNode->routeTypeReserve;
     (void)TransMultipathMarkDownOnNode(sessionNode, channelId);
-    int32_t otherRoute = isPrimary ? sessionNode->routeTypeReserve : sessionNode->routeType;
-    CtrlChannelStatus otherStatus =
-        TransMultipathIsWiredRoute(otherRoute) ? sessionNode->ctrlWiredStatus : sessionNode->ctrlWirelessStatus;
-    if (otherStatus != CTRL_CH_STATUS_UP) {
+    if (sessionNode->ctrlWiredStatus != CTRL_CH_STATUS_UP && sessionNode->ctrlWirelessStatus != CTRL_CH_STATUS_UP) {
         UnlockClientSessionServerList();
         return false;
     }
