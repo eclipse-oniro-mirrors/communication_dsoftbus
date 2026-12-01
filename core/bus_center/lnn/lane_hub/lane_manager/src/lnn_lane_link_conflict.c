@@ -435,8 +435,8 @@ static void GenerateConflictInfoWithDevIdHash(const DevIdentifyInfo *inputInfo, 
     }
 }
 
-SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
-    LinkConflictInfo *outputInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(
+    const DevIdentifyInfo *inputInfo, LinkConflictType conflictType, LinkConflictInfo *outputInfo)
 {
     if (inputInfo == NULL || outputInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");

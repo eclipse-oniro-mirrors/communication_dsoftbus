@@ -237,6 +237,7 @@
         FindLaneResourceByDevInfo;
         FindLaneResourceByLinkType;
         FindLinkConflictInfo;
+        FindLinkConflictInfoByDevId;
         FreeBtFilter;
         FreeSoftbusChain;
         GenApplyKeySeq;
