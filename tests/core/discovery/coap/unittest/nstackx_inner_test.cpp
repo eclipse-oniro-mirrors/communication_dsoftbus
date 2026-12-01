@@ -32,11 +32,8 @@
 
 using namespace testing::ext;
 
-extern "C" {
-/* NSTACKX_RegisterLocalDevice is defined in nstackx_common.c but not
- * declared in nstackx.h. Declare it here for V1-path coverage (B8). */
-int32_t NSTACKX_RegisterLocalDevice(const NSTACKX_LocalDeviceInfo *localDeviceInfo);
-}
+/* NSTACKX_RegisterDevice (V1) is declared in nstackx.h with DFINDER_EXPORT.
+ * It calls RegisterDeviceWithDeviceHash -> CheckLocalDeviceInfo, covering B8. */
 
 namespace OHOS {
 
@@ -97,6 +94,10 @@ HWTEST_F(NstackxInnerTest, NstackxSetReservedInfoVersion001, TestSize.Level1)
     (void)strcpy_s(deviceInfo.deviceId, sizeof(deviceInfo.deviceId), "testId");
     (void)strcpy_s(deviceInfo.deviceName, sizeof(deviceInfo.deviceName), "testName");
     (void)strcpy_s(deviceInfo.deviceHash, sizeof(deviceInfo.deviceHash), "hash");
+    deviceInfo.netChannelInfo.wifiApInfo.af = AF_INET;
+    uint32_t ip1 = htonl(0x7f000001);
+    (void)memcpy_s(&deviceInfo.netChannelInfo.wifiApInfo.addr,
+        sizeof(deviceInfo.netChannelInfo.wifiApInfo.addr), &ip1, sizeof(ip1));
     (void)strcpy_s(deviceList.reservedInfo, sizeof(deviceList.reservedInfo), "{}");
 
     /* B12 true: empty version -> strlen==0 -> uses NSTACKX_DEFAULT_VER */
@@ -105,6 +106,7 @@ HWTEST_F(NstackxInnerTest, NstackxSetReservedInfoVersion001, TestSize.Level1)
 
     /* B12 false: non-empty version -> uses deviceInfo->version */
     (void)strcpy_s(deviceInfo.version, sizeof(deviceInfo.version), "1.0.0.0");
+    deviceInfo.netChannelInfo.wifiApInfo.af = AF_INET;
     (void)memset_s(deviceList.reservedInfo, sizeof(deviceList.reservedInfo), 0, sizeof(deviceList.reservedInfo));
     (void)strcpy_s(deviceList.reservedInfo, sizeof(deviceList.reservedInfo), "{}");
     ret = SetReservedInfoFromDeviceInfo(&deviceList, &deviceInfo);
@@ -126,6 +128,10 @@ HWTEST_F(NstackxInnerTest, NstackxGetNotifyDeviceInfoVersion001, TestSize.Level1
     (void)strcpy_s(deviceInfo.deviceId, sizeof(deviceInfo.deviceId), "testId");
     (void)strcpy_s(deviceInfo.deviceName, sizeof(deviceInfo.deviceName), "testName");
     (void)strcpy_s(deviceInfo.version, sizeof(deviceInfo.version), "1.0.0.0");
+    deviceInfo.netChannelInfo.wifiApInfo.af = AF_INET;
+    uint32_t ip2 = htonl(0x7f000001);
+    (void)memcpy_s(&deviceInfo.netChannelInfo.wifiApInfo.addr,
+        sizeof(deviceInfo.netChannelInfo.wifiApInfo.addr), &ip2, sizeof(ip2));
 
     /* B14 false: valid version -> strcpy_s succeeds */
     int32_t ret = GetNotifyDeviceInfo(&notifyDevice, &deviceInfo);
@@ -133,6 +139,7 @@ HWTEST_F(NstackxInnerTest, NstackxGetNotifyDeviceInfoVersion001, TestSize.Level1
 
     /* B14 true: version not null-terminated (16 non-null chars) -> strcpy_s fails */
     (void)memset_s(deviceInfo.version, sizeof(deviceInfo.version), 'a', sizeof(deviceInfo.version));
+    deviceInfo.netChannelInfo.wifiApInfo.af = AF_INET;
     (void)memset_s(&notifyDevice, sizeof(notifyDevice), 0, sizeof(notifyDevice));
     ret = GetNotifyDeviceInfo(&notifyDevice, &deviceInfo);
     EXPECT_NE(ret, NSTACKX_EOK);
@@ -153,6 +160,10 @@ HWTEST_F(NstackxInnerTest, NstackxDfinderMgtUnpackLogVersion001, TestSize.Level1
     (void)strcpy_s(dev.deviceName, sizeof(dev.deviceName), "testName");
     (void)strcpy_s(dev.version, sizeof(dev.version), "1.0.0.0");
     dev.deviceType = 14;
+    dev.netChannelInfo.wifiApInfo.af = AF_INET;
+    uint32_t ip3 = htonl(0x7f000001);
+    (void)memcpy_s(&dev.netChannelInfo.wifiApInfo.addr,
+        sizeof(dev.netChannelInfo.wifiApInfo.addr), &ip3, sizeof(ip3));
     DFinderMgtUnpackLog(&dev);
     DFinderSetMgtMsgLog(0);
     SUCCEED();
@@ -184,7 +195,7 @@ HWTEST_F(NstackxInnerTest, NstackxRegisterLocalDeviceVersionEof001, TestSize.Lev
     /* Fill version with 16 non-null chars (no terminator) -> StringHasEOF false */
     (void)memset_s(info.version, sizeof(info.version), 'a', sizeof(info.version));
 
-    ret = NSTACKX_RegisterLocalDevice(&info);
+    ret = NSTACKX_RegisterDevice(&info);
     EXPECT_NE(ret, NSTACKX_EOK);
 
     NSTACKX_Deinit();
