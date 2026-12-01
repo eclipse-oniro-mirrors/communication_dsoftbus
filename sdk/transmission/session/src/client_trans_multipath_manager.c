@@ -701,17 +701,14 @@ bool TransMultipathIsOtherUp(int32_t sessionId, int32_t channelId)
         UnlockClientSessionServerList();
         return false;
     }
-    bool isPrimary = (sessionNode->channelId == channelId);
-    bool isReserve = (sessionNode->channelIdReserve == channelId);
-    if (!isPrimary && !isReserve) {
+    if (sessionNode->channelId != channelId && sessionNode->channelIdReserve != channelId) {
         UnlockClientSessionServerList();
         return false;
     }
-    int32_t otherRoute = isPrimary ? sessionNode->routeTypeReserve : sessionNode->routeType;
-    CtrlChannelStatus otherStatus =
-        TransMultipathIsWiredRoute(otherRoute) ? sessionNode->ctrlWiredStatus : sessionNode->ctrlWirelessStatus;
+    bool isUp = (sessionNode->ctrlWiredStatus == CTRL_CH_STATUS_UP ||
+                 sessionNode->ctrlWirelessStatus == CTRL_CH_STATUS_UP);
     UnlockClientSessionServerList();
-    return otherStatus == CTRL_CH_STATUS_UP;
+    return isUp;
 }
 
 bool TransMultipathHandleChannelClose(int32_t sessionId, int32_t channelId, int32_t *surviveChannelId,
