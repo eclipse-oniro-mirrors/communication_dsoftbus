@@ -296,23 +296,23 @@ HWTEST_F(LNNConnectionFsmMockTest, AUTH_STATE_PROCESS_TEST_004, TestSize.Level1)
     };
     (void)strcpy_s(target.info.ip.ip, IP_STR_MAX_LEN, DEVICE_IP1);
     LnnConnectionFsm *connFsm = LnnCreateConnectionFsm(&target, "pkgName", true);
-    ASSERT_TRUE(connFsm != nullptr);
+    ASSERT_NE(connFsm, nullptr);
     int32_t ret = LnnStartConnectionFsm(connFsm);
-    EXPECT_TRUE(ret == SOFTBUS_OK);
+    EXPECT_EQ(ret, SOFTBUS_OK);
     connFsm->isDead = false;
     connFsm->connInfo.requestId = REQUEST_ID;
     int32_t *retCode = reinterpret_cast<int32_t *>(SoftBusCalloc(sizeof(int32_t)));
-    ASSERT_TRUE(retCode != nullptr);
+    ASSERT_NE(retCode, nullptr);
     *retCode = SOFTBUS_AUTH_START_VERIFY_FAIL;
 
     EXPECT_EQ(InitAuthPreLinkList(), SOFTBUS_OK);
     ret = AddToAuthPreLinkList(REQUEST_ID, (int32_t)AUTH_ID, nullptr);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    EXPECT_TRUE(IsAuthPreLinkNodeExist(REQUEST_ID));
+    EXPECT_EQ(IsAuthPreLinkNodeExist(REQUEST_ID), true);
 
     bool ret1 = AuthStateProcess(&connFsm->fsm, FSM_MSG_TYPE_AUTH_DONE, reinterpret_cast<void *>(retCode));
-    EXPECT_TRUE(ret1);
-    EXPECT_FALSE(IsAuthPreLinkNodeExist(REQUEST_ID));
+    EXPECT_EQ(ret1, true);
+    EXPECT_EQ(IsAuthPreLinkNodeExist(REQUEST_ID), false);
     EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
     EXPECT_NO_FATAL_FAILURE(DestroyConnFsm(connFsm));
 }
