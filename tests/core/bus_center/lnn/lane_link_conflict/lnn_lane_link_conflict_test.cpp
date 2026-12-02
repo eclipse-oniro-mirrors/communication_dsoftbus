@@ -442,8 +442,9 @@ HWTEST_F(LNNLaneLinkConflictTest, LNN_REMOVE_DEVID_FROM_LINK_CONFLICT_001, TestS
     (void)memset_s(&outputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
     ret = FindLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, &outputInfo);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    EXPECT_EQ(outputInfo.devIdCnt, 1);
-    EXPECT_EQ(strcmp(outputInfo.devIdList[0], PEER_NETWORK_ID_SECOND), 0);
+    EXPECT_EQ(outputInfo.devIdCnt, 2);
+    EXPECT_EQ(outputInfo.devIdList[0][0], '\0');
+    EXPECT_EQ(strcmp(outputInfo.devIdList[1], PEER_NETWORK_ID_SECOND), 0);
     EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&outputInfo));
 
     ret = RemoveDevIdFromLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, PEER_NETWORK_ID_SECOND);

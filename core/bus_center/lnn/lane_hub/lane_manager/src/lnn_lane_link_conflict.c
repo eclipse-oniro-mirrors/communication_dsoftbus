@@ -369,6 +369,21 @@ SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AddLinkConflictInfo(const LinkC
     return SOFTBUS_OK;
 }
 
+static bool IsDevIdListEmpty(const LinkConflictInfo *item)
+{
+    if (item == NULL) {
+        return true;
+    }
+    for (int32_t i = 0; i < item->devIdCnt; i++) {
+        for (int32_t j = 0; j < NETWORK_ID_BUF_LEN; j++) {
+            if (item->devIdList[i][j] != 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t RemoveDevIdFromLinkConflictInfo(const DevIdentifyInfo *inputInfo,
     LinkConflictType conflictType, const char *device)
 {
@@ -390,17 +405,9 @@ SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t RemoveDevIdFromLinkConflictInfo
         if (strncmp(item->devIdList[i], device, NETWORK_ID_BUF_LEN) != 0) {
             continue;
         }
-        for (int32_t j = i; j < item->devIdCnt - 1; j++) {
-            if (memcpy_s(item->devIdList[j], NETWORK_ID_BUF_LEN, item->devIdList[j + 1], NETWORK_ID_BUF_LEN) != EOK) {
-                LNN_LOGE(LNN_LANE, "memcpy devIdList fail");
-                LinkConflictUnlock();
-                return SOFTBUS_MEM_ERR;
-            }
-        }
-        item->devIdCnt--;
-        (void)memset_s(item->devIdList[item->devIdCnt], NETWORK_ID_BUF_LEN, 0, NETWORK_ID_BUF_LEN);
-        if (item->devIdCnt == 0) {
-            LNN_LOGI(LNN_LANE, "devIdCnt is empty, free link conflict node");
+        (void)memset_s(item->devIdList[i], NETWORK_ID_BUF_LEN, 0, NETWORK_ID_BUF_LEN);
+        if (IsDevIdListEmpty(item)) {
+            LNN_LOGI(LNN_LANE, "devIdList is empty, free link conflict node");
             FreeLinkConflictNode(item);
             RemoveConflictInfoTimelinessMsg(inputInfo, conflictType);
         }
@@ -480,6 +487,33 @@ SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(
     AnonymizeFree(anonyDevInfo);
     AnonymizeFree(anonyHashInfo);
     return SOFTBUS_LANE_NOT_FOUND;
+}
+
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo,
+    LinkConflictType conflictType, LinkConflictInfo *outputInfo)
+{
+    if (inputInfo == NULL || outputInfo == NULL) {
+        LNN_LOGE(LNN_LANE, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (LinkConflictLock() != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "linkConflict lock fail");
+        return SOFTBUS_LOCK_ERR;
+    }
+    LinkConflictInfo *item = FindLinkConflictNodeLocked(inputInfo, conflictType);
+    if (item == NULL) {
+        LinkConflictUnlock();
+        LNN_LOGE(LNN_LANE, "not found link conflict info");
+        return SOFTBUS_LANE_NOT_FOUND;
+    }
+    int32_t ret = GenerateConflictInfo(item, outputInfo);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "generate link conflict devInfo fail");
+        LinkConflictUnlock();
+        return ret;
+    }
+    LinkConflictUnlock();
+    return SOFTBUS_OK;
 }
 
 SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t CheckLinkConflictByReleaseLink(LaneLinkType releaseLink)
@@ -585,31 +619,4 @@ SOFTBUS_VISIBILITY void DeinitLaneLinkConflict(void)
     }
     LinkConflictUnlock();
     (void)SoftBusMutexDestroy(&g_linkConflictList.lock);
-}
-
-SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo,
-    LinkConflictType conflictType, LinkConflictInfo *outputInfo)
-{
-    if (inputInfo == NULL || outputInfo == NULL) {
-        LNN_LOGE(LNN_LANE, "invalid param");
-        return SOFTBUS_INVALID_PARAM;
-    }
-    if (LinkConflictLock() != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LANE, "linkConflict lock fail");
-        return SOFTBUS_LOCK_ERR;
-    }
-    LinkConflictInfo *item = FindLinkConflictNodeLocked(inputInfo, conflictType);
-    if (item == NULL) {
-        LinkConflictUnlock();
-        LNN_LOGE(LNN_LANE, "not found link conflict info");
-        return SOFTBUS_LANE_NOT_FOUND;
-    }
-    int32_t ret = GenerateConflictInfo(item, outputInfo);
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LANE, "generate link conflict devInfo fail");
-        LinkConflictUnlock();
-        return ret;
-    }
-    LinkConflictUnlock();
-    return SOFTBUS_OK;
 }
