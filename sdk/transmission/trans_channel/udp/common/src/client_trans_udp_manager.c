@@ -606,7 +606,19 @@ int32_t TransOnUdpChannelClosed(int32_t channelId, ShutdownReason reason)
 {
     int32_t routeType = -1;
     if (TransCheckIsSecondPath(channelId, &routeType)) {
-        return CloseReserveUdpChannel(channelId, SHUTDOWN_REASON_LOCAL, routeType, true);
+        int32_t ret = CloseReserveUdpChannel(channelId, SHUTDOWN_REASON_LOCAL, routeType, true);
+        if (ret == SOFTBUS_OK) {
+            int32_t sessionId = INVALID_SESSION_ID;
+            if (g_sessionCb != NULL && g_sessionCb->OnGetSessionId != NULL &&
+                g_sessionCb->OnGetSessionId(channelId, CHANNEL_TYPE_UDP, &sessionId, false) == SOFTBUS_OK) {
+                int32_t surviveChannelId = INVALID_CHANNEL_ID;
+                int32_t surviveChannelType = CHANNEL_TYPE_UNDEFINED;
+                int32_t deadRouteType = INVALID_ROUTE_TYPE;
+                (void)TransMultipathHandleChannelClose(
+                    sessionId, channelId, &surviveChannelId, &surviveChannelType, &deadRouteType);
+            }
+        }
+        return ret;
     }
     return CloseUdpChannel(channelId, reason);
 }

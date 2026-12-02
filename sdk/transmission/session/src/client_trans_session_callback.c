@@ -68,7 +68,9 @@ static int32_t FillSessionInfo(SessionInfo *session, const ChannelInfo *channel,
     session->channelType = (ChannelType)channel->channelType;
     session->routeType = channel->routeType;
     session->enableMultipath = channel->enableMultipath;
-    (void)TransMultipathMarkUpOnNode(session, channel->routeType);
+    if (!channel->isServer || channel->channelType == CHANNEL_TYPE_UDP) {
+        (void)TransMultipathMarkUpOnNode(session, channel->routeType);
+    }
     session->peerPid = channel->peerPid;
     session->peerUid = channel->peerUid;
     session->isServer = channel->isServer;
@@ -913,6 +915,8 @@ int32_t ClientTransOnChannelBind(int32_t channelId, int32_t channelType)
         TRANS_LOGW(TRANS_SDK, "only server needs OnChannelBind channelId=%{public}d", channelId);
         return SOFTBUS_NOT_NEED_UPDATE;
     }
+
+    (void)TransMultipathMarkUp(socket, channelId);
 
     ISocketListener *listener = &sessionCallback.socketServer;
     char sessionName[SESSION_NAME_SIZE_MAX + 1] = { 0 };

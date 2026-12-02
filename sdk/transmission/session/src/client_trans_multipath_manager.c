@@ -234,7 +234,9 @@ int32_t TransMultipathUpdateReserveChannel(int32_t sessionId, const ChannelInfo 
         sessionNode->channelIdReserve = channel->channelId;
         sessionNode->channelTypeReserve = (ChannelType)channel->channelType;
         sessionNode->routeTypeReserve = channel->routeType;
-        (void)TransMultipathMarkUpOnNode(sessionNode, channel->routeType);
+        if (!channel->isServer || channel->channelType == CHANNEL_TYPE_UDP) {
+            (void)TransMultipathMarkUpOnNode(sessionNode, channel->routeType);
+        }
     }
     TRANS_LOGI(TRANS_SDK,
         "mp socketId=%{public}d, channelId=%{public}d, channelIdReserve=%{public}d, routeType=%{public}d, "
@@ -551,16 +553,11 @@ int32_t TransMultipathGetOtherCtrlChannelOnNode(
     if (!failIsPrimary && !failIsReserve) {
         return SOFTBUS_INVALID_PARAM;
     }
-    int32_t otherId = failIsPrimary ? node->channelIdReserve : node->channelId;
-    int32_t otherType = failIsPrimary ? node->channelTypeReserve : node->channelType;
-    int32_t otherRoute = failIsPrimary ? node->routeTypeReserve : node->routeType;
-    CtrlChannelStatus otherStatus =
-        TransMultipathIsWiredRoute(otherRoute) ? node->ctrlWiredStatus : node->ctrlWirelessStatus;
-    if (otherStatus != CTRL_CH_STATUS_UP) {
+    if (node->ctrlWiredStatus != CTRL_CH_STATUS_UP && node->ctrlWirelessStatus != CTRL_CH_STATUS_UP) {
         return SOFTBUS_TRANS_INVALID_CHANNEL_TYPE;
     }
-    *altChannelId = otherId;
-    *altChannelType = otherType;
+    *altChannelId = failIsPrimary ? node->channelIdReserve : node->channelId;
+    *altChannelType = failIsPrimary ? node->channelTypeReserve : node->channelType;
     return SOFTBUS_OK;
 }
 
@@ -651,6 +648,37 @@ int32_t TransMultipathMarkDown(int32_t sessionId, int32_t channelId)
     return ret;
 }
 
+int32_t TransMultipathMarkUp(int32_t sessionId, int32_t channelId)
+{
+    int32_t ret = LockClientSessionServerList();
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "lock failed, ret=%{public}d", ret);
+        return ret;
+    }
+
+    ClientSessionServer *serverNode = NULL;
+    SessionInfo *sessionNode = NULL;
+    ret = GetSessionById(sessionId, &serverNode, &sessionNode);
+    if (ret != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "socketFd=%{public}d not found, ret=%{public}d", sessionId, ret);
+        return ret;
+    }
+    int32_t routeType = INVALID_ROUTE_TYPE;
+    if (sessionNode->channelId == channelId) {
+        routeType = sessionNode->routeType;
+    } else if (sessionNode->channelIdReserve == channelId) {
+        routeType = sessionNode->routeTypeReserve;
+    } else {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "channelId=%{public}d not match, socketFd=%{public}d", channelId, sessionId);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    ret = TransMultipathMarkUpOnNode(sessionNode, routeType);
+    UnlockClientSessionServerList();
+    return ret;
+}
+
 bool TransMultipathIsOtherUp(int32_t sessionId, int32_t channelId)
 {
     int32_t ret = LockClientSessionServerList();
@@ -668,17 +696,16 @@ bool TransMultipathIsOtherUp(int32_t sessionId, int32_t channelId)
         UnlockClientSessionServerList();
         return false;
     }
-    bool isPrimary = (sessionNode->channelId == channelId);
-    bool isReserve = (sessionNode->channelIdReserve == channelId);
-    if (!isPrimary && !isReserve) {
+    if (sessionNode->channelId != channelId && sessionNode->channelIdReserve != channelId) {
         UnlockClientSessionServerList();
         return false;
     }
-    int32_t otherRoute = isPrimary ? sessionNode->routeTypeReserve : sessionNode->routeType;
-    CtrlChannelStatus otherStatus =
-        TransMultipathIsWiredRoute(otherRoute) ? sessionNode->ctrlWiredStatus : sessionNode->ctrlWirelessStatus;
+    bool isUp =
+        (sessionNode->ctrlWiredStatus == CTRL_CH_STATUS_UP || sessionNode->ctrlWirelessStatus == CTRL_CH_STATUS_UP);
+    TRANS_LOGI(TRANS_SDK, "socket=%{public}d, wired=%{public}d, wireless=%{public}d",
+        sessionId, sessionNode->ctrlWiredStatus, sessionNode->ctrlWirelessStatus);
     UnlockClientSessionServerList();
-    return otherStatus == CTRL_CH_STATUS_UP;
+    return isUp;
 }
 
 bool TransMultipathHandleChannelClose(int32_t sessionId, int32_t channelId, int32_t *surviveChannelId,
@@ -710,10 +737,7 @@ bool TransMultipathHandleChannelClose(int32_t sessionId, int32_t channelId, int3
     }
     *deadRouteType = isPrimary ? sessionNode->routeType : sessionNode->routeTypeReserve;
     (void)TransMultipathMarkDownOnNode(sessionNode, channelId);
-    int32_t otherRoute = isPrimary ? sessionNode->routeTypeReserve : sessionNode->routeType;
-    CtrlChannelStatus otherStatus =
-        TransMultipathIsWiredRoute(otherRoute) ? sessionNode->ctrlWiredStatus : sessionNode->ctrlWirelessStatus;
-    if (otherStatus != CTRL_CH_STATUS_UP) {
+    if (sessionNode->ctrlWiredStatus != CTRL_CH_STATUS_UP && sessionNode->ctrlWirelessStatus != CTRL_CH_STATUS_UP) {
         UnlockClientSessionServerList();
         return false;
     }

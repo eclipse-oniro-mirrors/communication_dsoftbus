@@ -769,4 +769,68 @@ HWTEST_F(TransMultipathManagerTest, CtrlNonMultipathUnchangedTest001, TestSize.L
     EXPECT_EQ(TransMultipathGetOtherCtrlChannelOnNode(&node, TEST_INVALID_CH_ID, &id, &type),
         SOFTBUS_INVALID_PARAM);
 }
+
+/*
+ * @tc.name: TransMultipathMarkUpUnregisteredSessionTest001
+ * @tc.desc: test TransMultipathMarkUp with an unregistered sessionId returns not found
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathMarkUpUnregisteredSessionTest001, TestSize.Level1)
+{
+    int32_t ret = TransMultipathMarkUp(TEST_UNREGISTERED_SESSION_ID, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND);
+}
+
+/*
+ * @tc.name: TransMultipathMarkUpSuccessTest001
+ * @tc.desc: test TransMultipathMarkUp sets ctrl status UP for primary and reserve channels
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathMarkUpSuccessTest001, TestSize.Level1)
+{
+    ISessionListener listener = {};
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_PKG_NAME, MULTIPATH_SESSION_NAME,
+        &listener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SessionParam *sessionParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(sessionParam != nullptr);
+    TestGenerateMultipathCommParam(sessionParam);
+    SessionInfo *session = TestGenerateMultipathSession(sessionParam);
+    ASSERT_TRUE(session != nullptr);
+    session->channelId = TEST_PRIMARY_CH_ID;
+    session->channelType = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeType = WIFI_USB;
+    session->channelIdReserve = TEST_RESERVE_CH_ID;
+    session->channelTypeReserve = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeTypeReserve = WIFI_P2P;
+    session->enableMultipath = true;
+    session->ctrlWiredStatus = CTRL_CH_STATUS_IDLE;
+    session->ctrlWirelessStatus = CTRL_CH_STATUS_IDLE;
+    ret = ClientAddNewSession(MULTIPATH_SESSION_NAME, session);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ret = TransMultipathMarkUp(session->sessionId, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(session->ctrlWiredStatus, CTRL_CH_STATUS_UP);
+    EXPECT_EQ(session->ctrlWirelessStatus, CTRL_CH_STATUS_IDLE);
+
+    ret = TransMultipathMarkUp(session->sessionId, TEST_RESERVE_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(session->ctrlWirelessStatus, CTRL_CH_STATUS_UP);
+
+    ret = TransMultipathMarkUp(session->sessionId, TEST_INVALID_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ClientDeleteSession(session->sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_SESSION_NAME);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(sessionParam);
+}
 } // namespace OHOS
