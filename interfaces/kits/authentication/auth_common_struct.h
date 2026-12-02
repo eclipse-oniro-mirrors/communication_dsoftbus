@@ -50,6 +50,8 @@ typedef enum {
     DATA_TYPE_CANCEL_AUTH = 0xFFFF0009,
     /* data type for uk connection */
     DATA_TYPE_APPLY_KEY_CONNECTION = 0xFFFF0010,
+    /* dev info list */
+    DATA_TYPE_DEVICE_INFO_LIST = 0xFFFF000A,
 } AuthDataType;
 
 #define CLIENT_SIDE_FLAG 0
