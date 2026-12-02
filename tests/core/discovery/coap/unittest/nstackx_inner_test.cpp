@@ -180,6 +180,7 @@ HWTEST_F(NstackxInnerTest, NstackxRegisterLocalDeviceVersionEof001, TestSize.Lev
 {
     NSTACKX_Parameter param;
     (void)memset_s(&param, sizeof(param), 0, sizeof(param));
+    param.maxDeviceNum = NSTACKX_DEFAULT_DEVICE_NUM;
     int32_t ret = NSTACKX_Init(&param);
     if (ret != NSTACKX_EOK) {
         GTEST_SKIP() << "NSTACKX_Init failed";
@@ -213,6 +214,7 @@ HWTEST_F(NstackxInnerTest, NstackxUpdateDeviceInfoInnerVersion001, TestSize.Leve
 {
     NSTACKX_Parameter param;
     (void)memset_s(&param, sizeof(param), 0, sizeof(param));
+    param.maxDeviceNum = NSTACKX_DEFAULT_DEVICE_NUM;
     int32_t ret = NSTACKX_Init(&param);
     if (ret != NSTACKX_EOK) {
         GTEST_SKIP() << "NSTACKX_Init failed";
