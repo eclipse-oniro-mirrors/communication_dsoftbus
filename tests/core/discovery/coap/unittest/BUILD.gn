@@ -126,7 +126,7 @@ ohos_unittest("NstackxInnerTest") {
   module_out_path = module_output_path
   sources = [ "nstackx_inner_test.cpp" ]
 
-  # Keep these consistent with component/nstackx/nstackx_ctrl so that the
+  # Keep these consistent with components/nstackx/nstackx_ctrl so that the
   # DeviceInfo/NSTACKX_DeviceInfo layouts and internal declarations match.
   cflags = [
     "-DENABLE_USER_LOG",
@@ -143,7 +143,7 @@ ohos_unittest("NstackxInnerTest") {
     "$dsoftbus_root_path/components/nstackx/nstackx_ctrl/include",
     "$dsoftbus_root_path/components/nstackx/nstackx_ctrl/include/coap_discover",
     "$dsoftbus_root_path/components/nstackx/nstackx_ctrl/interface",
-    "$dsoftbus_root_path/components/nstackx/nstackx_util/platform/unix"
+    "$dsoftbus_root_path/components/nstackx/nstackx_util/platform/unix",
   ]
 
   deps = [
