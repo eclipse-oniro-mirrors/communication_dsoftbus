@@ -195,6 +195,33 @@ HWTEST_F(AuthSessionFsmTest, RECOVERY_DEVICE_KEY_TEST_001, TestSize.Level1)
 }
 
 /*
+ * @tc.name: HANDLE_COMMON_MSG_PRE_LINK_CLEAN_TEST_001
+ * @tc.desc: Verify that CompleteAuthSession failure removes the pre-link node of the requestId
+ *           and repeated failures keep the removal idempotent.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionFsmTest, HANDLE_COMMON_MSG_PRE_LINK_CLEAN_TEST_001, TestSize.Level1)
+{
+    NiceMock<AuthSessionFsmInterfaceMock> mock;
+    AuthFsm authFsm;
+    (void)memset_s(&authFsm, sizeof(AuthFsm), 0, sizeof(AuthFsm));
+    authFsm.info.requestId = 666;
+    EXPECT_EQ(InitAuthPreLinkList(), SOFTBUS_OK);
+    int32_t ret = AddToAuthPreLinkList(authFsm.info.requestId, 1, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    AuthPreLinkNode node;
+    (void)memset_s(&node, sizeof(AuthPreLinkNode), 0, sizeof(AuthPreLinkNode));
+    EXPECT_EQ(FindAuthPreLinkNodeById(authFsm.info.requestId, &node), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(HandleCommonMsg(&authFsm, FSM_MSG_DEVICE_NOT_TRUSTED, nullptr));
+    EXPECT_EQ(FindAuthPreLinkNodeById(authFsm.info.requestId, &node), SOFTBUS_NOT_FIND);
+    EXPECT_NO_FATAL_FAILURE(HandleCommonMsg(&authFsm, FSM_MSG_DEVICE_DISCONNECTED, nullptr));
+    EXPECT_EQ(FindAuthPreLinkNodeById(authFsm.info.requestId, &node), SOFTBUS_NOT_FIND);
+    EXPECT_NO_FATAL_FAILURE(DeinitAuthPreLinkList());
+}
+
+/*
  * @tc.name: CLIENT_SET_EXCHANGE_ID_TYPE_TEST_001
  * @tc.desc: Verify that ClientSetExchangeIdType handles different exchange ID types and that
  *           AuditReportSetPeerDevInfo and AuditReportSetLocalDevInfo correctly report device

@@ -26,6 +26,7 @@
 
 #define AUTH_GEN_CERT_PARA_EXPIRE_TIME 500
 #define AUTH_GEN_CERT_PARA_TIME 10
+#define AUTH_PRE_LINK_MAX_COUNT 500
 
 static SoftBusList g_authPreLinkList;
 static SoftBusList g_authGenCertParallelList;
@@ -291,6 +292,13 @@ SOFTBUS_VISIBILITY int32_t AddToAuthPreLinkList(uint32_t requestId, int32_t fd, 
         AUTH_LOGE(AUTH_CONN, "auth pre link lock fail");
         SoftBusFree(item);
         return SOFTBUS_LOCK_ERR;
+    }
+    if (g_authPreLinkList.cnt >= AUTH_PRE_LINK_MAX_COUNT) {
+        AUTH_LOGW(AUTH_CONN, "auth pre link list is full, cnt=%{public}u, requestId=%{public}u",
+            g_authPreLinkList.cnt, requestId);
+        AuthPreLinkUnlock();
+        SoftBusFree(item);
+        return SOFTBUS_AUTH_PRE_LINK_INSTANCE_FULL;
     }
     ListAdd(&g_authPreLinkList.list, &item->node);
     g_authPreLinkList.cnt++;
