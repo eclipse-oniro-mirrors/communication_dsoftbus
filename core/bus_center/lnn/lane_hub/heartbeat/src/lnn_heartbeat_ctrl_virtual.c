@@ -135,6 +135,11 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsCloudSyncEnd(void)
     return true;
 }
 
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnClearAllNode(void)
+{
+    return SOFTBUS_NOT_IMPLEMENT;
+}
+
 SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsHeartbeatEnable(void)
 {
     return false;
