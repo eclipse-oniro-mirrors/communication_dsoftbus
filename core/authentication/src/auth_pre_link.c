@@ -26,7 +26,7 @@
 
 #define AUTH_GEN_CERT_PARA_EXPIRE_TIME 500
 #define AUTH_GEN_CERT_PARA_TIME 10
-#define AUTH_PRE_LINK_MAX_COUNT 32
+#define AUTH_PRE_LINK_MAX_COUNT 500
 
 static SoftBusList g_authPreLinkList;
 static SoftBusList g_authGenCertParallelList;
