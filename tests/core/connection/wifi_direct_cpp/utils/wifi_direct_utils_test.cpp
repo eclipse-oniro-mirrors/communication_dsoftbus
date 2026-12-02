@@ -38,6 +38,7 @@
 #include "wifi_direct_utils.h"
 #include "g_enhance_lnn_func.h"
 #include "dsoftbus_enhance_interface.h"
+#include "softbus_adapter_mem.h"
 
 #ifndef WIFI_DEVICE_ABILITY_ID
 #define WIFI_DEVICE_ABILITY_ID 1120
@@ -3183,6 +3184,97 @@ HWTEST_F(WifiDirectUtilsTest, GetRemoteScreenStatusBranchTest, TestSize.Level1)
 }
 
 /*
+ * @tc.name: WifiDirectHashAnonymizeBytesTest
+ * @tc.desc: test WifiDirectHashAnonymize with byte array, both hash and hex convert succeed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, WifiDirectHashAnonymizeBytesTest, TestSize.Level1)
+{
+    std::vector<uint8_t> input = { 0x01, 0x02, 0x03, 0x04 };
+    auto ret = WifiDirectHashAnonymize(input);
+    EXPECT_FALSE(ret.empty());
+
+    std::vector<uint8_t> longInput(256, 0x5a);
+    ret = WifiDirectHashAnonymize(longInput);
+    EXPECT_FALSE(ret.empty());
+}
+
+/*
+ * @tc.name: WifiDirectHashAnonymizeCharsTest
+ * @tc.desc: test WifiDirectHashAnonymize with char array, both hash and hex convert succeed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, WifiDirectHashAnonymizeCharsTest, TestSize.Level1)
+{
+    std::vector<char> input = { 'a', 'b', 'c', 'd' };
+    auto ret = WifiDirectHashAnonymize(input);
+    EXPECT_FALSE(ret.empty());
+
+    std::vector<char> longInput(256, 'z');
+    ret = WifiDirectHashAnonymize(longInput);
+    EXPECT_FALSE(ret.empty());
+}
+
+/*
+ * @tc.name: WifiDirectAnonymizeMacArrayTest
+ * @tc.desc: test WifiDirectAnonymizeMac with byte array and with empty array
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, WifiDirectAnonymizeMacArrayTest, TestSize.Level1)
+{
+    std::vector<uint8_t> macArray = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 };
+    auto ret = WifiDirectAnonymizeMac(macArray);
+    EXPECT_FALSE(ret.empty());
+
+    std::vector<uint8_t> emptyMacArray;
+    ret = WifiDirectAnonymizeMac(emptyMacArray);
+    EXPECT_EQ(ret, "");
+}
+
+/*
+ * @tc.name: WifiDirectAnonymizeDeviceIdTest
+ * @tc.desc: test WifiDirectAnonymizeDeviceId with empty and non-empty device id
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, WifiDirectAnonymizeDeviceIdTest, TestSize.Level1)
+{
+    EXPECT_EQ(WifiDirectAnonymizeDeviceId(""), "");
+    std::string deviceId = "0123456789ABCDEF";
+    EXPECT_FALSE(WifiDirectAnonymizeDeviceId(deviceId).empty());
+}
+
+/*
+ * @tc.name: GetChloadFailedTest
+ * @tc.desc: test GetChload when GetLinkedInfo fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetChloadFailedTest, TestSize.Level1)
+{
+    WifiDirectInterfaceMock mock;
+    std::shared_ptr<Wifi::WifiDevice> mockDevice = Wifi::WifiDevice::GetInstance(WIFI_DEVICE_ABILITY_ID);
+    EXPECT_CALL(*mockDevice, GetLinkedInfo).WillOnce(Return(Wifi::WIFI_OPT_FAILED));
+    auto ret = WifiDirectUtils::GetChload();
+    EXPECT_EQ(ret, static_cast<int>(Wifi::WIFI_OPT_FAILED));
+}
+
+/*
+ * @tc.name: BytesToIntNullDataTest
+ * @tc.desc: test BytesToInt when data pointer is null and size is valid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, BytesToIntNullDataTest, TestSize.Level1)
+{
+    auto ret = WifiDirectUtils::BytesToInt(nullptr, sizeof(uint32_t));
+    EXPECT_EQ(ret, 0);
+}
+
+/*
  * @tc.name: GetRemoteOsVersionBranchTest
  * @tc.desc: test branches of GetRemoteOsVersion
  * @tc.type: FUNC
@@ -3312,6 +3404,32 @@ HWTEST_F(WifiDirectUtilsTest, GetInterfaceIpStringLoopbackTest, TestSize.Level1)
 }
 
 /*
+ * @tc.name: GetInterfaceMacAddrSuccessTest
+ * @tc.desc: test GetInterfaceMacAddr with an exist interface
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetInterfaceMacAddrSuccessTest, TestSize.Level1)
+{
+    auto ret = WifiDirectUtils::GetInterfaceMacAddr("lo");
+    EXPECT_EQ(ret.size(), static_cast<size_t>(6));
+}
+
+/*
+ * @tc.name: GetInterfaceIpStringSuccessTest
+ * @tc.desc: test GetInterfaceIpString with an exist interface
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetInterfaceIpStringSuccessTest, TestSize.Level1)
+{
+    std::string ip;
+    auto ret = WifiDirectUtils::GetInterfaceIpString("lo", ip);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(ip, "127.0.0.1");
+}
+
+/*
  * @tc.name: CheckLinkAtDfsChannelConflictLocalOsTest
  * @tc.desc: test CheckLinkAtDfsChannelConflict when remote os type equals local os type or link type mismatches
  * @tc.type: FUNC
@@ -3370,6 +3488,199 @@ HWTEST_F(WifiDirectUtilsTest, SerialParallelFlowBlockTest, TestSize.Level1)
     WifiDirectUtils::ParallelFlowExit();
     serialThread.join();
     EXPECT_EQ(serialDone.load(), true);
+}
+
+/*
+ * @tc.name: GetRecommendChannelFromLnnSuccessTest
+ * @tc.desc: test GetRecommendChannelFromLnn when enhance function is implemented
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetRecommendChannelFromLnnSuccessTest, TestSize.Level1)
+{
+    std::string networkId = "testNetworkId";
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    pfnLnnEnhanceFuncList->lnnGetRecommendChannel = LnnGetRecommendChannel;
+    EXPECT_CALL(mock, LnnGetRecommendChannel(_, _))
+        .WillRepeatedly([](const char *udid, int32_t *preferChannel) {
+            *preferChannel = 36;
+            return SOFTBUS_OK;
+        });
+
+    auto ret = WifiDirectUtils::GetRecommendChannelFromLnn(networkId);
+    EXPECT_EQ(ret, 36);
+
+    EXPECT_CALL(mock, LnnGetRecommendChannel(_, _)).WillRepeatedly(Return(SOFTBUS_ERR));
+    ret = WifiDirectUtils::GetRecommendChannelFromLnn(networkId);
+    EXPECT_EQ(ret, SOFTBUS_ERR);
+}
+
+/*
+ * @tc.name: GetRecommendChannelFromLnnNotImplementTest
+ * @tc.desc: test GetRecommendChannelFromLnn when enhance function is not implemented
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetRecommendChannelFromLnnNotImplementTest, TestSize.Level1)
+{
+    std::string networkId = "testNetworkId";
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    pfnLnnEnhanceFuncList->lnnGetRecommendChannel = nullptr;
+
+    auto ret = WifiDirectUtils::GetRecommendChannelFromLnn(networkId);
+    EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
+    pfnLnnEnhanceFuncList->lnnGetRecommendChannel = LnnGetRecommendChannel;
+}
+
+/*
+ * @tc.name: GetLocalPtkFailedTest
+ * @tc.desc: test GetLocalPtk when both ptk and default ptk are unavailable
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetLocalPtkFailedTest, TestSize.Level1)
+{
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    pfnLnnEnhanceFuncList->lnnGetLocalDefaultPtkByUuid = LnnGetLocalDefaultPtkByUuid;
+    pfnLnnEnhanceFuncList->lnnGetLocalPtkByUuid = LnnGetLocalPtkByUuid;
+    std::string remoteNetworkId = "testNetworkId";
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, LnnGetLocalPtkByUuid(_, _, _)).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(mock, LnnGetLocalDefaultPtkByUuid(_, _, _)).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_TRUE(WifiDirectUtils::GetLocalPtk(remoteNetworkId).empty());
+
+    EXPECT_CALL(mock, LnnGetLocalPtkByUuid(_, _, _)).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_TRUE(WifiDirectUtils::GetLocalPtk(remoteNetworkId).empty());
+}
+
+/*
+ * @tc.name: RemoteMacToDeviceIdAllOnlineNodeFailedTest
+ * @tc.desc: test RemoteMacToDeviceId when get online node info fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, RemoteMacToDeviceIdAllOnlineNodeFailedTest, TestSize.Level1)
+{
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetAllOnlineNodeInfo(_, _)).WillOnce(Return(SOFTBUS_ERR));
+    auto ret = WifiDirectUtils::RemoteMacToDeviceId("11:22:33:44:55:66");
+    EXPECT_EQ(ret, "");
+}
+
+/*
+ * @tc.name: RemoteMacToDeviceIdSkipTest
+ * @tc.desc: test RemoteMacToDeviceId when remote mac is not match any online node
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, RemoteMacToDeviceIdSkipTest, TestSize.Level1)
+{
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetAllOnlineNodeInfo(_, _))
+        .WillOnce([](NodeBasicInfo **info, int32_t *infoNum) {
+            *infoNum = 2;
+            *info = static_cast<NodeBasicInfo *>(SoftBusMalloc(sizeof(NodeBasicInfo) * 2));
+            (void)memset_s(*info, sizeof(NodeBasicInfo) * 2, 0, sizeof(NodeBasicInfo) * 2);
+            (void)strcpy_s((*info)[0].networkId, NETWORK_ID_BUF_LEN, "networkId0");
+            (void)strcpy_s((*info)[1].networkId, NETWORK_ID_BUF_LEN, "networkId1");
+            return SOFTBUS_OK;
+        });
+    EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_ERR));
+
+    auto ret = WifiDirectUtils::RemoteMacToDeviceId("11:22:33:44:55:66");
+    EXPECT_EQ(ret, "");
+}
+
+/*
+ * @tc.name: RemoteMacToDeviceIdMatchTest
+ * @tc.desc: test RemoteMacToDeviceId when remote mac matches an online node
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, RemoteMacToDeviceIdMatchTest, TestSize.Level1)
+{
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetAllOnlineNodeInfo(_, _))
+        .WillOnce([](NodeBasicInfo **info, int32_t *infoNum) {
+            *infoNum = 2;
+            *info = static_cast<NodeBasicInfo *>(SoftBusMalloc(sizeof(NodeBasicInfo) * 2));
+            (void)memset_s(*info, sizeof(NodeBasicInfo) * 2, 0, sizeof(NodeBasicInfo) * 2);
+            (void)strcpy_s((*info)[0].networkId, NETWORK_ID_BUF_LEN, "networkId0");
+            (void)strcpy_s((*info)[1].networkId, NETWORK_ID_BUF_LEN, "networkId1");
+            return SOFTBUS_OK;
+        });
+    EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _))
+        .WillRepeatedly([](const std::string &networkId, InfoKey key, char *info, uint32_t len) {
+            (void)strcpy_s(info, len, "11:22:33:44:55:66");
+            return SOFTBUS_OK;
+        });
+
+    auto ret = WifiDirectUtils::RemoteMacToDeviceId("11:22:33:44:55:66");
+    EXPECT_EQ(ret, "11:22:33:44:55:66");
+}
+
+/*
+ * @tc.name: GetLocalPtkFuncPointerNullTest
+ * @tc.desc: test GetLocalPtk when lnnGetLocalPtkByUuid is not implemented
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetLocalPtkFuncPointerNullTest, TestSize.Level1)
+{
+    std::string remoteNetworkId = "testNetworkId";
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    pfnLnnEnhanceFuncList->lnnGetLocalPtkByUuid = nullptr;
+
+    auto ret = WifiDirectUtils::GetLocalPtk(remoteNetworkId);
+    EXPECT_EQ(ret.size(), static_cast<size_t>(16));
+    pfnLnnEnhanceFuncList->lnnGetLocalPtkByUuid = LnnGetLocalPtkByUuid;
+}
+
+/*
+ * @tc.name: GetLocalPtkDefaultFuncPointerNullTest
+ * @tc.desc: test GetLocalPtk when lnnGetLocalDefaultPtkByUuid is not implemented
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetLocalPtkDefaultFuncPointerNullTest, TestSize.Level1)
+{
+    std::string remoteNetworkId = "testNetworkId";
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, LnnGetLocalPtkByUuid(_, _, _)).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    pfnLnnEnhanceFuncList->lnnGetLocalDefaultPtkByUuid = nullptr;
+
+    auto ret = WifiDirectUtils::GetLocalPtk(remoteNetworkId);
+    EXPECT_EQ(ret.size(), static_cast<size_t>(16));
+    pfnLnnEnhanceFuncList->lnnGetLocalDefaultPtkByUuid = LnnGetLocalDefaultPtkByUuid;
+}
+
+/*
+ * @tc.name: GetRemotePtkDefaultFuncPointerNullTest
+ * @tc.desc: test GetRemotePtk when lnnGetRemoteDefaultPtkByUuid is not implemented
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectUtilsTest, GetRemotePtkDefaultFuncPointerNullTest, TestSize.Level1)
+{
+    std::string remoteNetworkId = "testNetworkId";
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, LnnGetRemoteByteInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    pfnLnnEnhanceFuncList->lnnGetRemoteDefaultPtkByUuid = nullptr;
+
+    auto ret = WifiDirectUtils::GetRemotePtk(remoteNetworkId);
+    EXPECT_EQ(ret.size(), static_cast<size_t>(16));
+    pfnLnnEnhanceFuncList->lnnGetRemoteDefaultPtkByUuid = LnnGetRemoteDefaultPtkByUuid;
 }
 
 } // namespace OHOS::SoftBus
