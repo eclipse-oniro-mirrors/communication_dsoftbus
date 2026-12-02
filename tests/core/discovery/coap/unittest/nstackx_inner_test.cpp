@@ -62,20 +62,20 @@ HWTEST_F(NstackxInnerTest, NstackxParseServiceDiscoverVersion001, TestSize.Level
     /* B10 true: JSON without hicomversion -> version not found, return EOK */
     const char *jsonNoVer = "{\"deviceId\":\"id\",\"deviceName\":\"name\",\"type\":0}";
     (void)memset_s(&dev, sizeof(dev), 0, sizeof(dev));
-    int32_t ret = ParseServiceDiscover((const uint8_t *)jsonNoVer, strlen(jsonNoVer), &dev, &remoteUrl);
+    int32_t ret = ParseServiceDiscover(reinterpret_cast<const uint8_t *>jsonNoVer, strlen(jsonNoVer), &dev, &remoteUrl);
     EXPECT_EQ(ret, NSTACKX_EOK);
 
     /* B10 false + B11 false: JSON with valid short hicomversion -> strcpy_s succeeds */
     const char *jsonVer = "{\"deviceId\":\"id\",\"deviceName\":\"name\",\"type\":0,\"hicomversion\":\"1.0.0.0\"}";
     (void)memset_s(&dev, sizeof(dev), 0, sizeof(dev));
-    ret = ParseServiceDiscover((const uint8_t *)jsonVer, strlen(jsonVer), &dev, &remoteUrl);
+    ret = ParseServiceDiscover(reinterpret_cast<const uint8_t *>jsonVer, strlen(jsonVer), &dev, &remoteUrl);
     EXPECT_EQ(ret, NSTACKX_EOK);
 
     /* B11 true: JSON with 16-char hicomversion -> strcpy_s(dev->version,16,...) fails */
     const char *jsonLongVer =
         "{\"deviceId\":\"id\",\"deviceName\":\"name\",\"type\":0,\"hicomversion\":\"0123456789abcdef\"}";
     (void)memset_s(&dev, sizeof(dev), 0, sizeof(dev));
-    ret = ParseServiceDiscover((const uint8_t *)jsonLongVer, strlen(jsonLongVer), &dev, &remoteUrl);
+    ret = ParseServiceDiscover(reinterpret_cast<const uint8_t *>jsonLongVer, strlen(jsonLongVer), &dev, &remoteUrl);
     EXPECT_NE(ret, NSTACKX_EOK);
 }
 

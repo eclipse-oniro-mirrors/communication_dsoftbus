@@ -264,6 +264,9 @@ HWTEST_F(DiscCoapTest, CoapStartScan001, TestSize.Level1)
 
     g_discCoapFuncInterface = DiscCoapInit(&g_discInnerCb);
     ASSERT_NE(g_discCoapFuncInterface, nullptr);
+    /* Reset link state left by previous cases; otherwise the stale link-up count
+     * makes RegisterServiceData build an empty service data array and fail. */
+    g_discCoapFuncInterface->LinkStatusChanged(LINK_STATUS_DOWN, WLAN_IF);
     int32_t ret = g_discCoapFuncInterface->StartScan(nullptr);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     ret = g_discCoapFuncInterface->StopScan(nullptr);
@@ -327,6 +330,10 @@ HWTEST_F(DiscCoapTest, CoapStartScan003, TestSize.Level1)
     ASSERT_NE(g_discCoapFuncInterface, nullptr);
     int32_t ret = DiscNstackxInit();
     EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* Reset link state left by previous cases; otherwise the stale link-up count
+     * makes RegisterServiceData build an empty service data array and fail. */
+    g_discCoapFuncInterface->LinkStatusChanged(LINK_STATUS_DOWN, WLAN_IF);
 
     ret = g_discCoapFuncInterface->StartScan(&g_testPubOption);
     EXPECT_EQ(ret, SOFTBUS_OK);
@@ -655,8 +662,8 @@ HWTEST_F(DiscCoapTest, testCoapUpdateLocalDevInfo001, TestSize.Level1)
 
 /*
  * @tc.name: CoapUpdateLocalIp001
- * @tc.desc: Test DiscCoapUpdateLocalIp should set local device info and
- *           reach SetLocalLinkInfo on link status change
+ * @tc.desc: Test DiscCoapUpdateLocalIp twice on the same iface; SetLocalDeviceInfo
+ *           and SetLocalLinkInfo should be reached both times
  * @tc.type: FUNC
  * @tc.require:
  */
