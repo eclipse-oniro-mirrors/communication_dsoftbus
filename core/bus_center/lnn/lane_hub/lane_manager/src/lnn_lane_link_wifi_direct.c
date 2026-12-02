@@ -683,7 +683,8 @@ static bool IsTargetDevIdInConflict(const LinkConflictInfo *conflictItem, const 
 SOFTBUS_SYMBOL_EXPORT int32_t LnnForceDownLinkByDevice(const DevIdentifyInfo *identifyInfo, int32_t conflictCode,
     const char *targetNetworkId)
 {
-    if (identifyInfo == NULL || targetNetworkId == NULL || identifyInfo->type >= IDENTIFY_TYPE_BUTT) {
+    if (identifyInfo == NULL || targetNetworkId == NULL || targetNetworkId[0] == '\0' ||
+        identifyInfo->type >= IDENTIFY_TYPE_BUTT) {
         LNN_LOGE(LNN_LANE, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }

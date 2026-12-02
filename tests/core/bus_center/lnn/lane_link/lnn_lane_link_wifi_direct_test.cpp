@@ -1126,6 +1126,8 @@ HWTEST_F(LNNLaneLinkWifiDirectTest, LnnForceDownLinkByDevice_001, TestSize.Level
     ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
     identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, "");
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
     ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
     EXPECT_EQ(SOFTBUS_LANE_CHECK_CONFLICT_FAIL, ret);
 
