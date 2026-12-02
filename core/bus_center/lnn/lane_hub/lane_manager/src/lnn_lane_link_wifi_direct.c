@@ -665,25 +665,19 @@ SOFTBUS_SYMBOL_EXPORT int32_t HandleForceDownWifiDirectTrans(const char *udidhas
     return SOFTBUS_LANE_NOT_FOUND;
 }
 
-static int32_t GetForceDownDevIdFromConflict(const LinkConflictInfo *conflictItem, const char *targetNetworkId,
-    char *forceDownDevId)
+static bool IsTargetDevIdInConflict(const LinkConflictInfo *conflictItem, const char *targetNetworkId)
 {
-    if (conflictItem == NULL || targetNetworkId == NULL || forceDownDevId == NULL) {
+    if (conflictItem == NULL || targetNetworkId == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
-        return SOFTBUS_INVALID_PARAM;
+        return false;
     }
     for (int32_t i = 0; i < conflictItem->devIdCnt; i++) {
-        if (strncmp(conflictItem->devIdList[i], targetNetworkId, NETWORK_ID_BUF_LEN) != 0) {
-            continue;
+        if (strncmp(conflictItem->devIdList[i], targetNetworkId, NETWORK_ID_BUF_LEN) == 0) {
+            return true;
         }
-        if (memcpy_s(forceDownDevId, NETWORK_ID_BUF_LEN, conflictItem->devIdList[i], NETWORK_ID_BUF_LEN) != EOK) {
-            LNN_LOGE(LNN_LANE, "memcpy networkId fail");
-            return SOFTBUS_MEM_ERR;
-        }
-        return SOFTBUS_OK;
     }
     LNN_LOGE(LNN_LANE, "target device not matched in conflict devList");
-    return SOFTBUS_LANE_NOT_FOUND;
+    return false;
 }
 
 SOFTBUS_SYMBOL_EXPORT int32_t LnnForceDownLinkByDevice(const DevIdentifyInfo *identifyInfo, int32_t conflictCode,
@@ -710,20 +704,18 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnForceDownLinkByDevice(const DevIdentifyInfo *id
         FreeLinkConflictDevInfo(&conflictItem);
         return SOFTBUS_LANE_NOT_FOUND;
     }
-    char forceDownDevId[NETWORK_ID_BUF_LEN] = {0};
-    ret = GetForceDownDevIdFromConflict(&conflictItem, targetNetworkId, forceDownDevId);
-    if (ret != SOFTBUS_OK) {
+    if (!IsTargetDevIdInConflict(&conflictItem, targetNetworkId)) {
         FreeLinkConflictDevInfo(&conflictItem);
-        return ret;
+        return SOFTBUS_LANE_NOT_FOUND;
     }
-    ret = ForceDisconnectWifiDirect(FORCE_DOWN_BY_DEVICE, forceDownDevId, conflictItem.releaseLink,
+    ret = ForceDisconnectWifiDirect(FORCE_DOWN_BY_DEVICE, targetNetworkId, conflictItem.releaseLink,
         INVALID_P2P_REQUEST_ID);
     FreeLinkConflictDevInfo(&conflictItem);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "force disconnect wifidirect fail, ret=%{public}d", ret);
         return ret;
     }
-    ret = RemoveDevIdFromLinkConflictInfo(identifyInfo, conflictType, forceDownDevId);
+    ret = RemoveDevIdFromLinkConflictInfo(identifyInfo, conflictType, targetNetworkId);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "remove devId from link conflict info fail, ret=%{public}d", ret);
     }
