@@ -224,6 +224,42 @@ HWTEST_F(LNNLaneLinkConflictTest, LNN_ADD_DEL_CONFLICT_INFO_002, TestSize.Level1
 }
 
 /*
+* @tc.name: LNN_ADD_DEL_CONFLICT_INFO_003
+* @tc.desc: add conflictInfo fail when update exist node with invalid devIdList
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_ADD_DEL_CONFLICT_INFO_003, TestSize.Level1)
+{
+    LinkConflictInfo inputInfo;
+    (void)memset_s(&inputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    inputInfo.conflictType = CONFLICT_THREE_VAP;
+    inputInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(inputInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.releaseLink = LANE_P2P;
+    inputInfo.devIdList = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    ASSERT_NE(inputInfo.devIdList, nullptr);
+    EXPECT_EQ(strcpy_s(inputInfo.devIdList[0], NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.devIdCnt = 1;
+    int32_t ret = AddLinkConflictInfo(&inputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(RemoveConflictInfoTimelinessMsg(&inputInfo.identifyInfo, inputInfo.conflictType));
+
+    LinkConflictInfo updateInfo;
+    (void)memset_s(&updateInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    updateInfo.conflictType = CONFLICT_THREE_VAP;
+    updateInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(updateInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    updateInfo.releaseLink = LANE_P2P;
+    updateInfo.devIdCnt = 1;
+    ret = AddLinkConflictInfo(&updateInfo);
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+    ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&inputInfo));
+}
+
+/*
 * @tc.name: LNN_FIND_CONFLICT_INFO_BY_DEV_ID_001
 * @tc.desc: find conflictInfo by peerDevId when saved identifyType is DEV_ID
 * @tc.type: FUNC
@@ -404,6 +440,44 @@ HWTEST_F(LNNLaneLinkConflictTest, LNN_FIND_CONFLICT_INFO_001, TestSize.Level1)
 }
 
 /*
+* @tc.name: LNN_FIND_CONFLICT_INFO_002
+* @tc.desc: find conflictInfo fail when generate conflict devInfo fail
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_FIND_CONFLICT_INFO_002, TestSize.Level1)
+{
+    LinkConflictInfo inputInfo;
+    (void)memset_s(&inputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    inputInfo.conflictType = CONFLICT_THREE_VAP;
+    inputInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(inputInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.releaseLink = LANE_P2P;
+    inputInfo.devIdList = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    ASSERT_NE(inputInfo.devIdList, nullptr);
+    EXPECT_EQ(strcpy_s(inputInfo.devIdList[0], NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.devIdCnt = 1;
+    int32_t ret = AddLinkConflictInfo(&inputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(RemoveConflictInfoTimelinessMsg(&inputInfo.identifyInfo, inputInfo.conflictType));
+
+    LinkConflictInfo *item = nullptr;
+    LIST_FOR_EACH_ENTRY(item, &g_linkConflictList.list, LinkConflictInfo, node) {
+        break;
+    }
+    ASSERT_NE(item, nullptr);
+    SoftBusFree(item->devIdList);
+    item->devIdList = nullptr;
+    LinkConflictInfo outputInfo;
+    (void)memset_s(&outputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    ret = FindLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, &outputInfo);
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+    ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&inputInfo));
+}
+
+/*
 * @tc.name: LNN_REMOVE_DEVID_FROM_LINK_CONFLICT_001
 * @tc.desc: remove devId from conflictInfo devIdList
 * @tc.type: FUNC
@@ -454,6 +528,17 @@ HWTEST_F(LNNLaneLinkConflictTest, LNN_REMOVE_DEVID_FROM_LINK_CONFLICT_001, TestS
     ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
     EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
     EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&inputInfo));
+}
+
+/*
+* @tc.name: LNN_IS_DEVID_LIST_EMPTY_001
+* @tc.desc: devIdList empty check with null item
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_IS_DEVID_LIST_EMPTY_001, TestSize.Level1)
+{
+    EXPECT_EQ(IsDevIdListEmpty(nullptr), true);
 }
 
 /*
