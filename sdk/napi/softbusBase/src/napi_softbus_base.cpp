@@ -99,10 +99,10 @@ struct SoftbusCallbackInfo {
 };
 
 struct CallbackContext {
-    napi_env env;
-    napi_ref callbackRef;
-    napi_threadsafe_function tsfn;
-    CallbackEventType eventType;
+    napi_env env = nullptr;
+    napi_ref callbackRef = nullptr;
+    napi_threadsafe_function tsfn = nullptr;
+    CallbackEventType eventType = CallbackEventType::DEFAULT;
 
     explicit CallbackContext(napi_env env_, napi_ref callbackRef_, CallbackEventType eventType_)
         : env(env_), callbackRef(callbackRef_), eventType(eventType_)
@@ -126,6 +126,8 @@ private:
 
 static constexpr size_t kEventTypeCount = 3;
 static constexpr size_t kMaxCallbacksPerEvent = 10;
+/* Bounded queue for the JS callback; prevents unbounded growth when the JS thread is busy. */
+static constexpr size_t MAX_TSFN_QUEUE_SIZE = 64;
 
 struct SocketListeners {
     std::array<std::vector<std::shared_ptr<NapiSoftbusListener>>, kEventTypeCount> listeners;
@@ -578,57 +580,88 @@ uint8_t *BytesDataBuffer::Data()
 
 NapiSoftbusListener::NapiSoftbusListener(napi_value callback, const CallbackContext &ctx)
 {
-    TRANS_LOGI(TRANS_SDK, "called.");
-    callbackContext_.emplace(std::move(ctx));
-    napi_value resourceName = nullptr;
+    callbackContext_.emplace(ctx);
     napi_env env = callbackContext_->env;
     if (env == nullptr) {
-        TRANS_LOGE(TRANS_SDK, "env is nullptr");
+        COMM_LOGE(COMM_SDK, "env is nullptr");
         return;
     }
-    napi_create_string_utf8(env, "Tsfn", NAPI_AUTO_LENGTH, &resourceName);
-    napi_create_threadsafe_function(env,
-                                    callback,
-                                    nullptr,
-                                    resourceName,
-                                    0,
-                                    1,
-                                    nullptr,
-                                    nullptr,
-                                    nullptr,
-                                    NapiSoftbusListener::CallJsMethod,
-                                    &callbackContext_->tsfn);
+    napi_value resourceName = nullptr;
+    if (napi_create_string_utf8(env, "SoftbusCallback", NAPI_AUTO_LENGTH, &resourceName) != napi_ok) {
+        COMM_LOGE(COMM_SDK, "create tsfn resource name failed");
+        return;
+    }
+    /* max_queue_size is bounded so that a slow JS thread cannot grow the queue without limit. */
+    napi_status status = napi_create_threadsafe_function(env,
+                                                         callback,
+                                                         nullptr,
+                                                         resourceName,
+                                                         MAX_TSFN_QUEUE_SIZE,
+                                                         1,
+                                                         nullptr,
+                                                         nullptr,
+                                                         nullptr,
+                                                         NapiSoftbusListener::CallJsMethod,
+                                                         &callbackContext_->tsfn);
+    if (status != napi_ok) {
+        COMM_LOGE(COMM_SDK, "create threadsafe function failed, status=%{public}d", static_cast<int32_t>(status));
+        callbackContext_->tsfn = nullptr;
+    }
 }
 
 NapiSoftbusListener::~NapiSoftbusListener()
 {
-    TRANS_LOGI(TRANS_SDK, "called.");
+    if (!callbackContext_.has_value()) {
+        return;
+    }
+    if (callbackContext_->tsfn != nullptr) {
+        /* Use release (not abort) so that payloads already queued still reach CallJsMethod,
+           which owns and frees them; abort would drop them and leak. */
+        (void)napi_release_threadsafe_function(callbackContext_->tsfn, napi_tsfn_release);
+        callbackContext_->tsfn = nullptr;
+    }
+    if (callbackContext_->env != nullptr && callbackContext_->callbackRef != nullptr) {
+        (void)napi_delete_reference(callbackContext_->env, callbackContext_->callbackRef);
+        callbackContext_->callbackRef = nullptr;
+    }
 }
 
 CallbackContext NapiSoftbusListener::GetCallbackCtx()
 {
+    if (!callbackContext_.has_value()) {
+        return CallbackContext(nullptr, nullptr, CallbackEventType::DEFAULT);
+    }
     return callbackContext_.value();
 }
 
 void NapiSoftbusListener::CallJsMethod(napi_env env, napi_value callback, void * /* context */, void *data)
 {
-    TRANS_LOGI(TRANS_SDK, "called.");
-    auto *callbackInfo = static_cast<SoftbusCallbackInfo *>(data);
+    /* Per NAPI contract the payload is owned by this callback; take ownership up front so that
+       every return path (including early returns) releases it. */
+    std::unique_ptr<SoftbusCallbackInfo> callbackInfo(static_cast<SoftbusCallbackInfo *>(data));
     if (callbackInfo == nullptr) {
-        TRANS_LOGE(TRANS_SDK, "callbackInfo is nullptr!");
+        COMM_LOGE(COMM_SDK, "callbackInfo is nullptr");
         return;
     }
     if (env == nullptr) {
-        TRANS_LOGE(TRANS_SDK, "Invalid env");
+        COMM_LOGE(COMM_SDK, "env is nullptr");
         return;
     }
 
     napi_value argv[] = {WrapSoftbusCallbackInfo(env, *callbackInfo)};
-    napi_status status = napi_call_function(env, CreateJsUndefined(env), callback, ArraySize(argv), argv, nullptr);
-    if (status != napi_ok) {
-        TRANS_LOGE(TRANS_SDK, "Failed to call JS function, status is %{public}d", static_cast<int32_t>(status));
+    if (argv[0] == nullptr) {
+        COMM_LOGE(COMM_SDK, "wrap callback info failed");
+        return;
     }
-    TRANS_LOGI(TRANS_SDK, "end.");
+    napi_value undefined = nullptr;
+    if (napi_get_undefined(env, &undefined) != napi_ok) {
+        COMM_LOGE(COMM_SDK, "get undefined failed");
+        return;
+    }
+    napi_status status = napi_call_function(env, undefined, callback, ArraySize(argv), argv, nullptr);
+    if (status != napi_ok) {
+        COMM_LOGE(COMM_SDK, "call JS function failed, status=%{public}d", static_cast<int32_t>(status));
+    }
 }
 
 napi_value NapiSoftbusListener::WrapTransDataBuffer(napi_env &env, const std::shared_ptr<BytesDataBuffer> &dataBuffer)
@@ -763,10 +796,14 @@ void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackI
         if (tsfn == nullptr) {
             continue;
         }
-        auto *payload = new SoftbusCallbackInfo(std::move(callbackInfo));
+        auto *payload = new (std::nothrow) SoftbusCallbackInfo(callbackInfo);
+        if (payload == nullptr) {
+            COMM_LOGE(COMM_SDK, "alloc payload failed");
+            continue;
+        }
         napi_status status = napi_call_threadsafe_function(tsfn, payload, napi_tsfn_nonblocking);
         if (status != napi_ok) {
-            TRANS_LOGE(TRANS_SDK, "call tsfn failed: %{public}d", status);
+            COMM_LOGE(COMM_SDK, "call tsfn failed: %{public}d", static_cast<int32_t>(status));
             delete payload;
         }
     }
@@ -809,24 +846,27 @@ void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
 
 bool SoftbusChannelManager::RegisterEventCallback(CallbackEventType type, std::shared_ptr<NapiSoftbusListener> listener)
 {
-    TRANS_LOGI(TRANS_SDK, "RegisterEventCallback begin");
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        auto idx = static_cast<size_t>(type);
-        if (listeners_.listeners[idx].size() >= kMaxCallbacksPerEvent) {
-            TRANS_LOGE(TRANS_SDK,
-                       "Callback limit reached for event type: %{public}zu, max: %{public}zu",
-                       idx,
-                       kMaxCallbacksPerEvent);
-            return false;
-        }
-        listeners_.listeners[idx].push_back(listener);
-        TRANS_LOGI(TRANS_SDK,
-                   "Register listener, event type: %{public}zu, n callbacks: %{public}zu",
-                   idx,
-                   listeners_.listeners[idx].size());
+    if (listener == nullptr) {
+        COMM_LOGE(COMM_SDK, "listener is nullptr");
+        return false;
     }
-    TRANS_LOGI(TRANS_SDK, "RegisterEventCallback end");
+    /* Reject a listener whose threadsafe function failed to be created; otherwise NotifyListeners
+       would hand an invalid handle to napi_call_threadsafe_function. */
+    if (listener->GetCallbackCtx().tsfn == nullptr) {
+        COMM_LOGE(COMM_SDK, "listener tsfn is invalid");
+        return false;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto idx = static_cast<size_t>(type);
+    if (idx >= kEventTypeCount) {
+        COMM_LOGE(COMM_SDK, "invalid event type=%{public}zu", idx);
+        return false;
+    }
+    if (listeners_.listeners[idx].size() >= kMaxCallbacksPerEvent) {
+        COMM_LOGE(COMM_SDK, "callback limit reached, type=%{public}zu", idx);
+        return false;
+    }
+    listeners_.listeners[idx].push_back(listener);
     return true;
 }
 
@@ -868,6 +908,9 @@ bool SoftbusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftbus
 {
     napi_value stored = nullptr;
     CallbackContext ctx = listener->GetCallbackCtx();
+    if (ctx.env == nullptr || ctx.callbackRef == nullptr) {
+        return false;
+    }
     if (napi_get_reference_value(ctx.env, ctx.callbackRef, &stored) != napi_ok) {
         return false;
     }
@@ -1537,7 +1580,16 @@ static napi_value RegisterSoftbusSessionCallback(napi_env env, const std::string
     }
     CallbackContext ctx(env, callbackRef, type.value());
     std::shared_ptr<NapiSoftbusListener> listener = std::make_shared<NapiSoftbusListener>(callback, ctx);
-    if (!Softbus::SoftbusChannelManager::GetInstance().RegisterEventCallback(type.value(), listener)) {
+    if (listener->GetCallbackCtx().tsfn == nullptr) {
+        COMM_LOGE(COMM_SDK, "create listener failed");
+        (void)napi_delete_reference(env, callbackRef);
+        ThrowBusinessError(env, SOFTBUS_BASE_INTERNAL_ERR);
+        return nullptr;
+    }
+    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(type.value(), listener)) {
+        COMM_LOGE(COMM_SDK, "register event callback failed, limit reached");
+        /* listener holds callbackRef/tsfn; its destructor releases both. */
+        listener.reset();
         ThrowBusinessError(env, SOFTBUS_BASE_CALLER_ERR);
         return nullptr;
     }
