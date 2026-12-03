@@ -667,10 +667,6 @@ SOFTBUS_SYMBOL_EXPORT int32_t HandleForceDownWifiDirectTrans(const char *udidhas
 
 static bool IsTargetDevIdInConflict(const LinkConflictInfo *conflictItem, const char *targetNetworkId)
 {
-    if (conflictItem == NULL || targetNetworkId == NULL) {
-        LNN_LOGE(LNN_LANE, "invalid param");
-        return false;
-    }
     for (int32_t i = 0; i < conflictItem->devIdCnt; i++) {
         if (strncmp(conflictItem->devIdList[i], targetNetworkId, NETWORK_ID_BUF_LEN) == 0) {
             return true;

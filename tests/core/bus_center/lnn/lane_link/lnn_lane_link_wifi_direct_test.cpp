@@ -1304,4 +1304,46 @@ HWTEST_F(LNNLaneLinkWifiDirectTest, LnnForceDownLinkByDevice_005, TestSize.Level
     int32_t ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID_SECOND);
     EXPECT_EQ(SOFTBUS_OK, ret);
 }
+
+/*
+* @tc.name: LnnForceDownLinkByDevice_006
+* @tc.desc: test LnnForceDownLinkByDevice without reuse link
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkWifiDirectTest, LnnForceDownLinkByDevice_006, TestSize.Level1)
+{
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
+    int32_t conflictCode = SOFTBUS_CONN_ACTIVE_TYPE_HML_NUM_LIMITED_CONFLICT;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(linkMock, GetWifiDirectManager).WillRepeatedly(Return(&g_manager));
+    EXPECT_CALL(linkMock, AuthCloseConn).WillRepeatedly(Return());
+    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
+    LinkConflictInfo conflictItem;
+    (void)memset_s(&conflictItem, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    conflictItem.devIdCnt = 1;
+    char (*devIdList)[NETWORK_ID_BUF_LEN] = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    ASSERT_TRUE(devIdList != nullptr);
+    EXPECT_EQ(strcpy_s(devIdList[0], NETWORK_ID_BUF_LEN, NODE_NETWORK_ID), EOK);
+    conflictItem.devIdList = devIdList;
+    conflictItem.releaseLink = LANE_HML;
+    EXPECT_CALL(laneLinkMock, FindLinkConflictInfo)
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(conflictItem), Return(SOFTBUS_OK)));
+    EXPECT_CALL(laneLinkMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_NOT_FOUND));
+    EXPECT_CALL(laneLinkMock, AddLinkConflictInfo).Times(0);
+    EXPECT_CALL(laneLinkMock, RemoveDevIdFromLinkConflictInfo).WillOnce(Return(SOFTBUS_OK));
+    g_manager.forceDisconnectDevice = ForceDisconnectDeviceSucc;
+    g_hasReuseLink = false;
+    g_isNeedNegotiateChannel = true;
+
+    DevIdentifyInfo identifyInfo;
+    (void)memset_s(&identifyInfo, sizeof(DevIdentifyInfo), 0, sizeof(DevIdentifyInfo));
+    identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    ASSERT_EQ(strcpy_s(identifyInfo.devInfo.peerDevId, sizeof(identifyInfo.devInfo.peerDevId), NODE_NETWORK_ID), EOK);
+    int32_t ret = LnnForceDownLinkByDevice(&identifyInfo, conflictCode, NODE_NETWORK_ID);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    g_hasReuseLink = true;
+    g_isNeedNegotiateChannel = false;
+}
 } // namespace OHOS
