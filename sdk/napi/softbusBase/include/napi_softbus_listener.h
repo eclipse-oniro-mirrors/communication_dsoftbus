@@ -32,7 +32,7 @@ const std::string EVENT_CLOSE = "onclose";
 struct CallbackContext {
     napi_env env;
     napi_ref callbackRef;
-    napi_threadsafe_function threadSafeFunc;
+    napi_threadsafe_function tsfn;
     CallbackEventType eventType;
 
     explicit CallbackContext(napi_env env_, napi_ref callbackRef_, CallbackEventType eventType_)
@@ -40,10 +40,10 @@ struct CallbackContext {
     {}
 };
 
-class NapiSoftBusListener {
+class NapiSoftbusListener {
 public:
-    explicit NapiSoftBusListener(napi_value callback, const CallbackContext &ctx);
-    ~NapiSoftBusListener();
+    explicit NapiSoftbusListener(napi_value callback, const CallbackContext &ctx);
+    ~NapiSoftbusListener();
 
     CallbackContext GetCallbackCtx();
 
@@ -52,7 +52,7 @@ private:
 
     static void CallJsMethod(napi_env env, napi_value callback, void * /* context */, void *data);
     static napi_value WrapTransDataBuffer(napi_env &env, const std::shared_ptr<BytesDataBuffer> &dataBuffer);
-    static napi_value WrapSoftBusCallbackInfo(napi_env &env, const SoftBusCallbackInfo &eventCallbackInfo);
+    static napi_value WrapSoftbusCallbackInfo(napi_env &env, const SoftbusCallbackInfo &eventCallbackInfo);
 };
 
 }  // namespace Softbus

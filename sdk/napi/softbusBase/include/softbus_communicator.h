@@ -49,7 +49,7 @@ enum BussinessErrorCode : int32_t {
     SOFTBUSBASE_DATA_TOO_LONG = 2005003,               // Data too long.
     SOFTBUSBASE_SEND_FAILED = 2005004,                 // Send failed.
 
-    // SoftBus general business errors (200xxxx range)
+    // Softbus general business errors (200xxxx range)
     SOFTBUSBASE_INTERNAL = 2000001,         // Internal error, It can be ignored.
     SOFTBUSBASE_CALLER_ERROR = 2000002,     // Caller error.
     SOFTBUSBASE_TEMPORARY_ERROR = 2000003,  // Temporary error, can retry.
@@ -167,10 +167,10 @@ struct AsyncConnectCallbackInfo {
     bool callbackExecuted = false;
 };
 
-class SoftBusCommunicator {
+class SoftbusCommunicator {
 public:
-    SoftBusCommunicator() = default;
-    ~SoftBusCommunicator() = default;
+    SoftbusCommunicator() = default;
+    ~SoftbusCommunicator() = default;
 
     static napi_value NAPI_Global_InitSocket(napi_env env, napi_callback_info info);
     static napi_value NAPI_Global_Bind(napi_env env, napi_callback_info info);
@@ -197,8 +197,8 @@ private:
     static void ExecuteSendBytes(napi_env env, void *data);
     static void CompleteSendBytes(napi_env env, napi_status status, void *data);
     static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uint8_t> &data);
-    static napi_value RegisterSoftBusSessionCallback(napi_env env, const std::string &eventType, napi_value callback);
-    static napi_value UnRegisterSoftBusSessionCallback(napi_env env, const std::string &eventType, napi_value callback);
+    static napi_value RegisterSoftbusSessionCallback(napi_env env, const std::string &eventType, napi_value callback);
+    static napi_value UnregisterSoftbusSessionCallback(napi_env env, const std::string &eventType, napi_value callback);
 
     static std::optional<CallbackEventType> EventTypeFromString(const std::string &eventType);
 };

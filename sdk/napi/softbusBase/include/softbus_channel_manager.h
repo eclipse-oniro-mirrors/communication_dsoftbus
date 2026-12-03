@@ -30,12 +30,12 @@ namespace Softbus {
 static constexpr size_t kEventTypeCount = 3;
 static constexpr size_t kMaxCallbacksPerEvent = 10;
 struct SocketListeners {
-    std::array<std::vector<std::shared_ptr<NapiSoftBusListener>>, kEventTypeCount> listeners;
+    std::array<std::vector<std::shared_ptr<NapiSoftbusListener>>, kEventTypeCount> listeners;
 };
 
-class SoftBusChannelManager final {
+class SoftbusChannelManager final {
 public:
-    static SoftBusChannelManager &GetInstance();
+    static SoftbusChannelManager &GetInstance();
 
     int32_t InitSocket(SocketInfo info);
 
@@ -51,26 +51,26 @@ public:
 
     static void OnClose(int32_t socketId, ShutdownReason reason);
 
-    bool RegisterEventCallback(CallbackEventType callbackEventType, std::shared_ptr<NapiSoftBusListener> listener);
+    bool RegisterEventCallback(CallbackEventType callbackEventType, std::shared_ptr<NapiSoftbusListener> listener);
 
-    void UnRegisterEventCallback(CallbackEventType type, napi_value target);
+    void UnregisterEventCallback(CallbackEventType type, napi_value target);
 
-    void UnRegisterAllTypes();
-    void UnRegisterAllOfType(size_t idx);
-    void UnRegisterMatching(size_t idx, napi_value target);
+    void UnregisterAllTypes();
+    void UnregisterAllOfType(size_t idx);
+    void UnregisterMatching(size_t idx, napi_value target);
 
-    static bool IsListenerMatching(const std::shared_ptr<NapiSoftBusListener> &listener, napi_value target);
+    static bool IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener, napi_value target);
 
-    void NotifyListeners(const SoftBusCallbackInfo &callbackInfo);
+    void NotifyListeners(const SoftbusCallbackInfo &callbackInfo);
     void DumpRegisteredCallbacks();
 
 private:
-    SoftBusChannelManager() = default;
-    ~SoftBusChannelManager() = default;
-    SoftBusChannelManager(const SoftBusChannelManager &) = delete;
-    SoftBusChannelManager &operator=(const SoftBusChannelManager &) = delete;
-    SoftBusChannelManager(SoftBusChannelManager &&) = delete;
-    SoftBusChannelManager &operator=(SoftBusChannelManager &&) = delete;
+    SoftbusChannelManager() = default;
+    ~SoftbusChannelManager() = default;
+    SoftbusChannelManager(const SoftbusChannelManager &) = delete;
+    SoftbusChannelManager &operator=(const SoftbusChannelManager &) = delete;
+    SoftbusChannelManager(SoftbusChannelManager &&) = delete;
+    SoftbusChannelManager &operator=(SoftbusChannelManager &&) = delete;
 
     std::mutex mutex_;
     SocketListeners listeners_;

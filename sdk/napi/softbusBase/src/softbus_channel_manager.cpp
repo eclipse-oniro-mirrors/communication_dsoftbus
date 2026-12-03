@@ -23,22 +23,22 @@
 namespace OHOS {
 namespace Softbus {
 namespace {
-static const std::string TAG = "DSoftBusChannelManager";
+static const std::string TAG = "DSoftbusChannelManager";
 }
 
-SoftBusChannelManager &SoftBusChannelManager::GetInstance()
+SoftbusChannelManager &SoftbusChannelManager::GetInstance()
 {
-    static auto instance = new SoftBusChannelManager();
+    static auto instance = new SoftbusChannelManager();
     return *instance;
 }
 
 ISocketListener channelManagerListener = {
-    .OnBind = SoftBusChannelManager::OnBind,
-    .OnShutdown = SoftBusChannelManager::OnClose,
-    .OnBytes = SoftBusChannelManager::OnBytes,
+    .OnBind = SoftbusChannelManager::OnBind,
+    .OnShutdown = SoftbusChannelManager::OnClose,
+    .OnBytes = SoftbusChannelManager::OnBytes,
 };
 
-int32_t SoftBusChannelManager::InitSocket(SocketInfo info)
+int32_t SoftbusChannelManager::InitSocket(SocketInfo info)
 {
     TRANS_LOGI(TRANS_SDK, "start create server socket");
     int32_t socket = ::Socket(info);
@@ -46,7 +46,7 @@ int32_t SoftBusChannelManager::InitSocket(SocketInfo info)
     return socket;
 }
 
-int32_t SoftBusChannelManager::Listen(int32_t sessionId, std::vector<QosTV> qosTVs)
+int32_t SoftbusChannelManager::Listen(int32_t sessionId, std::vector<QosTV> qosTVs)
 {
     TRANS_LOGI(TRANS_SDK, "start listen server socket");
     int32_t ret = ::Listen(sessionId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
@@ -54,7 +54,7 @@ int32_t SoftBusChannelManager::Listen(int32_t sessionId, std::vector<QosTV> qosT
     return ret;
 }
 
-int32_t SoftBusChannelManager::Bind(int32_t sessionId, std::vector<QosTV> qosTVs)
+int32_t SoftbusChannelManager::Bind(int32_t sessionId, std::vector<QosTV> qosTVs)
 {
     TRANS_LOGI(TRANS_SDK, "start bind server socket");
     int32_t ret = ::Bind(sessionId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
@@ -62,16 +62,16 @@ int32_t SoftBusChannelManager::Bind(int32_t sessionId, std::vector<QosTV> qosTVs
     return ret;
 }
 
-void SoftBusChannelManager::Close(int32_t sessionId)
+void SoftbusChannelManager::Close(int32_t sessionId)
 {
     TRANS_LOGI(TRANS_SDK, "start close server socket");
     ::Shutdown(sessionId);
     TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", sessionId);
 }
 
-void SoftBusChannelManager::NotifyListeners(const SoftBusCallbackInfo &callbackInfo)
+void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackInfo)
 {
-    // copy threadSafeFunc snapshots
+    // copy tsfn snapshots
     std::vector<napi_threadsafe_function> snapshot;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -84,59 +84,59 @@ void SoftBusChannelManager::NotifyListeners(const SoftBusCallbackInfo &callbackI
         }
         snapshot.reserve(listeners.size());
         for (auto &listener : listeners) {
-            snapshot.push_back(listener->GetCallbackCtx().threadSafeFunc);
+            snapshot.push_back(listener->GetCallbackCtx().tsfn);
         }
     }
 
-    for (auto threadSafeFunc : snapshot) {
-        if (threadSafeFunc == nullptr) {
+    for (auto tsfn : snapshot) {
+        if (tsfn == nullptr) {
             continue;
         }
-        auto *payload = new SoftBusCallbackInfo(std::move(callbackInfo));
-        napi_status status = napi_call_threadsafe_function(threadSafeFunc, payload, napi_tsfn_nonblocking);
+        auto *payload = new SoftbusCallbackInfo(std::move(callbackInfo));
+        napi_status status = napi_call_threadsafe_function(tsfn, payload, napi_tsfn_nonblocking);
         if (status != napi_ok) {
-            TRANS_LOGE(TRANS_SDK, "call threadSafeFunc failed: %{public}d", status);
+            TRANS_LOGE(TRANS_SDK, "call tsfn failed: %{public}d", status);
             delete payload;
         }
     }
 }
 
-void SoftBusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info)
+void SoftbusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info)
 {
     if (socketId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
     }
-    SoftBusSocketInfo socketInfo{info.name, info.networkId, info.pkgName, info.dataType};
-    SoftBusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_BIND, socketInfo);
-    SoftBusChannelManager::GetInstance().NotifyListeners(callbackInfo);
+    SoftbusSocketInfo socketInfo{info.name, info.networkId, info.pkgName, info.dataType};
+    SoftbusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_BIND, socketInfo);
+    SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
     TRANS_LOGI(TRANS_SDK, "add update channel task into handler");
 }
 
-void SoftBusChannelManager::OnBytes(int32_t socketId, const void *data, const uint32_t dataLen)
+void SoftbusChannelManager::OnBytes(int32_t socketId, const void *data, const uint32_t dataLen)
 {
     if (socketId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
     }
     std::shared_ptr<BytesDataBuffer> buffer = std::make_shared<BytesDataBuffer>(data, dataLen);
-    SoftBusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_BYTES, buffer);
-    SoftBusChannelManager::GetInstance().NotifyListeners(callbackInfo);
+    SoftbusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_BYTES, buffer);
+    SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
     TRANS_LOGI(TRANS_SDK, "add update channel task into handler");
 }
 
-void SoftBusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
+void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
 {
     if (socketId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
     }
-    SoftBusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_CLOSE);
-    SoftBusChannelManager::GetInstance().NotifyListeners(callbackInfo);
+    SoftbusCallbackInfo callbackInfo(socketId, CallbackEventType::ON_CLOSE);
+    SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
     TRANS_LOGI(TRANS_SDK, "add update channel task into handler");
 }
 
-bool SoftBusChannelManager::RegisterEventCallback(CallbackEventType type, std::shared_ptr<NapiSoftBusListener> listener)
+bool SoftbusChannelManager::RegisterEventCallback(CallbackEventType type, std::shared_ptr<NapiSoftbusListener> listener)
 {
     TRANS_LOGI(TRANS_SDK, "RegisterEventCallback begin");
     {
@@ -159,9 +159,9 @@ bool SoftBusChannelManager::RegisterEventCallback(CallbackEventType type, std::s
     return true;
 }
 
-void SoftBusChannelManager::UnRegisterAllTypes()
+void SoftbusChannelManager::UnregisterAllTypes()
 {
-    std::vector<std::shared_ptr<NapiSoftBusListener>> toDelete;
+    std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (auto &vec : listeners_.listeners) {
@@ -176,9 +176,9 @@ void SoftBusChannelManager::UnRegisterAllTypes()
     TRANS_LOGI(TRANS_SDK, "DEFAULT: all listeners destroyed");
 }
 
-void SoftBusChannelManager::UnRegisterAllOfType(size_t idx)
+void SoftbusChannelManager::UnregisterAllOfType(size_t idx)
 {
-    std::vector<std::shared_ptr<NapiSoftBusListener>> toDelete;
+    std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto &vec = listeners_.listeners[idx];
@@ -192,7 +192,7 @@ void SoftBusChannelManager::UnRegisterAllOfType(size_t idx)
     TRANS_LOGI(TRANS_SDK, "All listeners destroyed for event type");
 }
 
-bool SoftBusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftBusListener> &listener,
+bool SoftbusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener,
                                                napi_value target)
 {
     napi_value stored = nullptr;
@@ -205,9 +205,9 @@ bool SoftBusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftBus
     return equal;
 }
 
-void SoftBusChannelManager::UnRegisterMatching(size_t idx, napi_value target)
+void SoftbusChannelManager::UnregisterMatching(size_t idx, napi_value target)
 {
-    std::vector<std::shared_ptr<NapiSoftBusListener>> toDelete;
+    std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto &vec = listeners_.listeners[idx];
@@ -219,7 +219,7 @@ void SoftBusChannelManager::UnRegisterMatching(size_t idx, napi_value target)
         }
         vec.erase(std::remove_if(vec.begin(),
                                  vec.end(),
-                                 [&](const std::shared_ptr<NapiSoftBusListener> &listener) {
+                                 [&](const std::shared_ptr<NapiSoftbusListener> &listener) {
                                      return IsListenerMatching(listener, target);
                                  }),
                   vec.end());
@@ -229,12 +229,12 @@ void SoftBusChannelManager::UnRegisterMatching(size_t idx, napi_value target)
     TRANS_LOGI(TRANS_SDK, "Matched listeners destroyed");
 }
 
-void SoftBusChannelManager::UnRegisterEventCallback(CallbackEventType type, napi_value target)
+void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type, napi_value target)
 {
-    TRANS_LOGI(TRANS_SDK, "UnRegisterEventCallback begin type=%{public}d", static_cast<int>(type));
+    TRANS_LOGI(TRANS_SDK, "UnregisterEventCallback begin type=%{public}d", static_cast<int>(type));
 
     if (type == CallbackEventType::DEFAULT) {
-        UnRegisterAllTypes();
+        UnregisterAllTypes();
         return;
     }
     auto idx = static_cast<size_t>(type);
@@ -242,13 +242,13 @@ void SoftBusChannelManager::UnRegisterEventCallback(CallbackEventType type, napi
         return;
     }
     if (target == nullptr) {
-        UnRegisterAllOfType(idx);
+        UnregisterAllOfType(idx);
         return;
     }
-    UnRegisterMatching(idx, target);
+    UnregisterMatching(idx, target);
 }
 
-void SoftBusChannelManager::DumpRegisteredCallbacks()
+void SoftbusChannelManager::DumpRegisteredCallbacks()
 {
     std::lock_guard<std::mutex> lock(mutex_);
     TRANS_LOGI(TRANS_SDK, "========== DumpRegisteredCallbacks ==========");

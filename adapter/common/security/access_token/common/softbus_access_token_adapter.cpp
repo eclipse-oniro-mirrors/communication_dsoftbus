@@ -125,7 +125,7 @@ SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckIsNormalApp(uint64_t fullTokenId, const c
     return false;
 }
 
-SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckBasePermission(uint64_t tokenId)
+SOFTBUS_SYMBOL_EXPORT bool SoftbusCheckBasePermission(uint64_t tokenId)
 {
     if (!OHOS::Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(tokenId)) {
         COMM_LOGD(COMM_PERM, "caller is not a system app, fall back to legacy check");

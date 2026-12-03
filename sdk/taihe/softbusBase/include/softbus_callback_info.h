@@ -139,7 +139,7 @@ inline std::string GetBusinessErrorMessage(int32_t code)
     return (it != BUSINESS_ERROR_MSG_MAP.end()) ? it->second : "Internal error";
 }
 
-inline bool IsSoftBusError(int32_t errCode)
+inline bool IsSoftbusError(int32_t errCode)
 {
     return SOFTBUS_ERR_TO_BUSSINESS_MAP.find(errCode) != SOFTBUS_ERR_TO_BUSSINESS_MAP.end();
 }
@@ -164,27 +164,27 @@ private:
     static const uint32_t MAX_BUFFER_SIZE = 80 * 1024 * 1024;
 };
 
-struct SoftBusSocketInfo {
+struct SoftbusSocketInfo {
     std::string name;
     std::string networkId;
     std::string packageName;
     int32_t dataType;
 };
 
-struct SoftBusCallbackInfo {
+struct SoftbusCallbackInfo {
     int32_t socketId = -1;
     CallbackEventType eventType;
-    SoftBusSocketInfo socketInfo;
+    SoftbusSocketInfo socketInfo;
     std::shared_ptr<BytesDataBuffer> data = nullptr;
 
-    explicit SoftBusCallbackInfo(int32_t sid, CallbackEventType evt) : socketId(sid), eventType(std::move(evt))
+    explicit SoftbusCallbackInfo(int32_t sid, CallbackEventType evt) : socketId(sid), eventType(std::move(evt))
     {}
 
-    SoftBusCallbackInfo(int32_t sid, CallbackEventType evt, std::shared_ptr<BytesDataBuffer> d)
+    SoftbusCallbackInfo(int32_t sid, CallbackEventType evt, std::shared_ptr<BytesDataBuffer> d)
         : socketId(sid), eventType(std::move(evt)), data(std::move(d))
     {}
 
-    SoftBusCallbackInfo(int32_t sid, CallbackEventType evt, SoftBusSocketInfo info)
+    SoftbusCallbackInfo(int32_t sid, CallbackEventType evt, SoftbusSocketInfo info)
         : socketId(sid), eventType(std::move(evt)), socketInfo(std::move(info))
     {}
 };

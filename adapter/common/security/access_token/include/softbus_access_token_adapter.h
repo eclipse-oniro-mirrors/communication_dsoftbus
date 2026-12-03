@@ -36,7 +36,7 @@ typedef enum {
     ACCESS_TOKEN_TYPE_BUTT,
 } SoftBusAccessTokenType;
 
-bool SoftBusCheckBasePermission(uint64_t tokenId);
+bool SoftbusCheckBasePermission(uint64_t tokenId);
 bool SoftBusCheckIsSystemService(uint64_t tokenId);
 bool SoftBusCheckIsNormalAppByUid(uint64_t fullTokenId, pid_t uid);
 bool SoftBusCheckIsNormalApp(uint64_t fullTokenId, const char *sessionName);

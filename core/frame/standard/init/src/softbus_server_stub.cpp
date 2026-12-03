@@ -129,7 +129,7 @@ static int32_t CheckRemoveSessionPermission(const char *pkgName, const char *ses
     pid_t callingUid, pid_t callingPid)
 {
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
-    if (SoftBusCheckBasePermission(callingFullTokenId)) {
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
         return SOFTBUS_OK;
     }
 
@@ -636,7 +636,7 @@ static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t
 static int32_t CheckSessionServerPermission(const char *pkgName, const char *sessionName, pid_t callingUid,
     pid_t callingPid, uint64_t callingFullTokenId)
 {
-    if (SoftBusCheckBasePermission(callingFullTokenId)) {
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
         return SOFTBUS_OK;
     }
 
