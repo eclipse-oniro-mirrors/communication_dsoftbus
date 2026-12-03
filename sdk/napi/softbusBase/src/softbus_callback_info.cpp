@@ -20,7 +20,7 @@
 #include "securec.h"
 
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 BytesDataBuffer::BytesDataBuffer(uint32_t capacity)
 {
     if (capacity != 0 && capacity < MAX_BUFFER_SIZE) {
@@ -67,5 +67,5 @@ uint8_t *BytesDataBuffer::Data()
 {
     return data_;
 }
-}  // namespace DistributedSchedule
+}  // namespace Softbus
 }  // namespace OHOS

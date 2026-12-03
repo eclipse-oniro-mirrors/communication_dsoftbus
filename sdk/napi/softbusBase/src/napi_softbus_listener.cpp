@@ -20,7 +20,7 @@
 #include "trans_log.h"
 
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 using namespace OHOS::AbilityRuntime;
 namespace {
 const std::string TAG = "JsSoftBusListener";
@@ -146,5 +146,5 @@ napi_value NapiSoftBusListener::WrapSoftBusCallbackInfo(napi_env &env, const Sof
     napi_set_named_property(env, jsObject, "peerSocketInfo", jsPeerSocketInfoObject);
     return jsObject;
 }
-}  // namespace DistributedSchedule
+}  // namespace Softbus
 }  // namespace OHOS

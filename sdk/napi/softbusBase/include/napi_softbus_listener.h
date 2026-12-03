@@ -23,7 +23,7 @@
 #include "softbus_callback_info.h"
 
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 namespace {
 const std::string EVENT_CONNECT = "onconnect";
 const std::string EVENT_BYTES = "onbytes";
@@ -55,7 +55,7 @@ private:
     static napi_value WrapSoftBusCallbackInfo(napi_env &env, const SoftBusCallbackInfo &eventCallbackInfo);
 };
 
-}  // namespace DistributedSchedule
+}  // namespace Softbus
 }  // namespace OHOS
 
 #endif  // SOFTBUS_BASE_NAPI_LISTENER_H

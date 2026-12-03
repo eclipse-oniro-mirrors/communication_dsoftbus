@@ -28,7 +28,7 @@
 #include "trans_log.h"
 
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 namespace {
 // G.PRE.02: replace function-like macro GET_PARAMS with an inline function.
 // Callers declare argc/argv/thisVar locally and pass them by reference/pointer;
@@ -361,6 +361,11 @@ napi_value SoftBusCommunicator::UnRegisterSoftBusSessionCallback(napi_env env, c
 
 napi_value SoftBusCommunicator::OnBytes(napi_env env, napi_callback_info info)
 {
+    if (!IsSystemApp()) {
+        TRANS_LOGE(TRANS_SDK, "onBytes DENIED: not system app (202)");
+        CreateBusinessError(env, SOFTBUSBASE_NOT_SYSTEM_APP);
+        return nullptr;
+    }
     TRANS_LOGE(TRANS_SDK, "OnBytes begin");
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
@@ -382,6 +387,11 @@ napi_value SoftBusCommunicator::OnBytes(napi_env env, napi_callback_info info)
 
 napi_value SoftBusCommunicator::OffBytes(napi_env env, napi_callback_info info)
 {
+    if (!IsSystemApp()) {
+        TRANS_LOGE(TRANS_SDK, "offBytes DENIED: not system app (202)");
+        CreateBusinessError(env, SOFTBUSBASE_NOT_SYSTEM_APP);
+        return nullptr;
+    }
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -410,6 +420,11 @@ napi_value SoftBusCommunicator::OffBytes(napi_env env, napi_callback_info info)
 
 napi_value SoftBusCommunicator::OnConnect(napi_env env, napi_callback_info info)
 {
+    if (!IsSystemApp()) {
+        TRANS_LOGE(TRANS_SDK, "onConnect DENIED: not system app (202)");
+        CreateBusinessError(env, SOFTBUSBASE_NOT_SYSTEM_APP);
+        return nullptr;
+    }
     TRANS_LOGI(TRANS_SDK, "[DBG] onConnect ENTRY");
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
@@ -431,6 +446,11 @@ napi_value SoftBusCommunicator::OnConnect(napi_env env, napi_callback_info info)
 
 napi_value SoftBusCommunicator::OffConnect(napi_env env, napi_callback_info info)
 {
+    if (!IsSystemApp()) {
+        TRANS_LOGE(TRANS_SDK, "offConnect DENIED: not system app (202)");
+        CreateBusinessError(env, SOFTBUSBASE_NOT_SYSTEM_APP);
+        return nullptr;
+    }
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -457,6 +477,11 @@ napi_value SoftBusCommunicator::OffConnect(napi_env env, napi_callback_info info
 
 napi_value SoftBusCommunicator::OnClose(napi_env env, napi_callback_info info)
 {
+    if (!IsSystemApp()) {
+        TRANS_LOGE(TRANS_SDK, "onClose DENIED: not system app (202)");
+        CreateBusinessError(env, SOFTBUSBASE_NOT_SYSTEM_APP);
+        return nullptr;
+    }
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -477,6 +502,11 @@ napi_value SoftBusCommunicator::OnClose(napi_env env, napi_callback_info info)
 
 napi_value SoftBusCommunicator::OffClose(napi_env env, napi_callback_info info)
 {
+    if (!IsSystemApp()) {
+        TRANS_LOGE(TRANS_SDK, "offClose DENIED: not system app (202)");
+        CreateBusinessError(env, SOFTBUSBASE_NOT_SYSTEM_APP);
+        return nullptr;
+    }
     size_t argc = ARG_COUNT_TWO;
     napi_value argv[ARG_COUNT_TWO];
     napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
@@ -1139,6 +1169,11 @@ napi_value SoftBusCommunicator::NAPI_Global_SendBytes(napi_env env, napi_callbac
 
 napi_value SoftBusCommunicator::NAPI_Global_Shutdown(napi_env env, napi_callback_info info)
 {
+    if (!IsSystemApp()) {
+        TRANS_LOGE(TRANS_SDK, "close DENIED: not system app (202)");
+        CreateBusinessError(env, SOFTBUSBASE_NOT_SYSTEM_APP);
+        return nullptr;
+    }
     TRANS_LOGI(TRANS_SDK, "[DBG] close ENTRY");
     // 1. Retrieve arguments (expect 1 argument: socket ID)
     size_t argc = 1;  // Expected 1 argument
@@ -1264,5 +1299,5 @@ napi_value RegisterNodeModule(napi_env env, napi_value exports)
     TRANS_LOGI(TRANS_SDK, "[DBG] RegisterNodeModule DONE — socket/qos/enum exported");
     return exports;
 }
-}  // namespace DistributedSchedule
+}  // namespace Softbus
 }  // namespace OHOS

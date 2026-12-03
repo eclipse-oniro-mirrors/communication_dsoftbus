@@ -128,9 +128,8 @@ int32_t SoftBusServerStub::CheckOpenSessionPermission(const SessionParam *param)
 static int32_t CheckRemoveSessionPermission(const char *pkgName, const char *sessionName,
     pid_t callingUid, pid_t callingPid)
 {
-    SoftBusPermissionResult result = SOFTBUS_PERMISSION_CHECK_DENIED;
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
-    if (SoftBusCheckBasePermission(callingFullTokenId, &result) && result == SOFTBUS_PERMISSION_CHECK_GRANTED) {
+    if (SoftBusCheckBasePermission(callingFullTokenId)) {
         return SOFTBUS_OK;
     }
 
@@ -160,14 +159,7 @@ int32_t SoftBusServerStub::CheckChannelPermission(int32_t channelId, int32_t cha
 
     pid_t callingUid = OHOS::IPCSkeleton::GetCallingAppUid();
     pid_t callingPid = OHOS::IPCSkeleton::GetCallingPid();
-    SoftBusPermissionResult result = SOFTBUS_PERMISSION_CHECK_DENIED;
-    uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
-    if (SoftBusCheckBasePermission(callingFullTokenId, &result) && result == SOFTBUS_PERMISSION_CHECK_GRANTED) {
-        return SOFTBUS_OK;
-    }
-
     if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_OPEN) != SOFTBUS_OK) {
-        COMM_LOGE(COMM_SVC, "OpenSession no permission");
         return SOFTBUS_PERMISSION_DENIED;
     }
     return SOFTBUS_OK;
@@ -644,8 +636,7 @@ static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t
 static int32_t CheckSessionServerPermission(const char *pkgName, const char *sessionName, pid_t callingUid,
     pid_t callingPid, uint64_t callingFullTokenId)
 {
-    SoftBusPermissionResult result = SOFTBUS_PERMISSION_CHECK_DENIED;
-    if (SoftBusCheckBasePermission(callingFullTokenId, &result) && result == SOFTBUS_PERMISSION_CHECK_GRANTED) {
+    if (SoftBusCheckBasePermission(callingFullTokenId)) {
         return SOFTBUS_OK;
     }
 

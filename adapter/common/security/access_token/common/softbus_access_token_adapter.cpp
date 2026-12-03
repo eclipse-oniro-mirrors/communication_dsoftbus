@@ -125,25 +125,18 @@ SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckIsNormalApp(uint64_t fullTokenId, const c
     return false;
 }
 
-SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckBasePermission(uint64_t tokenId, SoftBusPermissionResult *result)
+SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckBasePermission(uint64_t tokenId)
 {
-    if (result == nullptr) {
-        COMM_LOGE(COMM_PERM, "invalid param, result is nullptr");
-        return false;
-    }
-    *result = SOFTBUS_PERMISSION_CHECK_DENIED;
-
     if (!OHOS::Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(tokenId)) {
-        COMM_LOGE(COMM_PERM, "caller is not a system app, fall back to legacy check");
-        return true;
+        COMM_LOGD(COMM_PERM, "caller is not a system app, fall back to legacy check");
+        return false;
     }
     if (AccessTokenKit::VerifyAccessToken((AccessTokenID)tokenId,
         OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) != Security::AccessToken::PERMISSION_GRANTED) {
-        COMM_LOGE(COMM_PERM, "permission %{public}s not granted, fall back to legacy check",
+        COMM_LOGD(COMM_PERM, "permission %{public}s not granted, fall back to legacy check",
             OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP);
-        return true;
+        return false;
     }
-    *result = SOFTBUS_PERMISSION_CHECK_GRANTED;
     return true;
 }
 

@@ -34,9 +34,9 @@
 #include <ani/ani.h>
 #endif
 
-// All implementations reside in the OHOS::DistributedSchedule namespace
+// All implementations reside in the OHOS::Softbus namespace
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 
 using EventCallbackView = ::taihe::callback_view<
     void(::ohos::distributed::softbusBase::EventCallbackInfo const& info)>;
@@ -454,21 +454,21 @@ void offClose(int32_t socket, EventCallbackOpt callback)
         .UnRegisterEventCallback(CallbackEventType::ON_CLOSE);
 }
 
-} // namespace DistributedSchedule
+} // namespace Softbus
 } // namespace OHOS
 
 // ============================================================================
 // TaiHe macro exports (must be outside namespace)
 // ============================================================================
-TH_EXPORT_CPP_API_createSocket(OHOS::DistributedSchedule::createSocket);
-TH_EXPORT_CPP_API_connect(OHOS::DistributedSchedule::connect);
-TH_EXPORT_CPP_API_listen(OHOS::DistributedSchedule::listen);
-TH_EXPORT_CPP_API_sendBytes(OHOS::DistributedSchedule::sendBytes);
-TH_EXPORT_CPP_API_close(OHOS::DistributedSchedule::close);
-TH_EXPORT_CPP_API_onConnect(OHOS::DistributedSchedule::onConnect);
-TH_EXPORT_CPP_API_offConnect(OHOS::DistributedSchedule::offConnect);
-TH_EXPORT_CPP_API_onBytes(OHOS::DistributedSchedule::onBytes);
-TH_EXPORT_CPP_API_offBytes(OHOS::DistributedSchedule::offBytes);
-TH_EXPORT_CPP_API_onClose(OHOS::DistributedSchedule::onClose);
-TH_EXPORT_CPP_API_offClose(OHOS::DistributedSchedule::offClose);
+TH_EXPORT_CPP_API_createSocket(OHOS::Softbus::createSocket);
+TH_EXPORT_CPP_API_connect(OHOS::Softbus::connect);
+TH_EXPORT_CPP_API_listen(OHOS::Softbus::listen);
+TH_EXPORT_CPP_API_sendBytes(OHOS::Softbus::sendBytes);
+TH_EXPORT_CPP_API_close(OHOS::Softbus::close);
+TH_EXPORT_CPP_API_onConnect(OHOS::Softbus::onConnect);
+TH_EXPORT_CPP_API_offConnect(OHOS::Softbus::offConnect);
+TH_EXPORT_CPP_API_onBytes(OHOS::Softbus::onBytes);
+TH_EXPORT_CPP_API_offBytes(OHOS::Softbus::offBytes);
+TH_EXPORT_CPP_API_onClose(OHOS::Softbus::onClose);
+TH_EXPORT_CPP_API_offClose(OHOS::Softbus::offClose);
 // NOLINTEND

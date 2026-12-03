@@ -24,7 +24,7 @@
 #include "softbus_error_code.h"
 
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 
 // G.EXP.05: expose g_ani_vm via getter/setter instead of extern declaration.
 // Use void* to avoid depending on ani_vm type (defined in ANI SDK) in this header.
@@ -189,7 +189,7 @@ struct SoftBusCallbackInfo {
     {}
 };
 
-}  // namespace DistributedSchedule
+}  // namespace Softbus
 }  // namespace OHOS
 
 #endif  // SOFTBUS_BASE_CALLBACK_INFO_H

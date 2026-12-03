@@ -25,7 +25,7 @@
 #endif
 
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 namespace {
 ani_vm *g_ani_vm = nullptr;
 }
@@ -40,7 +40,7 @@ ANI_EXPORT ani_status ANI_Constructor(ani_vm *vm, uint32_t *result)
     if (vm == nullptr || result == nullptr) {
         return ANI_ERROR;
     }
-    OHOS::DistributedSchedule::SetAniVm(vm);
+    OHOS::Softbus::SetAniVm(vm);
     ani_env *env;
     if (ANI_OK != vm->GetEnv(ANI_VERSION_1, &env)) {
         return ANI_ERROR;

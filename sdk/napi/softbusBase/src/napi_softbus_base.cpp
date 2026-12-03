@@ -444,7 +444,7 @@ void ExportPerceptionFunctions(napi_env env, napi_value exports)
 }
 
 EXTERN_C_START
-using namespace ::OHOS::DistributedSchedule;
+using namespace ::OHOS::Softbus;
 struct FuncEntry { const char *name; napi_callback cb; };
 
 static void ExportSocketFunctions(napi_env env, napi_value exports)

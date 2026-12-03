@@ -27,7 +27,7 @@
 #include "softbus_error_code.h"
 
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 enum class TransDataType : int32_t { DATA_TYPE_BYTES = 2 };
 
 enum BussinessErrorCode : int32_t {
@@ -188,6 +188,6 @@ private:
 };
 
 napi_value RegisterNodeModule(napi_env env, napi_value exports);
-}  // namespace DistributedSchedule
+}  // namespace Softbus
 }  // namespace OHOS
 #endif  // SOFTBUS_COMMUNICATOR_H

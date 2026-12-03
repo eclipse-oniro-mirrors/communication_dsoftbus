@@ -26,7 +26,7 @@
 
 namespace OHOS {
 namespace DistributedCollab {
-using namespace DistributedSchedule;
+using namespace Softbus;
 
 static constexpr size_t kEventTypeCount = 3;
 static constexpr size_t kMaxCallbacksPerEvent = 10;

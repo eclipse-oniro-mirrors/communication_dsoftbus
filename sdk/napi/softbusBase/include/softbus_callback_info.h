@@ -22,7 +22,7 @@
 #include <utility>
 
 namespace OHOS {
-namespace DistributedSchedule {
+namespace Softbus {
 
 enum class CallbackEventType : int32_t { ON_BIND = 0, ON_BYTES = 1, ON_CLOSE = 2, DEFAULT = 3 };
 
@@ -71,7 +71,7 @@ struct SoftBusCallbackInfo {
     {}
 };
 
-}  // namespace DistributedSchedule
+}  // namespace Softbus
 }  // namespace OHOS
 
 #endif  // SOFTBUS_BASE_CALLBACK_INFO_H
