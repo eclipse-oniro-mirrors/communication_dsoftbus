@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 #include "lnn_perception.h"
+#include "trans_type.h"
 
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"
@@ -53,11 +54,11 @@ static napi_value CreateQosTypeEnum(napi_env env)
 {
     napi_value obj = nullptr;
     (void)napi_create_object(env, &obj);
-    SetEnumInt32(env, obj, "QOS_TYPE_MIN_BW", 0);
-    SetEnumInt32(env, obj, "QOS_TYPE_MAX_WAIT_TIMEOUT", 1);
-    SetEnumInt32(env, obj, "QOS_TYPE_MIN_LATENCY", 2);
-    SetEnumInt32(env, obj, "QOS_TYPE_MAX_IDLE_TIMEOUT", 6);
-    SetEnumInt32(env, obj, "QOS_TYPE_REUSE_BE", 9);
+    SetEnumInt32(env, obj, "QOS_TYPE_MIN_BW", static_cast<int32_t>(QOS_TYPE_MIN_BW));
+    SetEnumInt32(env, obj, "QOS_TYPE_MAX_WAIT_TIMEOUT", static_cast<int32_t>(QOS_TYPE_MAX_WAIT_TIMEOUT));
+    SetEnumInt32(env, obj, "QOS_TYPE_MIN_LATENCY", static_cast<int32_t>(QOS_TYPE_MIN_LATENCY));
+    SetEnumInt32(env, obj, "QOS_TYPE_MAX_IDLE_TIMEOUT", static_cast<int32_t>(QOS_TYPE_MAX_IDLE_TIMEOUT));
+    SetEnumInt32(env, obj, "QOS_TYPE_REUSE_BE", static_cast<int32_t>(QOS_TYPE_REUSE_BE));
     return obj;
 }
 
@@ -65,7 +66,7 @@ static napi_value CreateTransDataTypeEnum(napi_env env)
 {
     napi_value obj = nullptr;
     (void)napi_create_object(env, &obj);
-    SetEnumInt32(env, obj, "DATA_TYPE_BYTES", 2);
+    SetEnumInt32(env, obj, "DATA_TYPE_BYTES", static_cast<int32_t>(DATA_TYPE_BYTES));
     return obj;
 }
 

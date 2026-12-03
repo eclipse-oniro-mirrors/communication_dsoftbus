@@ -25,8 +25,7 @@
 #include "socket.h"
 
 namespace OHOS {
-namespace DistributedCollab {
-using namespace Softbus;
+namespace Softbus {
 
 static constexpr size_t kEventTypeCount = 3;
 static constexpr size_t kMaxCallbacksPerEvent = 10;
@@ -76,7 +75,7 @@ private:
     std::mutex mutex_;
     SocketListeners listeners_;
 };
-}  // namespace DistributedCollab
+}  // namespace Softbus
 }  // namespace OHOS
 
 #endif  // SOFTBUS_BASE_CHANNEL_MANAGER_H

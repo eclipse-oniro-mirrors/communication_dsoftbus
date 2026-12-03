@@ -141,6 +141,22 @@ const std::unordered_map<int32_t, BussinessErrorCode> SOFTBUS_ERR_TO_BUSSINESS_M
     {SOFTBUS_CONN_BR_SOCKET_CONNECT_ERR, SOFTBUSBASE_TEMPORARY_ERROR},
 };
 
+const std::unordered_map<int32_t, std::string> BUSINESS_ERROR_MSG_MAP{
+    {SOFTBUSBASE_PERMISSION_DENIED, "Permission denied"},
+    {SOFTBUSBASE_NOT_SYSTEM_APP, "Not system app"},
+    {SOFTBUSBASE_ENTERPRISE_POLICY_RESTRICTED, "Enterprise policy restricted"},
+    {SOFTBUSBASE_INVALID_PARAMS, "Parameter error"},
+    {SOFTBUSBASE_SOCKET_RESOURCE_LIMIT, "Socket resource limit"},
+    {SOFTBUSBASE_CAPABILITY_NOT_SUPPORT, "Capability not supported"},
+    {SOFTBUSBASE_REMOTE_SESSION_NOT_CREATED, "Remote session not created"},
+    {SOFTBUSBASE_OPERATION_CANCELLED, "Operation cancelled"},
+    {SOFTBUSBASE_DATA_TOO_LONG, "Data too long"},
+    {SOFTBUSBASE_SEND_FAILED, "Send failed"},
+    {SOFTBUSBASE_INTERNAL, "Internal error"},
+    {SOFTBUSBASE_CALLER_ERROR, "Caller error"},
+    {SOFTBUSBASE_TEMPORARY_ERROR, "Temporary error, can retry"},
+};
+
 struct AsyncConnectCallbackInfo {
     napi_async_work asyncWork = nullptr;
     napi_deferred deferred = nullptr;

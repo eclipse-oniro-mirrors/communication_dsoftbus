@@ -21,7 +21,7 @@
 #include "trans_log.h"
 
 namespace OHOS {
-namespace DistributedCollab {
+namespace Softbus {
 namespace {
 static const std::string TAG = "DSoftBusChannelManager";
 }
@@ -263,5 +263,5 @@ void SoftBusChannelManager::DumpRegisteredCallbacks()
     TRANS_LOGI(TRANS_SDK, "========== DumpRegisteredCallbacks end ==========");
 }
 
-}  // namespace DistributedCollab
+}  // namespace Softbus
 }  // namespace OHOS

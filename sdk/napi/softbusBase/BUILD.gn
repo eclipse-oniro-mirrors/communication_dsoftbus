@@ -59,6 +59,7 @@ ohos_shared_library("softbusbase") {
       "$dsoftbus_root_path/interfaces/inner_kits/lnn",
       "$dsoftbus_root_path/interfaces/kits/bus_center",
       "$dsoftbus_root_path/interfaces/kits/adapter",
+      "$dsoftbus_root_path/interfaces/kits/transport",
     ]
     external_deps += [
       "napi:ace_napi",
