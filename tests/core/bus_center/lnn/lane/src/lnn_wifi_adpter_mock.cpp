@@ -128,24 +128,6 @@ void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
     return GetWifiAdpterInterface()->LnnDisconnectP2pWithoutLnn(laneReqId);
 }
 
-__attribute__((weak)) void NotifyLinkFailForForceDown(uint32_t requestId, int32_t reason)
-{
-    (void)requestId;
-    (void)reason;
-}
-
-__attribute__((weak)) void RecycleP2pLinkedReqByLinkType(const char *peerNetworkId, LaneLinkType linkType)
-{
-    (void)peerNetworkId;
-    (void)linkType;
-}
-
-__attribute__((weak)) int32_t WifiDirectReconnectDevice(uint32_t p2pRequestId)
-{
-    (void)p2pRequestId;
-    return SOFTBUS_OK;
-}
-
 SoftBusWifiDetailState SoftBusGetWifiState(void)
 {
     return GetWifiAdpterInterface()->SoftBusGetWifiState();
