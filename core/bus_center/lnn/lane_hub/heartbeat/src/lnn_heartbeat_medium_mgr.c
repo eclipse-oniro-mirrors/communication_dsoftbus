@@ -933,6 +933,7 @@ static int32_t HbAddAsyncProcessCallbackDelay(DeviceInfo *device, bool *IsRestri
                 GetLooper(LOOP_TYPE_DEFAULT), HbProcessDfxMessage, (void *)udidHash, HB_DFX_DELAY_TIME);
             if (ret != SOFTBUS_OK) {
                 LNN_LOGE(LNN_HEART_BEAT, "HbProcessDfxMessage failed, due to set async callback fail");
+                DeleteNodeFromLnnBleReportExtraMap(udidHash);
                 SoftBusFree(udidHash);
                 return ret;
             }

@@ -1147,4 +1147,80 @@ HWTEST_F(HeartBeatMediumTest, HbMediumMgrRecvSleInfo_TEST01, TestSize.Level1)
         .WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_NO_FATAL_FAILURE(HbMediumMgrRecvSleInfo(networkId, &info));
 }
+/*
+ * @tc.name: HbAddAsyncProcessCallbackDelay_TEST01
+ * @tc.desc: async callback register fail rolls back the dedup node just added
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatMediumTest, HbAddAsyncProcessCallbackDelay_TEST01, TestSize.Level1)
+{
+    DeviceInfo device;
+    (void)memset_s(&device, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    device.addr[0].type = CONNECTION_ADDR_BLE;
+    bool isRestrict = false;
+
+    NiceMock<HeartBeatStategyInterfaceMock> hbStrategyMock;
+    ON_CALL(hbStrategyMock, IsExistLnnDfxNodeByUdidHash).WillByDefault(Return(false));
+    EXPECT_CALL(hbStrategyMock, GetNodeFromPcRestrictMap).WillOnce(
+        DoAll(SetArgPointee<1>(0), Return(SOFTBUS_ERR)));
+    EXPECT_CALL(hbStrategyMock, AddNodeToLnnBleReportExtraMap).WillOnce(Return());
+    EXPECT_CALL(hbStrategyMock, LnnAsyncCallbackDelayHelper).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(hbStrategyMock, DeleteNodeFromLnnBleReportExtraMap).WillOnce(Return());
+
+    int32_t ret = HbAddAsyncProcessCallbackDelay(&device, &isRestrict);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    EXPECT_FALSE(isRestrict);
+}
+
+/*
+ * @tc.name: HbAddAsyncProcessCallbackDelay_TEST02
+ * @tc.desc: async callback register success keeps the dedup node
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatMediumTest, HbAddAsyncProcessCallbackDelay_TEST02, TestSize.Level1)
+{
+    DeviceInfo device;
+    (void)memset_s(&device, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    device.addr[0].type = CONNECTION_ADDR_BLE;
+    bool isRestrict = false;
+
+    NiceMock<HeartBeatStategyInterfaceMock> hbStrategyMock;
+    ON_CALL(hbStrategyMock, IsExistLnnDfxNodeByUdidHash).WillByDefault(Return(false));
+    EXPECT_CALL(hbStrategyMock, GetNodeFromPcRestrictMap).WillOnce(
+        DoAll(SetArgPointee<1>(0), Return(SOFTBUS_ERR)));
+    EXPECT_CALL(hbStrategyMock, AddNodeToLnnBleReportExtraMap).WillOnce(Return());
+    EXPECT_CALL(hbStrategyMock, LnnAsyncCallbackDelayHelper).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(hbStrategyMock, DeleteNodeFromLnnBleReportExtraMap).Times(0);
+
+    int32_t ret = HbAddAsyncProcessCallbackDelay(&device, &isRestrict);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: HbAddAsyncProcessCallbackDelay_TEST03
+ * @tc.desc: device already in dfx map is skipped without adding node or callback
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatMediumTest, HbAddAsyncProcessCallbackDelay_TEST03, TestSize.Level1)
+{
+    DeviceInfo device;
+    (void)memset_s(&device, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    device.addr[0].type = CONNECTION_ADDR_BLE;
+    bool isRestrict = false;
+
+    NiceMock<HeartBeatStategyInterfaceMock> hbStrategyMock;
+    ON_CALL(hbStrategyMock, IsExistLnnDfxNodeByUdidHash).WillByDefault(Return(true));
+    EXPECT_CALL(hbStrategyMock, AddNodeToLnnBleReportExtraMap).Times(0);
+    EXPECT_CALL(hbStrategyMock, LnnAsyncCallbackDelayHelper).Times(0);
+    EXPECT_CALL(hbStrategyMock, DeleteNodeFromLnnBleReportExtraMap).Times(0);
+
+    int32_t ret = HbAddAsyncProcessCallbackDelay(&device, &isRestrict);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
 } // namespace OHOS
