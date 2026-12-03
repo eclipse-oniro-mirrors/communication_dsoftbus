@@ -1072,7 +1072,6 @@ HWTEST_F(TransInnerTest, DirectChannelCloseSocketTest001, TestSize.Level1)
     EXPECT_CALL(TransInnerMock, SoftBusSocketShutDown).WillOnce(Return(SOFTBUS_ADAPTER_OK));
     EXPECT_CALL(TransInnerMock, SoftBusSocketClose).WillOnce(Return(SOFTBUS_ADAPTER_OK));
     DirectChannelCloseSocket(TRANS_TEST_FD);
-    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
     InnerListDeinit();
 }
 
