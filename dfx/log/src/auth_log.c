@@ -16,7 +16,7 @@
 #include "auth_log.h"
 
 /* Keep consistent with labels */
-const SoftBusLogLabel AUTH_LABELS[AUTH_LABEL_MAX] = {
+__attribute__((visibility("default"))) const SoftBusLogLabel AUTH_LABELS[AUTH_LABEL_MAX] = {
     { AUTH_INIT,    0xd005720,      "AuthInit"    },
     { AUTH_HICHAIN, 0xd005721,      "AuthHiChain" },
     { AUTH_CONN,    0xd005722,      "AuthConn"    },

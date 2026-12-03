@@ -47,7 +47,7 @@ AdapterEnhanceFuncList *AdapterEnhanceFuncListGet(void)
         if (pfnAdapterEnhanceFuncList == NULL) {                                                  \
             return fb;                                                                            \
         }                                                                                         \
-        if (SoftBusCheckFuncPointer((void *)(pfnAdapterEnhanceFuncList->member)) != SOFTBUS_OK) { \
+        if (AdapterCheckFuncPointer((void *)(pfnAdapterEnhanceFuncList->member)) != SOFTBUS_OK) { \
             COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", #sym);              \
             return fb;                                                                            \
         }                                                                                         \
@@ -65,7 +65,7 @@ AdapterEnhanceFuncList *AdapterEnhanceFuncListGet(void)
 SOFTBUS_VISIBILITY int SoftBusGetBlePowerPacked(int8_t *power)
 {
     AdapterEnhanceFuncList *pfnAdapterEnhanceFuncList = AdapterEnhanceFuncListGet();
-    if (SoftBusCheckFuncPointer((void *)(pfnAdapterEnhanceFuncList->softBusGetBlePower)) != SOFTBUS_OK) {
+    if (AdapterCheckFuncPointer((void *)(pfnAdapterEnhanceFuncList->softBusGetBlePower)) != SOFTBUS_OK) {
         COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", "SoftBusGetBlePower");
         return SoftBusGetBlePower(power);
     }
@@ -75,7 +75,7 @@ SOFTBUS_VISIBILITY int SoftBusGetBlePowerPacked(int8_t *power)
 
 /* Registration is unrolled from g_enhance_adapter_func_table.h (MANUAL rows
  * register the same way): one dlsym assignment per row. */
-SOFTBUS_VISIBILITY int32_t AdapterRegisterEnhanceFunc(void *soHandle)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AdapterRegisterEnhanceFunc(void *soHandle)
 {
 #define ADAPTER_ENHANCE_FUNC(member, sym, ret, params, args, fb) \
     *(void **)((char *)&g_adapterEnhanceFuncList + offsetof(AdapterEnhanceFuncList, member)) = dlsym(soHandle, #sym);

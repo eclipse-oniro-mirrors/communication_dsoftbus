@@ -664,8 +664,8 @@ HWTEST_F(DiscCoapTest, CoapUpdateLocalIp001, TestSize.Level1)
     DiscCoapMock discCoapMock;
     discCoapMock.SetupSuccessStub();
     EXPECT_CALL(discCoapMock, LnnGetLocalNumInfo(NUM_KEY_DEV_TYPE_ID, testing::_))
-        .Times(2)
-        .WillRepeatedly(DiscCoapMock::ActionOfLnnGetLocalNumInfo);
+        .WillOnce(Return(SOFTBUS_INVALID_PARAM))
+        .WillOnce(DiscCoapMock::ActionOfLnnGetLocalNumInfo);
     EXPECT_CALL(discCoapMock, LnnGetLocalStrInfoByIfnameIdx)
         .Times(testing::AtLeast(1))
         .WillRepeatedly(DiscCoapMock::ActionOfLnnGetLocalStrInfoByIfnameIdx);

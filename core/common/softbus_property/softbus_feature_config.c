@@ -18,6 +18,7 @@
 
 #include "comm_log.h"
 #include "softbus_common.h"
+#include "softbus_def.h"
 #include "softbus_error_code.h"
 #include "softbus_config_adapter.h"
 #include "softbus_feature_config.h"
@@ -435,7 +436,7 @@ static void SoftbusConfigSetDefaultVal(void)
     SoftbusConfigSetTransDefaultVal();
 }
 
-void SoftbusConfigInit(void)
+SOFTBUS_SYMBOL_EXPORT void SoftbusConfigInit(void)
 {
     ConfigSetProc sets;
     SoftbusConfigSetDefaultVal();

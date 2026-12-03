@@ -38,7 +38,7 @@ AuthEnhanceFuncList *AuthEnhanceFuncListGet(void)
         if (pfnAuthEnhanceFuncList == NULL) {                                                  \
             return fb;                                                                         \
         }                                                                                      \
-        if (SoftBusCheckFuncPointer((void *)(pfnAuthEnhanceFuncList->member)) != SOFTBUS_OK) { \
+        if (AuthCheckFuncPointer((void *)(pfnAuthEnhanceFuncList->member)) != SOFTBUS_OK) { \
             COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", #sym);           \
             return fb;                                                                         \
         }                                                                                      \

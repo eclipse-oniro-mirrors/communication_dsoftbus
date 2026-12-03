@@ -1447,7 +1447,7 @@ SOFTBUS_VISIBILITY GeneralConnectionManager *GetGeneralConnectionManager(void)
     return &g_manager;
 }
 
-int32_t InitGeneralConnectionManager(void)
+SOFTBUS_VISIBILITY int32_t InitGeneralConnectionManager(void)
 {
     ConnectCallback connCb = {
         .OnConnected = OnCommConnected,

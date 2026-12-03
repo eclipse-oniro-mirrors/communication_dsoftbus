@@ -15,8 +15,8 @@
 
 #include "comm_log.h"
 
-/* Keep consistent with labels */
-const SoftBusLogLabel COMM_LABELS[COMM_LABEL_MAX] = {
+/* COMM_LABELS is a variable, not a function — noinline only applies to functions */
+__attribute__((visibility("default"))) const SoftBusLogLabel COMM_LABELS[COMM_LABEL_MAX] = {
     { COMM_SDK,     0xd005700,      "CommSdk"    },
     { COMM_SVC,     0xd005701,      "CommSvc"    },
     { COMM_INIT,    0xd005702,      "CommInit"   },

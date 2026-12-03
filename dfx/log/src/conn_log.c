@@ -16,7 +16,7 @@
 #include "conn_log.h"
 
 /* Keep consistent with labels 0xd005760 - 0xd00577f*/
-const SoftBusLogLabel CONN_LABELS[CONN_LABEL_MAX] = {
+__attribute__((visibility("default"))) const SoftBusLogLabel CONN_LABELS[CONN_LABEL_MAX] = {
     {CONN_INIT,         0xd005760,      "ConnInit"},
     {CONN_BLE,          0xd005761,      "ConnBle"},
     {CONN_BR,           0xd005762,      "ConnBr"},

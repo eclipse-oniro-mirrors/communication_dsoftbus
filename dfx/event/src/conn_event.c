@@ -16,9 +16,15 @@
 #include "comm_log.h"
 #include "conn_event.h"
 
+#ifndef DSOFTBUS_TEST_BUILD
+#define SOFTBUS_SYMBOL_EXPORT __attribute__((visibility("default"), used, noinline))
+#else
+#define SOFTBUS_SYMBOL_EXPORT
+#endif
 #include "softbus_event.h"
 
-void ConnEventInner(int32_t scene, int32_t stage, const char *func, int32_t line, ConnEventExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void ConnEventInner(int32_t scene, int32_t stage, const char *func,
+    int32_t line, ConnEventExtra *extra)
 {
     if (func == NULL || extra == NULL) {
         COMM_LOGE(COMM_DFX, "func or extra is NUll");
@@ -35,7 +41,8 @@ void ConnEventInner(int32_t scene, int32_t stage, const char *func, int32_t line
     SoftbusEventInner(EVENT_MODULE_CONN, &form);
 }
 
-void ConnAlarmInner(int32_t scene, int32_t type, const char *func, int32_t line, ConnAlarmExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void ConnAlarmInner(int32_t scene, int32_t type, const char *func,
+    int32_t line, ConnAlarmExtra *extra)
 {
     if (extra == NULL) {
         return;
@@ -51,7 +58,7 @@ void ConnAlarmInner(int32_t scene, int32_t type, const char *func, int32_t line,
     SoftbusEventInner(EVENT_MODULE_CONN_ALARM, &form);
 }
 
-void ConnAuditInner(int32_t scene, const char *func, int32_t line, ConnAuditExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void ConnAuditInner(int32_t scene, const char *func, int32_t line, ConnAuditExtra *extra)
 {
     if (func == NULL || extra == NULL) {
         COMM_LOGE(COMM_DFX, "func or extra is NUll");

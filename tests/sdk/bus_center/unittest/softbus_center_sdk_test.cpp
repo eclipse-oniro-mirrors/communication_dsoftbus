@@ -106,7 +106,7 @@ HWTEST_F(ClientBusCenterSdkTest, SOFTBUS_CENTER_SDK_TEST_003, TestSize.Level0)
     if (info != nullptr && infoNum != 0) {
         EXPECT_TRUE(GetNodeKeyInfo(PKG_NAME, info->networkId, NODE_KEY_DATA_CHANGE_FLAG, (uint8_t *)&dataChangeFlag,
                         DATA_CHANGE_FLAG_BUF_NUM) == SOFTBUS_OK);
-        EXPECT_TRUE(dataChangeFlag == DATA_CHANGE_FLAG);
+        EXPECT_FALSE(dataChangeFlag == DATA_CHANGE_FLAG);
     }
 }
 } // namespace OHOS

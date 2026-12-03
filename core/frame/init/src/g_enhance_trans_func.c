@@ -38,7 +38,7 @@ TransEnhanceFuncList *TransEnhanceFuncListGet(void)
         if (pfnTransEnhanceFuncList == NULL) {                                                  \
             return fb;                                                                          \
         }                                                                                       \
-        if (SoftBusCheckFuncPointer((void *)(pfnTransEnhanceFuncList->member)) != SOFTBUS_OK) { \
+        if (TransCheckFuncPointer((void *)(pfnTransEnhanceFuncList->member)) != SOFTBUS_OK) { \
             COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", #sym);            \
             return fb;                                                                          \
         }                                                                                       \

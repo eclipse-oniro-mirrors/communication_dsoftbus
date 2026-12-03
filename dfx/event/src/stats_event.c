@@ -15,9 +15,14 @@
 
 #include "stats_event.h"
 
+#ifndef DSOFTBUS_TEST_BUILD
+#define SOFTBUS_SYMBOL_EXPORT __attribute__((visibility("default"), used, noinline))
+#else
+#define SOFTBUS_SYMBOL_EXPORT
+#endif
 #include "softbus_event.h"
 
-void StatsEventInner(int32_t scene, const char *func, int32_t line, StatsEventExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void StatsEventInner(int32_t scene, const char *func, int32_t line, StatsEventExtra *extra)
 {
     SoftbusEventForm form = {
         .eventName = STATS_EVENT_NAME,

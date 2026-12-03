@@ -16,7 +16,7 @@
 #include "disc_log.h"
 
 /* Keep consistent with labels */
-const SoftBusLogLabel DISC_LABELS[DISC_LABEL_MAX] = {
+__attribute__((visibility("default"))) const SoftBusLogLabel DISC_LABELS[DISC_LABEL_MAX] = {
     { DISC_INIT,        0xd0057a0,      "DiscInit"      },
     { DISC_CONTROL,     0xd0057a1,      "DiscControl"   },
     { DISC_LNN,         0xd0057a2,      "DiscLnn"       },
