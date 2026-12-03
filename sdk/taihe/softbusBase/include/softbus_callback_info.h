@@ -20,6 +20,7 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 
 #include "softbus_error_code.h"
 

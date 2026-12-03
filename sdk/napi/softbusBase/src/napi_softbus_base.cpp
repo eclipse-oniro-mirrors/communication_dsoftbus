@@ -345,7 +345,6 @@ static napi_value NapiStartPerceptionAdv(napi_env env, napi_callback_info info)
 
 static napi_value NapiSetPerceptionAdvHighFreq(napi_env env, napi_callback_info info)
 {
-    COMM_LOGI(COMM_SDK, "start");
     if (!PreCheck(env)) {
         return nullptr;
     }
@@ -386,7 +385,6 @@ static napi_value NapiSetPerceptionAdvHighFreq(napi_env env, napi_callback_info 
 
 static napi_value NapiStopPerceptionAdv(napi_env env, napi_callback_info info)
 {
-    COMM_LOGI(COMM_SDK, "start");
     if (!PreCheck(env)) {
         return nullptr;
     }
@@ -421,7 +419,6 @@ static napi_value NapiStopPerceptionAdv(napi_env env, napi_callback_info info)
 
 static napi_value NapiStartPerceptionScan(napi_env env, napi_callback_info info)
 {
-    COMM_LOGI(COMM_SDK, "start");
     if (!PreCheck(env)) {
         return nullptr;
     }
@@ -462,7 +459,6 @@ static napi_value NapiStartPerceptionScan(napi_env env, napi_callback_info info)
 
 static napi_value NapiStopPerceptionScan(napi_env env, napi_callback_info info)
 {
-    COMM_LOGI(COMM_SDK, "start");
     if (!PreCheck(env)) {
         return nullptr;
     }
@@ -497,7 +493,6 @@ static napi_value NapiStopPerceptionScan(napi_env env, napi_callback_info info)
 
 static napi_value NapiGetPerceptionDeviceList(napi_env env, napi_callback_info info)
 {
-    COMM_LOGI(COMM_SDK, "start");
     if (!PreCheck(env)) {
         return nullptr;
     }
@@ -2004,7 +1999,6 @@ static napi_module softbusBaseModule = {
 
 extern "C" __attribute__((constructor)) void RegisterSoftbusBaseModule(void)
 {
-    COMM_LOGI(COMM_SDK, "register softbusBase module");
     napi_module_register(&softbusBaseModule);
 }
 

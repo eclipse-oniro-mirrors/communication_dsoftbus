@@ -15,6 +15,8 @@
 
 #include "ohos.distributed.softbusBase.impl.hpp"
 #include <securec.h>
+#include <array>
+#include <memory>
 #include <mutex>
 #include <vector>
 #include <string>
@@ -131,11 +133,6 @@ static SocketInfo ConvertToInternalSocketInfo(
     const ::ohos::distributed::softbusBase::SocketInfo& info)
 {
     SocketInfo native{};
-    TRANS_LOGI(TRANS_SDK,
-        "ConvertToInternalSocketInfo# enter: name=%{public}s, peerName=%{public}s, "
-        "packageName=%{public}s, dataType_key=%{public}d",
-        info.name.c_str(), info.peerName.c_str(), info.packageName.c_str(),
-        static_cast<int>(info.dataType.get_key()));
     auto copyStr = [](const ::taihe::string& src) -> char* {
         if (src.empty()) {
             return nullptr;
@@ -153,8 +150,6 @@ static SocketInfo ConvertToInternalSocketInfo(
     native.pkgName = copyStr(info.packageName);
     int32_t dtKey = static_cast<int>(info.dataType.get_key());
     native.dataType = static_cast<TransDataType>(dtKey == K_TAIHE_ENUM_DEFAULT_KEY ? K_DEFAULT_DATA_TYPE_BYTES : dtKey);
-    TRANS_LOGI(TRANS_SDK, "ConvertToInternalSocketInfo# done: dataType=%{public}d, peerNetworkId=%{public}s",
-        static_cast<int>(native.dataType), native.peerNetworkId != nullptr ? "set" : "NULL");
     return native;
 }
 
@@ -250,39 +245,28 @@ void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackI
 
 int32_t SoftbusChannelManager::InitSocket(SocketInfo info)
 {
-    TRANS_LOGI(TRANS_SDK, "start  ZWJ Taihe create server socket");
-    int32_t socket = ::Socket(info);
-    TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", socket);
-    return socket;
+    return ::Socket(info);
 }
 
 int32_t SoftbusChannelManager::Listen(int32_t socketId, std::vector<QosTV> qosTVs)
 {
-    TRANS_LOGI(TRANS_SDK, "start listen server socket");
-    int32_t ret = ::Listen(socketId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
-    TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", ret);
-    return ret;
+    return ::Listen(socketId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
 }
 
 int32_t SoftbusChannelManager::Bind(int32_t socketId, std::vector<QosTV> qosTVs)
 {
-    TRANS_LOGI(TRANS_SDK, "start bind server socket");
-    int32_t ret = ::Bind(socketId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
-    TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", ret);
-    return ret;
+    return ::Bind(socketId, qosTVs.data(), static_cast<uint32_t>(qosTVs.size()), &channelManagerListener);
 }
 
 void SoftbusChannelManager::Close(int32_t socketId)
 {
-    TRANS_LOGI(TRANS_SDK, "start close server socket");
     ::Shutdown(socketId);
-    TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", socketId);
 }
 
 void SoftbusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info)
 {
     if (socketId <= 0) {
-        TRANS_LOGI(TRANS_SDK, "invalid socketId: %{public}d", socketId);
+        TRANS_LOGE(TRANS_SDK, "invalid socketId: %{public}d", socketId);
         return;
     }
     SoftbusSocketInfo socketInfo { info.name, info.networkId, info.pkgName, info.dataType };
@@ -317,8 +301,6 @@ void SoftbusChannelManager::RegisterEventCallback(CallbackEventType type,
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
     listeners_[idx].push_back(callback);
-    TRANS_LOGI(TRANS_SDK, "Register listener, event type: %{public}zu, n callbacks: %{public}zu",
-               idx, listeners_[idx].size());
 }
 
 void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type)
@@ -326,7 +308,6 @@ void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type)
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
     listeners_[idx].clear();
-    TRANS_LOGI(TRANS_SDK, "Unregister listeners, event type: %{public}zu", idx);
 }
 
 // ============================================================================
