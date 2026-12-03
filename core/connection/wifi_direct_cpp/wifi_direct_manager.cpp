@@ -886,7 +886,6 @@ static struct WifiDirectManager g_manager = {
     .isNoneLinkByType = IsNoneLinkByType,
 
     .isNegotiateChannelNeeded = IsNegotiateChannelNeeded,
-    .hasReuseLink = HasReuseLink,
     .refreshRelationShip = RefreshRelationShip,
     .linkHasPtk = LinkHasPtk,
     .savePTK = SavePtk,
@@ -940,6 +939,8 @@ static struct WifiDirectManager g_manager = {
     .fastWakeUpByUuid = FastWakeUpByUuid,
 
     .setEdcaParam = SetEdcaParam,
+
+    .hasReuseLink = HasReuseLink,
 };
 
 SOFTBUS_DEFAULT_USED_EXPORT struct WifiDirectManager *GetWifiDirectManager(void)

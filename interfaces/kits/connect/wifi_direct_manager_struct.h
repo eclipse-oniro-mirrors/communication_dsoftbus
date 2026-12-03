@@ -58,7 +58,6 @@ struct WifiDirectManager {
     bool (*isNoneLinkByType)(enum WifiDirectLinkType linkType);
 
     bool (*isNegotiateChannelNeeded)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
-    bool (*hasReuseLink)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
     void (*refreshRelationShip)(const char *remoteUuid, const char *remoteMac);
     bool (*linkHasPtk)(const char *remoteDeviceId);
     int32_t (*savePTK)(const char *remoteDeviceId, const char *ptk);
@@ -118,6 +117,8 @@ struct WifiDirectManager {
     bool (*isSoftbusCreateGo)(void);
     int32_t (*fastWakeUpByUuid)(const char *remoteUuid, WakeUpLevel level);
     int32_t (*setEdcaParam)(int scene, int speedMode);
+
+    bool (*hasReuseLink)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
 };
 
 #ifdef __cplusplus
