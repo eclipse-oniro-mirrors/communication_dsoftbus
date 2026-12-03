@@ -235,7 +235,8 @@ static void DoRecovery(void)
         ListNode sessionServerInfoList;
         ListInit (&sessionServerInfoList);
         ClientCleanAllSessionWhenServerDeath(&sessionServerInfoList);
-        
+        BusCenterCleanAllRequestWhenServerDeath();
+
         int32_t cnt = 0;
         for (cnt = 0; cnt < CYCLE_NUMBER_MAX; cnt++) {
             if (ServerProxyInit() == SOFTBUS_OK) {

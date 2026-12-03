@@ -1521,6 +1521,10 @@ static int32_t LnnFillConnInfo(LnnConntionInfo *connInfo)
     nodeInfo->authChannelId[connInfo->addr.type][isAuthServer ? AUTH_AS_SERVER_SIDE : AUTH_AS_CLIENT_SIDE] =
         (int32_t)connInfo->authHandle.authId;
     nodeInfo->relation[connInfo->addr.type]++;
+    if (strcpy_s(connInfo->peerNetworkId, sizeof(connInfo->peerNetworkId), nodeInfo->networkId) != EOK) {
+        LNN_LOGE(LNN_BUILDER, "fill networkId fail");
+        return SOFTBUS_STRCPY_ERR;
+    }
     int32_t ret = AuthGetVersion(connInfo->authHandle.authId, &version);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "fill version fail");
@@ -1540,10 +1544,6 @@ static int32_t LnnFillConnInfo(LnnConntionInfo *connInfo)
             LNN_LOGE(LNN_BUILDER, "fill deviceIp fail");
             return SOFTBUS_STRCPY_ERR;
         }
-    }
-    if (strcpy_s(connInfo->peerNetworkId, sizeof(connInfo->peerNetworkId), nodeInfo->networkId) != EOK) {
-        LNN_LOGE(LNN_BUILDER, "fill networkId fail");
-        return SOFTBUS_STRCPY_ERR;
     }
     return SOFTBUS_OK;
 }

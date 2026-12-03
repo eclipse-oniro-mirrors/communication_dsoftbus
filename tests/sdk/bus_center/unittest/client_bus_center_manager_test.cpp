@@ -2683,4 +2683,36 @@ HWTEST_F(ClientBusCentManagerTest, LnnConversationRecvMsg_Test_004, TestSize.Lev
     EXPECT_EQ(g_sdkConvRecvCount, 1);
     BusCenterClientDeinit();
 }
+
+/*
+ * @tc.name: BUS_CENTER_CLEAN_ALL_REQUEST_WHEN_SERVER_DEATH_Test_001
+ * @tc.desc: test BusCenterCleanAllRequestWhenServerDeath all branches
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientBusCentManagerTest, BUS_CENTER_CLEAN_ALL_REQUEST_WHEN_SERVER_DEATH_Test_001, TestSize.Level1)
+{
+    SoftBusMutexInit(&g_busCenterClient.lock, nullptr);
+    ListInit(&g_busCenterClient.joinLNNCbList);
+    ListInit(&g_busCenterClient.leaveLNNCbList);
+
+    g_busCenterClient.isInit = false;
+    BusCenterCleanAllRequestWhenServerDeath();
+
+    g_busCenterClient.isInit = true;
+    ClientBusCenterManagerInterfaceMock busCentManagerMock;
+    EXPECT_CALL(busCentManagerMock, SoftBusMutexLockInner(_)).WillOnce(Return(SOFTBUS_LOCK_ERR));
+    BusCenterCleanAllRequestWhenServerDeath();
+
+    EXPECT_CALL(busCentManagerMock, SoftBusMutexLockInner(_)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(busCentManagerMock, SoftBusMutexUnlockInner(_)).WillOnce(Return(SOFTBUS_LOCK_ERR));
+    BusCenterCleanAllRequestWhenServerDeath();
+
+    EXPECT_CALL(busCentManagerMock, SoftBusMutexLockInner(_)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(busCentManagerMock, SoftBusMutexUnlockInner(_)).WillOnce(Return(SOFTBUS_OK));
+    BusCenterCleanAllRequestWhenServerDeath();
+
+    g_busCenterClient.isInit = false;
+}
 } // namespace OHOS
