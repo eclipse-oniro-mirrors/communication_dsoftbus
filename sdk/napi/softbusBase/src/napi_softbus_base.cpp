@@ -43,9 +43,6 @@ namespace OHOS::Softbus {
 #define ARGS_TWO 2
 #define ARGS_THREE 3
 
-constexpr int32_t ARG_INDEX_TWO = 2;
-constexpr int32_t ARG_COUNT_THREE = 3;
-
 static const char *EVENT_CONNECT = "onconnect";
 static const char *EVENT_BYTES = "onbytes";
 static const char *EVENT_CLOSE = "onclose";
@@ -112,6 +109,17 @@ struct CallbackContext {
     {}
 };
 
+/* Shared async-work context for the connect/sendBytes promise APIs. */
+struct AsyncConnectCallbackInfo {
+    napi_async_work asyncWork = nullptr;
+    napi_deferred deferred = nullptr;
+    int32_t sessionId = -1;
+    std::vector<QosTV> qosTV;
+    std::vector<uint8_t> bytesData;
+    int32_t result = 0;
+    bool callbackExecuted = false;
+};
+
 class NapiSoftbusListener {
 public:
     explicit NapiSoftbusListener(napi_value callback, const CallbackContext &ctx);
@@ -136,17 +144,6 @@ struct SocketListeners {
     std::array<std::vector<std::shared_ptr<NapiSoftbusListener>>, kEventTypeCount> listeners;
 };
 
-/* Shared async-work context for connect()/sendBytes(). */
-struct AsyncConnectCallbackInfo {
-    napi_async_work asyncWork = nullptr;
-    napi_deferred deferred = nullptr;
-    int32_t sessionId = -1;
-    std::vector<uint8_t> bytesData;
-    std::vector<QosTV> qosTV;
-    int32_t result = SOFTBUS_OK;
-    bool callbackExecuted = false;
-};
-
 class SoftbusChannelManager final {
 public:
     static SoftbusChannelManager &GetInstance();
@@ -167,7 +164,6 @@ public:
     void UnregisterMatching(size_t idx, napi_value target);
     static bool IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener, napi_value target);
     void NotifyListeners(const SoftbusCallbackInfo &callbackInfo);
-    void DumpRegisteredCallbacks();
 
 private:
     SoftbusChannelManager() = default;
@@ -894,7 +890,7 @@ void SoftbusChannelManager::UnregisterAllTypes()
             }
             vec.clear();
         }
-        TRANS_LOGI(TRANS_SDK, "DEFAULT: collected %zu listeners", toDelete.size());
+        TRANS_LOGI(TRANS_SDK, "DEFAULT: collected %{public}zu listeners", toDelete.size());
     }
     toDelete.clear();
     TRANS_LOGI(TRANS_SDK, "DEFAULT: all listeners destroyed");
@@ -938,7 +934,7 @@ void SoftbusChannelManager::UnregisterMatching(size_t idx, napi_value target)
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto &vec = listeners_.listeners[idx];
-        TRANS_LOGI(TRANS_SDK, "Before erase: vec size=%zu", vec.size());
+        TRANS_LOGI(TRANS_SDK, "Before erase: vec size=%{public}zu", vec.size());
         for (auto &listener : vec) {
             if (IsListenerMatching(listener, target)) {
                 toDelete.push_back(listener);
@@ -950,7 +946,7 @@ void SoftbusChannelManager::UnregisterMatching(size_t idx, napi_value target)
                                      return IsListenerMatching(listener, target);
                                  }),
                   vec.end());
-        TRANS_LOGI(TRANS_SDK, "After erase: vec size=%zu, removed=%zu", vec.size(), toDelete.size());
+        TRANS_LOGI(TRANS_SDK, "After erase: vec size=%{public}zu, removed=%{public}zu", vec.size(), toDelete.size());
     }
     toDelete.clear();
     TRANS_LOGI(TRANS_SDK, "Matched listeners destroyed");
@@ -973,21 +969,6 @@ void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type, napi
         return;
     }
     UnregisterMatching(idx, target);
-}
-
-void SoftbusChannelManager::DumpRegisteredCallbacks()
-{
-    std::lock_guard<std::mutex> lock(mutex_);
-    TRANS_LOGI(TRANS_SDK, "========== DumpRegisteredCallbacks ==========");
-    const auto &listeners = listeners_.listeners;
-    for (size_t i = 0; i < listeners.size(); ++i) {
-        const auto &vec = listeners[i];
-        TRANS_LOGI(TRANS_SDK, "  EventType[%{public}zu]: %{public}zu callbacks", i, vec.size());
-        for (size_t j = 0; j < vec.size(); ++j) {
-            TRANS_LOGI(TRANS_SDK, "    Callback %{public}zu: %{public}p", j, vec[j].get());
-        }
-    }
-    TRANS_LOGI(TRANS_SDK, "========== DumpRegisteredCallbacks end ==========");
 }
 
 /* ---- JsToInt32 ---- */
@@ -1086,7 +1067,7 @@ static std::vector<uint8_t> ParseInt8Vector(napi_env env, napi_value args)
         return {};
     }
 
-    int32_t *data = nullptr;
+    uint8_t *data = nullptr;
     size_t total = 0;
     if (napi_get_arraybuffer_info(env, buffer, reinterpret_cast<void **>(&data), &total) != napi_ok) {
         TRANS_LOGE(TRANS_SDK,
@@ -1099,7 +1080,7 @@ static std::vector<uint8_t> ParseInt8Vector(napi_env env, napi_value args)
         TRANS_SDK, "ParseInt8Vector len=%{public}zu, total=%{public}zu, offset=%{public}zu", length, total, offset);
 
     std::vector<uint8_t> result(length);
-    if (memcpy_s(result.data(), result.size() * sizeof(uint8_t), data + offset, length * sizeof(uint8_t)) != SOFTBUS_OK) {
+    if (memcpy_s(result.data(), result.size() * sizeof(uint8_t), data + offset, length * sizeof(uint8_t)) != EOK) {
         TRANS_LOGE(TRANS_SDK, "ParseInt8Vector return");
         return {};
     }
@@ -1109,18 +1090,18 @@ static std::vector<uint8_t> ParseInt8Vector(napi_env env, napi_value args)
 /* ---- ParseUserDataArg ---- */
 static bool ParseUserDataArg(napi_env env, size_t argc, napi_value *argv)
 {
-    if (argc < ARG_COUNT_THREE || argv[ARG_INDEX_TWO] == nullptr) {
+    if (argc < ARGS_THREE || argv[2] == nullptr) {
         return true;
     }
     bool isArrayBuffer = false;
-    if (napi_is_arraybuffer(env, argv[ARG_INDEX_TWO], &isArrayBuffer) != napi_ok || !isArrayBuffer) {
+    if (napi_is_arraybuffer(env, argv[2], &isArrayBuffer) != napi_ok || !isArrayBuffer) {
         TRANS_LOGE(TRANS_SDK, "JsToUserData: input is not an ArrayBuffer");
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return false;
     }
     void *data = nullptr;
     size_t byteLength = 0;
-    if (napi_get_arraybuffer_info(env, argv[ARG_INDEX_TWO], &data, &byteLength) != napi_ok) {
+    if (napi_get_arraybuffer_info(env, argv[2], &data, &byteLength) != napi_ok) {
         TRANS_LOGE(TRANS_SDK, "JsToUserData: failed to get arraybuffer info");
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return false;
@@ -1347,7 +1328,7 @@ static void CompleteAsyncConnectWork(napi_env env, napi_status status, void *dat
     // Resolve or reject promise based on result
     if (connectResult < 0) {
         // Bind failed, reject and throw business error
-        napi_reject_deferred(env, deferred, ThrowBusinessError(env, ConvertToJsErrcode(connectResult));
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, ConvertToJsErrcode(connectResult)));
         TRANS_LOGI(TRANS_SDK, "NAPI_Global_Bind reject, result: %{public}d", connectResult);
     } else {
         napi_value connectResultObj;
@@ -1391,7 +1372,7 @@ static napi_value ConnectAsync(napi_env env, int32_t socketId, std::vector<QosTV
         TRANS_LOGE(TRANS_SDK, "Failed to create async work.");
         napi_delete_async_work(env, asyncCallbackInfo->asyncWork);
         delete asyncCallbackInfo;
-        napi_reject_deferred(env, deferred, ThrowBusinessError(env, SOFTBUS_BASE_INTERNAL_ERR);
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
         return promise;
     }
 
@@ -1399,7 +1380,7 @@ static napi_value ConnectAsync(napi_env env, int32_t socketId, std::vector<QosTV
         TRANS_LOGE(TRANS_SDK, "Failed to queue async work.");
         napi_delete_async_work(env, asyncCallbackInfo->asyncWork);
         delete asyncCallbackInfo;
-        napi_reject_deferred(env, deferred, ThrowBusinessError(env, SOFTBUS_BASE_INTERNAL_ERR);
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
         return promise;
     }
     return promise;
@@ -1456,7 +1437,7 @@ static void CompleteSendBytes(napi_env env, napi_status status, void *data)
     // Resolve or reject promise based on result
     if (sendBytesResult != 0) {
         // SendBytes failed, reject with business error
-        napi_reject_deferred(env, deferred, ThrowBusinessError(env, ConvertToJsErrcode(sendBytesResult));
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, ConvertToJsErrcode(sendBytesResult)));
         TRANS_LOGI(TRANS_SDK, "NAPI_Global_SendBytes reject, result: %{public}d", sendBytesResult);
     } else {
         napi_value result;
@@ -1502,7 +1483,7 @@ static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uin
         TRANS_LOGE(TRANS_SDK, "Failed to create async work.");
         napi_delete_async_work(env, asyncCallbackInfo->asyncWork);
         delete asyncCallbackInfo;
-        napi_reject_deferred(env, deferred, ThrowBusinessError(env, SOFTBUS_BASE_INTERNAL_ERR);
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
         return promise;
     }
 
@@ -1510,7 +1491,7 @@ static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uin
         TRANS_LOGE(TRANS_SDK, "Failed to queue async work.");
         napi_delete_async_work(env, asyncCallbackInfo->asyncWork);
         delete asyncCallbackInfo;
-        napi_reject_deferred(env, deferred, ThrowBusinessError(env, SOFTBUS_BASE_INTERNAL_ERR);
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
         return promise;
     }
     return promise;
@@ -1521,7 +1502,7 @@ static napi_value RegisterSoftbusSessionCallback(napi_env env, const std::string
                                                                napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, " RegisterSoftbusSessionCallback begin");
-    TRANS_LOGE(TRANS_SDK, "called with eventType: %s", eventType.c_str());
+    TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
 
     // 1. Validate event type
     int32_t ret = CheckEventType(eventType);
@@ -1560,7 +1541,7 @@ static napi_value RegisterSoftbusSessionCallback(napi_env env, const std::string
     std::shared_ptr<NapiSoftbusListener> listener = std::make_shared<NapiSoftbusListener>(callback, ctx);
     if (listener->GetCallbackCtx().tsfn == nullptr) {
         COMM_LOGE(COMM_SDK, "create listener failed");
-        (void)napi_delete_reference(env, callbackRef);
+        /* listener owns callbackRef; its destructor releases it. */
         ThrowBusinessError(env, SOFTBUS_BASE_INTERNAL_ERR);
         return nullptr;
     }
@@ -1611,7 +1592,7 @@ static napi_value UnregisterSoftbusSessionCallback(napi_env env, const std::stri
 }
 
 
-/* ---- on*/off* shared helpers ---- */
+/* ---- on/off shared helpers ---- */
 
 static napi_value RegisterEventCallbackByInfo(napi_env env, napi_callback_info info, const std::string &eventType)
 {
@@ -1684,7 +1665,7 @@ static napi_value UnregisterEventCallbackByInfo(napi_env env, napi_callback_info
 
 static bool IsSoftbusError(int32_t errCode)
 {
-    return SOFTBUS_ERR_TO_BUSSINESS_MAP.find(errCode) != SOFTBUS_ERR_TO_BUSSINESS_MAP.end();
+    return errCode < 0;
 }
 
 /* ---- socket API entries (match @ohos.distributed.softbusBase.d.ts) ---- */
