@@ -948,15 +948,16 @@ int32_t SoftBusReportDevOnlineEvt(OnlineDeviceInfo *info, const char *udid)
         COMM_LOGE(COMM_EVENT, "device has already been reported");
         return SOFTBUS_OK;
     }
-    int32_t ret = AddUdidInfoNodeToList(info, udid);
-    if (ret != SOFTBUS_OK) {
-        COMM_LOGE(COMM_EVENT, "add online device info to list fail");
-        return ret;
-    }
     SoftBusEvtReportMsg *msg = SoftbusCreateEvtReportMsg(ONLINE_INFO_STATISTIC_PARAM_NUM);
     if (msg == NULL) {
         COMM_LOGE(COMM_EVENT, "alloc device online evt report msg fail");
         return SOFTBUS_MALLOC_ERR;
+    }
+    int32_t ret = AddUdidInfoNodeToList(info, udid);
+    if (ret != SOFTBUS_OK) {
+        COMM_LOGE(COMM_EVENT, "add online device info to list fail");
+        SoftbusFreeEvtReportMsg(msg);
+        return ret;
     }
     SoftBusCreateEvtMsgByInfo(msg, info);
     ret = SoftbusWriteHisEvt(msg);
