@@ -2452,7 +2452,6 @@ ohos_unittest("LNNLaneAllocTest") {
     "lane/src/lnn_lane_alloc_test.cpp",
     "lane/src/lnn_lane_deps_mock.cpp",
     "lane/src/lnn_wifi_adpter_mock.cpp",
-    "net_builder/src/lnn_lane_stubs.c",
   ]
 
   include_dirs = [
