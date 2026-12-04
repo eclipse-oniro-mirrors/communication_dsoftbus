@@ -619,7 +619,7 @@ static void CompleteAuthSession(AuthFsm *authFsm, int32_t result)
     if (result == SOFTBUS_OK) {
         AuthManagerSetAuthFinished(authFsm->authSeq, &authFsm->info);
         UpdateDpAclSKId(authFsm);
-        LnnNotifyCommandToDmAuthPassed(authFsm->info.udid, authFsm->info.peerUserId, authFsm->info.credId);
+        LnnNotifyCommandToDmAuthPassed(authFsm->info.udid, authFsm->info.userId, authFsm->info.credId);
         if (authFsm->info.normalizedType == NORMALIZED_KEY_ERROR) {
             AUTH_LOGI(AUTH_FSM, "only hichain verify, save the device key");
             SaveDeviceKey(authFsm, AUTH_LINK_TYPE_NORMALIZED, authFsm->info.connInfo.type);
@@ -1482,7 +1482,7 @@ static void GetCredTypeByCredId(AuthSessionInfo *info)
         IdServiceDestroyCredentialList(&credList);
         return;
     }
-    if (IdServiceGetCredTypeByCredId(info->localUserId > 0 ? info->localUserId : nodeInfo.localUserId,
+    if (IdServiceGetCredTypeByCredId(info->localUserId > 0 ? info->localUserId : nodeInfo.userId,
         info->credId, &info->credIdType) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "get cred id type fail");
     }
