@@ -21,6 +21,8 @@
 #include "disc_manager.h"
 #include "disc_nstackx_adapter.h"
 #include "disc_coap_mock.h"
+#include "nstackx.h"
+#include "nstackx_error.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
 
@@ -262,6 +264,9 @@ HWTEST_F(DiscCoapTest, CoapStartScan001, TestSize.Level1)
 
     g_discCoapFuncInterface = DiscCoapInit(&g_discInnerCb);
     ASSERT_NE(g_discCoapFuncInterface, nullptr);
+    /* Reset link state left by previous cases; otherwise the stale link-up count
+     * makes RegisterServiceData build an empty service data array and fail. */
+    g_discCoapFuncInterface->LinkStatusChanged(LINK_STATUS_DOWN, WLAN_IF);
     int32_t ret = g_discCoapFuncInterface->StartScan(nullptr);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     ret = g_discCoapFuncInterface->StopScan(nullptr);
@@ -325,6 +330,10 @@ HWTEST_F(DiscCoapTest, CoapStartScan003, TestSize.Level1)
     ASSERT_NE(g_discCoapFuncInterface, nullptr);
     int32_t ret = DiscNstackxInit();
     EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* Reset link state left by previous cases; otherwise the stale link-up count
+     * makes RegisterServiceData build an empty service data array and fail. */
+    g_discCoapFuncInterface->LinkStatusChanged(LINK_STATUS_DOWN, WLAN_IF);
 
     ret = g_discCoapFuncInterface->StartScan(&g_testPubOption);
     EXPECT_EQ(ret, SOFTBUS_OK);
@@ -653,8 +662,8 @@ HWTEST_F(DiscCoapTest, testCoapUpdateLocalDevInfo001, TestSize.Level1)
 
 /*
  * @tc.name: CoapUpdateLocalIp001
- * @tc.desc: Test DiscCoapUpdateLocalIp should set local device info and
- *           reach SetLocalLinkInfo on link status change
+ * @tc.desc: Test DiscCoapUpdateLocalIp twice on the same iface; SetLocalDeviceInfo
+ *           and SetLocalLinkInfo should be reached both times
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -679,4 +688,85 @@ HWTEST_F(DiscCoapTest, CoapUpdateLocalIp001, TestSize.Level1)
     DiscCoapDeinit();
     g_discCoapFuncInterface = nullptr;
 }
+
+/*
+ * @tc.name: NstackxRegisterDeviceV2VersionNull001
+ * @tc.desc: NSTACKX_RegisterDeviceV2 returns NSTACKX_EINVAL when version is NULL,
+ *           covering the version==NULL failure branch in RegisterDeviceWithType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscCoapTest, NstackxRegisterDeviceV2VersionNull001, TestSize.Level1)
+{
+    DiscCoapMock discCoapMock;
+    discCoapMock.SetupSuccessStub();
+    EXPECT_CALL(discCoapMock, LnnGetLocalNumInfo(NUM_KEY_DEV_TYPE_ID, testing::_))
+        .WillRepeatedly(DiscCoapMock::ActionOfLnnGetLocalNumInfo);
+
+    g_discCoapFuncInterface = DiscCoapInit(&g_discInnerCb);
+    ASSERT_NE(g_discCoapFuncInterface, nullptr);
+
+    static NSTACKX_InterfaceInfo ifInfo;
+    (void)memset_s(&ifInfo, sizeof(ifInfo), 0, sizeof(ifInfo));
+    (void)strcpy_s(ifInfo.networkName, sizeof(ifInfo.networkName), "wlan0");
+    (void)strcpy_s(ifInfo.networkIpAddr, sizeof(ifInfo.networkIpAddr), "192.168.1.1");
+    NSTACKX_LocalDeviceInfoV2 info = {
+        .name = "testName",
+        .deviceId = "testDeviceId",
+        .version = nullptr,
+        .localIfInfo = &ifInfo,
+        .ifNums = 1,
+        .deviceType = 0,
+        .deviceHash = 0,
+        .hasDeviceHash = true,
+        .businessType = 0,
+    };
+    int32_t ret = NSTACKX_RegisterDeviceV2(&info);
+    EXPECT_EQ(ret, NSTACKX_EINVAL);
+
+    DiscCoapDeinit();
+    g_discCoapFuncInterface = nullptr;
+}
+
+/*
+ * @tc.name: NstackxRegisterDeviceV2VersionTooLong001
+ * @tc.desc: NSTACKX_RegisterDeviceV2 fails when version length >= NSTACKX_MAX_HICOM_VERSION(16),
+ *           covering RegisterStrFieldValidate len>=maxlen failure branch and/or
+ *           CopyDeviceInfoV2 strcpy_s failure branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscCoapTest, NstackxRegisterDeviceV2VersionTooLong001, TestSize.Level1)
+{
+    DiscCoapMock discCoapMock;
+    discCoapMock.SetupSuccessStub();
+    EXPECT_CALL(discCoapMock, LnnGetLocalNumInfo(NUM_KEY_DEV_TYPE_ID, testing::_))
+        .WillRepeatedly(DiscCoapMock::ActionOfLnnGetLocalNumInfo);
+
+    g_discCoapFuncInterface = DiscCoapInit(&g_discInnerCb);
+    ASSERT_NE(g_discCoapFuncInterface, nullptr);
+
+    static NSTACKX_InterfaceInfo ifInfo;
+    (void)memset_s(&ifInfo, sizeof(ifInfo), 0, sizeof(ifInfo));
+    (void)strcpy_s(ifInfo.networkName, sizeof(ifInfo.networkName), "wlan0");
+    (void)strcpy_s(ifInfo.networkIpAddr, sizeof(ifInfo.networkIpAddr), "192.168.1.1");
+    /* NSTACKX_MAX_HICOM_VERSION = 16; a 16-char version triggers len >= maxlen */
+    NSTACKX_LocalDeviceInfoV2 info = {
+        .name = "testName",
+        .deviceId = "testDeviceId",
+        .version = "0123456789abcdef",
+        .localIfInfo = &ifInfo,
+        .ifNums = 1,
+        .deviceType = 0,
+        .deviceHash = 0,
+        .hasDeviceHash = true,
+        .businessType = 0,
+    };
+    int32_t ret = NSTACKX_RegisterDeviceV2(&info);
+    EXPECT_NE(ret, NSTACKX_EOK);
+
+    DiscCoapDeinit();
+    g_discCoapFuncInterface = nullptr;
+}
+
 } // namespace OHOS
