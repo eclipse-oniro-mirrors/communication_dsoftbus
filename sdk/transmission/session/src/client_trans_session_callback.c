@@ -589,9 +589,6 @@ int32_t TransOnSessionOpened(
             }
             if (channel->channelType == CHANNEL_TYPE_UDP) {
                 TransSetUdpChannelSessionId(channel->channelId, multiPathSessionId);
-            } else {
-                int32_t linkType = TransMultipathIsWiredRoute(channel->routeType) ? LINK_TYPE_WIRED : LINK_TYPE_WIFI;
-                TransMultipathOnEvent(channel->channelId, channel->channelType, 1, linkType, 0);
             }
             TRANS_LOGI(TRANS_SDK, "ok");
             return SOFTBUS_OK;
