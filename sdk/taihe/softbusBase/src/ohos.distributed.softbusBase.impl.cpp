@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include "ipc_skeleton.h"
 #include "tokenid_kit.h"
 #include "access_token.h"
@@ -83,9 +84,10 @@ public:
     static void OnBind(int32_t socketId, PeerSocketInfo info);
     static void OnClose(int32_t socketId, ShutdownReason reason);
 
-    void RegisterEventCallback(CallbackEventType type,
+    bool RegisterEventCallback(int32_t socketId, CallbackEventType type,
                                std::function<void(const SoftbusCallbackInfo&)> callback);
-    void UnregisterEventCallback(CallbackEventType type);
+    void UnregisterEventCallback(int32_t socketId, CallbackEventType type);
+    void UnregisterAllOfSocket(int32_t socketId);
 
 private:
     SoftbusChannelManager() = default;
@@ -94,8 +96,16 @@ private:
     SoftbusChannelManager& operator=(const SoftbusChannelManager&) = delete;
 
     void NotifyListeners(const SoftbusCallbackInfo &callbackInfo);
+
+    /* The IDL addresses callbacks by socket (onConnect(socket, cb)), so registrations are
+       keyed by socket id first and by event type second. A flat per-event array would push
+       one socket's events to every socket of the app and make offConnect(socketA) clear
+       socketB's callbacks. */
+    using EventCallbackList = std::array<std::vector<std::function<void(const SoftbusCallbackInfo&)>>,
+                                        K_EVENT_TYPE_COUNT>;
+
     std::mutex mutex_;
-    std::array<std::vector<std::function<void(const SoftbusCallbackInfo&)>>, K_EVENT_TYPE_COUNT> listeners_;
+    std::map<int32_t, EventCallbackList> listeners_;
 };
 
 // ============================================================================
@@ -282,10 +292,31 @@ static ISocketListener channelManagerListener = {
 
 void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackInfo)
 {
-    std::lock_guard<std::mutex> lock(mutex_);
-    auto idx = static_cast<size_t>(callbackInfo.eventType);
-    for (auto& cb : listeners_[idx]) {
-        if (cb) cb(callbackInfo);
+    /* Copy the matching callbacks out under the lock and invoke them after unlocking:
+       these callbacks attach the ANI VM and run user ArkTS code, which may be slow or even
+       call back into offBytes/onBytes. Running them under mutex_ would serialize every
+       receiver thread behind one slow callback and self-deadlock on re-registration. */
+    std::vector<std::function<void(const SoftbusCallbackInfo&)>> snapshot;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto idx = static_cast<size_t>(callbackInfo.eventType);
+        if (idx >= K_EVENT_TYPE_COUNT) {
+            TRANS_LOGE(TRANS_SDK, "invalid event type: %{public}zu", idx);
+            return;
+        }
+        auto it = listeners_.find(callbackInfo.socketId);
+        if (it == listeners_.end() || it->second[idx].empty()) {
+            TRANS_LOGD(TRANS_SDK, "no listener for socket=%{public}d, event=%{public}zu",
+                       callbackInfo.socketId, idx);
+            return;
+        }
+        snapshot = it->second[idx];
+    }
+
+    for (auto& cb : snapshot) {
+        if (cb) {
+            cb(callbackInfo);
+        }
     }
 }
 
@@ -307,6 +338,8 @@ int32_t SoftbusChannelManager::Bind(int32_t socketId, std::vector<QosTV> qosTVs)
 void SoftbusChannelManager::Close(int32_t socketId)
 {
     ::Shutdown(socketId);
+    /* Release the callbacks bound to this socket; they can never fire again. */
+    SoftbusChannelManager::GetInstance().UnregisterAllOfSocket(socketId);
 }
 
 void SoftbusChannelManager::OnBind(int32_t socketId, PeerSocketInfo info)
@@ -341,19 +374,42 @@ void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
     SoftbusChannelManager::GetInstance().NotifyListeners(callbackInfo);
 }
 
-void SoftbusChannelManager::RegisterEventCallback(CallbackEventType type,
+bool SoftbusChannelManager::RegisterEventCallback(int32_t socketId, CallbackEventType type,
                                                   std::function<void(const SoftbusCallbackInfo&)> callback)
 {
+    if (socketId < 0) {
+        TRANS_LOGE(TRANS_SDK, "invalid socket id: %{public}d", socketId);
+        return false;
+    }
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
-    listeners_[idx].push_back(callback);
+    if (idx >= K_EVENT_TYPE_COUNT) {
+        TRANS_LOGE(TRANS_SDK, "invalid event type: %{public}zu", idx);
+        return false;
+    }
+    listeners_[socketId][idx].push_back(callback);
+    return true;
 }
 
-void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type)
+void SoftbusChannelManager::UnregisterEventCallback(int32_t socketId, CallbackEventType type)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
-    listeners_[idx].clear();
+    if (idx >= K_EVENT_TYPE_COUNT) {
+        TRANS_LOGE(TRANS_SDK, "invalid event type: %{public}zu", idx);
+        return;
+    }
+    auto it = listeners_.find(socketId);
+    if (it == listeners_.end()) {
+        return;
+    }
+    it->second[idx].clear();
+}
+
+void SoftbusChannelManager::UnregisterAllOfSocket(int32_t socketId)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    listeners_.erase(socketId);
 }
 
 // ============================================================================
@@ -435,8 +491,10 @@ void onConnect(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    SoftbusChannelManager::GetInstance()
-        .RegisterEventCallback(CallbackEventType::ON_BIND, cppFunc);
+    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(
+            socket, CallbackEventType::ON_BIND, cppFunc)) {
+        SetBusinessError(SOFTBUSBASE_INVALID_PARAMS);
+    }
 }
 
 void offConnect(int32_t socket, EventCallbackOpt callback)
@@ -445,7 +503,7 @@ void offConnect(int32_t socket, EventCallbackOpt callback)
         return;
     }
     SoftbusChannelManager::GetInstance()
-        .UnregisterEventCallback(CallbackEventType::ON_BIND);
+        .UnregisterEventCallback(socket, CallbackEventType::ON_BIND);
 }
 
 void onBytes(int32_t socket, EventCallbackView callback)
@@ -454,8 +512,10 @@ void onBytes(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    SoftbusChannelManager::GetInstance()
-        .RegisterEventCallback(CallbackEventType::ON_BYTES, cppFunc);
+    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(
+            socket, CallbackEventType::ON_BYTES, cppFunc)) {
+        SetBusinessError(SOFTBUSBASE_INVALID_PARAMS);
+    }
 }
 
 void offBytes(int32_t socket, EventCallbackOpt callback)
@@ -464,7 +524,7 @@ void offBytes(int32_t socket, EventCallbackOpt callback)
         return;
     }
     SoftbusChannelManager::GetInstance()
-        .UnregisterEventCallback(CallbackEventType::ON_BYTES);
+        .UnregisterEventCallback(socket, CallbackEventType::ON_BYTES);
 }
 
 void onClose(int32_t socket, EventCallbackView callback)
@@ -473,8 +533,10 @@ void onClose(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    SoftbusChannelManager::GetInstance()
-        .RegisterEventCallback(CallbackEventType::ON_CLOSE, cppFunc);
+    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(
+            socket, CallbackEventType::ON_CLOSE, cppFunc)) {
+        SetBusinessError(SOFTBUSBASE_INVALID_PARAMS);
+    }
 }
 
 void offClose(int32_t socket, EventCallbackOpt callback)
@@ -483,7 +545,7 @@ void offClose(int32_t socket, EventCallbackOpt callback)
         return;
     }
     SoftbusChannelManager::GetInstance()
-        .UnregisterEventCallback(CallbackEventType::ON_CLOSE);
+        .UnregisterEventCallback(socket, CallbackEventType::ON_CLOSE);
 }
 
 } // namespace Softbus

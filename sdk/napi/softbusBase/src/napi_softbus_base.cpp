@@ -145,8 +145,23 @@ static constexpr size_t kMaxCallbacksPerEvent = 10;
 /* Bounded queue for the JS callback; prevents unbounded growth when the JS thread is busy. */
 static constexpr size_t MAX_TSFN_QUEUE_SIZE = 64;
 
+/* Listeners are grouped by socket id and, within a socket, by event type. The IDL declares
+   onConnect(socket, cb)/offConnect(socket, cb), so a registration is only ever addressed by
+   (socketId, eventType, callback); keeping a flat per-event list would deliver one socket's
+   events to every socket of the app and make offConnect(socketA) drop socketB's callbacks. */
+using EventListenerList = std::array<std::vector<std::shared_ptr<NapiSoftbusListener>>, kEventTypeCount>;
 struct SocketListeners {
-    std::array<std::vector<std::shared_ptr<NapiSoftbusListener>>, kEventTypeCount> listeners;
+    std::map<int32_t, EventListenerList> bySocket;
+
+    EventListenerList &Of(int32_t socketId)
+    {
+        return bySocket[socketId];
+    }
+
+    void EraseSocket(int32_t socketId)
+    {
+        bySocket.erase(socketId);
+    }
 };
 
 class SoftbusChannelManager final {
@@ -162,11 +177,14 @@ public:
     static void OnBind(int32_t socketId, PeerSocketInfo info);
     static void OnClose(int32_t socketId, ShutdownReason reason);
 
-    bool RegisterEventCallback(CallbackEventType callbackEventType, std::shared_ptr<NapiSoftbusListener> listener);
-    void UnregisterEventCallback(CallbackEventType type, napi_value target);
+    bool RegisterEventCallback(int32_t socketId, CallbackEventType callbackEventType,
+                               std::shared_ptr<NapiSoftbusListener> listener);
+    void UnregisterEventCallback(int32_t socketId, CallbackEventType type, napi_value target);
     void UnregisterAllTypes();
-    void UnregisterAllOfType(size_t idx);
-    void UnregisterMatching(size_t idx, napi_value target);
+    void UnregisterAllOfSocket(int32_t socketId);
+    void UnregisterAllOfType(int32_t socketId, size_t idx);
+    void UnregisterMatching(int32_t socketId, size_t idx, napi_value target);
+    std::vector<std::shared_ptr<NapiSoftbusListener>> TakeAllOfSocket(int32_t socketId);
     static bool IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener, napi_value target);
     void NotifyListeners(const SoftbusCallbackInfo &callbackInfo);
 
@@ -782,9 +800,11 @@ int32_t SoftbusChannelManager::Bind(int32_t sessionId, std::vector<QosTV> qosTVs
 
 void SoftbusChannelManager::Close(int32_t sessionId)
 {
-    TRANS_LOGI(TRANS_SDK, "start close server socket");
+    COMM_LOGI(COMM_SDK, "close socket=%{public}d", sessionId);
     ::Shutdown(sessionId);
-    TRANS_LOGI(TRANS_SDK, "finish, socket id: %{public}d", sessionId);
+    /* Drop the callbacks registered on this socket; they can never fire again and would
+       otherwise stay alive until the process exits. */
+    UnregisterAllOfSocket(sessionId);
 }
 
 void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackInfo)
@@ -801,12 +821,13 @@ void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackI
             COMM_LOGE(COMM_SDK, "invalid event type=%{public}zu", idx);
             return;
         }
-        auto &listeners = listeners_.listeners[idx];
-        if (listeners.empty()) {
-            COMM_LOGD(COMM_SDK, "no listener for event type=%{public}zu", idx);
+        auto it = listeners_.bySocket.find(callbackInfo.sessionId);
+        if (it == listeners_.bySocket.end() || it->second[idx].empty()) {
+            COMM_LOGD(COMM_SDK, "no listener for socket=%{public}d, event=%{public}zu",
+                      callbackInfo.sessionId, idx);
             return;
         }
-        snapshot = listeners;
+        snapshot = it->second[idx];
     }
 
     for (auto &listener : snapshot) {
@@ -865,7 +886,8 @@ void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
     TRANS_LOGI(TRANS_SDK, "add update channel task into handler");
 }
 
-bool SoftbusChannelManager::RegisterEventCallback(CallbackEventType type, std::shared_ptr<NapiSoftbusListener> listener)
+bool SoftbusChannelManager::RegisterEventCallback(int32_t socketId, CallbackEventType type,
+                                                 std::shared_ptr<NapiSoftbusListener> listener)
 {
     if (listener == nullptr) {
         COMM_LOGE(COMM_SDK, "listener is nullptr");
@@ -883,12 +905,38 @@ bool SoftbusChannelManager::RegisterEventCallback(CallbackEventType type, std::s
         COMM_LOGE(COMM_SDK, "invalid event type=%{public}zu", idx);
         return false;
     }
-    if (listeners_.listeners[idx].size() >= kMaxCallbacksPerEvent) {
-        COMM_LOGE(COMM_SDK, "callback limit reached, type=%{public}zu", idx);
+    if (socketId < 0) {
+        COMM_LOGE(COMM_SDK, "invalid socket id=%{public}d", socketId);
         return false;
     }
-    listeners_.listeners[idx].push_back(listener);
+    auto &vec = listeners_.Of(socketId)[idx];
+    if (vec.size() >= kMaxCallbacksPerEvent) {
+        COMM_LOGE(COMM_SDK, "callback limit reached, socket=%{public}d, type=%{public}zu", socketId, idx);
+        return false;
+    }
+    vec.push_back(listener);
+    COMM_LOGI(COMM_SDK, "register ok, socket=%{public}d, type=%{public}zu, count=%{public}zu",
+              socketId, idx, vec.size());
     return true;
+}
+
+/* Removes every registration of a socket (all event types). Returns the removed listeners so
+   that the caller can release them outside the lock. */
+std::vector<std::shared_ptr<NapiSoftbusListener>> SoftbusChannelManager::TakeAllOfSocket(int32_t socketId)
+{
+    std::vector<std::shared_ptr<NapiSoftbusListener>> collected;
+    auto it = listeners_.bySocket.find(socketId);
+    if (it == listeners_.bySocket.end()) {
+        return collected;
+    }
+    for (auto &vec : it->second) {
+        for (auto &listener : vec) {
+            collected.push_back(listener);
+        }
+        vec.clear();
+    }
+    listeners_.EraseSocket(socketId);
+    return collected;
 }
 
 void SoftbusChannelManager::UnregisterAllTypes()
@@ -896,32 +944,50 @@ void SoftbusChannelManager::UnregisterAllTypes()
     std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        for (auto &vec : listeners_.listeners) {
-            for (auto &listener : vec) {
-                toDelete.push_back(listener);
+        for (auto &entry : listeners_.bySocket) {
+            for (auto &vec : entry.second) {
+                for (auto &listener : vec) {
+                    toDelete.push_back(listener);
+                }
+                vec.clear();
             }
-            vec.clear();
         }
-        TRANS_LOGI(TRANS_SDK, "DEFAULT: collected %{public}zu listeners", toDelete.size());
+        listeners_.bySocket.clear();
+        COMM_LOGI(COMM_SDK, "unregister all: collected %{public}zu listeners", toDelete.size());
     }
     toDelete.clear();
-    TRANS_LOGI(TRANS_SDK, "DEFAULT: all listeners destroyed");
 }
 
-void SoftbusChannelManager::UnregisterAllOfType(size_t idx)
+void SoftbusChannelManager::UnregisterAllOfSocket(int32_t socketId)
 {
     std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        auto &vec = listeners_.listeners[idx];
+        toDelete = TakeAllOfSocket(socketId);
+        COMM_LOGI(COMM_SDK, "unregister socket=%{public}d: collected %{public}zu listeners",
+                  socketId, toDelete.size());
+    }
+    toDelete.clear();
+}
+
+void SoftbusChannelManager::UnregisterAllOfType(int32_t socketId, size_t idx)
+{
+    std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto it = listeners_.bySocket.find(socketId);
+        if (it == listeners_.bySocket.end()) {
+            return;
+        }
+        auto &vec = it->second[idx];
         for (auto &listener : vec) {
             toDelete.push_back(listener);
         }
         vec.clear();
-        TRANS_LOGI(TRANS_SDK, "Cleared all listeners for event type: %{public}zu", idx);
+        COMM_LOGI(COMM_SDK, "unregister socket=%{public}d, type=%{public}zu: collected %{public}zu listeners",
+                  socketId, idx, toDelete.size());
     }
     toDelete.clear();
-    TRANS_LOGI(TRANS_SDK, "All listeners destroyed for event type");
 }
 
 bool SoftbusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener,
@@ -940,47 +1006,61 @@ bool SoftbusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftbus
     return equal;
 }
 
-void SoftbusChannelManager::UnregisterMatching(size_t idx, napi_value target)
+void SoftbusChannelManager::UnregisterMatching(int32_t socketId, size_t idx, napi_value target)
 {
     std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        auto &vec = listeners_.listeners[idx];
-        TRANS_LOGI(TRANS_SDK, "Before erase: vec size=%{public}zu", vec.size());
-        for (auto &listener : vec) {
-            if (IsListenerMatching(listener, target)) {
-                toDelete.push_back(listener);
-            }
+        auto it = listeners_.bySocket.find(socketId);
+        if (it == listeners_.bySocket.end()) {
+            return;
         }
-        vec.erase(std::remove_if(vec.begin(),
-                                 vec.end(),
-                                 [&](const std::shared_ptr<NapiSoftbusListener> &listener) {
-                                     return IsListenerMatching(listener, target);
-                                 }),
-                  vec.end());
-        TRANS_LOGI(TRANS_SDK, "After erase: vec size=%{public}zu, removed=%{public}zu", vec.size(), toDelete.size());
+        auto &vec = it->second[idx];
+        auto newEnd = std::remove_if(vec.begin(), vec.end(),
+                                     [&](const std::shared_ptr<NapiSoftbusListener> &listener) {
+                                         if (IsListenerMatching(listener, target)) {
+                                             toDelete.push_back(listener);
+                                             return true;
+                                         }
+                                         return false;
+                                     });
+        vec.erase(newEnd, vec.end());
+        COMM_LOGI(COMM_SDK, "unregister socket=%{public}d, type=%{public}zu: removed %{public}zu listeners",
+                  socketId, idx, toDelete.size());
     }
     toDelete.clear();
-    TRANS_LOGI(TRANS_SDK, "Matched listeners destroyed");
 }
 
-void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type, napi_value target)
+void SoftbusChannelManager::UnregisterEventCallback(int32_t socketId, CallbackEventType type,
+                                                   napi_value target)
 {
-    TRANS_LOGI(TRANS_SDK, "UnregisterEventCallback begin type=%{public}d", static_cast<int>(type));
+    COMM_LOGI(COMM_SDK, "unregister begin, socket=%{public}d, type=%{public}d",
+              socketId, static_cast<int32_t>(type));
 
     if (type == CallbackEventType::DEFAULT) {
-        UnregisterAllTypes();
+        /* offConnect/offBytes/offClose without a callback and without a usable socket id:
+           keep the historical "remove everything" behaviour only when no socket is given. */
+        if (socketId < 0) {
+            UnregisterAllTypes();
+        } else {
+            UnregisterAllOfSocket(socketId);
+        }
         return;
     }
     auto idx = static_cast<size_t>(type);
     if (idx >= kEventTypeCount) {
+        COMM_LOGE(COMM_SDK, "invalid event type=%{public}zu", idx);
+        return;
+    }
+    if (socketId < 0) {
+        COMM_LOGE(COMM_SDK, "invalid socket id=%{public}d", socketId);
         return;
     }
     if (target == nullptr) {
-        UnregisterAllOfType(idx);
+        UnregisterAllOfType(socketId, idx);
         return;
     }
-    UnregisterMatching(idx, target);
+    UnregisterMatching(socketId, idx, target);
 }
 
 /* ---- JsToInt32 ---- */
@@ -1546,7 +1626,7 @@ static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uin
 }
 
 /* ---- RegisterSoftbusSessionCallback ---- */
-static napi_value RegisterSoftbusSessionCallback(napi_env env, const std::string &eventType,
+static napi_value RegisterSoftbusSessionCallback(napi_env env, int32_t socketId, const std::string &eventType,
                                                                napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, " RegisterSoftbusSessionCallback begin");
@@ -1593,7 +1673,7 @@ static napi_value RegisterSoftbusSessionCallback(napi_env env, const std::string
         ThrowBusinessError(env, SOFTBUS_BASE_INTERNAL_ERR);
         return nullptr;
     }
-    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(type.value(), listener)) {
+    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(socketId, type.value(), listener)) {
         COMM_LOGE(COMM_SDK, "register event callback failed, limit reached");
         /* listener holds callbackRef/tsfn; its destructor releases both. */
         listener.reset();
@@ -1609,7 +1689,7 @@ static napi_value RegisterSoftbusSessionCallback(napi_env env, const std::string
 }
 
 /* ---- UnregisterSoftbusSessionCallback ---- */
-static napi_value UnregisterSoftbusSessionCallback(napi_env env, const std::string &eventType,
+static napi_value UnregisterSoftbusSessionCallback(napi_env env, int32_t socketId, const std::string &eventType,
                                                                  napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
@@ -1631,7 +1711,7 @@ static napi_value UnregisterSoftbusSessionCallback(napi_env env, const std::stri
 
     // 3. Call Manager to unregister (callback can be nullptr)
 
-    Softbus::SoftbusChannelManager::GetInstance().UnregisterEventCallback(cet, callback);
+    SoftbusChannelManager::GetInstance().UnregisterEventCallback(socketId, cet, callback);
 
     // 4. Return undefined
     napi_value undefined;
@@ -1667,7 +1747,7 @@ static napi_value RegisterEventCallbackByInfo(napi_env env, napi_callback_info i
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return nullptr;
     }
-    return RegisterSoftbusSessionCallback(env, eventType, argv[1]);
+    return RegisterSoftbusSessionCallback(env, socketId, eventType, argv[1]);
 }
 
 static napi_value UnregisterEventCallbackByInfo(napi_env env, napi_callback_info info, const std::string &eventType)
@@ -1696,13 +1776,7 @@ static napi_value UnregisterEventCallbackByInfo(napi_env env, napi_callback_info
         return nullptr;
     }
     napi_value callback = (argc >= ARGS_TWO) ? argv[1] : nullptr;
-    if (callback != nullptr) {
-        return UnregisterSoftbusSessionCallback(env, eventType, callback);
-    }
-    auto type = EventTypeFromString(eventType);
-    if (type.has_value()) {
-        SoftbusChannelManager::GetInstance().UnregisterEventCallback(type.value(), nullptr);
-    }
+    return UnregisterSoftbusSessionCallback(env, socketId, eventType, callback);
     napi_value undefined = nullptr;
     (void)napi_get_undefined(env, &undefined);
     return undefined;
