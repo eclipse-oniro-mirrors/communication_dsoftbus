@@ -166,7 +166,9 @@ HWTEST_F(NstackxInnerTest, NstackxDfinderMgtUnpackLogVersion001, TestSize.Level1
         sizeof(dev.netChannelInfo.wifiApInfo.addr), &ip3, sizeof(ip3));
     DFinderMgtUnpackLog(&dev);
     DFinderSetMgtMsgLog(0);
-    SUCCEED();
+    EXPECT_EQ(dev.deviceType, 14u);
+    EXPECT_STREQ(dev.version, "1.0.0.0");
+    DFinderSetMgtMsgLog(0);
 }
 
 /*
