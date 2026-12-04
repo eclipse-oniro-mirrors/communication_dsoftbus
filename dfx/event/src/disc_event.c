@@ -16,9 +16,15 @@
 #include "comm_log.h"
 #include "disc_event.h"
 
+#ifndef DSOFTBUS_TEST_BUILD
+#define SOFTBUS_SYMBOL_EXPORT __attribute__((visibility("default"), used, noinline))
+#else
+#define SOFTBUS_SYMBOL_EXPORT
+#endif
 #include "softbus_event.h"
 
-void DiscEventInner(int32_t scene, int32_t stage, const char *func, int32_t line, DiscEventExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void DiscEventInner(int32_t scene, int32_t stage, const char *func,
+    int32_t line, DiscEventExtra *extra)
 {
     if (func == NULL || extra == NULL) {
         COMM_LOGE(COMM_DFX, "func or extra is NUll");
@@ -35,7 +41,7 @@ void DiscEventInner(int32_t scene, int32_t stage, const char *func, int32_t line
     SoftbusEventInner(EVENT_MODULE_DISC, &form);
 }
 
-void DiscAuditInner(int32_t scene, const char *func, int32_t line, DiscAuditExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void DiscAuditInner(int32_t scene, const char *func, int32_t line, DiscAuditExtra *extra)
 {
     if (func == NULL || extra == NULL) {
         COMM_LOGE(COMM_DFX, "func or extra is NUll");
@@ -51,7 +57,7 @@ void DiscAuditInner(int32_t scene, const char *func, int32_t line, DiscAuditExtr
     SoftbusAuditInner(EVENT_MODULE_DISC, &form);
 }
 
-void DiscEventExtraInit(DiscEventExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void DiscEventExtraInit(DiscEventExtra *extra)
 {
     if (extra == NULL) {
         COMM_LOGE(COMM_DFX, "extra is NUll");

@@ -641,7 +641,7 @@ SOFTBUS_VISIBILITY void LnnNotifyWlanStateChangeEvent(void *state)
     SoftBusFree(wifiState);
 }
 
-void LnnNotifyScreenStateChangeEvent(SoftBusScreenState state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyScreenStateChangeEvent(SoftBusScreenState state)
 {
     if (state < SOFTBUS_SCREEN_ON || state >= SOFTBUS_SCREEN_UNKNOWN) {
         LNN_LOGE(LNN_EVENT, "bad state=%{public}d", state);

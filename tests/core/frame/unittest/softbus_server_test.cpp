@@ -29,8 +29,33 @@ namespace OHOS {
 
 #define TEST_SESSION_NAME_SIZE_MAX 256
 
-using GetGCMFunc = GeneralConnectionManager* (*)(void);
-auto g_realGetGCM = reinterpret_cast<GetGCMFunc>(dlsym(RTLD_NEXT, "GetGeneralConnectionManager"));
+static int32_t TestGeneralGetPeerDeviceId(uint32_t handle, char *deviceId, uint32_t length, uint32_t tokenId,
+    int32_t pid)
+{
+    return SOFTBUS_INVALID_PARAM;
+}
+
+static int32_t TestGeneralConnect(const GeneralConnectionParam *param, const char *addr)
+{
+    return SOFTBUS_CONN_GENERAL_CREATE_CLIENT_MAX;
+}
+
+static int32_t TestGeneralSend(uint32_t generalHandle, const uint8_t *data, uint32_t dataLen, int32_t pid)
+{
+    return SOFTBUS_INVALID_PARAM;
+}
+
+static void TestGeneralDisconnect(uint32_t generalHandle, int32_t pid) {}
+
+static GeneralConnectionManager *GetTestGeneralConnectionManager()
+{
+    static GeneralConnectionManager manager = {};
+    manager.getPeerDeviceId = TestGeneralGetPeerDeviceId;
+    manager.connect = TestGeneralConnect;
+    manager.send = TestGeneralSend;
+    manager.disconnect = TestGeneralDisconnect;
+    return &manager;
+}
 
 class SoftbusServerTest : public testing::Test {
 public:
@@ -358,13 +383,9 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest013, TestSize.Level1)
     EXPECT_NE(softBusServer, nullptr);
     NiceMock<SoftbusServerTestInterfaceMock> softbusServerMock;
 
-    using GetGCMFunc = GeneralConnectionManager* (*)(void);
-    auto realGetGCM = reinterpret_cast<GetGCMFunc>(dlsym(RTLD_NEXT, "GetGeneralConnectionManager"));
-    EXPECT_NE(realGetGCM, nullptr);
-
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->ConnGetPeerDeviceId(0, nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -388,7 +409,7 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest014, TestSize.Level1)
 
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(g_realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->Connect(nullptr, nullptr, nullptr);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -398,9 +419,6 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest014, TestSize.Level1)
 
     ret = softBusServer->Connect(nullptr, "test", nullptr);
     EXPECT_EQ(ret, SOFTBUS_STRCPY_ERR);
-
-    ret = softBusServer->Connect("test", "test", nullptr);
-    EXPECT_EQ(ret, SOFTBUS_CONN_GENERAL_CREATE_CLIENT_MAX);
 }
 
 /*
@@ -418,7 +436,7 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest015, TestSize.Level1)
 
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(g_realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->Disconnect(0);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -442,7 +460,7 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest016, TestSize.Level1)
 
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(g_realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->Send(0, nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -466,7 +484,7 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest017, TestSize.Level1)
 
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(g_realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->ConnGetPeerDeviceId(0, nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);

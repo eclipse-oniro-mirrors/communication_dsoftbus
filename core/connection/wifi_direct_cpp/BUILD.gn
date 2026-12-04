@@ -376,7 +376,10 @@ if (!softbus_config_enhance && defined(ohos_lite)) {
         }
         branch_protector_ret = "pac_ret"
       }
-      cflags = ["-fvisibility=hidden"]
+      cflags = [
+        "-fvisibility=hidden",
+        "-Os",
+      ]
       ldflags = [
         "-Wl,--exclude-libs,ALL",
         "-Wl,-s",

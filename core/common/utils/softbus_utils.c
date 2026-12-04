@@ -22,6 +22,7 @@
 #include "softbus_adapter_crypto.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_common.h"
+#include "softbus_def.h"
 
 #define WIDE_CHAR_MAX_LEN 8
 #define WIDE_STR_MAX_LEN 128
@@ -82,7 +83,7 @@ SoftBusList *CreateSoftBusList(void)
     return list;
 }
 
-void DestroySoftBusList(SoftBusList *list)
+SOFTBUS_SYMBOL_EXPORT void DestroySoftBusList(SoftBusList *list)
 {
     if (list == NULL) {
         COMM_LOGE(COMM_UTILS, "list is null");
@@ -94,7 +95,7 @@ void DestroySoftBusList(SoftBusList *list)
     return;
 }
 
-int32_t RegisterTimeoutCallback(int32_t timerFunId, TimerFunCallback callback)
+SOFTBUS_SYMBOL_EXPORT int32_t RegisterTimeoutCallback(int32_t timerFunId, TimerFunCallback callback)
 {
     if (callback == NULL || timerFunId >= SOFTBUS_MAX_TIMER_FUN_NUM ||
         timerFunId < SOFTBUS_CONN_TIMER_FUN) {
@@ -108,7 +109,7 @@ int32_t RegisterTimeoutCallback(int32_t timerFunId, TimerFunCallback callback)
     return SOFTBUS_OK;
 }
 
-int32_t UnRegisterTimeoutCallback(int32_t timerFunId)
+SOFTBUS_SYMBOL_EXPORT int32_t UnRegisterTimeoutCallback(int32_t timerFunId)
 {
     if (timerFunId >= SOFTBUS_MAX_TIMER_FUN_NUM || timerFunId < SOFTBUS_CONN_TIMER_FUN) {
         COMM_LOGE(COMM_UTILS, "invalid param");
@@ -128,7 +129,7 @@ static void HandleTimeoutFun(void)
     }
 }
 
-int32_t SoftBusTimerInit(void)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusTimerInit(void)
 {
 #ifdef SOFTBUS_STANDARD_OS
     if (g_timerHandle != NULL) {
@@ -163,7 +164,7 @@ int32_t SoftBusTimerInit(void)
 #endif
 }
 
-void SoftBusTimerDeInit(void)
+SOFTBUS_SYMBOL_EXPORT void SoftBusTimerDeInit(void)
 {
 #ifdef SOFTBUS_STANDARD_OS
     if (g_timerHandle != NULL) {
@@ -180,8 +181,8 @@ void SoftBusTimerDeInit(void)
 #endif
 }
 
-int32_t ConvertBytesToUpperCaseHexString(char *outBuf, uint32_t outBufLen, const unsigned char * inBuf,
-    uint32_t inLen)
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertBytesToUpperCaseHexString(char *outBuf, uint32_t outBufLen,
+    const unsigned char * inBuf, uint32_t inLen)
 {
     if ((outBuf == NULL) || (inBuf == NULL) || (outBufLen < HEXIFY_LEN(inLen))) {
         COMM_LOGE(COMM_UTILS, "invalid param, inlen=%{public}u, outBufLen=%{public}u", inLen, outBufLen);
@@ -207,7 +208,7 @@ int32_t ConvertBytesToUpperCaseHexString(char *outBuf, uint32_t outBufLen, const
     return SOFTBUS_OK;
 }
 
-int32_t ConvertHexStringToBytes(unsigned char *outBuf, uint32_t outBufLen, const char *inBuf,
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertHexStringToBytes(unsigned char *outBuf, uint32_t outBufLen, const char *inBuf,
     uint32_t inLen)
 {
     if ((outBuf == NULL) || (inBuf == NULL) || (inLen % HEXIFY_UNIT_LEN != 0)) {
@@ -250,7 +251,7 @@ int32_t ConvertHexStringToBytes(unsigned char *outBuf, uint32_t outBufLen, const
     return SOFTBUS_OK;
 }
 
-int32_t ConvertBytesToHexString(char *outBuf, uint32_t outBufLen, const unsigned char *inBuf,
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertBytesToHexString(char *outBuf, uint32_t outBufLen, const unsigned char *inBuf,
     uint32_t inLen)
 {
     if ((outBuf == NULL) || (inBuf == NULL) || (outBufLen < HEXIFY_LEN(inLen))) {
@@ -277,7 +278,7 @@ int32_t ConvertBytesToHexString(char *outBuf, uint32_t outBufLen, const unsigned
     return SOFTBUS_OK;
 }
 
-int32_t GenerateRandomStr(char *str, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT int32_t GenerateRandomStr(char *str, uint32_t len)
 {
     if ((str == NULL) ||  (len < HEXIFY_UNIT_LEN)) {
         return SOFTBUS_INVALID_PARAM;
@@ -303,7 +304,7 @@ int32_t GenerateRandomStr(char *str, uint32_t len)
     return SOFTBUS_OK;
 }
 
-bool IsValidString(const char *input, uint32_t maxLen)
+SOFTBUS_SYMBOL_EXPORT bool IsValidString(const char *input, uint32_t maxLen)
 {
     if (input == NULL) {
         COMM_LOGE(COMM_UTILS, "input is null");
@@ -316,7 +317,7 @@ bool IsValidString(const char *input, uint32_t maxLen)
     return true;
 }
 
-bool IsValidStringSafe(const char *input, uint32_t maxLen)
+SOFTBUS_SYMBOL_EXPORT bool IsValidStringSafe(const char *input, uint32_t maxLen)
 {
     if (input == NULL) {
         COMM_LOGE(COMM_UTILS, "input is null");
@@ -334,7 +335,7 @@ bool IsValidStringSafe(const char *input, uint32_t maxLen)
     return true;
 }
 
-int32_t ConvertBtMacToBinary(const char *strMac, uint32_t strMacLen, uint8_t *binMac,
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertBtMacToBinary(const char *strMac, uint32_t strMacLen, uint8_t *binMac,
     uint32_t binMacLen)
 {
     const char *invalidAddr = "00:00:00:00:00:00";
@@ -379,7 +380,7 @@ int32_t ConvertBtMacToBinary(const char *strMac, uint32_t strMacLen, uint8_t *bi
     return SOFTBUS_OK;
 }
 
-int32_t ConvertBtMacToStrNoColon(char *strMac, uint32_t strMacLen, const uint8_t *binMac,
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertBtMacToStrNoColon(char *strMac, uint32_t strMacLen, const uint8_t *binMac,
     uint32_t binMacLen)
 {
     int32_t ret;
@@ -398,7 +399,7 @@ int32_t ConvertBtMacToStrNoColon(char *strMac, uint32_t strMacLen, const uint8_t
     return SOFTBUS_OK;
 }
 
-int32_t ConvertBtMacToStr(char *strMac, uint32_t strMacLen, const uint8_t *binMac,
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertBtMacToStr(char *strMac, uint32_t strMacLen, const uint8_t *binMac,
     uint32_t binMacLen)
 {
     int32_t ret;
@@ -417,7 +418,8 @@ int32_t ConvertBtMacToStr(char *strMac, uint32_t strMacLen, const uint8_t *binMa
     return SOFTBUS_OK;
 }
 
-int32_t ConvertReverseBtMacToStr(char *strMac, uint32_t strMacLen, const uint8_t *binMac, uint32_t binMacLen)
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertReverseBtMacToStr(char *strMac, uint32_t strMacLen,
+    const uint8_t *binMac, uint32_t binMacLen)
 {
     int32_t ret;
     if (strMac == NULL || strMacLen < BT_MAC_LEN || binMac == NULL || binMacLen < BT_ADDR_LEN) {
@@ -432,7 +434,7 @@ int32_t ConvertReverseBtMacToStr(char *strMac, uint32_t strMacLen, const uint8_t
     return SOFTBUS_OK;
 }
 
-int32_t ConvertBtMacToU64(const char *strMac, uint32_t strMacLen, uint64_t *u64Mac)
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertBtMacToU64(const char *strMac, uint32_t strMacLen, uint64_t *u64Mac)
 {
     if (strMac == NULL || strMacLen < BT_MAC_LEN || u64Mac == NULL) {
         COMM_LOGE(COMM_UTILS, "invalid param");
@@ -452,7 +454,7 @@ int32_t ConvertBtMacToU64(const char *strMac, uint32_t strMacLen, uint64_t *u64M
     return SOFTBUS_OK;
 }
 
-int32_t ConvertU64MacToStr(uint64_t u64Mac, char *strMac, uint32_t strMacLen)
+SOFTBUS_SYMBOL_EXPORT int32_t ConvertU64MacToStr(uint64_t u64Mac, char *strMac, uint32_t strMacLen)
 {
     if (strMac == NULL || strMacLen < BT_MAC_LEN || u64Mac == 0) {
         return SOFTBUS_INVALID_PARAM;
@@ -480,7 +482,7 @@ static char ToLowerCase(char ch)
     return ch;
 }
 
-int32_t StringToUpperCase(const char *str, char *buf, int32_t size)
+SOFTBUS_SYMBOL_EXPORT int32_t StringToUpperCase(const char *str, char *buf, int32_t size)
 {
     if (str == NULL || buf == NULL) {
         return SOFTBUS_ERR;
@@ -493,7 +495,7 @@ int32_t StringToUpperCase(const char *str, char *buf, int32_t size)
     return SOFTBUS_OK;
 }
 
-int32_t StringToLowerCase(const char *str, char *buf, int32_t size)
+SOFTBUS_SYMBOL_EXPORT int32_t StringToLowerCase(const char *str, char *buf, int32_t size)
 {
     if (str == NULL || buf == NULL) {
         return SOFTBUS_ERR;
@@ -506,7 +508,7 @@ int32_t StringToLowerCase(const char *str, char *buf, int32_t size)
     return SOFTBUS_OK;
 }
 
-bool Int64ToString(int64_t src, char *buf, uint32_t bufLen)
+SOFTBUS_SYMBOL_EXPORT bool Int64ToString(int64_t src, char *buf, uint32_t bufLen)
 {
     if (buf == NULL) {
         return false;
@@ -518,7 +520,7 @@ bool Int64ToString(int64_t src, char *buf, uint32_t bufLen)
     return true;
 }
 
-int32_t StrCmpIgnoreCase(const char *str1, const char *str2)
+SOFTBUS_SYMBOL_EXPORT int32_t StrCmpIgnoreCase(const char *str1, const char *str2)
 {
     if (str1 == NULL || str2 == NULL) {
         COMM_LOGD(COMM_UTILS, "invalid param");
@@ -551,7 +553,8 @@ bool GetSignalingMsgSwitch(void)
     return g_signalingMsgSwitch;
 }
 
-void SignalingMsgPrint(const char *distinguish, unsigned char *data, unsigned char dataLen, uint32_t module)
+SOFTBUS_SYMBOL_EXPORT void SignalingMsgPrint(const char *distinguish, unsigned char *data,
+    unsigned char dataLen, uint32_t module)
 {
     int ret = 0;
     char signalingMsgBuf[BUF_HEX_LEN] = {0};
@@ -624,7 +627,7 @@ void IdInstead(char *data, uint32_t length)
     }
 }
 
-void DataMasking(const char *data, uint32_t length, char delimiter, char *container)
+SOFTBUS_SYMBOL_EXPORT void DataMasking(const char *data, uint32_t length, char delimiter, char *container)
 {
     if (data == NULL) {
         COMM_LOGE(COMM_UTILS, "invalid param");
@@ -649,7 +652,7 @@ void DataMasking(const char *data, uint32_t length, char delimiter, char *contai
     }
 }
 
-int32_t GenerateStrHashAndConvertToHexString(const unsigned char *str, uint32_t len,
+SOFTBUS_SYMBOL_EXPORT int32_t GenerateStrHashAndConvertToHexString(const unsigned char *str, uint32_t len,
     unsigned char *hashStr, uint32_t hashStrLen)
 {
     int32_t ret;
@@ -689,7 +692,7 @@ static int32_t CheckParamIsNull(uint8_t *buf, int32_t *offSet)
     return SOFTBUS_OK;
 }
 
-int32_t WriteInt32ToBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, int32_t data)
+SOFTBUS_SYMBOL_EXPORT int32_t WriteInt32ToBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, int32_t data)
 {
     int32_t ret = CheckParamIsNull(buf, offSet);
     if (ret != SOFTBUS_OK) {
@@ -704,7 +707,7 @@ int32_t WriteInt32ToBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, int32_t
     return SOFTBUS_OK;
 }
 
-int32_t WriteUint64ToBuf(uint8_t *buf, uint32_t bufLen, int32_t *offSet, uint64_t data)
+SOFTBUS_SYMBOL_EXPORT int32_t WriteUint64ToBuf(uint8_t *buf, uint32_t bufLen, int32_t *offSet, uint64_t data)
 {
     int32_t ret = CheckParamIsNull(buf, offSet);
     if (ret != SOFTBUS_OK) {
@@ -719,7 +722,7 @@ int32_t WriteUint64ToBuf(uint8_t *buf, uint32_t bufLen, int32_t *offSet, uint64_
     return SOFTBUS_OK;
 }
 
-int32_t WriteUint8ToBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, uint8_t data)
+SOFTBUS_SYMBOL_EXPORT int32_t WriteUint8ToBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, uint8_t data)
 {
     int32_t ret = CheckParamIsNull(buf, offSet);
     if (ret != SOFTBUS_OK) {
@@ -734,7 +737,8 @@ int32_t WriteUint8ToBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, uint8_t
     return SOFTBUS_OK;
 }
 
-int32_t WriteStringToBuf(uint8_t *buf, uint32_t bufLen, int32_t *offSet, char *data, uint32_t dataLen)
+SOFTBUS_SYMBOL_EXPORT int32_t WriteStringToBuf(uint8_t *buf, uint32_t bufLen,
+    int32_t *offSet, char *data, uint32_t dataLen)
 {
     if (data == NULL || dataLen == 0) {
         COMM_LOGE(COMM_UTILS, "param data is NULL");
@@ -760,7 +764,7 @@ int32_t WriteStringToBuf(uint8_t *buf, uint32_t bufLen, int32_t *offSet, char *d
     return SOFTBUS_OK;
 }
 
-int32_t ReadInt32FromBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, int32_t *data)
+SOFTBUS_SYMBOL_EXPORT int32_t ReadInt32FromBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, int32_t *data)
 {
     int32_t ret = CheckParamIsNull(buf, offSet);
     if (ret != SOFTBUS_OK) {
@@ -779,7 +783,7 @@ int32_t ReadInt32FromBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, int32_
     return SOFTBUS_OK;
 }
 
-int32_t ReadUint64FromBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, uint64_t *data)
+SOFTBUS_SYMBOL_EXPORT int32_t ReadUint64FromBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, uint64_t *data)
 {
     int32_t ret = CheckParamIsNull(buf, offSet);
     if (ret != SOFTBUS_OK) {
@@ -798,7 +802,7 @@ int32_t ReadUint64FromBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, uint6
     return SOFTBUS_OK;
 }
 
-int32_t ReadUint8FromBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, uint8_t *data)
+SOFTBUS_SYMBOL_EXPORT int32_t ReadUint8FromBuf(uint8_t *buf, uint32_t dataLen, int32_t *offSet, uint8_t *data)
 {
     int32_t ret = CheckParamIsNull(buf, offSet);
     if (ret != SOFTBUS_OK) {
@@ -835,7 +839,8 @@ int32_t ReadStringLenFormBuf(uint8_t *buf, uint32_t bufLen, int32_t *offSet, uin
     return SOFTBUS_OK;
 }
 
-int32_t ReadStringFromBuf(uint8_t *buf, uint32_t bufLen, int32_t *offSet, char *data, uint32_t dataLen)
+SOFTBUS_SYMBOL_EXPORT int32_t ReadStringFromBuf(uint8_t *buf, uint32_t bufLen,
+    int32_t *offSet, char *data, uint32_t dataLen)
 {
     int32_t ret = CheckParamIsNull(buf, offSet);
     if (ret != SOFTBUS_OK) {
@@ -874,7 +879,7 @@ int32_t ReadStringFromBuf(uint8_t *buf, uint32_t bufLen, int32_t *offSet, char *
     return SOFTBUS_OK;
 }
 
-void EnableCapabilityBit(uint32_t *value, uint32_t offSet)
+SOFTBUS_SYMBOL_EXPORT void EnableCapabilityBit(uint32_t *value, uint32_t offSet)
 {
     if (value == NULL) {
         COMM_LOGE(COMM_UTILS, "invalid param");
@@ -883,7 +888,7 @@ void EnableCapabilityBit(uint32_t *value, uint32_t offSet)
     *value |= (1 << offSet);
 }
 
-void DisableCapabilityBit(uint32_t *value, uint32_t offSet)
+SOFTBUS_SYMBOL_EXPORT void DisableCapabilityBit(uint32_t *value, uint32_t offSet)
 {
     if (value == NULL) {
         COMM_LOGE(COMM_UTILS, "invalid param");
@@ -892,7 +897,7 @@ void DisableCapabilityBit(uint32_t *value, uint32_t offSet)
     *value &= ~(1 << offSet);
 }
 
-bool GetCapabilityBit(uint32_t value, uint32_t offSet)
+SOFTBUS_SYMBOL_EXPORT bool GetCapabilityBit(uint32_t value, uint32_t offSet)
 {
     return (bool)((value >> offSet) & 0x1);
 }
@@ -916,7 +921,8 @@ static void RestoreLocale(const char *localeBefore)
 }
 
 // Calculate the truncated length in wide characters, ensuring that the truncation is performed in wide character
-int32_t CalculateMbsTruncateSize(const char *multiByteStr, uint32_t capacity, uint32_t *truncatedSize)
+SOFTBUS_SYMBOL_EXPORT int32_t CalculateMbsTruncateSize(const char *multiByteStr,
+    uint32_t capacity, uint32_t *truncatedSize)
 {
     if (multiByteStr == NULL || truncatedSize == NULL) {
         COMM_LOGE(COMM_UTILS, "invalid param");
@@ -991,7 +997,7 @@ void SoftbusDumpBytes(const char *message, const uint8_t *data, uint32_t dataLen
     SoftBusFree(hex);
 }
 
-int32_t AddNumberToSocketName(uint32_t num, const char *prefix, uint32_t preLen, char *socketName)
+SOFTBUS_SYMBOL_EXPORT int32_t AddNumberToSocketName(uint32_t num, const char *prefix, uint32_t preLen, char *socketName)
 {
     if (prefix == NULL || socketName == NULL || preLen > (SESSION_NAME_SIZE_MAX - INT_TO_STRING_MAX_LEN)) {
         COMM_LOGE(COMM_UTILS, "invalid param!");

@@ -93,10 +93,19 @@ if (defined(ohos_lite)) {
       }
       branch_protector_ret = "pac_ret"
       branch_protector_frt = "bti"
+      cflags = [
+        "-fvisibility=hidden",
+        "-Os",
+      ]
+      ldflags = [
+        "-Wl,--exclude-libs,ALL",
+      ]
+      version_script = "libsoftbus_dfx_map"
       include_dirs = [
         "event/src",
         "interface/include",
         "$dsoftbus_root_path/interfaces/kits/common",
+        "$dsoftbus_root_path/core/common/include",
       ]
       sources = softbus_anonymizer_src + softbus_log_src + softbus_event_src
       defines += [ "__STDC_FORMAT_MACROS" ]

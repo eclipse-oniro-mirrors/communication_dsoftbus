@@ -18,7 +18,7 @@
 #include "softbus_error_code.h"
 #include "legacy/softbus_hidumper.h"
 
-int32_t SoftBusDumpProcess(int fd, int32_t argc, const char **argv)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDumpProcess(int fd, int32_t argc, const char **argv)
 {
     if (fd < 0 || argc < 0 || argv == NULL) {
         COMM_LOGE(COMM_DFX, "SoftBusDumpProcess: param invalid ");
@@ -27,7 +27,7 @@ int32_t SoftBusDumpProcess(int fd, int32_t argc, const char **argv)
     return SoftBusDumpDispatch(fd, argc, argv);
 }
 
-int32_t SoftBusHiDumperInit(void)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusHiDumperInit(void)
 {
     if (SoftBusHiDumperModuleInit() != SOFTBUS_OK) {
         COMM_LOGE(COMM_INIT, "SoftBusHiDumperInit fail!");
@@ -36,7 +36,7 @@ int32_t SoftBusHiDumperInit(void)
     return SOFTBUS_OK;
 }
 
-void SoftBusHiDumperDeinit(void)
+SOFTBUS_SYMBOL_EXPORT void SoftBusHiDumperDeinit(void)
 {
     SoftBusHiDumperModuleDeInit();
 }

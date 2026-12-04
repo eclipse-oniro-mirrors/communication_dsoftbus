@@ -205,7 +205,7 @@ DiscEnhanceFuncList *DiscEnhanceFuncListGet(void)
         if (pfnDiscEnhanceFuncList == NULL) {                                                  \
             return fb;                                                                         \
         }                                                                                      \
-        if (SoftBusCheckFuncPointer((void *)(pfnDiscEnhanceFuncList->member)) != SOFTBUS_OK) { \
+        if (DiscCheckFuncPointer((void *)(pfnDiscEnhanceFuncList->member)) != SOFTBUS_OK) { \
             COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", #sym);           \
             return fb;                                                                         \
         }                                                                                      \
@@ -227,7 +227,7 @@ SOFTBUS_VISIBILITY int32_t DiscCoapAssembleBdataPacked(
     return DiscCoapAssembleBdata(capabilityData, dataLen, businessData, businessDataLen);
 #else
     DiscEnhanceFuncList *pfnDiscEnhanceFuncList = DiscEnhanceFuncListGet();
-    int32_t ret = SoftBusCheckFuncPointer((void *)pfnDiscEnhanceFuncList->discCoapAssembleBdata);
+    int32_t ret = DiscCheckFuncPointer((void *)pfnDiscEnhanceFuncList->discCoapAssembleBdata);
     DISC_CHECK_AND_RETURN_RET_LOGD(ret == SOFTBUS_OK, SOFTBUS_OK, DISC_COAP, "not find DiscCoapAssembleBdata");
     return pfnDiscEnhanceFuncList->discCoapAssembleBdata(capabilityData, dataLen, businessData, businessDataLen);
 #endif

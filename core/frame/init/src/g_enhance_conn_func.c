@@ -38,7 +38,7 @@ ConnEnhanceFuncList *ConnEnhanceFuncListGet(void)
         if (pfnConnEnhanceFuncList == NULL) {                                                  \
             return fb;                                                                         \
         }                                                                                      \
-        if (SoftBusCheckFuncPointer((void *)(pfnConnEnhanceFuncList->member)) != SOFTBUS_OK) { \
+        if (ConnCheckFuncPointer((void *)(pfnConnEnhanceFuncList->member)) != SOFTBUS_OK) { \
             COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", #sym);           \
             return fb;                                                                         \
         }                                                                                      \

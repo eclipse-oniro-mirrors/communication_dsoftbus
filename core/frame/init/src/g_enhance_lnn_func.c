@@ -106,7 +106,7 @@ SOFTBUS_VISIBILITY LnnEnhanceFuncList *LnnEnhanceFuncListGet(void)
         if (pfnLnnEnhanceFuncList == NULL) {                                                  \
             return fb;                                                                        \
         }                                                                                     \
-        if (SoftBusCheckFuncPointer((void *)(pfnLnnEnhanceFuncList->member)) != SOFTBUS_OK) { \
+        if (LnnCheckFuncPointer((void *)(pfnLnnEnhanceFuncList->member)) != SOFTBUS_OK) { \
             COMM_LOGE(COMM_INIT, "enhance function %{public}s not register.", #sym);          \
             return fb;                                                                        \
         }                                                                                     \
@@ -123,7 +123,7 @@ SOFTBUS_VISIBILITY LnnEnhanceFuncList *LnnEnhanceFuncListGet(void)
 SOFTBUS_VISIBILITY int32_t LnnGetOOBEStatePacked(SoftBusOOBEState *state)
 {
     LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
-    if (SoftBusCheckFuncPointer((void *)pfnLnnEnhanceFuncList->lnnGetOOBEState) != SOFTBUS_OK) {
+    if (LnnCheckFuncPointer((void *)pfnLnnEnhanceFuncList->lnnGetOOBEState) != SOFTBUS_OK) {
         if (state == NULL) {
             return SOFTBUS_INVALID_PARAM;
         }
@@ -137,7 +137,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetOOBEStatePacked(SoftBusOOBEState *state)
 SOFTBUS_VISIBILITY int32_t LnnRegistBleHeartbeatMediumMgrPacked(void)
 {
     LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
-    if (SoftBusCheckFuncPointer((void *)pfnLnnEnhanceFuncList->lnnRegistBleHeartbeatMediumMgr) != SOFTBUS_OK) {
+    if (LnnCheckFuncPointer((void *)pfnLnnEnhanceFuncList->lnnRegistBleHeartbeatMediumMgr) != SOFTBUS_OK) {
 #ifdef ENABLE_FEATURE_LNN_BLE
         return LnnRegistHeartbeatMediumMgr(&g_bleMgr);
 #else
@@ -150,7 +150,7 @@ SOFTBUS_VISIBILITY int32_t LnnRegistBleHeartbeatMediumMgrPacked(void)
 SOFTBUS_VISIBILITY void SendDeviceStateToMlpsPacked(void *para)
 {
     LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
-    if (SoftBusCheckFuncPointer((void *)pfnLnnEnhanceFuncList->sendDeviceStateToMlps) != SOFTBUS_OK) {
+    if (LnnCheckFuncPointer((void *)pfnLnnEnhanceFuncList->sendDeviceStateToMlps) != SOFTBUS_OK) {
         SoftBusFree(para);
         return;
     }
@@ -164,7 +164,7 @@ SOFTBUS_VISIBILITY void LnnSendDeviceStateToMcuPacked(void *para)
         SoftBusFree(para);
         return;
     }
-    if (SoftBusCheckFuncPointer((void *)pfnLnnEnhanceFuncList->lnnSendDeviceStateToMcu) != SOFTBUS_OK) {
+    if (LnnCheckFuncPointer((void *)pfnLnnEnhanceFuncList->lnnSendDeviceStateToMcu) != SOFTBUS_OK) {
         SoftBusFree(para);
         return;
     }

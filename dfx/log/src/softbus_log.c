@@ -17,6 +17,12 @@
 
 #include <securec.h>
 
+#ifndef DSOFTBUS_TEST_BUILD
+#define SOFTBUS_SYMBOL_EXPORT __attribute__((visibility("default"), used, noinline))
+#else
+#define SOFTBUS_SYMBOL_EXPORT
+#endif
+
 #define NSTACKX_LOG_LEVEL_CONVERT_BASE 8
 
 static void SoftBusLogPrint(const char *line, uint32_t level, uint32_t domain, const char *tag)
@@ -31,7 +37,7 @@ static void SoftBusLogPrint(const char *line, uint32_t level, uint32_t domain, c
 #endif
 }
 
-void NstackxLogInnerImpl(const char *moduleName, uint32_t logLevel, const char *fmt, ...)
+SOFTBUS_SYMBOL_EXPORT void NstackxLogInnerImpl(const char *moduleName, uint32_t logLevel, const char *fmt, ...)
 {
     uint32_t level = NSTACKX_LOG_LEVEL_CONVERT_BASE - logLevel;
     va_list args = { 0 };
