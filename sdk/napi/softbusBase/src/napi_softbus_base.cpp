@@ -43,6 +43,9 @@ namespace OHOS::Softbus {
 #define ARGS_TWO 2
 #define ARGS_THREE 3
 
+/* Index of the optional third argument (userData) of connect(). */
+constexpr size_t ARG_INDEX_USER_DATA = 2;
+
 /* Upper bounds of the string fields in SocketInfo (interfaces/kits/transport/trans_type.h). */
 constexpr size_t SOCKET_NAME_MAX_LEN = 255;
 constexpr size_t SOCKET_NETWORK_ID_MAX_LEN = 64;
@@ -75,7 +78,7 @@ public:
 private:
     uint8_t *data_ = nullptr;
     uint32_t capacity_ = 0;
-    static const uint32_t MAX_BUFFER_SIZE = 80 * 1024 * 1024;
+    static const uint32_t maxBufferSize = 80 * 1024 * 1024;
 };
 
 struct SoftbusSocketInfo {
@@ -109,8 +112,8 @@ struct CallbackContext {
     napi_threadsafe_function tsfn = nullptr;
     CallbackEventType eventType = CallbackEventType::DEFAULT;
 
-    explicit CallbackContext(napi_env env_, napi_ref callbackRef_, CallbackEventType eventType_)
-        : env(env_), callbackRef(callbackRef_), eventType(eventType_)
+    explicit CallbackContext(napi_env env_, napi_ref callbackRef_, CallbackEventType eventType)
+        : env(env_), callbackRef(callbackRef_), eventType(eventType)
     {}
 };
 
@@ -140,8 +143,8 @@ private:
     static napi_value WrapSoftbusCallbackInfo(napi_env &env, const SoftbusCallbackInfo &eventCallbackInfo);
 };
 
-static constexpr size_t kEventTypeCount = 3;
-static constexpr size_t kMaxCallbacksPerEvent = 10;
+static constexpr size_t K_EVENT_TYPE_COUNT = 3;
+static constexpr size_t K_MAX_CALLBACKS_PER_EVENT = 10;
 /* Bounded queue for the JS callback; prevents unbounded growth when the JS thread is busy. */
 static constexpr size_t MAX_TSFN_QUEUE_SIZE = 64;
 
@@ -149,7 +152,7 @@ static constexpr size_t MAX_TSFN_QUEUE_SIZE = 64;
    onConnect(socket, cb)/offConnect(socket, cb), so a registration is only ever addressed by
    (socketId, eventType, callback); keeping a flat per-event list would deliver one socket's
    events to every socket of the app and make offConnect(socketA) drop socketB's callbacks. */
-using EventListenerList = std::array<std::vector<std::shared_ptr<NapiSoftbusListener>>, kEventTypeCount>;
+using EventListenerList = std::array<std::vector<std::shared_ptr<NapiSoftbusListener>>, K_EVENT_TYPE_COUNT>;
 struct SocketListeners {
     std::map<int32_t, EventListenerList> bySocket;
 
@@ -178,7 +181,7 @@ public:
     static void OnClose(int32_t socketId, ShutdownReason reason);
 
     bool RegisterEventCallback(int32_t socketId, CallbackEventType callbackEventType,
-                               std::shared_ptr<NapiSoftbusListener> listener);
+        std::shared_ptr<NapiSoftbusListener> listener);
     void UnregisterEventCallback(int32_t socketId, CallbackEventType type, napi_value target);
     void UnregisterAllTypes();
     void UnregisterAllOfSocket(int32_t socketId);
@@ -565,7 +568,7 @@ static napi_value NapiGetPerceptionDeviceList(napi_env env, napi_callback_info i
 
 BytesDataBuffer::BytesDataBuffer(uint32_t capacity)
 {
-    if (capacity != 0 && capacity < MAX_BUFFER_SIZE) {
+    if (capacity != 0 && capacity < maxBufferSize) {
         uint8_t *buffer = new (std::nothrow) uint8_t[capacity]{0};
         if (buffer == nullptr) {
             return;
@@ -577,7 +580,7 @@ BytesDataBuffer::BytesDataBuffer(uint32_t capacity)
 
 BytesDataBuffer::BytesDataBuffer(const void *data, uint32_t dataLen)
 {
-    if (data == nullptr || dataLen == 0 || dataLen >= MAX_BUFFER_SIZE) {
+    if (data == nullptr || dataLen == 0 || dataLen >= maxBufferSize) {
         return;
     }
     uint8_t *buffer = new (std::nothrow) uint8_t[dataLen]{0};
@@ -625,16 +628,16 @@ NapiSoftbusListener::NapiSoftbusListener(napi_value callback, const CallbackCont
     }
     /* max_queue_size is bounded so that a slow JS thread cannot grow the queue without limit. */
     napi_status status = napi_create_threadsafe_function(env,
-                                                         callback,
-                                                         nullptr,
-                                                         resourceName,
-                                                         MAX_TSFN_QUEUE_SIZE,
-                                                         1,
-                                                         nullptr,
-                                                         nullptr,
-                                                         nullptr,
-                                                         NapiSoftbusListener::CallJsMethod,
-                                                         &callbackContext_->tsfn);
+        callback,
+        nullptr,
+        resourceName,
+        MAX_TSFN_QUEUE_SIZE,
+        1,
+        nullptr,
+        nullptr,
+        nullptr,
+        NapiSoftbusListener::CallJsMethod,
+        &callbackContext_->tsfn);
     if (status != napi_ok) {
         COMM_LOGE(COMM_SDK, "create threadsafe function failed, status=%{public}d", static_cast<int32_t>(status));
         callbackContext_->tsfn = nullptr;
@@ -704,9 +707,8 @@ napi_value NapiSoftbusListener::WrapTransDataBuffer(napi_env &env, const std::sh
     napi_value arrayBuffer;
     void *arrayBufferData;
     if (napi_create_arraybuffer(env, dataSize, &arrayBufferData, &arrayBuffer) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK,
-                   "napi call failed, theCall: %{public}s",
-                   "napi_create_arraybuffer(env, dataSize, &arrayBufferData, &arrayBuffer)");
+        TRANS_LOGE(TRANS_SDK, "napi call failed, theCall: %{public}s",
+            "napi_create_arraybuffer(env, dataSize, &arrayBufferData, &arrayBuffer)");
         return nullptr;
     }
 
@@ -817,14 +819,14 @@ void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackI
     {
         std::lock_guard<std::mutex> lock(mutex_);
         auto idx = static_cast<size_t>(callbackInfo.eventType);
-        if (idx >= kEventTypeCount) {
+        if (idx >= K_EVENT_TYPE_COUNT) {
             COMM_LOGE(COMM_SDK, "invalid event type=%{public}zu", idx);
             return;
         }
         auto it = listeners_.bySocket.find(callbackInfo.sessionId);
         if (it == listeners_.bySocket.end() || it->second[idx].empty()) {
             COMM_LOGD(COMM_SDK, "no listener for socket=%{public}d, event=%{public}zu",
-                      callbackInfo.sessionId, idx);
+                callbackInfo.sessionId, idx);
             return;
         }
         snapshot = it->second[idx];
@@ -887,7 +889,7 @@ void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
 }
 
 bool SoftbusChannelManager::RegisterEventCallback(int32_t socketId, CallbackEventType type,
-                                                 std::shared_ptr<NapiSoftbusListener> listener)
+        std::shared_ptr<NapiSoftbusListener> listener)
 {
     if (listener == nullptr) {
         COMM_LOGE(COMM_SDK, "listener is nullptr");
@@ -901,7 +903,7 @@ bool SoftbusChannelManager::RegisterEventCallback(int32_t socketId, CallbackEven
     }
     std::lock_guard<std::mutex> lock(mutex_);
     auto idx = static_cast<size_t>(type);
-    if (idx >= kEventTypeCount) {
+    if (idx >= K_EVENT_TYPE_COUNT) {
         COMM_LOGE(COMM_SDK, "invalid event type=%{public}zu", idx);
         return false;
     }
@@ -910,13 +912,13 @@ bool SoftbusChannelManager::RegisterEventCallback(int32_t socketId, CallbackEven
         return false;
     }
     auto &vec = listeners_.Of(socketId)[idx];
-    if (vec.size() >= kMaxCallbacksPerEvent) {
+    if (vec.size() >= K_MAX_CALLBACKS_PER_EVENT) {
         COMM_LOGE(COMM_SDK, "callback limit reached, socket=%{public}d, type=%{public}zu", socketId, idx);
         return false;
     }
     vec.push_back(listener);
     COMM_LOGI(COMM_SDK, "register ok, socket=%{public}d, type=%{public}zu, count=%{public}zu",
-              socketId, idx, vec.size());
+        socketId, idx, vec.size());
     return true;
 }
 
@@ -965,7 +967,7 @@ void SoftbusChannelManager::UnregisterAllOfSocket(int32_t socketId)
         std::lock_guard<std::mutex> lock(mutex_);
         toDelete = TakeAllOfSocket(socketId);
         COMM_LOGI(COMM_SDK, "unregister socket=%{public}d: collected %{public}zu listeners",
-                  socketId, toDelete.size());
+            socketId, toDelete.size());
     }
     toDelete.clear();
 }
@@ -985,13 +987,13 @@ void SoftbusChannelManager::UnregisterAllOfType(int32_t socketId, size_t idx)
         }
         vec.clear();
         COMM_LOGI(COMM_SDK, "unregister socket=%{public}d, type=%{public}zu: collected %{public}zu listeners",
-                  socketId, idx, toDelete.size());
+            socketId, idx, toDelete.size());
     }
     toDelete.clear();
 }
 
 bool SoftbusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener,
-                                               napi_value target)
+        napi_value target)
 {
     napi_value stored = nullptr;
     CallbackContext ctx = listener->GetCallbackCtx();
@@ -1016,26 +1018,25 @@ void SoftbusChannelManager::UnregisterMatching(int32_t socketId, size_t idx, nap
             return;
         }
         auto &vec = it->second[idx];
-        auto newEnd = std::remove_if(vec.begin(), vec.end(),
-                                     [&](const std::shared_ptr<NapiSoftbusListener> &listener) {
-                                         if (IsListenerMatching(listener, target)) {
-                                             toDelete.push_back(listener);
-                                             return true;
-                                         }
-                                         return false;
-                                     });
-        vec.erase(newEnd, vec.end());
+        vec.erase(std::remove_if(vec.begin(), vec.end(),
+            [&](const std::shared_ptr<NapiSoftbusListener> &listener) {
+                if (!IsListenerMatching(listener, target)) {
+                    return false;
+                }
+                toDelete.push_back(listener);
+                return true;
+            }), vec.end());
         COMM_LOGI(COMM_SDK, "unregister socket=%{public}d, type=%{public}zu: removed %{public}zu listeners",
-                  socketId, idx, toDelete.size());
+            socketId, idx, toDelete.size());
     }
     toDelete.clear();
 }
 
 void SoftbusChannelManager::UnregisterEventCallback(int32_t socketId, CallbackEventType type,
-                                                   napi_value target)
+        napi_value target)
 {
     COMM_LOGI(COMM_SDK, "unregister begin, socket=%{public}d, type=%{public}d",
-              socketId, static_cast<int32_t>(type));
+        socketId, static_cast<int32_t>(type));
 
     if (type == CallbackEventType::DEFAULT) {
         /* offConnect/offBytes/offClose without a callback and without a usable socket id:
@@ -1048,7 +1049,7 @@ void SoftbusChannelManager::UnregisterEventCallback(int32_t socketId, CallbackEv
         return;
     }
     auto idx = static_cast<size_t>(type);
-    if (idx >= kEventTypeCount) {
+    if (idx >= K_EVENT_TYPE_COUNT) {
         COMM_LOGE(COMM_SDK, "invalid event type=%{public}zu", idx);
         return;
     }
@@ -1087,7 +1088,7 @@ static bool JsToInt32(const napi_env &env, const napi_value &value, int32_t &str
 
 /* ---- JsToConnectionConfig ---- */
 static bool JsToConnectionConfig(const napi_env &env, const napi_value &jsValue,
-                                               std::vector<QosTV> &qosTVs)
+        std::vector<QosTV> &qosTVs)
 {
     bool isArray = false;
     if (napi_is_array(env, jsValue, &isArray) != napi_ok || !isArray) {
@@ -1150,9 +1151,8 @@ static bool ParseInt8Vector(napi_env env, napi_value args, std::vector<uint8_t> 
     napi_value buffer = nullptr;
     size_t offset = 0;
     if (napi_get_typedarray_info(env, args, &type, &length, nullptr, &buffer, &offset) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK,
-                   "napi call failed, theCall: %{public}s",
-                   "napi_get_typedarray_info(env, args, &type, &length, nullptr, &buffer, &offset)");
+        TRANS_LOGE(TRANS_SDK, "napi call failed, theCall: %{public}s",
+            "napi_get_typedarray_info(env, args, &type, &length, nullptr, &buffer, &offset)");
         return false;
     }
     if (type != napi_uint8_array) {
@@ -1163,9 +1163,8 @@ static bool ParseInt8Vector(napi_env env, napi_value args, std::vector<uint8_t> 
     uint8_t *data = nullptr;
     size_t total = 0;
     if (napi_get_arraybuffer_info(env, buffer, reinterpret_cast<void **>(&data), &total) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK,
-                   "napi call failed, theCall: %{public}s",
-                   "napi_get_arraybuffer_info(env, buffer, reinterpret_cast<void **>(&data), &total)");
+        TRANS_LOGE(TRANS_SDK, "napi call failed, theCall: %{public}s",
+            "napi_get_arraybuffer_info(env, buffer, reinterpret_cast<void **>(&data), &total)");
         return false;
     }
     if (offset > total) {
@@ -1196,18 +1195,18 @@ static bool ParseInt8Vector(napi_env env, napi_value args, std::vector<uint8_t> 
 /* ---- ParseUserDataArg ---- */
 static bool ParseUserDataArg(napi_env env, size_t argc, napi_value *argv)
 {
-    if (argc < ARGS_THREE || argv[2] == nullptr) {
+    if (argc < ARGS_THREE || argv[ARG_INDEX_USER_DATA] == nullptr) {
         return true;
     }
     bool isArrayBuffer = false;
-    if (napi_is_arraybuffer(env, argv[2], &isArrayBuffer) != napi_ok || !isArrayBuffer) {
+    if (napi_is_arraybuffer(env, argv[ARG_INDEX_USER_DATA], &isArrayBuffer) != napi_ok || !isArrayBuffer) {
         TRANS_LOGE(TRANS_SDK, "JsToUserData: input is not an ArrayBuffer");
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return false;
     }
     void *data = nullptr;
     size_t byteLength = 0;
-    if (napi_get_arraybuffer_info(env, argv[2], &data, &byteLength) != napi_ok) {
+    if (napi_get_arraybuffer_info(env, argv[ARG_INDEX_USER_DATA], &data, &byteLength) != napi_ok) {
         TRANS_LOGE(TRANS_SDK, "JsToUserData: failed to get arraybuffer info");
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return false;
@@ -1221,7 +1220,7 @@ static bool ParseUserDataArg(napi_env env, size_t argc, napi_value *argv)
    Returns false (and leaves *out null) when the property is missing, not a string, empty
    or longer than maxLen. The caller owns the returned buffer (release via releaseSocketInfo). */
 static bool ParseOptionalString(napi_env env, napi_value args, const char *propName, size_t maxLen,
-                                char **out, bool allowEmpty)
+        char **out, bool allowEmpty)
 {
     *out = nullptr;
     napi_value value = nullptr;
@@ -1483,12 +1482,12 @@ static napi_value ConnectAsync(napi_env env, int32_t socketId, std::vector<QosTV
     }
 
     napi_status status = napi_create_async_work(env,
-                                                nullptr,
-                                                asyncResourceName,
-                                                ExecuteConnect,
-                                                CompleteAsyncConnectWork,
-                                                static_cast<void *>(asyncCallbackInfo),
-                                                &asyncCallbackInfo->asyncWork);
+        nullptr,
+        asyncResourceName,
+        ExecuteConnect,
+        CompleteAsyncConnectWork,
+        static_cast<void *>(asyncCallbackInfo),
+        &asyncCallbackInfo->asyncWork);
     if (status != napi_ok) {
         COMM_LOGE(COMM_SDK, "create async work failed");
         delete asyncCallbackInfo;
@@ -1602,12 +1601,12 @@ static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uin
     }
 
     napi_status status = napi_create_async_work(env,
-                                                nullptr,
-                                                asyncResourceName,
-                                                ExecuteSendBytes,
-                                                CompleteSendBytes,
-                                                static_cast<void *>(asyncCallbackInfo),
-                                                &asyncCallbackInfo->asyncWork);
+        nullptr,
+        asyncResourceName,
+        ExecuteSendBytes,
+        CompleteSendBytes,
+        static_cast<void *>(asyncCallbackInfo),
+        &asyncCallbackInfo->asyncWork);
     if (status != napi_ok) {
         COMM_LOGE(COMM_SDK, "create async work failed");
         delete asyncCallbackInfo;
@@ -1626,8 +1625,8 @@ static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uin
 }
 
 /* ---- RegisterSoftbusSessionCallback ---- */
-static napi_value RegisterSoftbusSessionCallback(napi_env env, int32_t socketId, const std::string &eventType,
-                                                               napi_value callback)
+static napi_value RegisterSoftbusSessionCallback(napi_env env, int32_t socketId,
+        const std::string &eventType, napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, " RegisterSoftbusSessionCallback begin");
     TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
@@ -1689,8 +1688,8 @@ static napi_value RegisterSoftbusSessionCallback(napi_env env, int32_t socketId,
 }
 
 /* ---- UnregisterSoftbusSessionCallback ---- */
-static napi_value UnregisterSoftbusSessionCallback(napi_env env, int32_t socketId, const std::string &eventType,
-                                                                 napi_value callback)
+static napi_value UnregisterSoftbusSessionCallback(napi_env env, int32_t socketId,
+        const std::string &eventType, napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
     // 1. Validate event type

@@ -85,7 +85,7 @@ public:
     static void OnClose(int32_t socketId, ShutdownReason reason);
 
     bool RegisterEventCallback(int32_t socketId, CallbackEventType type,
-                               std::function<void(const SoftbusCallbackInfo&)> callback);
+        std::function<void(const SoftbusCallbackInfo&)> callback);
     void UnregisterEventCallback(int32_t socketId, CallbackEventType type);
     void UnregisterAllOfSocket(int32_t socketId);
 
@@ -135,13 +135,13 @@ static bool CheckPermission()
 {
     uint32_t tokenId = static_cast<uint32_t>(OHOS::IPCSkeleton::GetSelfTokenID());
     if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
-            tokenId, OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) !=
+        tokenId, OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) !=
         OHOS::Security::AccessToken::PERMISSION_GRANTED) {
         TRANS_LOGE(TRANS_SDK, "permission %{public}s denied", OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP);
         return false;
     }
     if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
-            tokenId, OHOS_PERMISSION_DISTRIBUTED_DATASYNC) !=
+        tokenId, OHOS_PERMISSION_DISTRIBUTED_DATASYNC) !=
         OHOS::Security::AccessToken::PERMISSION_GRANTED) {
         TRANS_LOGE(TRANS_SDK, "permission %{public}s denied", OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
         return false;
@@ -307,7 +307,7 @@ void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackI
         auto it = listeners_.find(callbackInfo.socketId);
         if (it == listeners_.end() || it->second[idx].empty()) {
             TRANS_LOGD(TRANS_SDK, "no listener for socket=%{public}d, event=%{public}zu",
-                       callbackInfo.socketId, idx);
+                callbackInfo.socketId, idx);
             return;
         }
         snapshot = it->second[idx];
@@ -375,7 +375,7 @@ void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
 }
 
 bool SoftbusChannelManager::RegisterEventCallback(int32_t socketId, CallbackEventType type,
-                                                  std::function<void(const SoftbusCallbackInfo&)> callback)
+        std::function<void(const SoftbusCallbackInfo&)> callback)
 {
     if (socketId < 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socket id: %{public}d", socketId);
@@ -491,8 +491,8 @@ void onConnect(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(
-            socket, CallbackEventType::ON_BIND, cppFunc)) {
+    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(socket,
+        CallbackEventType::ON_BIND, cppFunc)) {
         SetBusinessError(SOFTBUSBASE_INVALID_PARAMS);
     }
 }
@@ -512,8 +512,8 @@ void onBytes(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(
-            socket, CallbackEventType::ON_BYTES, cppFunc)) {
+    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(socket,
+        CallbackEventType::ON_BYTES, cppFunc)) {
         SetBusinessError(SOFTBUSBASE_INVALID_PARAMS);
     }
 }
@@ -533,8 +533,8 @@ void onClose(int32_t socket, EventCallbackView callback)
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
-    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(
-            socket, CallbackEventType::ON_CLOSE, cppFunc)) {
+    if (!SoftbusChannelManager::GetInstance().RegisterEventCallback(socket,
+        CallbackEventType::ON_CLOSE, cppFunc)) {
         SetBusinessError(SOFTBUSBASE_INVALID_PARAMS);
     }
 }
