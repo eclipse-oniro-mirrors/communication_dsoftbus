@@ -1044,12 +1044,13 @@ static bool JsToConnectionConfig(const napi_env &env, const napi_value &jsValue,
 }
 
 /* ---- ParseInt8Vector ---- */
-static std::vector<uint8_t> ParseInt8Vector(napi_env env, napi_value args)
+/* Returns false on a type/parse error; true with an empty vector for a zero-length payload. */
+static bool ParseInt8Vector(napi_env env, napi_value args, std::vector<uint8_t> &outData)
 {
     bool isTypedArray = false;
     if (napi_is_typedarray(env, args, &isTypedArray) != napi_ok || !isTypedArray) {
-        TRANS_LOGE(TRANS_SDK, "ParseInt8Vector return");
-        return {};
+        TRANS_LOGE(TRANS_SDK, "argument is not a typed array");
+        return false;
     }
 
     napi_typedarray_type type;
@@ -1060,11 +1061,11 @@ static std::vector<uint8_t> ParseInt8Vector(napi_env env, napi_value args)
         TRANS_LOGE(TRANS_SDK,
                    "napi call failed, theCall: %{public}s",
                    "napi_get_typedarray_info(env, args, &type, &length, nullptr, &buffer, &offset)");
-        return {};
+        return false;
     }
     if (type != napi_uint8_array) {
-        TRANS_LOGE(TRANS_SDK, "cache invalid, not int8");
-        return {};
+        TRANS_LOGE(TRANS_SDK, "typed array is not uint8");
+        return false;
     }
 
     uint8_t *data = nullptr;
@@ -1073,18 +1074,31 @@ static std::vector<uint8_t> ParseInt8Vector(napi_env env, napi_value args)
         TRANS_LOGE(TRANS_SDK,
                    "napi call failed, theCall: %{public}s",
                    "napi_get_arraybuffer_info(env, buffer, reinterpret_cast<void **>(&data), &total)");
-        return {};
+        return false;
+    }
+    if (offset > total) {
+        TRANS_LOGE(TRANS_SDK, "invalid offset=%{public}zu, total=%{public}zu", offset, total);
+        return false;
     }
     length = std::min<size_t>(length, (total - offset) / sizeof(uint8_t));
     TRANS_LOGI(
         TRANS_SDK, "ParseInt8Vector len=%{public}zu, total=%{public}zu, offset=%{public}zu", length, total, offset);
 
-    std::vector<uint8_t> result(length);
-    if (memcpy_s(result.data(), result.size() * sizeof(uint8_t), data + offset, length * sizeof(uint8_t)) != EOK) {
-        TRANS_LOGE(TRANS_SDK, "ParseInt8Vector return");
-        return {};
+    /* An empty payload is valid: callers may send a zero-length byte stream. Return an empty
+       vector instead of failing on memcpy_s(nullptr, 0, ...), which reports ESNULLP. */
+    outData.clear();
+    if (length == 0 || data == nullptr) {
+        return true;
     }
-    return result;
+
+    outData.assign(length, 0);
+    if (memcpy_s(outData.data(), outData.size() * sizeof(uint8_t),
+        data + offset, length * sizeof(uint8_t)) != EOK) {
+        TRANS_LOGE(TRANS_SDK, "memcpy failed, len=%{public}zu", length);
+        outData.clear();
+        return false;
+    }
+    return true;
 }
 
 /* ---- ParseUserDataArg ---- */
@@ -1399,11 +1413,15 @@ static void ExecuteSendBytes(napi_env env, void *data)
     int32_t sockId = asyncData->sessionId;
     TRANS_LOGI(TRANS_SDK, "ExecuteSendBytes sessionid :[%{public}d]", sockId);
 
-    std::vector<uint8_t> bytesData = asyncData->bytesData;
-    uint8_t *dataBuffer = bytesData.data();
-
-    uint32_t dataLen = (uint32_t)bytesData.size();
-    int32_t sendBytesResult = ::SendBytes(sockId, dataBuffer, dataLen);
+    std::vector<uint8_t> &bytesData = asyncData->bytesData;
+    if (bytesData.empty()) {
+        /* Nothing to send; treat as success instead of passing a null buffer down. */
+        asyncData->result = SOFTBUS_OK;
+        asyncData->callbackExecuted = true;
+        return;
+    }
+    uint32_t dataLen = static_cast<uint32_t>(bytesData.size());
+    int32_t sendBytesResult = ::SendBytes(sockId, bytesData.data(), dataLen);
     TRANS_LOGI(TRANS_SDK, "NAPI_Global_SendBytes sendBytesResult :[%{public}d]", sendBytesResult);
 
     asyncData->result = sendBytesResult;
@@ -1663,9 +1681,11 @@ static napi_value UnregisterEventCallbackByInfo(napi_env env, napi_callback_info
 
 /* ---- error classification ---- */
 
+/* softbus socket APIs return a non-negative socket id on success and a negative
+   error code on failure, so any negative value is treated as an error. */
 static bool IsSoftbusError(int32_t errCode)
 {
-    return errCode < 0;
+    return errCode < SOFTBUS_OK;
 }
 
 /* ---- socket API entries (match @ohos.distributed.softbusBase.d.ts) ---- */
@@ -1822,11 +1842,14 @@ static napi_value NapiSendBytes(napi_env env, napi_callback_info info)
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return nullptr;
     }
-    std::vector<uint8_t> bytesData = ParseInt8Vector(env, argv[1]);
-    if (bytesData.empty()) {
+    std::vector<uint8_t> bytesData;
+    if (!ParseInt8Vector(env, argv[1], bytesData)) {
         COMM_LOGE(COMM_SDK, "parse data failed");
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return nullptr;
+    }
+    if (bytesData.empty()) {
+        COMM_LOGI(COMM_SDK, "send zero-length payload, socketId=%{public}d", socketId);
     }
     return SendBytesAsync(env, socketId, bytesData);
 }
