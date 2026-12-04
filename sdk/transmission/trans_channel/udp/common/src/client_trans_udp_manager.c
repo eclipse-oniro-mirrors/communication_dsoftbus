@@ -604,19 +604,21 @@ static int32_t CloseReserveUdpChannel(int32_t channelId, ShutdownReason reason, 
 /* Skip VTP cleanup when closing stream with unexpected reason */
 int32_t TransOnUdpChannelClosed(int32_t channelId, ShutdownReason reason)
 {
-    int32_t routeType = -1;
-    if (TransCheckIsSecondPath(channelId, &routeType)) {
-        int32_t ret = CloseReserveUdpChannel(channelId, SHUTDOWN_REASON_LOCAL, routeType, true);
+    UdpChannel channel;
+    (void)memset_s(&channel, sizeof(UdpChannel), 0, sizeof(UdpChannel));
+    int32_t ret = TransGetUdpChannel(channelId, &channel);
+    if (ret != SOFTBUS_OK) {
+        return CloseUdpChannel(channelId, reason);
+    }
+    (void)TransMultipathMarkDown(channel.sessionId, channelId);
+    if (TransMultipathIsOtherUp(channel.sessionId, channelId)) {
+        ret = CloseReserveUdpChannel(channelId, SHUTDOWN_REASON_LOCAL, channel.routeType, true);
         if (ret == SOFTBUS_OK) {
-            int32_t sessionId = INVALID_SESSION_ID;
-            if (g_sessionCb != NULL && g_sessionCb->OnGetSessionId != NULL &&
-                g_sessionCb->OnGetSessionId(channelId, CHANNEL_TYPE_UDP, &sessionId, false) == SOFTBUS_OK) {
-                int32_t surviveChannelId = INVALID_CHANNEL_ID;
-                int32_t surviveChannelType = CHANNEL_TYPE_UNDEFINED;
-                int32_t deadRouteType = INVALID_ROUTE_TYPE;
-                (void)TransMultipathHandleChannelClose(
-                    sessionId, channelId, &surviveChannelId, &surviveChannelType, &deadRouteType);
-            }
+            int32_t surviveChannelId = INVALID_CHANNEL_ID;
+            int32_t surviveChannelType = CHANNEL_TYPE_UNDEFINED;
+            int32_t deadRouteType = INVALID_ROUTE_TYPE;
+            (void)TransMultipathHandleChannelClose(
+                channel.sessionId, channelId, &surviveChannelId, &surviveChannelType, &deadRouteType);
         }
         return ret;
     }
