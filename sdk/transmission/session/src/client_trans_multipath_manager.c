@@ -551,7 +551,8 @@ int32_t TransMultipathGetOtherCtrlChannelOnNode(
     bool failIsPrimary = (node->channelId == failChannelId);
     bool failIsReserve = (node->channelIdReserve == failChannelId);
     if (!failIsPrimary && !failIsReserve) {
-        TRANS_LOGE(TRANS_SDK, "channelId not match, failChannelId=%{public}d, channelId=%{public}d, channelIdReserve=%{public}d",
+        TRANS_LOGE(TRANS_SDK,
+            "channelId not match, failChannelId=%{public}d, channelId=%{public}d, channelIdReserve=%{public}d",
             failChannelId, node->channelId, node->channelIdReserve);
         return SOFTBUS_INVALID_PARAM;
     }
