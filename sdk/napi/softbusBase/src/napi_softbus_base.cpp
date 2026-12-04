@@ -889,7 +889,7 @@ void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
 }
 
 bool SoftbusChannelManager::RegisterEventCallback(int32_t socketId, CallbackEventType type,
-        std::shared_ptr<NapiSoftbusListener> listener)
+                                                  std::shared_ptr<NapiSoftbusListener> listener)
 {
     if (listener == nullptr) {
         COMM_LOGE(COMM_SDK, "listener is nullptr");
@@ -993,7 +993,7 @@ void SoftbusChannelManager::UnregisterAllOfType(int32_t socketId, size_t idx)
 }
 
 bool SoftbusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener,
-        napi_value target)
+                                               napi_value target)
 {
     napi_value stored = nullptr;
     CallbackContext ctx = listener->GetCallbackCtx();
@@ -1033,7 +1033,7 @@ void SoftbusChannelManager::UnregisterMatching(int32_t socketId, size_t idx, nap
 }
 
 void SoftbusChannelManager::UnregisterEventCallback(int32_t socketId, CallbackEventType type,
-        napi_value target)
+                                                    napi_value target)
 {
     COMM_LOGI(COMM_SDK, "unregister begin, socket=%{public}d, type=%{public}d",
         socketId, static_cast<int32_t>(type));
@@ -1088,7 +1088,7 @@ static bool JsToInt32(const napi_env &env, const napi_value &value, int32_t &str
 
 /* ---- JsToConnectionConfig ---- */
 static bool JsToConnectionConfig(const napi_env &env, const napi_value &jsValue,
-        std::vector<QosTV> &qosTVs)
+                                 std::vector<QosTV> &qosTVs)
 {
     bool isArray = false;
     if (napi_is_array(env, jsValue, &isArray) != napi_ok || !isArray) {
@@ -1220,7 +1220,7 @@ static bool ParseUserDataArg(napi_env env, size_t argc, napi_value *argv)
    Returns false (and leaves *out null) when the property is missing, not a string, empty
    or longer than maxLen. The caller owns the returned buffer (release via releaseSocketInfo). */
 static bool ParseOptionalString(napi_env env, napi_value args, const char *propName, size_t maxLen,
-        char **out, bool allowEmpty)
+                                char **out, bool allowEmpty)
 {
     *out = nullptr;
     napi_value value = nullptr;
@@ -1626,7 +1626,7 @@ static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uin
 
 /* ---- RegisterSoftbusSessionCallback ---- */
 static napi_value RegisterSoftbusSessionCallback(napi_env env, int32_t socketId,
-        const std::string &eventType, napi_value callback)
+                                                 const std::string &eventType, napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, " RegisterSoftbusSessionCallback begin");
     TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
@@ -1689,7 +1689,7 @@ static napi_value RegisterSoftbusSessionCallback(napi_env env, int32_t socketId,
 
 /* ---- UnregisterSoftbusSessionCallback ---- */
 static napi_value UnregisterSoftbusSessionCallback(napi_env env, int32_t socketId,
-        const std::string &eventType, napi_value callback)
+                                                   const std::string &eventType, napi_value callback)
 {
     TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
     // 1. Validate event type

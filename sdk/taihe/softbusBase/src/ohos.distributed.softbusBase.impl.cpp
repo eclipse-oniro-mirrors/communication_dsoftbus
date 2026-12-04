@@ -375,7 +375,7 @@ void SoftbusChannelManager::OnClose(int32_t socketId, ShutdownReason reason)
 }
 
 bool SoftbusChannelManager::RegisterEventCallback(int32_t socketId, CallbackEventType type,
-        std::function<void(const SoftbusCallbackInfo&)> callback)
+                                                  std::function<void(const SoftbusCallbackInfo&)> callback)
 {
     if (socketId < 0) {
         TRANS_LOGE(TRANS_SDK, "invalid socket id: %{public}d", socketId);
