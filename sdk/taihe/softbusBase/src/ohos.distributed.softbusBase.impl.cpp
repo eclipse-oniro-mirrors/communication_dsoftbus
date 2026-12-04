@@ -25,6 +25,9 @@
 #include <functional>
 #include "ipc_skeleton.h"
 #include "tokenid_kit.h"
+#include "access_token.h"
+#include "accesstoken_kit.h"
+#include "softbus_common.h"
 #include "socket.h"
 #include "trans_log.h"
 #include "softbus_callback_info.h"
@@ -34,6 +37,14 @@
 #include <ani.h>
 #elif __has_include(<ani/ani.h>)
 #include <ani/ani.h>
+#endif
+
+/* Permission required by @ohos.distributed.softbusBase; keep the same fallback as the NAPI side. */
+#ifndef OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP
+#define OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP "ohos.permission.ACCESS_SOFTBUS_SYS_HAP"
+#endif
+#ifndef OHOS_PERMISSION_DISTRIBUTED_DATASYNC
+#define OHOS_PERMISSION_DISTRIBUTED_DATASYNC "ohos.permission.DISTRIBUTED_DATASYNC"
 #endif
 
 // All implementations reside in the OHOS::Softbus namespace
@@ -107,6 +118,41 @@ static bool IsSystemApp()
         return OHOS::Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(tokenId);
     }();
     return isSystemApp;
+}
+
+/* Mirrors CheckPermission() of the NAPI implementation: both permissions are required. */
+static bool CheckPermission()
+{
+    uint32_t tokenId = static_cast<uint32_t>(OHOS::IPCSkeleton::GetSelfTokenID());
+    if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
+            tokenId, OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) !=
+        OHOS::Security::AccessToken::PERMISSION_GRANTED) {
+        TRANS_LOGE(TRANS_SDK, "permission %{public}s denied", OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP);
+        return false;
+    }
+    if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
+            tokenId, OHOS_PERMISSION_DISTRIBUTED_DATASYNC) !=
+        OHOS::Security::AccessToken::PERMISSION_GRANTED) {
+        TRANS_LOGE(TRANS_SDK, "permission %{public}s denied", OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+        return false;
+    }
+    return true;
+}
+
+/* Same authorization semantics as the NAPI PreCheck(): 202 for non-system app, 201 for
+   a system app that has not been granted the required permissions. */
+static bool PreCheck()
+{
+    if (!IsSystemApp()) {
+        TRANS_LOGE(TRANS_SDK, "not system app");
+        SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
+        return false;
+    }
+    if (!CheckPermission()) {
+        SetBusinessError(SOFTBUSBASE_PERMISSION_DENIED);
+        return false;
+    }
+    return true;
 }
 
 static void ReleaseSocketInfo(SocketInfo &socketInfo)
@@ -317,9 +363,8 @@ void SoftbusChannelManager::UnregisterEventCallback(CallbackEventType type)
 // NOLINTBEGIN
 int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info)
 {
-    if (!IsSystemApp()) {
-        SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
-        return SOFTBUSBASE_NOT_SYSTEM_APP;
+    if (!PreCheck()) {
+        return SOFTBUSBASE_PERMISSION_DENIED;
     }
     SocketInfo nativeInfo = ConvertToInternalSocketInfo(info);
     int32_t socketId = SoftbusChannelManager::GetInstance().InitSocket(nativeInfo);
@@ -335,9 +380,8 @@ int32_t createSocket(::ohos::distributed::softbusBase::SocketInfo const& info)
 int32_t connect(int32_t socketId, ConnectionConfigView connectionConfig,
                 ::taihe::optional_view<::taihe::array<uint8_t>> userData)
 {
-    if (!IsSystemApp()) {
-        SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
-        return SOFTBUSBASE_NOT_SYSTEM_APP;
+    if (!PreCheck()) {
+        return SOFTBUSBASE_PERMISSION_DENIED;
     }
     std::vector<QosTV> qos = ConvertConnectionConfig(connectionConfig);
     int32_t ret = SoftbusChannelManager::GetInstance().Bind(socketId, qos);
@@ -352,8 +396,7 @@ int32_t connect(int32_t socketId, ConnectionConfigView connectionConfig,
 
 void listen(int32_t socketId, ConnectionConfigView connectionConfig)
 {
-    if (!IsSystemApp()) {
-        SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
+    if (!PreCheck()) {
         return;
     }
     std::vector<QosTV> qos = ConvertConnectionConfig(connectionConfig);
@@ -366,9 +409,8 @@ void listen(int32_t socketId, ConnectionConfigView connectionConfig)
 
 int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data)
 {
-    if (!IsSystemApp()) {
-        SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
-        return SOFTBUSBASE_NOT_SYSTEM_APP;
+    if (!PreCheck()) {
+        return SOFTBUSBASE_PERMISSION_DENIED;
     }
     int32_t ret = ::SendBytes(socketId, data.data(), static_cast<uint32_t>(data.size()));
     if (ret != 0) {
@@ -381,13 +423,15 @@ int32_t sendBytes(int32_t socketId, ::taihe::array_view<uint8_t> data)
 
 void close(int32_t socketId)
 {
+    if (!PreCheck()) {
+        return;
+    }
     SoftbusChannelManager::GetInstance().Close(socketId);
 }
 
 void onConnect(int32_t socket, EventCallbackView callback)
 {
-    if (!IsSystemApp()) {
-        SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
+    if (!PreCheck()) {
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
@@ -397,14 +441,16 @@ void onConnect(int32_t socket, EventCallbackView callback)
 
 void offConnect(int32_t socket, EventCallbackOpt callback)
 {
+    if (!PreCheck()) {
+        return;
+    }
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_BIND);
 }
 
 void onBytes(int32_t socket, EventCallbackView callback)
 {
-    if (!IsSystemApp()) {
-        SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
+    if (!PreCheck()) {
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
@@ -414,14 +460,16 @@ void onBytes(int32_t socket, EventCallbackView callback)
 
 void offBytes(int32_t socket, EventCallbackOpt callback)
 {
+    if (!PreCheck()) {
+        return;
+    }
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_BYTES);
 }
 
 void onClose(int32_t socket, EventCallbackView callback)
 {
-    if (!IsSystemApp()) {
-        SetBusinessError(SOFTBUSBASE_NOT_SYSTEM_APP);
+    if (!PreCheck()) {
         return;
     }
     auto cppFunc = MakeCppCallback(callback);
@@ -431,6 +479,9 @@ void onClose(int32_t socket, EventCallbackView callback)
 
 void offClose(int32_t socket, EventCallbackOpt callback)
 {
+    if (!PreCheck()) {
+        return;
+    }
     SoftbusChannelManager::GetInstance()
         .UnregisterEventCallback(CallbackEventType::ON_CLOSE);
 }

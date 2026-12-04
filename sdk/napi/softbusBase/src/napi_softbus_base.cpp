@@ -43,6 +43,11 @@ namespace OHOS::Softbus {
 #define ARGS_TWO 2
 #define ARGS_THREE 3
 
+/* Upper bounds of the string fields in SocketInfo (interfaces/kits/transport/trans_type.h). */
+constexpr size_t SOCKET_NAME_MAX_LEN = 255;
+constexpr size_t SOCKET_NETWORK_ID_MAX_LEN = 64;
+constexpr size_t SOCKET_PKG_NAME_MAX_LEN = 64;
+
 static const char *EVENT_CONNECT = "onconnect";
 static const char *EVENT_BYTES = "onbytes";
 static const char *EVENT_CLOSE = "onclose";
@@ -784,24 +789,31 @@ void SoftbusChannelManager::Close(int32_t sessionId)
 
 void SoftbusChannelManager::NotifyListeners(const SoftbusCallbackInfo &callbackInfo)
 {
-    // copy tsfn snapshots
-    std::vector<napi_threadsafe_function> snapshot;
+    /* Snapshot the listener objects (not the raw tsfn handles): holding a shared_ptr keeps
+       the listener - and therefore its threadsafe function - alive for the whole dispatch.
+       Releasing the lock first avoids running user callbacks under mutex_ and lets an
+       unregister that races with this dispatch destroy the listener only after we are done. */
+    std::vector<std::shared_ptr<NapiSoftbusListener>> snapshot;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        auto &listeners = listeners_.listeners[static_cast<int32_t>(callbackInfo.eventType)];
-        if (listeners.empty()) {
-            TRANS_LOGE(TRANS_SDK,
-                       "no matching listener for event type %{public}d",
-                       static_cast<int32_t>(callbackInfo.eventType));
+        auto idx = static_cast<size_t>(callbackInfo.eventType);
+        if (idx >= kEventTypeCount) {
+            COMM_LOGE(COMM_SDK, "invalid event type=%{public}zu", idx);
             return;
         }
-        snapshot.reserve(listeners.size());
-        for (auto &listener : listeners) {
-            snapshot.push_back(listener->GetCallbackCtx().tsfn);
+        auto &listeners = listeners_.listeners[idx];
+        if (listeners.empty()) {
+            COMM_LOGD(COMM_SDK, "no listener for event type=%{public}zu", idx);
+            return;
         }
+        snapshot = listeners;
     }
 
-    for (auto tsfn : snapshot) {
+    for (auto &listener : snapshot) {
+        if (listener == nullptr) {
+            continue;
+        }
+        napi_threadsafe_function tsfn = listener->GetCallbackCtx().tsfn;
         if (tsfn == nullptr) {
             continue;
         }
@@ -1125,25 +1137,69 @@ static bool ParseUserDataArg(napi_env env, size_t argc, napi_value *argv)
 }
 
 /* ---- ParsePeerNetworkId ---- */
-static bool ParsePeerNetworkId(napi_env env, napi_value args, SocketInfo &socketInfo)
+/* Reads a string property into a newly allocated, NUL-terminated buffer.
+   Returns false (and leaves *out null) when the property is missing, not a string, empty
+   or longer than maxLen. The caller owns the returned buffer (release via releaseSocketInfo). */
+static bool ParseOptionalString(napi_env env, napi_value args, const char *propName, size_t maxLen,
+                                char **out, bool allowEmpty)
 {
-    napi_status status;
-    napi_value peerNetworkIdVal;
-    status = napi_get_named_property(env, args, "peerNetworkId", &peerNetworkIdVal);
-    if (status != napi_ok) {
-        ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
+    *out = nullptr;
+    napi_value value = nullptr;
+    if (napi_get_named_property(env, args, propName, &value) != napi_ok) {
+        COMM_LOGE(COMM_SDK, "property %{public}s missing", propName);
         return false;
     }
-    size_t networkIdLen;
-    napi_get_value_string_utf8(env, peerNetworkIdVal, nullptr, 0, &networkIdLen);
+    napi_valuetype valueType = napi_undefined;
+    if (napi_typeof(env, value, &valueType) != napi_ok || valueType != napi_string) {
+        COMM_LOGE(COMM_SDK, "property %{public}s is not a string", propName);
+        return false;
+    }
+    size_t len = 0;
+    if (napi_get_value_string_utf8(env, value, nullptr, 0, &len) != napi_ok) {
+        COMM_LOGE(COMM_SDK, "read length of %{public}s failed", propName);
+        return false;
+    }
+    if (len > maxLen) {
+        COMM_LOGE(COMM_SDK, "property %{public}s too long, len=%{public}zu, max=%{public}zu", propName, len, maxLen);
+        return false;
+    }
+    if (len == 0) {
+        if (!allowEmpty) {
+            COMM_LOGE(COMM_SDK, "property %{public}s is empty", propName);
+            return false;
+        }
+        return true;
+    }
+    char *buffer = new (std::nothrow) char[len + 1]();
+    if (buffer == nullptr) {
+        COMM_LOGE(COMM_SDK, "alloc %{public}s failed", propName);
+        return false;
+    }
+    size_t copied = 0;
+    if (napi_get_value_string_utf8(env, value, buffer, len + 1, &copied) != napi_ok || copied != len) {
+        COMM_LOGE(COMM_SDK, "copy %{public}s failed", propName);
+        delete[] buffer;
+        return false;
+    }
+    COMM_LOGI(COMM_SDK, "parse %{public}s ok, len=%{public}zu", propName, len);
+    *out = buffer;
+    return true;
+}
 
-    if (networkIdLen > 0) {
-        socketInfo.peerNetworkId = new char[networkIdLen + 1];
-        napi_get_value_string_utf8(env, peerNetworkIdVal, socketInfo.peerNetworkId, networkIdLen + 1, nullptr);
-        TRANS_LOGI(TRANS_SDK, "socketInfo.peerNetworkId :[%{public}s]", socketInfo.peerNetworkId);
-    } else {
-        socketInfo.peerNetworkId = nullptr;
-        TRANS_LOGE(TRANS_SDK, "socketInfo.peerNetworkId = NULL");
+/* peerNetworkId is optional in the IDL: absent/empty means "not specified". */
+static bool ParsePeerNetworkId(napi_env env, napi_value args, SocketInfo &socketInfo)
+{
+    napi_value value = nullptr;
+    if (napi_get_named_property(env, args, "peerNetworkId", &value) != napi_ok) {
+        return true;
+    }
+    napi_valuetype valueType = napi_undefined;
+    if (napi_typeof(env, value, &valueType) != napi_ok || valueType == napi_undefined || valueType == napi_null) {
+        return true;
+    }
+    if (!ParseOptionalString(env, args, "peerNetworkId", SOCKET_NETWORK_ID_MAX_LEN, &socketInfo.peerNetworkId, true)) {
+        ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
+        return false;
     }
     return true;
 }
@@ -1151,19 +1207,10 @@ static bool ParsePeerNetworkId(napi_env env, napi_value args, SocketInfo &socket
 /* ---- ParsePackageName ---- */
 static bool ParsePackageName(napi_env env, napi_value args, SocketInfo &socketInfo)
 {
-    napi_status status;
-    napi_value packageNameVal;
-    status = napi_get_named_property(env, args, "packageName", &packageNameVal);
-    if (status != napi_ok) {
+    if (!ParseOptionalString(env, args, "packageName", SOCKET_PKG_NAME_MAX_LEN, &socketInfo.pkgName, false)) {
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return false;
     }
-    size_t packageNameLen;
-    napi_get_value_string_utf8(env, packageNameVal, nullptr, 0, &packageNameLen);
-
-    socketInfo.pkgName = new char[packageNameLen + 1];
-    napi_get_value_string_utf8(env, packageNameVal, socketInfo.pkgName, packageNameLen + 1, nullptr);
-    TRANS_LOGI(TRANS_SDK, "socketInfo.pkgName :[%{public}s]", socketInfo.pkgName);
     return true;
 }
 
@@ -1207,39 +1254,14 @@ static bool ParseSocketInfoTwo(napi_env env, napi_value args, SocketInfo &socket
 /* ---- ParseSocketInfo ---- */
 static bool ParseSocketInfo(napi_env env, napi_value args, SocketInfo &socketInfo)
 {
-    // Parse name
-    napi_value nameVal;
-    napi_status status = napi_get_named_property(env, args, "name", &nameVal);
-    if (status != napi_ok) {
+    if (!ParseOptionalString(env, args, "name", SOCKET_NAME_MAX_LEN, &socketInfo.name, false)) {
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return false;
     }
-    napi_valuetype nameType;
-    napi_typeof(env, nameVal, &nameType);
-    if (nameType != napi_string) {
+    if (!ParseOptionalString(env, args, "peerName", SOCKET_NAME_MAX_LEN, &socketInfo.peerName, false)) {
         ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
         return false;
     }
-    size_t nameLen;
-    napi_get_value_string_utf8(env, nameVal, nullptr, 0, &nameLen);
-
-    socketInfo.name = new char[nameLen + 1];
-    napi_get_value_string_utf8(env, nameVal, socketInfo.name, nameLen + 1, nullptr);
-    TRANS_LOGI(TRANS_SDK, "socketInfo.name :[%{public}s]", socketInfo.name);
-
-    // Parse peerName
-    napi_value peerNameVal;
-    status = napi_get_named_property(env, args, "peerName", &peerNameVal);
-    if (status != napi_ok) {
-        ThrowBusinessError(env, SOFTBUS_BASE_INVALID_PARAM);
-        return false;
-    }
-    size_t peerNameLen;
-    napi_get_value_string_utf8(env, peerNameVal, nullptr, 0, &peerNameLen);
-
-    socketInfo.peerName = new char[peerNameLen + 1];
-    napi_get_value_string_utf8(env, peerNameVal, socketInfo.peerName, peerNameLen + 1, nullptr);
-    TRANS_LOGI(TRANS_SDK, "socketInfo.peerName :[%{public}s]", socketInfo.peerName);
     if (!ParseSocketInfoTwo(env, args, socketInfo)) {
         return false;
     }
@@ -1362,17 +1384,22 @@ static napi_value ConnectAsync(napi_env env, int32_t socketId, std::vector<QosTV
         return nullptr;
     }
 
-    AsyncConnectCallbackInfo *asyncCallbackInfo = new AsyncConnectCallbackInfo();
+    AsyncConnectCallbackInfo *asyncCallbackInfo = new (std::nothrow) AsyncConnectCallbackInfo();
+    if (asyncCallbackInfo == nullptr) {
+        COMM_LOGE(COMM_SDK, "alloc async context failed");
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
+        return promise;
+    }
     asyncCallbackInfo->deferred = deferred;
     asyncCallbackInfo->sessionId = socketId;
     asyncCallbackInfo->qosTV = qosTV;
 
-    napi_value asyncResourceName;
+    napi_value asyncResourceName = nullptr;
     if (napi_create_string_utf8(env, "connectAsync", NAPI_AUTO_LENGTH, &asyncResourceName) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK,
-                   "napi call failed, theCall: %{public}s",
-                   "napi_create_string_utf8(env, \"connectAsync\", NAPI_AUTO_LENGTH, &asyncResourceName)");
-        return nullptr;
+        COMM_LOGE(COMM_SDK, "create async resource name failed");
+        delete asyncCallbackInfo;
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
+        return promise;
     }
 
     napi_status status = napi_create_async_work(env,
@@ -1383,15 +1410,14 @@ static napi_value ConnectAsync(napi_env env, int32_t socketId, std::vector<QosTV
                                                 static_cast<void *>(asyncCallbackInfo),
                                                 &asyncCallbackInfo->asyncWork);
     if (status != napi_ok) {
-        TRANS_LOGE(TRANS_SDK, "Failed to create async work.");
-        napi_delete_async_work(env, asyncCallbackInfo->asyncWork);
+        COMM_LOGE(COMM_SDK, "create async work failed");
         delete asyncCallbackInfo;
         napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
         return promise;
     }
 
     if (napi_queue_async_work(env, asyncCallbackInfo->asyncWork) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK, "Failed to queue async work.");
+        COMM_LOGE(COMM_SDK, "queue async work failed");
         napi_delete_async_work(env, asyncCallbackInfo->asyncWork);
         delete asyncCallbackInfo;
         napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
@@ -1477,17 +1503,22 @@ static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uin
         return nullptr;
     }
 
-    AsyncConnectCallbackInfo *asyncCallbackInfo = new AsyncConnectCallbackInfo();
+    AsyncConnectCallbackInfo *asyncCallbackInfo = new (std::nothrow) AsyncConnectCallbackInfo();
+    if (asyncCallbackInfo == nullptr) {
+        COMM_LOGE(COMM_SDK, "alloc async context failed");
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
+        return promise;
+    }
     asyncCallbackInfo->deferred = deferred;
     asyncCallbackInfo->sessionId = socketId;
     asyncCallbackInfo->bytesData = data;
 
-    napi_value asyncResourceName;
+    napi_value asyncResourceName = nullptr;
     if (napi_create_string_utf8(env, "sendBytesAsync", NAPI_AUTO_LENGTH, &asyncResourceName) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK,
-                   "napi call failed, theCall: %{public}s",
-                   "napi_create_string_utf8(env, \"sendBytesAsync\", NAPI_AUTO_LENGTH, &asyncResourceName)");
-        return nullptr;
+        COMM_LOGE(COMM_SDK, "create async resource name failed");
+        delete asyncCallbackInfo;
+        napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
+        return promise;
     }
 
     napi_status status = napi_create_async_work(env,
@@ -1498,15 +1529,14 @@ static napi_value SendBytesAsync(napi_env env, int32_t socketId, std::vector<uin
                                                 static_cast<void *>(asyncCallbackInfo),
                                                 &asyncCallbackInfo->asyncWork);
     if (status != napi_ok) {
-        TRANS_LOGE(TRANS_SDK, "Failed to create async work.");
-        napi_delete_async_work(env, asyncCallbackInfo->asyncWork);
+        COMM_LOGE(COMM_SDK, "create async work failed");
         delete asyncCallbackInfo;
         napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
         return promise;
     }
 
     if (napi_queue_async_work(env, asyncCallbackInfo->asyncWork) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK, "Failed to queue async work.");
+        COMM_LOGE(COMM_SDK, "queue async work failed");
         napi_delete_async_work(env, asyncCallbackInfo->asyncWork);
         delete asyncCallbackInfo;
         napi_reject_deferred(env, deferred, CreateBusinessErrorValue(env, SOFTBUS_BASE_INTERNAL_ERR));
