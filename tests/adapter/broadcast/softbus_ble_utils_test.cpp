@@ -954,7 +954,7 @@ HWTEST(SoftbusBleUtilsTest, ParseScanResult002, TestSize.Level3)
 
 /*
  * @tc.name: SoftbusBleUtilsTest_ParseScanResult003
- * @tc.desc: test ParseScanResult with SERVICE_IOS_16UUID_BC_TYPE to cover BtAdvTypeToSoftbus
+ * @tc.desc: test ParseScanResult with SERVICE_16UUID_BC_TYPE to cover BtAdvTypeToSoftbus
  * @tc.type: FUNC
  * @tc.require: 1
  */
@@ -962,8 +962,8 @@ HWTEST(SoftbusBleUtilsTest, ParseScanResult003, TestSize.Level3)
 {
     DISC_LOGI(DISC_TEST, "ParseScanResult003 begin");
 
-    // Test SERVICE_IOS_16UUID_BC_TYPE (0x07) -> BC_DATA_TYPE_SERVICE_UUID
-    // len=5, type=SERVICE_IOS_16UUID_BC_TYPE, id=0x0002, payload=0xAABB
+    // Test SERVICE_16UUID_BC_TYPE (0x07) -> BC_DATA_TYPE_SERVICE_UUID
+    // len=5, type=SERVICE_16UUID_BC_TYPE, id=0x0002, payload=0xAABB
     uint8_t advData1[] = {0x05, 0x07, 0x02, 0x00, 0xAA, 0xBB};
     uint8_t advLen1 = sizeof(advData1);
     SoftBusBcScanResult scanResult1 = {};
@@ -1421,7 +1421,7 @@ HWTEST(SoftbusBleUtilsTest, ParseScanResult017, TestSize.Level3)
 
 /*
  * @tc.name: SoftbusBleUtilsTest_ParseScanResult018
- * @tc.desc: test ParseScanResult with SERVICE_IOS_16UUID_BC_TYPE (0x07)
+ * @tc.desc: test ParseScanResult with SERVICE_16UUID_BC_TYPE (0x07)
  * @tc.type: FUNC
  * @tc.require: 1
  */
@@ -1429,7 +1429,7 @@ HWTEST(SoftbusBleUtilsTest, ParseScanResult018, TestSize.Level3)
 {
     DISC_LOGI(DISC_TEST, "ParseScanResult018 begin");
 
-    // Test SERVICE_IOS_16UUID_BC_TYPE to ensure it maps to BC_DATA_TYPE_SERVICE_UUID
+    // Test SERVICE_16UUID_BC_TYPE to ensure it maps to BC_DATA_TYPE_SERVICE_UUID
     uint8_t advData[] = {0x04, 0x07, 0x0C, 0x00, 0xEE};  // len=4, type=0x07, id=0x000C, payload=0xEE
     uint8_t advLen = sizeof(advData);
     SoftBusBcScanResult scanResult = {};
@@ -1462,7 +1462,7 @@ HWTEST(SoftbusBleUtilsTest, ParseScanResult019, TestSize.Level3)
     // Test multiple SERVICE_UUID_BC_TYPE entries (same uuidData, gets overwritten)
     uint8_t advData[] = {
         0x04, 0x03, 0x0D, 0x00, 0x11,  // SERVICE_UUID_BC_TYPE
-        0x04, 0x07, 0x0E, 0x00, 0x22   // SERVICE_IOS_16UUID_BC_TYPE (overwrites)
+        0x04, 0x07, 0x0E, 0x00, 0x22   // SERVICE_16UUID_BC_TYPE (overwrites)
     };
     uint8_t advLen = sizeof(advData);
     SoftBusBcScanResult scanResult = {};
