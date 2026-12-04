@@ -43,6 +43,9 @@ namespace OHOS::Softbus {
 #define ARGS_TWO 2
 #define ARGS_THREE 3
 
+constexpr int32_t ARG_INDEX_TWO = 2;
+constexpr int32_t ARG_COUNT_THREE = 3;
+
 static const char *EVENT_CONNECT = "onconnect";
 static const char *EVENT_BYTES = "onbytes";
 static const char *EVENT_CLOSE = "onclose";
@@ -133,6 +136,17 @@ struct SocketListeners {
     std::array<std::vector<std::shared_ptr<NapiSoftbusListener>>, kEventTypeCount> listeners;
 };
 
+/* Shared async-work context for connect()/sendBytes(). */
+struct AsyncConnectCallbackInfo {
+    napi_async_work asyncWork = nullptr;
+    napi_deferred deferred = nullptr;
+    int32_t sessionId = -1;
+    std::vector<uint8_t> bytesData;
+    std::vector<QosTV> qosTV;
+    int32_t result = SOFTBUS_OK;
+    bool callbackExecuted = false;
+};
+
 class SoftbusChannelManager final {
 public:
     static SoftbusChannelManager &GetInstance();
@@ -153,6 +167,7 @@ public:
     void UnregisterMatching(size_t idx, napi_value target);
     static bool IsListenerMatching(const std::shared_ptr<NapiSoftbusListener> &listener, napi_value target);
     void NotifyListeners(const SoftbusCallbackInfo &callbackInfo);
+    void DumpRegisteredCallbacks();
 
 private:
     SoftbusChannelManager() = default;
@@ -165,8 +180,6 @@ private:
     std::mutex mutex_;
     SocketListeners listeners_;
 };
-
-constexpr int32_t NAPI_BUF_LENGTH = 1024;
 
 /* ---- async work engine ---- */
 
@@ -658,7 +671,7 @@ void NapiSoftbusListener::CallJsMethod(napi_env env, napi_value callback, void *
         COMM_LOGE(COMM_SDK, "get undefined failed");
         return;
     }
-    napi_status status = napi_call_function(env, undefined, callback, ArraySize(argv), argv, nullptr);
+    napi_status status = napi_call_function(env, undefined, callback, sizeof(argv) / sizeof(argv[0]), argv, nullptr);
     if (status != napi_ok) {
         COMM_LOGE(COMM_SDK, "call JS function failed, status=%{public}d", static_cast<int32_t>(status));
     }
@@ -999,41 +1012,6 @@ static bool JsToInt32(const napi_env &env, const napi_value &value, int32_t &str
     return true;
 }
 
-/* ---- JsToString ---- */
-static bool JsToString(const napi_env &env, const napi_value &value, const std::string &valueName,
-                                     std::string &strValue)
-{
-    napi_valuetype valueType = napi_undefined;
-    if (napi_typeof(env, value, &valueType) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK, "Failed to get argument type");
-        return false;
-    }
-
-    if (valueType != napi_string) {
-        TRANS_LOGE(TRANS_SDK, "Argument must be a string");
-        return false;
-    }
-
-    size_t valueLen = 0;
-    if (napi_get_value_string_utf8(env, value, nullptr, 0, &valueLen) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK, "Failed to get string length");
-        return false;
-    }
-
-    if (valueLen >= NAPI_BUF_LENGTH) {
-        TRANS_LOGE(TRANS_SDK, "string length mast < %{public}d", NAPI_BUF_LENGTH);
-        return false;
-    }
-
-    std::vector<char> buf(NAPI_BUF_LENGTH, 0);
-    if (napi_get_value_string_utf8(env, value, buf.data(), valueLen + 1, &valueLen) != napi_ok) {
-        TRANS_LOGE(TRANS_SDK, "Failed to read string value");
-        return false;
-    }
-    strValue.assign(buf.begin(), buf.begin() + valueLen);
-    return true;
-}
-
 /* ---- JsToConnectionConfig ---- */
 static bool JsToConnectionConfig(const napi_env &env, const napi_value &jsValue,
                                                std::vector<QosTV> &qosTVs)
@@ -1121,7 +1099,7 @@ static std::vector<uint8_t> ParseInt8Vector(napi_env env, napi_value args)
         TRANS_SDK, "ParseInt8Vector len=%{public}zu, total=%{public}zu, offset=%{public}zu", length, total, offset);
 
     std::vector<uint8_t> result(length);
-    if (memcpy_s(result.data(), result.size() * sizeof(uint8_t), data + offset, length * sizeof(uint8_t)) != ERR_OK) {
+    if (memcpy_s(result.data(), result.size() * sizeof(uint8_t), data + offset, length * sizeof(uint8_t)) != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_SDK, "ParseInt8Vector return");
         return {};
     }
@@ -1306,7 +1284,7 @@ static int32_t CheckEventType(const std::string &eventType)
         TRANS_LOGE(TRANS_SDK, "event type %{public}s only allow system app", eventType.c_str());
         return SOFTBUS_BASE_PERMISSION_SYSTEMAPI_ERR;
     }
-    return ERR_OK;
+    return SOFTBUS_OK;
 }
 
 /* ---- EventTypeFromString ---- */
@@ -1547,7 +1525,7 @@ static napi_value RegisterSoftbusSessionCallback(napi_env env, const std::string
 
     // 1. Validate event type
     int32_t ret = CheckEventType(eventType);
-    if (ret != ERR_OK) {
+    if (ret != SOFTBUS_OK) {
         ThrowBusinessError(env, ConvertToJsErrcode(ret));
         return nullptr;
     }
@@ -1608,7 +1586,7 @@ static napi_value UnregisterSoftbusSessionCallback(napi_env env, const std::stri
     TRANS_LOGE(TRANS_SDK, "called with eventType: %{public}s", eventType.c_str());
     // 1. Validate event type
     int32_t ret = CheckEventType(eventType);
-    if (ret != ERR_OK) {
+    if (ret != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_SDK, "Invalid eventType: %{public}s", eventType.c_str());
         ThrowBusinessError(env, ConvertToJsErrcode(ret));
         return nullptr;
