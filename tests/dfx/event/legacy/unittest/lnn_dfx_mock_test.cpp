@@ -24,7 +24,7 @@ using namespace testing;
 using namespace testing::ext;
 
 namespace {
-const char *g_mockUdid = "12345678";
+const char *MOCK_UDID = "12345678";
 constexpr int32_t MOCK_EVT_PARAM_NUM = 16;
 
 static SoftBusEvtReportMsg g_mockEvtMsg;
@@ -108,7 +108,7 @@ HWTEST_F(LnnDfxMockTest, LNN_DFX_MOCK_TEST_001, TestSize.Level1)
 
     ON_CALL(*mock_, SoftbusCreateEvtReportMsg(_)).WillByDefault(Return(nullptr));
     EXPECT_CALL(*mock_, SoftbusWriteHisEvt(_)).Times(0);
-    int32_t ret = SoftBusReportDevOnlineEvt(&info, g_mockUdid);
+    int32_t ret = SoftBusReportDevOnlineEvt(&info, MOCK_UDID);
     EXPECT_EQ(ret, SOFTBUS_MALLOC_ERR);
 
     ON_CALL(*mock_, SoftbusCreateEvtReportMsg(_))
@@ -117,7 +117,7 @@ HWTEST_F(LnnDfxMockTest, LNN_DFX_MOCK_TEST_001, TestSize.Level1)
         return CreateMockEvtMsg(paramNum);
     }));
     EXPECT_CALL(*mock_, SoftbusWriteHisEvt(_)).WillOnce(Return(SOFTBUS_OK));
-    ret = SoftBusReportDevOnlineEvt(&info, g_mockUdid);
+    ret = SoftBusReportDevOnlineEvt(&info, MOCK_UDID);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
@@ -137,10 +137,10 @@ HWTEST_F(LnnDfxMockTest, LNN_DFX_MOCK_TEST_002, TestSize.Level1)
         return CreateMockEvtMsg(paramNum);
     }));
     EXPECT_CALL(*mock_, SoftbusWriteHisEvt(_)).WillOnce(Return(SOFTBUS_OK));
-    int32_t ret = SoftBusReportDevOnlineEvt(&info, g_mockUdid);
+    int32_t ret = SoftBusReportDevOnlineEvt(&info, MOCK_UDID);
     EXPECT_EQ(ret, SOFTBUS_OK);
 
-    ret = SoftBusReportDevOnlineEvt(&info, g_mockUdid);
+    ret = SoftBusReportDevOnlineEvt(&info, MOCK_UDID);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
@@ -161,7 +161,7 @@ HWTEST_F(LnnDfxMockTest, LNN_DFX_MOCK_TEST_003, TestSize.Level1)
     }));
     EXPECT_CALL(*mock_, SoftbusFreeEvtReportMsg(_)).WillOnce(Return());
     ON_CALL(*mock_, SoftBusCalloc(_)).WillByDefault(Return(nullptr));
-    int32_t ret = SoftBusReportDevOnlineEvt(&info, g_mockUdid);
+    int32_t ret = SoftBusReportDevOnlineEvt(&info, MOCK_UDID);
     EXPECT_EQ(ret, SOFTBUS_MALLOC_ERR);
 }
 
@@ -181,10 +181,10 @@ HWTEST_F(LnnDfxMockTest, LNN_DFX_MOCK_TEST_004, TestSize.Level1)
         return CreateMockEvtMsg(paramNum);
     }));
     EXPECT_CALL(*mock_, SoftbusWriteHisEvt(_)).WillOnce(Return(SOFTBUS_ERR));
-    int32_t ret = SoftBusReportDevOnlineEvt(&info, g_mockUdid);
+    int32_t ret = SoftBusReportDevOnlineEvt(&info, MOCK_UDID);
     EXPECT_NE(ret, SOFTBUS_OK);
 
-    ret = SoftBusReportDevOnlineEvt(&info, g_mockUdid);
+    ret = SoftBusReportDevOnlineEvt(&info, MOCK_UDID);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 } // namespace OHOS
