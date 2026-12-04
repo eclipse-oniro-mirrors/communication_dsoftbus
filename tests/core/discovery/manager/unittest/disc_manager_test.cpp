@@ -2617,6 +2617,76 @@ HWTEST_F(DiscManagerTest, DiscCoapUnpulbishServiceTest002, TestSize.Level1)
     DISC_LOGI(DISC_TEST, "DiscGetDisplayNameTest003 end ----");
 }
 
+ /*
+ * @tc.name: DiscSetDisplayNameTest004
+ * @tc.desc: Test Disc setDisplayName, using various invalid parameters
+ * @tc.type: FUNC
+ * @tc.require: The DiscSetDisplayName operates normally
+ */
+HWTEST_F(DiscManagerTest, DiscSetDisplayNameTest004, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscSetDisplayNameTest004 begin ----");
+    const char *pkgName = "ohos.distributedhardware.devicemanager";
+    EXPECT_EQ(DiscSetDisplayName(nullptr, "{}", 2), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(DiscSetDisplayName(pkgName, nullptr, 2), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(DiscSetDisplayName(pkgName, "{}", 0), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(DiscSetDisplayName(pkgName, "notjson", strlen("notjson")), SOFTBUS_PARSE_JSON_ERR);
+    EXPECT_EQ(DiscSetDisplayName(pkgName, "{\"name18\":\"a\"}", strlen("{\"name18\":\"a\"}")),
+        SOFTBUS_PARSE_JSON_ERR);
+
+    // The result of the full payload depends on LnnSetLocalDeviceName in the
+    // test process: keep tolerant of both outcomes.
+    const char *nameData = "{\"raw\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name18\":\"n18\","
+        "\"name21\":\"n21\",\"name24\":\"n24\"}";
+    int32_t ret = DiscSetDisplayName(pkgName, nameData, strlen(nameData));
+    TEST_ASSERT_TRUE(ret == SOFTBUS_OK || ret == SOFTBUS_PARSE_JSON_ERR);
+
+    // These return SOFTBUS_PARSE_JSON_ERR whatever LnnSetLocalDeviceName returns:
+    // json item missing fails after it, LNN failure fails before it.
+    const char *noName18 = "{\"raw\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name21\":\"n21\",\"name24\":\"n24\"}";
+    EXPECT_EQ(DiscSetDisplayName(pkgName, noName18, strlen(noName18)), SOFTBUS_PARSE_JSON_ERR);
+    const char *noName21 = "{\"raw\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name18\":\"n18\",\"name24\":\"n24\"}";
+    EXPECT_EQ(DiscSetDisplayName(pkgName, noName21, strlen(noName21)), SOFTBUS_PARSE_JSON_ERR);
+    const char *noName24 = "{\"raw\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name18\":\"n18\",\"name21\":\"n21\"}";
+    EXPECT_EQ(DiscSetDisplayName(pkgName, noName24, strlen(noName24)), SOFTBUS_PARSE_JSON_ERR);
+    DISC_LOGI(DISC_TEST, "DiscSetDisplayNameTest004 end ----");
+}
+
+/*
+ * @tc.name: DiscGetDisplayNameTest004
+ * @tc.desc: Test Disc getDisplayName, using all remain length bands
+ * @tc.type: FUNC
+ * @tc.require: The DiscGetDisplayName operates normally
+ */
+HWTEST_F(DiscManagerTest, DiscGetDisplayNameTest004, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscGetDisplayNameTest004 begin ----");
+    const char *pkgName = "ohos.distributedhardware.devicemanager";
+    const char *nameData = "{\"raw\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name18\":\"n18\","
+        "\"name21\":\"n21\",\"name24\":\"n24\"}";
+    // raw(30 chars) is stored in g_displayName before LnnSetLocalDeviceName runs,
+    // so the remain-length bands below are deterministic whatever its result is.
+    int32_t ret = DiscSetDisplayName(pkgName, nameData, strlen(nameData));
+    TEST_ASSERT_TRUE(ret == SOFTBUS_OK || ret == SOFTBUS_PARSE_JSON_ERR);
+
+    char localDevName[DEVICE_NAME_BUF_LEN] = {0};
+    EXPECT_EQ(DiscGetDisplayName(nullptr, DEVICE_NAME_BUF_LEN, 20), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 0), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, DEVICE_NAME_BUF_LEN + 1),
+        SOFTBUS_INVALID_PARAM);
+
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, DEVICE_NAME_BUF_LEN), SOFTBUS_OK);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 31), SOFTBUS_OK);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 25), SOFTBUS_OK);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 24), SOFTBUS_OK);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 22), SOFTBUS_OK);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 20), SOFTBUS_OK);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 18), SOFTBUS_OK);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, 24, 25), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(DiscGetDisplayName(localDevName, 25, 25), SOFTBUS_OK);
+    DISC_LOGI(DISC_TEST, "DiscGetDisplayNameTest004 end ----");
+}
+
 /*
  * @tc.name: DiscMgrGetMaxCallTimesTest001
  * @tc.desc: Test DiscMgrGetMaxCallTimes with invalid bitmap parameter

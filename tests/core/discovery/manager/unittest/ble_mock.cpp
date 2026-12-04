@@ -97,10 +97,15 @@ BleMock::~BleMock()
 
 void BleMock::InjectDeviceFoundEvent(const DeviceInfo *device)
 {
+    InnerDeviceInfoAddtions additions = {};
+    additions.medium = BLE;
+    InjectDeviceFoundEvent(device, &additions);
+}
+
+void BleMock::InjectDeviceFoundEvent(const DeviceInfo *device, const InnerDeviceInfoAddtions *additions)
+{
     if (deviceFoundCallback_.OnDeviceFound) {
-        InnerDeviceInfoAddtions additions;
-        additions.medium = BLE;
-        deviceFoundCallback_.OnDeviceFound(device, &additions);
+        deviceFoundCallback_.OnDeviceFound(device, additions);
     }
 }
 void BleMock::SetupStub()
