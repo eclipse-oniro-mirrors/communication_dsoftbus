@@ -23,7 +23,7 @@ extern "C" {
 #endif
 
 __attribute__((visibility("default"))) int32_t StartAbility(const char *bundleName, const char *abilityName,
-    int32_t userId);
+    int32_t userId, int32_t displayId);
 
 __attribute__((visibility("default"))) bool IsRunningProcess(const char *bundleName, int32_t userId);
 

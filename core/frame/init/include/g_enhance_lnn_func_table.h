@@ -428,5 +428,6 @@ LNN_ENHANCE_FUNC(dcWifiDirectExclusiveCancelByDeviceId, DcWifiDirectExclusiveCan
 LNN_ENHANCE_FUNC(dcWifiDirectExclusiveClearByPid, DcWifiDirectExclusiveClearByPid, void, (int32_t pid), (pid), );
 LNN_ENHANCE_FUNC(dcWifiDirectExclusiveCancelBySessionName, DcWifiDirectExclusiveCancelBySessionName, int32_t,
     (const char *sessionName), (sessionName), SOFTBUS_NOT_IMPLEMENT);
+LNN_ENHANCE_FUNC(isMultiScreenDevice, IsMultiScreenDevice, bool, (void), (), false);
 
 #endif /* G_ENHANCE_LNN_FUNC_TABLE_H */

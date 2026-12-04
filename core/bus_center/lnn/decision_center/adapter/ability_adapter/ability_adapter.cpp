@@ -25,17 +25,12 @@
 #include "iservice_registry.h"
 #include "lnn_log.h"
 #include "softbus_error_code.h"
-#include "parameter.h"
 #include "start_options.h"
 #include "system_ability_definition.h"
 #include "want.h"
 
 constexpr int32_t ERR_OK = 0;
 constexpr int32_t GET_EXTENSION_UPPER_LIMIT = 100;
-static constexpr const char *PRODUCT_MODEL_SPN = "SPN";
-static constexpr const char *PRODUCT_MODEL_SZY = "SZY";
-static constexpr int32_t PRODUCT_MODEL_PREFIX_LEN = 3;
-static constexpr int32_t MAIN_DISPLAY_ID = 0;
 
 static OHOS::sptr<OHOS::AppExecFwk::IBundleMgr> GetBundleMgrProxy()
 {
@@ -85,18 +80,20 @@ static bool IsSystemApp(const char *bundleName, int32_t userId)
     return true;
 }
 
-static bool IsMultiScreenDevice()
+static int32_t StartAbilityWithOptions(OHOS::AAFwk::AbilityManagerClient *client,
+    OHOS::AAFwk::Want &want, int32_t displayId)
 {
-    const char *model = GetProductModel();
-    if (model == nullptr) {
-        return false;
+    if (displayId >= 0) {
+        OHOS::AAFwk::StartOptions startOptions;
+        startOptions.SetDisplayID(displayId);
+        return client->StartUIAbilityWithDisplayIdPassthrough(want, startOptions, nullptr);
     }
-    return strncmp(model, PRODUCT_MODEL_SPN, PRODUCT_MODEL_PREFIX_LEN) == 0 ||
-           strncmp(model, PRODUCT_MODEL_SZY, PRODUCT_MODEL_PREFIX_LEN) == 0;
+    return client->StartAbility(want);
 }
 
-int32_t StartAbility(const char *bundleName, const char *abilityName, int32_t userId)
+int32_t StartAbility(const char *bundleName, const char *abilityName, int32_t userId, int32_t displayId)
 {
+    LNN_LOGI(LNN_EVENT, "StartAbility displayId=%{public}d", displayId);
     if (bundleName == nullptr || abilityName == nullptr || userId < 0) {
         LNN_LOGE(LNN_EVENT, "invalid param");
         return SOFTBUS_INVALID_PARAM;
@@ -113,14 +110,7 @@ int32_t StartAbility(const char *bundleName, const char *abilityName, int32_t us
     OHOS::AAFwk::Want want;
     want.SetElementName(bundleName, abilityName);
     want.SetParam("launch_type", std::string("softbus_agent_communication"));
-    int32_t ret;
-    if (IsMultiScreenDevice()) {
-        OHOS::AAFwk::StartOptions startOptions;
-        startOptions.SetDisplayID(MAIN_DISPLAY_ID);
-        ret = client->StartAbility(want);
-    } else {
-        ret = client->StartAbility(want);
-    }
+    int32_t ret = StartAbilityWithOptions(client.get(), want, displayId);
     if (ret == OHOS::AAFwk::RESOLVE_ABILITY_ERR) {
         LNN_LOGE(LNN_EVENT, "abilityname err");
         ret = SOFTBUS_RESOLVE_ABILITY_ERR;
