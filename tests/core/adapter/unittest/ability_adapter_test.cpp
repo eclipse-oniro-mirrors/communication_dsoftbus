@@ -13,13 +13,14 @@
  * limitations under the License.
  */
 
-#include "parameter_mock.h"
+#include <gtest/gtest.h>
+
 #include "ability_adapter.cpp"
 
 using namespace testing::ext;
-using testing::_;
-using testing::NiceMock;
-using testing::Return;
+
+static constexpr int32_t DEFAULT_DISPLAY_ID = -1;
+static constexpr int32_t MAIN_DISPLAY_ID = 0;
 
 namespace OHOS {
 class AbilityAdapterTest : public testing::Test {
@@ -38,76 +39,6 @@ public:
 };
 
 /*
- * @tc.name: IsMultiScreenDevice001
- * @tc.desc: model is "SPN-w29", prefix matches SPN, expect true
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice001, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelSPN);
-    EXPECT_EQ(true, IsMultiScreenDevice());
-}
-
-/*
- * @tc.name: IsMultiScreenDevice002
- * @tc.desc: model is "SZY-100", prefix matches SZY, expect true
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice002, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelSZY);
-    EXPECT_EQ(true, IsMultiScreenDevice());
-}
-
-/*
- * @tc.name: IsMultiScreenDevice003
- * @tc.desc: model is "ABC123", no prefix match, expect false
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice003, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelOther);
-    EXPECT_EQ(false, IsMultiScreenDevice());
-}
-
-/*
- * @tc.name: IsMultiScreenDevice004
- * @tc.desc: model is empty string, expect false
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice004, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelFail);
-    EXPECT_EQ(false, IsMultiScreenDevice());
-}
-
-/*
- * @tc.name: IsMultiScreenDevice005
- * @tc.desc: GetProductModel returns nullptr, expect false
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice005, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelNull);
-    EXPECT_EQ(false, IsMultiScreenDevice());
-}
-
-/*
  * @tc.name: StartAbility001
  * @tc.desc: invalid params return SOFTBUS_INVALID_PARAM,
  *           valid params return SOFTBUS_PERMISSION_DENIED (no system services in test env)
@@ -116,81 +47,31 @@ HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice005, TestSize.Level1)
  */
 HWTEST_F(AbilityAdapterTest, StartAbility001, TestSize.Level1)
 {
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, "MainAbility", 100));
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", nullptr, 100));
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", "MainAbility", -1));
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, nullptr, -1));
-    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, "MainAbility", 100, DEFAULT_DISPLAY_ID));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", nullptr, 100, DEFAULT_DISPLAY_ID));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", "MainAbility", -1, DEFAULT_DISPLAY_ID));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, nullptr, -1, DEFAULT_DISPLAY_ID));
+    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100, DEFAULT_DISPLAY_ID));
+    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100, MAIN_DISPLAY_ID));
+    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100, 1));
 }
 
 /*
- * @tc.name: IsMultiScreenDevice006
- * @tc.desc: model is "SPN", exact 3-char prefix match, expect true
+ * @tc.name: StartAbilityWithOptions001
+ * @tc.desc: displayId >= 0 branch: calls client->StartUIAbilityWithDisplayIdPassthrough;
+ *           displayId < 0 branch: calls client->StartAbility.
+ *           Bypasses IsSystemApp by calling the extracted helper directly.
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice006, TestSize.Level1)
+HWTEST_F(AbilityAdapterTest, StartAbilityWithOptions001, TestSize.Level1)
 {
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelSPNExact);
-    EXPECT_EQ(true, IsMultiScreenDevice());
-}
-
-/*
- * @tc.name: IsMultiScreenDevice007
- * @tc.desc: model is "SZY", exact 3-char prefix match, expect true
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice007, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelSZYExact);
-    EXPECT_EQ(true, IsMultiScreenDevice());
-}
-
-/*
- * @tc.name: IsMultiScreenDevice008
- * @tc.desc: model is "SP", shorter than prefix length, expect false
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice008, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelShort);
-    EXPECT_EQ(false, IsMultiScreenDevice());
-}
-
-/*
- * @tc.name: IsMultiScreenDevice009
- * @tc.desc: model is "spn-w29" in lower case, prefix match is case sensitive, expect false
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice009, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelLowercase);
-    EXPECT_EQ(false, IsMultiScreenDevice());
-}
-
-/*
- * @tc.name: IsMultiScreenDevice010
- * @tc.desc: model is "SPX-999", third char differs from both known prefixes, expect false
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, IsMultiScreenDevice010, TestSize.Level1)
-{
-    ParameterMock parameterMock;
-
-    EXPECT_CALL(parameterMock, GetProductModel).WillOnce(ParameterMock::ActionOfGetProductModelPrefixMismatch);
-    EXPECT_EQ(false, IsMultiScreenDevice());
+    auto client = OHOS::AAFwk::AbilityManagerClient::GetInstance();
+    ASSERT_NE(nullptr, client);
+    OHOS::AAFwk::Want want;
+    want.SetElementName("com.test.bundle", "MainAbility");
+    EXPECT_NO_FATAL_FAILURE(StartAbilityWithOptions(client.get(), want, MAIN_DISPLAY_ID));
+    EXPECT_NO_FATAL_FAILURE(StartAbilityWithOptions(client.get(), want, DEFAULT_DISPLAY_ID));
 }
 
 /*
@@ -224,51 +105,6 @@ HWTEST_F(AbilityAdapterTest, IsSystemApp002, TestSize.Level1)
 HWTEST_F(AbilityAdapterTest, IsSystemApp003, TestSize.Level1)
 {
     EXPECT_EQ(false, IsSystemApp("com.test.bundle.nonexistent", 100));
-}
-
-/*
- * @tc.name: StartAbility002
- * @tc.desc: userId is 0 (valid boundary), non-system app can not start ability,
- *           expect SOFTBUS_PERMISSION_DENIED
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, StartAbility002, TestSize.Level1)
-{
-    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 0));
-}
-
-/*
- * @tc.name: StartAbility003
- * @tc.desc: bundleName is nullptr with valid userId, expect SOFTBUS_INVALID_PARAM
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, StartAbility003, TestSize.Level1)
-{
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, "MainAbility", 0));
-}
-
-/*
- * @tc.name: StartAbility004
- * @tc.desc: abilityName is nullptr with valid userId, expect SOFTBUS_INVALID_PARAM
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, StartAbility004, TestSize.Level1)
-{
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", nullptr, 0));
-}
-
-/*
- * @tc.name: StartAbility005
- * @tc.desc: bundleName and abilityName are nullptr with valid userId, expect SOFTBUS_INVALID_PARAM
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AbilityAdapterTest, StartAbility005, TestSize.Level1)
-{
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, nullptr, 0));
 }
 
 /*

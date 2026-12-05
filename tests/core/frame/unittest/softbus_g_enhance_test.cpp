@@ -1329,6 +1329,39 @@ HWTEST_F(SoftbusGEnhanceTest, DcWifiDirectExclusiveCancelBySessionNamePackedTest
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
+static bool IsMultiScreenDeviceStubTrue(void)
+{
+    return true;
+}
+
+static bool IsMultiScreenDeviceStubFalse(void)
+{
+    return false;
+}
+
+/*
+ * @tc.name: IsMultiScreenDevicePackedTest001
+ * @tc.desc: IsMultiScreenDevicePacked function test: not registered returns false,
+ *           registered returns stub value
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusGEnhanceTest, IsMultiScreenDevicePackedTest001, TestSize.Level1)
+{
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    pfnLnnEnhanceFuncList->isMultiScreenDevice = nullptr;
+    EXPECT_FALSE(IsMultiScreenDevicePacked());
+
+    pfnLnnEnhanceFuncList->isMultiScreenDevice = IsMultiScreenDeviceStubFalse;
+    EXPECT_FALSE(IsMultiScreenDevicePacked());
+
+    pfnLnnEnhanceFuncList->isMultiScreenDevice = IsMultiScreenDeviceStubTrue;
+    EXPECT_TRUE(IsMultiScreenDevicePacked());
+
+    pfnLnnEnhanceFuncList->isMultiScreenDevice = nullptr;
+}
+
 struct EnhanceFuncLists {
     LnnEnhanceFuncList *lnn;
     ConnEnhanceFuncList *conn;
@@ -1686,7 +1719,7 @@ HWTEST_F(SoftbusGEnhanceTest, EnhanceFuncTableDirvenDlsymTest001, TestSize.Level
     /* 六模块全表逐项校验： Verify 逐行校验 注册成员 == dlsym(#sym),
      * 函数返回实际展开行数，与手工维护的表大小常量比对，防止宏/条件编译误吞行。
      * 表大小随闭源特性配置变化，仅打印告警，不直接判定用例失败 */
-    CheckEnhanceTableSize("lnn", VerifyLnnEnhanceTable(lists.lnn, soHandle, "lnn"), 248u); /* 242规整 + 6手写 */
+    CheckEnhanceTableSize("lnn", VerifyLnnEnhanceTable(lists.lnn, soHandle, "lnn"), 249u); /* 243规整 + 6手写 */
     CheckEnhanceTableSize("conn", VerifyConnEnhanceTable(lists.conn, soHandle, "conn"), 23u); /* 23规整 */
     CheckEnhanceTableSize("adapter", VerifyAdapterEnhanceTable(lists.adapter, soHandle, "adapter"), 18u); /* 17+1手写 */
     CheckEnhanceTableSize("auth", VerifyAuthEnhanceTable(lists.auth, soHandle, "auth"), 25u); /* 25规整 */

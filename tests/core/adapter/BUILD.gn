@@ -559,7 +559,6 @@ if (ability_adapter_support) {
       debug = false
     }
     sources = [
-      "unittest/parameter_mock.cpp",
       "unittest/ability_adapter_test.cpp",
     ]
 
