@@ -478,6 +478,41 @@ HWTEST_F(SoftBusUtilsTest, SoftBusUtilsTest_ConvertBtMacToStr_002, TestSize.Leve
 }
 
 /*
+ * @tc.name: SoftBusUtilsTest_ConvertReverseBtMacToStr_001
+ * @tc.desc: Verify ConvertReverseBtMacToStr returns SOFTBUS_INVALID_PARAM when input parameters are invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusUtilsTest, SoftBusUtilsTest_ConvertReverseBtMacToStr_001, TestSize.Level1)
+{
+    char *strMac = nullptr;
+    uint32_t strMacLen = 0;
+    const uint8_t *binMac = nullptr;
+    uint32_t binMacLen = 0;
+    int32_t ret = ConvertReverseBtMacToStr(strMac, strMacLen, binMac, binMacLen);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: SoftBusUtilsTest_ConvertReverseBtMacToStr_002
+ * @tc.desc: Verify ConvertReverseBtMacToStr works correctly with valid input parameters
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusUtilsTest, SoftBusUtilsTest_ConvertReverseBtMacToStr_002, TestSize.Level1)
+{
+    char strMac[19] = { 0 };
+    uint32_t strMacLen = 18;
+    const uint8_t binMac[6] = { 0x65, 0x66, 0x67, 0x68, 0x69, 0x6a };
+    uint32_t binMacLen = 6;
+    int32_t ret = ConvertReverseBtMacToStr(strMac, strMacLen, binMac, binMacLen);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    const char *expect = "6a:69:68:67:66:65";
+    EXPECT_STREQ(expect, strMac);
+}
+
+/*
  * @tc.name: SoftBusUtilsTest_SoftbusErrorCodeStandard_001
  * @tc.desc: Verify SoftbusErrorCodeStandard works correctly with valid input parameters
  * @tc.type: FUNC

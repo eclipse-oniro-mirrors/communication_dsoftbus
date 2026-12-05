@@ -1119,11 +1119,11 @@ static int32_t InitConnectInfo(ConnectInfo *info)
         LNN_LOGE(LNN_LEDGER, "fail:para error");
         return SOFTBUS_INVALID_PARAM;
     }
-    // get mac addr
+    // get ble mac addr, non-fatal: log warning and continue on failure
     if (GetCommonDevInfo(COMM_DEVICE_KEY_BLE_MAC, info->bleMacAddr, MAC_LEN) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LEDGER, "get ble mac fail!");
-        return SOFTBUS_NETWORK_GET_DEVICE_INFO_ERR;
+        LNN_LOGW(LNN_LEDGER, "get ble mac fail, skip");
     }
+    // get mac addr
     return GetCommonDevInfo(COMM_DEVICE_KEY_BT_MAC, info->macAddr, MAC_LEN);
 }
 
