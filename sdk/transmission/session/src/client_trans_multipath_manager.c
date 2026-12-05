@@ -326,7 +326,7 @@ int32_t TransMultipathClearReserveChannel(int32_t sessionId)
     (void)TransMultipathMarkDownOnNode(sessionNode, sessionNode->channelIdReserve);
     sessionNode->channelIdReserve = INVALID_CHANNEL_ID;
     sessionNode->channelTypeReserve = CHANNEL_TYPE_UNDEFINED;
-    sessionNode->routeTypeReserve = -1;
+    sessionNode->routeTypeReserve = INVALID_ROUTE_TYPE;
     UnlockClientSessionServerList();
     return SOFTBUS_OK;
 }
