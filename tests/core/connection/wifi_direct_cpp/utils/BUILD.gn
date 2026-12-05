@@ -59,6 +59,7 @@ ohos_unittest("WifiDirectUtilsTest") {
     "$dsoftbus_root_path/interfaces/kits/lnn/enhance",
     "$dsoftbus_root_path/interfaces/kits/transport",
     "$dsoftbus_root_path/tests/core/connection/wifi_direct_cpp",
+    "$dsoftbus_root_path/tests/core/connection/wifi_direct_cpp/utils",
     "$dsoftbus_root_path/tests/interface/enhance",
     "$wifi_direct_cpp_path",
     "$wifi_direct_cpp_path/adapter",

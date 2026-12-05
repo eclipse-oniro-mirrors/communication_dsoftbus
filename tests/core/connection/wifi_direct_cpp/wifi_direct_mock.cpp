@@ -611,13 +611,13 @@ bool OHOS::DBinderSoftbusServer::LnnGetOnlineStateById(const char *id, IdCategor
 int32_t OHOS::DBinderSoftbusServer::LnnGetRemoteNodeInfoById(const char *id, IdCategory type, NodeInfo *info)
 {
     (void)lnnGetRemoteNodeInfoByIdFunc_;
-    return SOFTBUS_OK;
+    return OHOS::SoftBus::WifiDirectInterfaceMock::GetMock()->LnnGetRemoteNodeInfoById(id, type, info);
 }
 
 int32_t OHOS::DBinderSoftbusServer::LnnGetRemoteNodeInfoByKey(const char *key, NodeInfo *info)
 {
     (void)lnnGetRemoteNodeInfoByKeyFunc_;
-    return SOFTBUS_OK;
+    return OHOS::SoftBus::WifiDirectInterfaceMock::GetMock()->LnnGetRemoteNodeInfoByKey(key, info);
 }
 
 int32_t OHOS::DBinderSoftbusServer::LnnGetOsTypeByNetworkId(const char *networkId, int32_t *osType)
@@ -635,8 +635,17 @@ int32_t OHOS::DBinderSoftbusServer::LnnRegisterEventHandler(LnnEventType event, 
 int32_t OHOS::DBinderSoftbusServer::LnnGetAllOnlineNodeInfo(NodeBasicInfo **info, int32_t *infoNum)
 {
     (void)lnnGetAllOnlineNodeInfoFunc_;
-    *infoNum = 0;
-    return SOFTBUS_OK;
+    auto mock = OHOS::SoftBus::WifiDirectInterfaceMock::GetMock();
+    if (mock == nullptr) {
+        if (info != nullptr) {
+            *info = nullptr;
+        }
+        if (infoNum != nullptr) {
+            *infoNum = 0;
+        }
+        return SOFTBUS_OK;
+    }
+    return mock->LnnGetAllOnlineNodeInfo(info, infoNum);
 }
 
 int32_t OHOS::DBinderSoftbusServer::LnnGetLocalBoolInfo(InfoKey key, bool *info, uint32_t len)
