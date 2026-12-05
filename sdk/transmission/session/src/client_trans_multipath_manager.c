@@ -323,6 +323,7 @@ int32_t TransMultipathClearReserveChannel(int32_t sessionId)
         TRANS_LOGE(TRANS_SDK, "socketFd=%{public}d not found", sessionId);
         return ret;
     }
+    (void)TransMultipathMarkDownOnNode(sessionNode, sessionNode->channelIdReserve);
     sessionNode->channelIdReserve = INVALID_CHANNEL_ID;
     sessionNode->channelTypeReserve = CHANNEL_TYPE_UNDEFINED;
     sessionNode->routeTypeReserve = -1;
