@@ -134,6 +134,7 @@ public:
     virtual bool IsFeatureSupport(uint64_t feature, FeatureCapability capaBit) = 0;
     virtual int32_t LnnInitDistributedUserLedger(void) = 0;
     virtual void LnnDeinitDistributedUserLedger(void) = 0;
+    virtual void LnnMarkLocalDeviceInfoReadyPacked(void) = 0;
 };
 
 class NetLedgerDepsInterfaceMock : public NetLedgerDepsInterface {
@@ -226,6 +227,7 @@ public:
     MOCK_METHOD2(IsFeatureSupport, bool(uint64_t, FeatureCapability));
     MOCK_METHOD0(LnnInitDistributedUserLedger, int32_t());
     MOCK_METHOD0(LnnDeinitDistributedUserLedger, void());
+    MOCK_METHOD0(LnnMarkLocalDeviceInfoReadyPacked, void(void));
 };
 } // namespace OHOS
 #endif // LNN_NET_LEDGER_COMMON_MOCK_H

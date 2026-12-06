@@ -283,6 +283,10 @@ static void ProcessLocalDeviceInfo(void)
     (void)LnnGetLocalDevInfoPacked(&info);
     LnnDumpNodeInfo(&info, "load local deviceInfo success");
     UpdateStaticFeature(&info);
+    if (LnnUpdateLocalNetworkId(info.networkId) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LEDGER, "set networkId fail");
+    }
+    LnnMarkLocalDeviceInfoReadyPacked();
     if (IsBleDirectlyOnlineFactorChange(&info)) {
         info.stateVersion++;
         if (info.stateVersion > MAX_STATE_VERSION) {
@@ -293,9 +297,6 @@ static void ProcessLocalDeviceInfo(void)
     LNN_LOGI(LNN_LEDGER, "load local deviceInfo stateVersion=%{public}d", info.stateVersion);
     if (LnnSetLocalNumInfo(NUM_KEY_STATE_VERSION, info.stateVersion) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "set state version fail");
-    }
-    if (LnnUpdateLocalNetworkId(info.networkId) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LEDGER, "set networkId fail");
     }
     if (LnnUpdateLocalDeviceName(&info.deviceInfo) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "set deviceName fail");
@@ -354,6 +355,7 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void RestoreLocalDeviceInfo(void)
                 LNN_LOGE(LNN_LEDGER, "update local uuid or irk fail");
             }
         }
+        LnnMarkLocalDeviceInfoReadyPacked();
         const NodeInfo *temp = LnnGetLocalNodeInfo();
         if (LnnSaveLocalDeviceInfoPacked(temp) != SOFTBUS_OK) {
             LNN_LOGE(LNN_LEDGER, "save local device info fail");
