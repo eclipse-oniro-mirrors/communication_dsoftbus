@@ -172,6 +172,10 @@ int32_t TransOnChannelOpened(const char *sessionName, const ChannelInfo *channel
                 if (GetClientSessionCb()->OnGetSessionId(
                     channel->linkedChannelId, CHANNEL_TYPE_TCP_DIRECT, &sessionId, false) == SOFTBUS_OK) {
                     (void)TransMultipathUpdateReserveChannel(sessionId, channel);
+                    int32_t linkType =
+                        TransMultipathIsWiredRoute(channel->routeType) ? LINK_TYPE_WIRED : LINK_TYPE_WIFI;
+                    TransMultipathOnEvent(
+                        channel->channelId, CHANNEL_TYPE_TCP_DIRECT, TRANSITION_TO_DUAL_PATH, linkType, SOFTBUS_OK);
                 }
             }
             break;

@@ -323,9 +323,10 @@ int32_t TransMultipathClearReserveChannel(int32_t sessionId)
         TRANS_LOGE(TRANS_SDK, "socketFd=%{public}d not found", sessionId);
         return ret;
     }
+    (void)TransMultipathMarkDownOnNode(sessionNode, sessionNode->channelIdReserve);
     sessionNode->channelIdReserve = INVALID_CHANNEL_ID;
     sessionNode->channelTypeReserve = CHANNEL_TYPE_UNDEFINED;
-    sessionNode->routeTypeReserve = -1;
+    sessionNode->routeTypeReserve = INVALID_ROUTE_TYPE;
     UnlockClientSessionServerList();
     return SOFTBUS_OK;
 }
@@ -551,7 +552,8 @@ int32_t TransMultipathGetOtherCtrlChannelOnNode(
     bool failIsPrimary = (node->channelId == failChannelId);
     bool failIsReserve = (node->channelIdReserve == failChannelId);
     if (!failIsPrimary && !failIsReserve) {
-        TRANS_LOGE(TRANS_SDK, "channelId not match, failChannelId=%{public}d, channelId=%{public}d, channelIdReserve=%{public}d",
+        TRANS_LOGE(TRANS_SDK,
+            "channelId not match, failChannelId=%{public}d, channelId=%{public}d, channelIdReserve=%{public}d",
             failChannelId, node->channelId, node->channelIdReserve);
         return SOFTBUS_INVALID_PARAM;
     }
