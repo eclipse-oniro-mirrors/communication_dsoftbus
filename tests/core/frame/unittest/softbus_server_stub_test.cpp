@@ -38,6 +38,7 @@
 #include "softbus_server_stub.h"
 #include "softbus_server_stub_test_mock.h"
 #include "system_ability_definition.h"
+#include "trans_client_proxy.h"
 #include "trans_session_manager.h"
 #include "trans_session_service.h"
 #include "trans_type.h"
@@ -2495,6 +2496,39 @@ HWTEST_F(SoftbusServerStubTest, SoftbusServerStubTest064, TestSize.Level1)
     data.WriteRawData(test, dataLen);
     ret = softBusServer->ProcessAccountAuthInner(data, reply);
     EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: SoftbusServerStubTest065
+ * @tc.desc: Verify the reserved pkgname PUSH_SERVICE registration is permitted but the permission
+ *           query is denied without a certified push pid
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerStubTest, SoftbusServerStubTest065, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServerStub> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(softBusServer, nullptr);
+    MessageParcel datas;
+    MessageParcel reply;
+    sptr<IRemoteObject> obj = GenerateRemoteObject();
+    ASSERT_NE(obj, nullptr);
+
+    datas.WriteRemoteObject(obj);
+    datas.WriteCString(COMM_PKGNAME_PUSH);
+    int32_t ret = softBusServer->SoftbusRegisterServiceInner(datas, reply);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    int32_t serverRet = SOFTBUS_INVALID_PARAM;
+    EXPECT_TRUE(reply.ReadInt32(serverRet));
+    EXPECT_EQ(serverRet, SOFTBUS_OK);
+
+    bool isEmpowered = true;
+    ret = ClientIpcQueryPermission(COMM_PKGNAME_PUSH, "SoftbusServerStubTest065", &isEmpowered);
+    EXPECT_NE(ret, SOFTBUS_OK);
+
+    int32_t callingPid = (int32_t)IPCSkeleton::GetCallingPid();
+    BrProxyRemoveObject(COMM_PKGNAME_PUSH, callingPid);
 }
 
 /*

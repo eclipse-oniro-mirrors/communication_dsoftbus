@@ -15,6 +15,7 @@
 
 #include "softbus_server.h"
 
+#include "br_proxy.h"
 #include "br_proxy_server_manager.h"
 #include "bus_center_ex_obj.h"
 #include "ipc_skeleton.h"
@@ -42,6 +43,7 @@
 
 #define SOFTBUS_IPC_THREAD_NUM 32
 #define OPEN_AUTH_BR_CONNECT_TIMEOUT_MILLIS (15 * 1000)
+#define PUSH_SERVICE_UID 7023
 
 namespace OHOS {
 REGISTER_SYSTEM_ABILITY_BY_ID(SoftBusServer, SOFTBUS_SERVER_SA_ID, true);
@@ -767,31 +769,36 @@ bool SoftBusServer::IsProxyChannelEnabled(int32_t uid)
 
 static int32_t PushIdentifyCheck()
 {
-#define PUSH_SERVICE_UID 7023
-    std::string pkgName = "PUSH_SERVICE";
-    sptr<IRemoteObject> clientObject = SoftbusClientInfoManager::GetInstance().GetSoftbusClientProxy(pkgName);
-    if (clientObject == nullptr) {
-        COMM_LOGE(COMM_SVC, "get remote object failed!");
-        return SOFTBUS_TRANS_PROXY_REMOTE_NULL;
-    }
     pid_t uid = IPCSkeleton::GetCallingAppUid();
     COMM_LOGI(COMM_SVC, "[br_proxy] uid:%{public}d", uid);
     if (uid != PUSH_SERVICE_UID) {
-        pid_t pid;
-        SoftbusClientInfoManager::GetInstance().SoftbusRemoveService(clientObject, pkgName, &pid);
+        COMM_LOGE(COMM_SVC, "[br_proxy] caller is not push service, register push hook denied");
         return SOFTBUS_TRANS_BR_PROXY_CALLER_RESTRICTED;
+    }
+    std::string pkgName = COMM_PKGNAME_PUSH;
+    sptr<IRemoteObject> clientObject = SoftbusClientInfoManager::GetInstance().GetSoftbusClientProxy(pkgName,
+        (int32_t)IPCSkeleton::GetCallingPid());
+    if (clientObject == nullptr) {
+        COMM_LOGE(COMM_SVC, "get remote object failed!");
+        return SOFTBUS_TRANS_PROXY_REMOTE_NULL;
     }
     return SOFTBUS_OK;
 }
 
 int32_t SoftBusServer::PushRegisterHook()
 {
+    int32_t callingPid = (int32_t)IPCSkeleton::GetCallingPid();
     int32_t ret = PushIdentifyCheck();
     if (ret != SOFTBUS_OK) {
         COMM_LOGE(COMM_SVC, "[br_proxy] Push identity verification failed! ret=%{public}d", ret);
         return ret;
     }
-    return TransRegisterPushHook();
+    ret = TransRegisterPushHook();
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
+    SoftbusClientInfoManager::GetInstance().SetCertifiedPushPid(callingPid);
+    return SOFTBUS_OK;
 }
 
 int32_t SoftBusServer::StartAccountAuth(const char *pkgName, int64_t requestId, const char *serviceId)
