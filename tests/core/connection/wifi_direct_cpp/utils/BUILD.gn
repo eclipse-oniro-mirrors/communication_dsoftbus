@@ -136,6 +136,9 @@ ohos_unittest("WifiDirectUtilsTest") {
     "-frtti",
   ]
 
+  ldflags = [ "-Wl,--version-script=" + rebase_path("WifiDirectUtilsTest.map") ]
+  inputs = [ "WifiDirectUtilsTest.map" ]
+
   deps = [
     "$dsoftbus_dfx_path:softbus_dfx",
     "$dsoftbus_root_path/adapter:softbus_adapter",
