@@ -442,6 +442,7 @@ TcpChannelInfo *CreateTcpChannelInfo(const ChannelInfo *channel)
         return NULL;
     }
     tcpChannelInfo->channelId = channel->channelId;
+    tcpChannelInfo->peerChannelId = (int32_t)conn.appInfo.peerData.channelId;
     tcpChannelInfo->businessType = channel->businessType;
     tcpChannelInfo->connectType = channel->connectType;
     if (strcpy_s(tcpChannelInfo->myIp, IP_LEN, channel->myIp) != EOK) {
@@ -999,6 +1000,52 @@ int32_t TransGetTdcChannelById(int32_t channelId, TcpChannelInfo *channel)
     }
     (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
     TRANS_LOGE(TRANS_SVC, "can not find channelInfo by channelId=%{public}d", channelId);
+    return SOFTBUS_NOT_FIND;
+}
+
+int32_t TransGetTcpChannelByPeerId(int32_t peerChannelId, int32_t *localChannelId)
+{
+    if (g_tcpChannelInfoList == NULL || localChannelId == NULL) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&(g_tcpChannelInfoList->lock)) != SOFTBUS_OK) {
+        return SOFTBUS_LOCK_ERR;
+    }
+    TcpChannelInfo *info = NULL;
+    LIST_FOR_EACH_ENTRY(info, &(g_tcpChannelInfoList->list), TcpChannelInfo, node) {
+        if (info->peerChannelId == peerChannelId) {
+            *localChannelId = info->channelId;
+            (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
+            return SOFTBUS_OK;
+        }
+    }
+    (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
+    TRANS_LOGE(TRANS_CTRL, "TcpChannel not found by peerChannelId=%{public}d", peerChannelId);
+    return SOFTBUS_NOT_FIND;
+}
+
+int32_t TransFillTcpChannelPeerId(const char *peerSessionName, const char *peerDeviceId, int32_t peerChannelId)
+{
+    if (g_tcpChannelInfoList == NULL || peerSessionName == NULL || peerDeviceId == NULL) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&(g_tcpChannelInfoList->lock)) != SOFTBUS_OK) {
+        return SOFTBUS_LOCK_ERR;
+    }
+    TcpChannelInfo *info = NULL;
+    LIST_FOR_EACH_ENTRY(info, &(g_tcpChannelInfoList->list), TcpChannelInfo, node) {
+        if (strcmp(info->peerSessionName, peerSessionName) == 0 &&
+            strcmp(info->peerDeviceId, peerDeviceId) == 0 &&
+            info->peerChannelId == INVALID_CHANNEL_ID) {
+            info->peerChannelId = peerChannelId;
+            TRANS_LOGI(TRANS_CTRL, "fill peerChannelId=%{public}d to channelId=%{public}d",
+                peerChannelId, info->channelId);
+            (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
+            return SOFTBUS_OK;
+        }
+    }
+    (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
+    TRANS_LOGE(TRANS_CTRL, "no matching TcpChannel for peerChannelId=%{public}d", peerChannelId);
     return SOFTBUS_NOT_FIND;
 }
 
