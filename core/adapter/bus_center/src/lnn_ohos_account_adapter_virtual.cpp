@@ -17,7 +17,7 @@
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
 #include "softbus_def.h"
-#define ACCOUNT_ID 1
+#define ACCOUNT_ID 0
 
 SOFTBUS_VISIBILITY int32_t GetOsAccountId(char *id, uint32_t idLen, uint32_t *len)
 {
