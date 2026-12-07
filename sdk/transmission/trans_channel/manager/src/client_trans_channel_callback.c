@@ -167,6 +167,8 @@ int32_t TransOnChannelOpened(const char *sessionName, const ChannelInfo *channel
             break;
         case CHANNEL_TYPE_TCP_DIRECT:
             ret = ClientTransTdcOnChannelOpened(sessionName, channel, &accessInfo);
+            TRANS_LOGI(TRANS_SDK, "TDC opened, isMultiNeg=%{public}d, linkedChannelId=%{public}d, channelId=%{public}d",
+                channel->isMultiNeg, channel->linkedChannelId, channel->channelId);
             if (channel->isMultiNeg) {
                 int32_t sessionId = INVALID_SESSION_ID;
                 if (GetClientSessionCb()->OnGetSessionId(

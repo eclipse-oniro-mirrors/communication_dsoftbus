@@ -20,6 +20,7 @@
 
 #include "softbus_def.h"
 #include "softbus_error_code.h"
+#include "client_trans_multipath_manager.h"
 #include "client_trans_tcp_direct_manager.h"
 #include "client_trans_tcp_direct_message.h"
 #include "trans_log.h"
@@ -80,31 +81,42 @@ int32_t ClientTransTdcOnChannelBind(int32_t channelId, int32_t channelType)
         return SOFTBUS_INVALID_PARAM;
     }
 
-    int32_t ret = g_sessionCb.OnChannelBind(channelId, channelType);
-    if (ret == SOFTBUS_NOT_NEED_UPDATE) {
-        return SOFTBUS_OK;
-    }
-    if (ret != SOFTBUS_OK) {
-        return ret;
+    int32_t sessionId = INVALID_SESSION_ID;
+    bool isReservePath = (g_sessionCb.OnGetSessionId != NULL &&
+        g_sessionCb.OnGetSessionId(channelId, CHANNEL_TYPE_TCP_DIRECT, &sessionId, false) == SOFTBUS_OK &&
+        TransMultipathIsOtherUp(sessionId, channelId));
+
+    if (isReservePath) {
+        (void)TransMultipathMarkUp(sessionId, channelId);
+    } else {
+        int32_t ret = g_sessionCb.OnChannelBind(channelId, channelType);
+        if (ret == SOFTBUS_NOT_NEED_UPDATE) {
+            return SOFTBUS_OK;
+        }
+        if (ret != SOFTBUS_OK) {
+            return ret;
+        }
     }
 
     TcpDirectChannelInfo info;
     (void)memset_s(&info, sizeof(TcpDirectChannelInfo), 0, sizeof(TcpDirectChannelInfo));
-    ret = TransTdcGetInfoById(channelId, &info);
+    int32_t ret = TransTdcGetInfoById(channelId, &info);
     if (ret != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_SDK, "TransTdcGetInfoById failed, channelId=%{public}d", channelId);
         return SOFTBUS_NOT_FIND;
     }
 
     if (info.detail.needStopListener) {
-        TRANS_LOGI(TRANS_SDK, "info.detail.needStopListener is true, channelId=%{public}d", channelId);
+        TRANS_LOGI(TRANS_SDK, "needStopListener is true, channelId=%{public}d", channelId);
         return SOFTBUS_OK;
     }
 
     ret = TransTdcCreateListener(info.detail.fd);
     if (ret != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_SDK, "TransTdcCreateListener failed, channelId=%{public}d", channelId);
-        g_sessionCb.OnSessionClosed(channelId, CHANNEL_TYPE_TCP_DIRECT, SHUTDOWN_REASON_LOCAL);
+        if (!isReservePath) {
+            g_sessionCb.OnSessionClosed(channelId, CHANNEL_TYPE_TCP_DIRECT, SHUTDOWN_REASON_LOCAL);
+        }
         return ret;
     }
 
