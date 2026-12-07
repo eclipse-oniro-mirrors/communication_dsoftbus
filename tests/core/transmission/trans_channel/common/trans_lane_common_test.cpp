@@ -700,7 +700,8 @@ HWTEST_F(TransLaneCommonTest, TransBuildTransOpenChannelStartEvent001, TestSize.
     AppInfo *appInfo = TestCreateAppInfo();
     EXPECT_NE(appInfo, nullptr);
     NodeInfo nodeInfo;
-    (void)memcpy_s(nodeInfo.masterUdid, TEST_LEN, TEST_IP, TEST_LEN);
+    (void)memset_s(&nodeInfo, sizeof(nodeInfo), 0, sizeof(nodeInfo));
+    (void)strcpy_s(nodeInfo.masterUdid, sizeof(nodeInfo.masterUdid), TEST_IP);
     (void)memset_s(&extra, sizeof(extra), 0, sizeof(extra));
     int32_t peerRet = SOFTBUS_OK;
     TransBuildTransOpenChannelStartEvent(nullptr, appInfo, &nodeInfo, peerRet);

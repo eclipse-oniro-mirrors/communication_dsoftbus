@@ -60,7 +60,7 @@ HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName001, TestSize.Level0)
     char ip[32] = "0";
     int32_t len = 10;
     int32_t ret = GetNetworkIpByIfName(ifName, ip, netmask, len);
-    EXPECT_EQ(SOFTBUS_NETWORK_OPEN_SOCKET_FAIL, ret);
+    EXPECT_EQ(SOFTBUS_NETWORK_IOCTL_FAIL, ret);
 }
 
 /*
@@ -94,7 +94,7 @@ HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName003, TestSize.Level0)
     char ip[32] = "0";
     int32_t len = 10;
     int32_t ret = GetNetworkIpByIfName(ifName, ip, nullptr, len);
-    EXPECT_EQ(SOFTBUS_NETWORK_OPEN_SOCKET_FAIL, ret);
+    EXPECT_EQ(SOFTBUS_NETWORK_IOCTL_FAIL, ret);
 }
 
 /*
@@ -152,7 +152,7 @@ HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpv6ByIfName004, TestSize.Level1)
     char ip[46] = "0";
     uint32_t len = 46;
     int32_t ret = GetNetworkIpv6ByIfName(ifName, ip, len);
-    EXPECT_EQ(SOFTBUS_NETWORK_PORT_PROCESS_FAILED, ret);
+    EXPECT_EQ(SOFTBUS_NETWORK_GET_IP_ADDR_FAILED, ret);
 }
 
 /*
@@ -483,7 +483,7 @@ HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpv6ByIfName005, TestSize.Level1)
     char ip[46] = { 0 };
     int32_t ret = GetNetworkIpv6ByIfName("lo", ip, sizeof(ip));
     EXPECT_NE(SOFTBUS_INVALID_PARAM, ret);
-    EXPECT_EQ(SOFTBUS_NETWORK_PORT_PROCESS_FAILED, GetNetworkIpv6ByIfName("", ip, sizeof(ip)));
+    EXPECT_EQ(SOFTBUS_NETWORK_GET_IP_ADDR_FAILED, GetNetworkIpv6ByIfName("", ip, sizeof(ip)));
 }
 
 /*

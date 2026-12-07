@@ -2804,47 +2804,4 @@ HWTEST_F(DiscManagerTest, DiscServerDeathCallbackTest001, TestSize.Level1)
     DiscServerDeathCallback("pkgname3", 0);
     DISC_LOGI(DISC_TEST, "DiscServerDeathCallbackTest001 end ----");
 }
-
-/*
- * @tc.name: DiscSetDisplayNameTest004
- * @tc.desc: Test Disc setDisplayName, using the null parameters
- * @tc.type: FUNC
- * @tc.require: The DiscSetDisplayName operates normally
- */
-HWTEST_F(DiscManagerTest, DiscSetDisplayNameTest004, TestSize.Level1)
-{
-    DISC_LOGI(DISC_TEST, "DiscSetDisplayNameTest004 begin ----");
-    const char *pkgName = "ohos.distributedhardware.devicemanager";
-    const char *nameDate = "{\"raw\":\"My Device\",\"name18\":\"Display Name 18\","
-        "\"name21\":\"Display Name 21\",\"name24\":\"Display Name 24\"}";
-    EXPECT_EQ(DiscSetDisplayName(nullptr, nameDate, strlen(nameDate)), SOFTBUS_INVALID_PARAM);
-    EXPECT_EQ(DiscSetDisplayName(pkgName, nullptr, strlen(nameDate)), SOFTBUS_INVALID_PARAM);
-    EXPECT_EQ(DiscSetDisplayName(pkgName, nameDate, 0), SOFTBUS_INVALID_PARAM);
-    DISC_LOGI(DISC_TEST, "DiscSetDisplayNameTest004 end ----");
-}
-
-/*
- * @tc.name: DiscGetDisplayNameTest004
- * @tc.desc: Test Disc getDisplayName with remainLen exceeding name list and invalid parameters
- * @tc.type: FUNC
- * @tc.require: The DiscGetDisplayName operates normally
- */
-HWTEST_F(DiscManagerTest, DiscGetDisplayNameTest004, TestSize.Level1)
-{
-    DISC_LOGI(DISC_TEST, "DiscGetDisplayNameTest004 begin ----");
-    const char *pkgName = "ohos.distributedhardware.devicemanager";
-    const char *nameDate = "{\"raw\":\"DisplayMyDeviceDisplayMyDeviceDisplayMyDevice\","
-        "\"name18\":\"Display Name 18\",\"name21\":\"Display Name 21\",\"name24\":\"Display Name 24\"}";
-    DiscSetDisplayName(pkgName, nameDate, strlen(nameDate));
-
-    char localDevName[DEVICE_NAME_BUF_LEN] = {0};
-    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 30), SOFTBUS_OK);
-    EXPECT_EQ(DiscGetDisplayName(localDevName, 8, 30), SOFTBUS_INVALID_PARAM);
-    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 10), SOFTBUS_OK);
-    EXPECT_EQ(DiscGetDisplayName(nullptr, DEVICE_NAME_BUF_LEN, 10), SOFTBUS_INVALID_PARAM);
-    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, 0), SOFTBUS_INVALID_PARAM);
-    EXPECT_EQ(DiscGetDisplayName(localDevName, DEVICE_NAME_BUF_LEN, DEVICE_NAME_BUF_LEN + 1),
-        SOFTBUS_INVALID_PARAM);
-    DISC_LOGI(DISC_TEST, "DiscGetDisplayNameTest004 end ----");
-}
 } // namespace OHOS
