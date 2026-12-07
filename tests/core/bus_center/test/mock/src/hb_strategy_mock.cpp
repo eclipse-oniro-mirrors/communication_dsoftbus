@@ -14,6 +14,7 @@
  */
 
 #include "hb_strategy_mock.h"
+#include "lnn_heartbeat_medium_mgr.h"
 #include "softbus_error_code.h"
 
 using namespace testing;
@@ -97,6 +98,11 @@ int32_t LnnStopHeartbeatByType(LnnHeartbeatType type)
 int32_t LnnHbStrategyInit(void)
 {
     return HeartBeatStrategyInterface()->LnnHbStrategyInit();
+}
+
+int32_t LnnStartNewHbStrategyFsm(void)
+{
+    return HeartBeatStrategyInterface()->LnnStartNewHbStrategyFsm();
 }
 
 int32_t LnnUpdateSendInfoStrategy(LnnHeartbeatUpdateInfoType type)

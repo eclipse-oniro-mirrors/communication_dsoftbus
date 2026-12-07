@@ -77,6 +77,11 @@ void LnnUpdateOhosAccount(UpdateAccountReason reason)
     return HeartBeatCtrlDepsInterface()->LnnUpdateOhosAccount(reason);
 }
 
+int32_t LnnHbMediumMgrInit(void)
+{
+    return HeartBeatCtrlDepsInterface()->LnnHbMediumMgrInit();
+}
+
 int32_t LnnHbMediumMgrSetParam(void *param)
 {
     return HeartBeatCtrlDepsInterface()->LnnHbMediumMgrSetParam(param);
