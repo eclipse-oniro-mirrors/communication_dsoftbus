@@ -133,7 +133,7 @@ static bool IsSystemApp()
 /* Mirrors CheckPermission() of the NAPI implementation: both permissions are required. */
 static bool CheckPermission()
 {
-    uint32_t tokenId = static_cast<uint32_t>(OHOS::IPCSkeleton::GetSelfTokenID());
+    uint32_t tokenId = OHOS::IPCSkeleton::GetCallingTokenID();
     if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
         tokenId, OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) !=
         OHOS::Security::AccessToken::PERMISSION_GRANTED) {
