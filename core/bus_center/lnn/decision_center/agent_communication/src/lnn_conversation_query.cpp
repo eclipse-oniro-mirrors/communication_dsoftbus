@@ -34,6 +34,7 @@
 #include "lnn_compress.h"
 #include "lnn_feature_capability_struct.h"
 #include "common_list.h"
+#include "ability_adapter.h"
 #include "g_enhance_lnn_func.h"
 #include "iremote_broker.h"
 #include "iservice_registry.h"
@@ -65,7 +66,6 @@
 #define COMPARE_FAILED 1
 #define RUNNING_LOCK_TIMEOUT (60 * 1000)
 #define MAIN_DISPLAY_ID 0
-#define DEFAULT_DISPLAY_ID (-1)
 #ifdef __aarch64__
 #define ABILITY_ADAPTER_PATH "/system/lib64/libability_adapter.z.so"
 #else
@@ -74,7 +74,7 @@
 
 using namespace OHOS;
 typedef int32_t (*StartAbilityWrapperFunc)(const char *bundleName, const char *abilityName, int32_t userId,
-    int32_t displayId);
+    AbilityDisplayOption displayOption);
 typedef bool (*IsRunningProcessWrapperFunc)(const char *bundleName, int32_t userId);
 typedef bool (*IsExtensionAbilityWrapperFunc)(const char *bundleName, const char *abilityName, int32_t upperLimit);
 
@@ -1030,8 +1030,10 @@ static int32_t PullUpHap(const ConversationBusiness *info)
         return SOFTBUS_NETWORK_DLSYM_FAILED;
     }
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
-    int32_t displayId = IsMultiScreenDevicePacked() ? MAIN_DISPLAY_ID : DEFAULT_DISPLAY_ID;
-    ret = g_adapterLoader.startAbility(info->bundleName, info->abilityName, userId, displayId);
+    AbilityDisplayOption displayOption;
+    displayOption.isSpecifiedScreen = IsMultiScreenDevicePacked();
+    displayOption.displayId = MAIN_DISPLAY_ID;
+    ret = g_adapterLoader.startAbility(info->bundleName, info->abilityName, userId, displayOption);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "pull up hap failed. ret=%{public}d", ret);
         return ret;

@@ -81,19 +81,21 @@ static bool IsSystemApp(const char *bundleName, int32_t userId)
 }
 
 static int32_t StartAbilityWithOptions(OHOS::AAFwk::AbilityManagerClient *client,
-    OHOS::AAFwk::Want &want, int32_t displayId)
+    OHOS::AAFwk::Want &want, const AbilityDisplayOption &displayOption)
 {
-    if (displayId >= 0) {
+    if (displayOption.isSpecifiedScreen) {
         OHOS::AAFwk::StartOptions startOptions;
-        startOptions.SetDisplayID(displayId);
+        startOptions.SetDisplayID(displayOption.displayId);
         return client->StartUIAbilityWithDisplayIdPassthrough(want, startOptions, nullptr);
     }
     return client->StartAbility(want);
 }
 
-int32_t StartAbility(const char *bundleName, const char *abilityName, int32_t userId, int32_t displayId)
+int32_t StartAbility(const char *bundleName, const char *abilityName, int32_t userId,
+    AbilityDisplayOption displayOption)
 {
-    LNN_LOGI(LNN_EVENT, "StartAbility displayId=%{public}d", displayId);
+    LNN_LOGI(LNN_EVENT, "StartAbility isSpecifiedScreen=%{public}d, displayId=%{public}d",
+        displayOption.isSpecifiedScreen, displayOption.displayId);
     if (bundleName == nullptr || abilityName == nullptr || userId < 0) {
         LNN_LOGE(LNN_EVENT, "invalid param");
         return SOFTBUS_INVALID_PARAM;
@@ -110,7 +112,7 @@ int32_t StartAbility(const char *bundleName, const char *abilityName, int32_t us
     OHOS::AAFwk::Want want;
     want.SetElementName(bundleName, abilityName);
     want.SetParam("launch_type", std::string("softbus_agent_communication"));
-    int32_t ret = StartAbilityWithOptions(client.get(), want, displayId);
+    int32_t ret = StartAbilityWithOptions(client.get(), want, displayOption);
     if (ret == OHOS::AAFwk::RESOLVE_ABILITY_ERR) {
         LNN_LOGE(LNN_EVENT, "abilityname err");
         ret = SOFTBUS_RESOLVE_ABILITY_ERR;
