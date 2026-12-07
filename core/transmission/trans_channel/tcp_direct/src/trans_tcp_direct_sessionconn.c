@@ -442,7 +442,6 @@ TcpChannelInfo *CreateTcpChannelInfo(const ChannelInfo *channel)
         return NULL;
     }
     tcpChannelInfo->channelId = channel->channelId;
-    tcpChannelInfo->peerChannelId = (int32_t)conn.appInfo.peerData.channelId;
     tcpChannelInfo->businessType = channel->businessType;
     tcpChannelInfo->connectType = channel->connectType;
     if (strcpy_s(tcpChannelInfo->myIp, IP_LEN, channel->myIp) != EOK) {
