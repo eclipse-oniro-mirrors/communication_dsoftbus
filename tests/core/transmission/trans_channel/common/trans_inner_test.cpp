@@ -1848,4 +1848,982 @@ HWTEST_F(TransInnerTest, ServerSideSendAckTest002, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_OK, ret);
 }
 
+static int32_t TestInnerMessageHandlerFail(int32_t sessionId, const void *data, uint32_t dataLen)
+{
+    (void)sessionId;
+    (void)data;
+    (void)dataLen;
+    return SOFTBUS_INVALID_PARAM;
+}
+
+static void TestClearInnerSessionListener(void)
+{
+    TransInnerSessionInfo *pos = NULL;
+    LIST_FOR_EACH_ENTRY(pos, &(g_sessionList->list), TransInnerSessionInfo, node) {
+        pos->listener.func = NULL;
+        break;
+    }
+}
+
+/*
+ * @tc.name: TransSrvDestroyDataBufTest001
+ * @tc.desc: lock failed skips destroy, normal deinit destroys data buf nodes, null list is ignored
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransSrvDestroyDataBufTest001, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    originalMutex = g_innerChannelDataBufList->lock.mutex;
+    g_innerChannelDataBufList->lock.mutex = 0;
+    TransSrvDestroyDataBuf();
+    EXPECT_EQ(1u, g_innerChannelDataBufList->cnt);
+    g_innerChannelDataBufList->lock.mutex = originalMutex;
+    InnerListDeinit();
+    TransSrvDestroyDataBuf();
+}
+
+/*
+ * @tc.name: TransSrvDelInnerDataBufNodeTest001
+ * @tc.desc: null list, not found, lock failed and found delete branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransSrvDelInnerDataBufNodeTest001, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID + 1);
+    EXPECT_EQ(1u, g_innerChannelDataBufList->cnt);
+    originalMutex = g_innerChannelDataBufList->lock.mutex;
+    g_innerChannelDataBufList->lock.mutex = 0;
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    g_innerChannelDataBufList->lock.mutex = originalMutex;
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(0u, g_innerChannelDataBufList->cnt);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransInnerAddDataBufNodeTest003
+ * @tc.desc: lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransInnerAddDataBufNodeTest003, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    InnerListInit();
+    originalMutex = g_innerChannelDataBufList->lock.mutex;
+    g_innerChannelDataBufList->lock.mutex = 0;
+    int32_t ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_innerChannelDataBufList->lock.mutex = originalMutex;
+    ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_PROXY);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(0u, g_innerChannelDataBufList->cnt);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: InnerAddSessionTest004
+ * @tc.desc: session list lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, InnerAddSessionTest004, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    uintptr_t originalMutex = 0;
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    originalMutex = g_sessionList->lock.mutex;
+    g_sessionList->lock.mutex = 0;
+    int32_t ret = InnerAddSession(&innerInfo);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_sessionList->lock.mutex = originalMutex;
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransCloseAllInnerSessionTest001
+ * @tc.desc: no init, null pkgName and empty session list are ignored
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransCloseAllInnerSessionTest001, TestSize.Level1)
+{
+    TransCloseAllInnerSession(PKG_NAME);
+    InnerListInit();
+    TransCloseAllInnerSession(nullptr);
+    TransCloseAllInnerSession(PKG_NAME);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransCloseAllInnerSessionTest002
+ * @tc.desc: existing session is closed and client is notified
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransCloseAllInnerSessionTest002, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, ClientIpcOnChannelClosed).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, TransLaneMgrDelLane).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, TransDelTcpChannelInfoByChannelId).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, DelTrigger).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, SoftBusSocketShutDown).WillRepeatedly(Return(SOFTBUS_ADAPTER_OK));
+    EXPECT_CALL(TransInnerMock, SoftBusSocketClose).WillRepeatedly(Return(SOFTBUS_ADAPTER_OK));
+    TransCloseAllInnerSession(PKG_NAME);
+    EXPECT_EQ(0u, g_sessionList->cnt);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransCloseInnerSessionByNetworkIdTest002
+ * @tc.desc: no init and no matched networkId branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransCloseInnerSessionByNetworkIdTest002, TestSize.Level1)
+{
+    TransCloseInnerSessionByNetworkId(NETWORK_ID);
+    InnerListInit();
+    TransCloseInnerSessionByNetworkId(NETWORK_ID);
+    EXPECT_EQ(0u, g_sessionList->cnt);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: DeleteSessionTest002
+ * @tc.desc: session list lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, DeleteSessionTest002, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    InnerListInit();
+    originalMutex = g_sessionList->lock.mutex;
+    g_sessionList->lock.mutex = 0;
+    int32_t ret = DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_sessionList->lock.mutex = originalMutex;
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: GetSessionInfoByFdTest004
+ * @tc.desc: session list lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, GetSessionInfoByFdTest004, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    TransInnerSessionInfo info = {};
+    InnerListInit();
+    originalMutex = g_sessionList->lock.mutex;
+    g_sessionList->lock.mutex = 0;
+    int32_t ret = GetSessionInfoByFd(TRANS_TEST_FD, &info);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_sessionList->lock.mutex = originalMutex;
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: GetSessionInfoByChanIdTest006
+ * @tc.desc: session list lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, GetSessionInfoByChanIdTest006, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    TransInnerSessionInfo info = {};
+    InnerListInit();
+    originalMutex = g_sessionList->lock.mutex;
+    g_sessionList->lock.mutex = 0;
+    int32_t ret = GetSessionInfoByChanId(TRANS_TEST_CHANNEL_ID, &info);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_sessionList->lock.mutex = originalMutex;
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransInnerGetTdcDataBufByIdTest004
+ * @tc.desc: data buf list lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransInnerGetTdcDataBufByIdTest004, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    size_t len = 0;
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    originalMutex = g_innerChannelDataBufList->lock.mutex;
+    g_innerChannelDataBufList->lock.mutex = 0;
+    int32_t ret = TransInnerGetTdcDataBufById(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, &len);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_innerChannelDataBufList->lock.mutex = originalMutex;
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransInnerUpdateTdcDataBufWInfoTest005
+ * @tc.desc: lock failed returns SOFTBUS_LOCK_ERR and valid recvLen returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransInnerUpdateTdcDataBufWInfoTest005, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    char *recvBuf = reinterpret_cast<char *>(SoftBusCalloc(TEST_DATA_LEN));
+    ASSERT_TRUE(recvBuf);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    originalMutex = g_innerChannelDataBufList->lock.mutex;
+    g_innerChannelDataBufList->lock.mutex = 0;
+    int32_t ret = TransInnerUpdateTdcDataBufWInfo(TRANS_TEST_CHANNEL_ID, recvBuf, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_innerChannelDataBufList->lock.mutex = originalMutex;
+    ret = TransInnerUpdateTdcDataBufWInfo(TRANS_TEST_CHANNEL_ID, recvBuf, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+    SoftBusFree(recvBuf);
+}
+
+/*
+ * @tc.name: TransTdcProcessInnerTlvDataTest007
+ * @tc.desc: data buf list lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransTdcProcessInnerTlvDataTest007, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    TransInnerSessionInfo info = {
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .fd = TRANS_TEST_FD,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+    };
+    TcpDataTlvPacketHead pktHead { .dataLen = TEST_DATA_LEN };
+    uintptr_t originalMutex = 0;
+    (void)memcpy_s(&info.listener, sizeof(info.listener), &Innerlistener, sizeof(SessionInnerCallback));
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    originalMutex = g_innerChannelDataBufList->lock.mutex;
+    g_innerChannelDataBufList->lock.mutex = 0;
+    int32_t ret = TransTdcProcessInnerTlvData(&info, &pktHead, 0);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_innerChannelDataBufList->lock.mutex = originalMutex;
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransTdcProcessInnerTlvDataTest008
+ * @tc.desc: listener callback error is returned
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransTdcProcessInnerTlvDataTest008, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandlerFail;
+    TransInnerSessionInfo info = {
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .fd = TRANS_TEST_FD,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+    };
+    TcpDataTlvPacketHead pktHead { .dataLen = TEST_DATA_LEN };
+    (void)memcpy_s(&info.listener, sizeof(info.listener), &Innerlistener, sizeof(SessionInnerCallback));
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransTdcDecrypt).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, MoveNode).WillRepeatedly(Return(SOFTBUS_OK));
+    int32_t ret = TransTdcProcessInnerTlvData(&info, &pktHead, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransTdcProcessInnerDataTest004
+ * @tc.desc: lock failed and data buf node not found branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransTdcProcessInnerDataTest004, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    TransInnerSessionInfo info = {
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .fd = TRANS_TEST_FD,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+    };
+    uintptr_t originalMutex = 0;
+    (void)memcpy_s(&info.listener, sizeof(info.listener), &Innerlistener, sizeof(SessionInnerCallback));
+    InnerListInit();
+    int32_t ret = TransTdcProcessInnerData(&info);
+    EXPECT_EQ(SOFTBUS_TRANS_NODE_NOT_FOUND, ret);
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    originalMutex = g_innerChannelDataBufList->lock.mutex;
+    g_innerChannelDataBufList->lock.mutex = 0;
+    ret = TransTdcProcessInnerData(&info);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_innerChannelDataBufList->lock.mutex = originalMutex;
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransInnerTdcProcAllTlvDataTest006
+ * @tc.desc: unpack flag true returns directly and process error is returned
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransInnerTdcProcAllTlvDataTest006, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    TransInnerSessionInfo info = {
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .fd = TRANS_TEST_FD,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+    };
+    (void)memcpy_s(&info.listener, sizeof(info.listener), &Innerlistener, sizeof(SessionInnerCallback));
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransTdcUnPackAllTlvData)
+        .WillOnce(DoAll(SetArgPointee<4>(true), Return(SOFTBUS_OK)))
+        .WillOnce(DoAll(SetArgPointee<4>(false), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransInnerMock, TransTdcDecrypt).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    int32_t ret = TransInnerTdcProcAllTlvData(&info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransInnerTdcProcAllTlvData(&info);
+    EXPECT_EQ(SOFTBUS_MALLOC_ERR, ret);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransInnerTdcProcAllDataTest006
+ * @tc.desc: unpack flag true returns directly
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransInnerTdcProcAllDataTest006, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    TransInnerSessionInfo info = {
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .fd = TRANS_TEST_FD,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+    };
+    (void)memcpy_s(&info.listener, sizeof(info.listener), &Innerlistener, sizeof(SessionInnerCallback));
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransTdcUnPackAllData).WillOnce(DoAll(SetArgPointee<2>(true), Return(SOFTBUS_OK)));
+    int32_t ret = TransInnerTdcProcAllData(&info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TdcDataReceivedTest005
+ * @tc.desc: update data buf with overflow recvLen returns SOFTBUS_TRANS_INVALID_DATA_LENGTH
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TdcDataReceivedTest005, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_PROXY,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransTdcRecvFirstData).WillOnce(
+        DoAll(SetArgPointee<2>(5000), Return(SOFTBUS_OK)));
+    int32_t ret = TdcDataReceived(TRANS_TEST_FD);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TdcDataReceivedTest006
+ * @tc.desc: supportTlv session processes tlv data after receiving
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TdcDataReceivedTest006, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = true,
+        .listener = &Innerlistener,
+    };
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransTdcRecvFirstData).WillOnce(
+        DoAll(SetArgPointee<2>(1), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransInnerMock, TransTdcUnPackAllTlvData).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    int32_t ret = TdcDataReceived(TRANS_TEST_FD);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: DirectChannelCloseSocketTest002
+ * @tc.desc: negative fd and unknown fd are ignored
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, DirectChannelCloseSocketTest002, TestSize.Level1)
+{
+    DirectChannelCloseSocket(-1);
+    InnerListInit();
+    DirectChannelCloseSocket(TRANS_TEST_FD);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: DirectChannelOnDataEventTest002
+ * @tc.desc: data not enough returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, DirectChannelOnDataEventTest002, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransTdcRecvFirstData).WillOnce(Return(SOFTBUS_DATA_NOT_ENOUGH));
+    int32_t ret = DirectChannelOnDataEvent(AUTH_RAW_P2P_CLIENT, SOFTBUS_SOCKET_IN, TRANS_TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: DirectChannelOnDataEventTest003
+ * @tc.desc: receive error closes socket, deletes session and notifies client
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, DirectChannelOnDataEventTest003, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    EXPECT_EQ(SOFTBUS_OK, TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransTdcRecvFirstData).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_CALL(TransInnerMock, TransLaneMgrDelLane).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, TransDelTcpChannelInfoByChannelId).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, DelTrigger).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, SoftBusSocketShutDown).WillRepeatedly(Return(SOFTBUS_ADAPTER_OK));
+    EXPECT_CALL(TransInnerMock, SoftBusSocketClose).WillRepeatedly(Return(SOFTBUS_ADAPTER_OK));
+    EXPECT_CALL(TransInnerMock, ClientIpcOnChannelClosed).WillRepeatedly(Return(SOFTBUS_OK));
+    int32_t ret = DirectChannelOnDataEvent(AUTH_RAW_P2P_CLIENT, SOFTBUS_SOCKET_IN, TRANS_TEST_FD);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    EXPECT_EQ(0u, g_sessionList->cnt);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: DirectChannelCreateListenerTest002
+ * @tc.desc: lock failed, create module failed and start listener failed branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, DirectChannelCreateListenerTest002, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    InnerListInit();
+    g_isInitedFlag = false;
+    g_baseListenerModule = UNUSE_BUTT;
+    originalMutex = g_directChannelInitLock.mutex;
+    g_directChannelInitLock.mutex = 0;
+    int32_t ret = DirectChannelCreateListener(TRANS_TEST_FD);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_directChannelInitLock.mutex = originalMutex;
+
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, CreateListenerModule).WillOnce(Return(static_cast<uint32_t>(UNUSE_BUTT)))
+        .WillRepeatedly(Return(static_cast<uint32_t>(AUTH_RAW_P2P_CLIENT)));
+    EXPECT_CALL(TransInnerMock, StartBaseClient).WillOnce(Return(SOFTBUS_INVALID_PARAM))
+        .WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, AddTrigger).WillRepeatedly(Return(SOFTBUS_OK));
+    ret = DirectChannelCreateListener(TRANS_TEST_FD);
+    EXPECT_EQ(SOFTBUS_TRANS_ILLEGAL_MODULE, ret);
+
+    ret = DirectChannelCreateListener(TRANS_TEST_FD);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    EXPECT_EQ(UNUSE_BUTT, g_baseListenerModule);
+
+    ret = DirectChannelCreateListener(TRANS_TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_TRUE(g_isInitedFlag);
+    g_isInitedFlag = false;
+    g_baseListenerModule = UNUSE_BUTT;
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: StopDirectChannelListenerTest001
+ * @tc.desc: lock failed, listener not init and listener not started branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, StopDirectChannelListenerTest001, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    InnerListInit();
+    g_baseListenerModule = UNUSE_BUTT;
+    g_isInitedFlag = false;
+    StopDirectChannelListener();
+    g_baseListenerModule = AUTH_RAW_P2P_CLIENT;
+    StopDirectChannelListener();
+    EXPECT_FALSE(g_isInitedFlag);
+    originalMutex = g_directChannelInitLock.mutex;
+    g_directChannelInitLock.mutex = 0;
+    StopDirectChannelListener();
+    g_directChannelInitLock.mutex = originalMutex;
+    g_baseListenerModule = UNUSE_BUTT;
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TdcSendDataTest005
+ * @tc.desc: set tos failed but send data success returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TdcSendDataTest005, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    const char *data = "trans_inner_test.cpp";
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    char *testRecvBuf = reinterpret_cast<char *>(SoftBusCalloc(TEST_DATA_LEN));
+    ASSERT_TRUE(testRecvBuf);
+    EXPECT_CALL(TransInnerMock, TransTdcPackAllData).WillOnce(Return(testRecvBuf));
+    EXPECT_CALL(TransInnerMock, SetIpTos).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_CALL(TransInnerMock, TransTdcSendData).WillOnce(Return(SOFTBUS_OK));
+    int32_t ret = TdcSendData(TRANS_TEST_CHANNEL_ID, reinterpret_cast<const void *>(data), TEST_SEND_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: ClientTransInnerProxyProcDataTest003
+ * @tc.desc: null listener func returns SOFTBUS_NO_INIT
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, ClientTransInnerProxyProcDataTest003, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    DataHeadTlvPacketHead dataHead = {0};
+    const char *data = "trans_inner_test.cpp";
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    TestClearInnerSessionListener();
+    int32_t ret = ClientTransInnerProxyProcData(TRANS_TEST_CHANNEL_ID, &dataHead, data);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: ClientTransInnerProxyProcessSessionDataTest003
+ * @tc.desc: null listener func returns SOFTBUS_NO_INIT
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, ClientTransInnerProxyProcessSessionDataTest003, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    PacketHead dataHead = {0};
+    const char *data = "trans_inner_test.cpp";
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    TestClearInnerSessionListener();
+    int32_t ret = ClientTransInnerProxyProcessSessionData(TRANS_TEST_CHANNEL_ID, &dataHead, data);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: ClientTransInnerProxyNoSubPacketProcTest002
+ * @tc.desc: tlv branch and non-tlv proc error branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, ClientTransInnerProxyNoSubPacketProcTest002, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_PROXY,
+        .supportTlv = true,
+        .listener = &Innerlistener,
+    };
+    const char *data = "trans_inner_test.cpp";
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransProxyParseTlv).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    int32_t ret = ClientTransInnerProxyNoSubPacketProc(TRANS_TEST_CHANNEL_ID, data, TEST_SEND_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+
+    innerInfo.supportTlv = false;
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    ret = ClientTransInnerProxyNoSubPacketProc(TRANS_TEST_CHANNEL_ID, data, TEST_SEND_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_INVALID_DATA_HEAD, ret);
+    (void)DeleteSession(TRANS_TEST_FD, TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: ClientTransProxyLastSliceProcessTest003
+ * @tc.desc: copy last slice success then process data error is returned
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, ClientTransProxyLastSliceProcessTest003, TestSize.Level1)
+{
+    SliceProcessor processor = { 0 };
+    SliceHead head = { 0 };
+    const char *data = "trans_inner_test.cpp";
+    processor.data = reinterpret_cast<char *>(SoftBusCalloc(TEST_DATA_LEN));
+    ASSERT_TRUE(processor.data);
+    processor.bufLen = TEST_DATA_LEN;
+    processor.dataLen = 0;
+    head.sliceNum = TEST_SLICE_NUM;
+    head.sliceSeq = TEST_SLICE_NUM - 1;
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransProxySliceProcessChkPkgIsValid).WillOnce(Return(SOFTBUS_OK));
+    int32_t ret = ClientTransProxyLastSliceProcess(&processor, &head, data, 1, TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    EXPECT_EQ(1, processor.expectedSeq);
+    SoftBusFree(processor.data);
+    processor.data = nullptr;
+}
+
+/*
+ * @tc.name: ClientTransProxySubPacketProcTest005
+ * @tc.desc: slice processor list lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, ClientTransProxySubPacketProcTest005, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    SliceHead head = { 0 };
+    const char *data = "trans_inner_test.cpp";
+    int32_t ret = ClientTransProxySubPacketProc(TRANS_TEST_CHANNEL_ID, &head, data, TEST_SEND_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    InnerListInit();
+    originalMutex = g_innerChannelSliceProcessorList->lock.mutex;
+    g_innerChannelSliceProcessorList->lock.mutex = 0;
+    ret = ClientTransProxySubPacketProc(TRANS_TEST_CHANNEL_ID, &head, data, TEST_SEND_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_innerChannelSliceProcessorList->lock.mutex = originalMutex;
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransProxyDelSliceProcessorByChannelIdTest002
+ * @tc.desc: slice processor list lock failed returns SOFTBUS_LOCK_ERR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransProxyDelSliceProcessorByChannelIdTest002, TestSize.Level1)
+{
+    uintptr_t originalMutex = 0;
+    int32_t ret = TransProxyDelSliceProcessorByChannelId(TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    InnerListInit();
+    (void)ClientTransProxyGetChannelSlice(TRANS_TEST_CHANNEL_ID);
+    originalMutex = g_innerChannelSliceProcessorList->lock.mutex;
+    g_innerChannelSliceProcessorList->lock.mutex = 0;
+    ret = TransProxyDelSliceProcessorByChannelId(TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    g_innerChannelSliceProcessorList->lock.mutex = originalMutex;
+    (void)TransProxyDelSliceProcessorByChannelId(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: ProxyDataRecvHandlerTest001
+ * @tc.desc: invalid param, invalid slice head, single slice and multi slice without init branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, ProxyDataRecvHandlerTest001, TestSize.Level1)
+{
+    struct {
+        SliceHead head;
+        char data[TEST_DATA_LEN];
+    } buf = { { 0 }, { 0 } };
+    int32_t ret = ProxyDataRecvHandler(TRANS_TEST_CHANNEL_ID, nullptr, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ProxyDataRecvHandler(TRANS_TEST_CHANNEL_ID, reinterpret_cast<const char *>(&buf), sizeof(SliceHead));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    buf.head.priority = static_cast<int32_t>(SoftBusHtoLl(0));
+    buf.head.sliceNum = static_cast<int32_t>(SoftBusHtoLl(0));
+    buf.head.sliceSeq = static_cast<int32_t>(SoftBusHtoLl(0));
+    ret = ProxyDataRecvHandler(TRANS_TEST_CHANNEL_ID, reinterpret_cast<const char *>(&buf), sizeof(buf));
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_INVALID_SLICE_HEAD, ret);
+
+    buf.head.priority = static_cast<int32_t>(SoftBusHtoLl(static_cast<uint32_t>(PROXY_CHANNEL_PRIORITY_MESSAGE)));
+    buf.head.sliceNum = static_cast<int32_t>(SoftBusHtoLl(1));
+    buf.head.sliceSeq = static_cast<int32_t>(SoftBusHtoLl(0));
+    ret = ProxyDataRecvHandler(TRANS_TEST_CHANNEL_ID, reinterpret_cast<const char *>(&buf), sizeof(buf));
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+
+    buf.head.sliceNum = static_cast<int32_t>(SoftBusHtoLl(2));
+    ret = ProxyDataRecvHandler(TRANS_TEST_CHANNEL_ID, reinterpret_cast<const char *>(&buf), sizeof(buf));
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+}
+
+/*
+ * @tc.name: CloseSessionInnerTest001
+ * @tc.desc: unknown channel id branch without init
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, CloseSessionInnerTest001, TestSize.Level1)
+{
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransLaneMgrDelLane).WillRepeatedly(Return(SOFTBUS_OK));
+    CloseSessionInner(TRANS_TEST_CHANNEL_ID);
+}
+
+/*
+ * @tc.name: CloseSessionInnerTest002
+ * @tc.desc: tcp_direct session is closed and deleted
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, CloseSessionInnerTest002, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_TCP_DIRECT,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransLaneMgrDelLane).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, TransDelTcpChannelInfoByChannelId).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, DelTrigger).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransInnerMock, SoftBusSocketShutDown).WillRepeatedly(Return(SOFTBUS_ADAPTER_OK));
+    EXPECT_CALL(TransInnerMock, SoftBusSocketClose).WillRepeatedly(Return(SOFTBUS_ADAPTER_OK));
+    CloseSessionInner(TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(0u, g_sessionList->cnt);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: GetSessionInfoTest001
+ * @tc.desc: tcp_direct app info found and proxy fallback branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, GetSessionInfoTest001, TestSize.Level1)
+{
+    char sessionKey[SESSION_KEY_LENGTH] = { 0 };
+    int32_t fd = -1;
+    int32_t channelType = CHANNEL_TYPE_BUTT;
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, GetAppInfoById).WillOnce(Return(SOFTBUS_OK));
+    int32_t ret = GetSessionInfo(TRANS_TEST_CHANNEL_ID, &fd, &channelType, sessionKey, SESSION_KEY_LENGTH);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(CHANNEL_TYPE_TCP_DIRECT, channelType);
+    EXPECT_CALL(TransInnerMock, GetAppInfoById).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    ret = GetSessionInfo(TRANS_TEST_CHANNEL_ID, &fd, &channelType, sessionKey, SESSION_KEY_LENGTH);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(CHANNEL_TYPE_PROXY, channelType);
+    EXPECT_EQ(-1, fd);
+}
+
+/*
+ * @tc.name: CloseSessionInnerTest003
+ * @tc.desc: proxy session is closed with slice processor and lane released
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, CloseSessionInnerTest003, TestSize.Level1)
+{
+    SessionInnerCallback Innerlistener = { 0 };
+    Innerlistener.func = TestInnerMessageHandler;
+    InnerSessionInfo innerInfo = {
+        .fd = TRANS_TEST_FD,
+        .channelId = TRANS_TEST_CHANNEL_ID,
+        .channelType = CHANNEL_TYPE_PROXY,
+        .supportTlv = false,
+        .listener = &Innerlistener,
+    };
+    (void)memcpy_s(innerInfo.peerNetworkId, NETWORK_ID_BUF_LEN, NETWORK_ID, NETWORK_ID_BUF_LEN);
+    (void)memcpy_s(innerInfo.sessionKey, SESSION_KEY_LENGTH, SESSION_KEY, SESSION_KEY_LENGTH);
+    InnerListInit();
+    EXPECT_EQ(SOFTBUS_OK, InnerAddSession(&innerInfo));
+    NiceMock<TransInnerInterfaceMock> TransInnerMock;
+    EXPECT_CALL(TransInnerMock, TransLaneMgrDelLane).WillRepeatedly(Return(SOFTBUS_OK));
+    CloseSessionInner(TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(0u, g_sessionList->cnt);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: ClientTransProxySubPacketProcTest006
+ * @tc.desc: first slice of sub packets without session returns SOFTBUS_NO_INIT and processor is cleared
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, ClientTransProxySubPacketProcTest006, TestSize.Level1)
+{
+    SliceHead head = { 0 };
+    const char *data = "trans_inner_test.cpp";
+    head.sliceNum = 2;
+    head.sliceSeq = 0;
+    InnerListInit();
+    int32_t ret = ClientTransProxySubPacketProc(TRANS_TEST_CHANNEL_ID, &head, data, TEST_SEND_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+    EXPECT_EQ(1u, g_innerChannelSliceProcessorList->cnt);
+    (void)TransProxyDelSliceProcessorByChannelId(TRANS_TEST_CHANNEL_ID);
+    InnerListDeinit();
+}
+
 }

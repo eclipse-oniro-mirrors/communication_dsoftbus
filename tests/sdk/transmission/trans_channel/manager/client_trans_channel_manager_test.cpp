@@ -20,6 +20,7 @@
 #include "client_trans_channel_manager.h"
 #include "client_trans_proxy_manager.h"
 #include "client_trans_session_callback.h"
+#include "client_trans_session_manager.h"
 #include "client_trans_tcp_direct_callback.h"
 #include "client_trans_udp_manager.h"
 #include "softbus_def.h"
@@ -109,6 +110,58 @@ static IClientSessionCallBack g_clientSessionCb = {
     .OnDataReceived = OnDataReceived,
     .OnStreamReceived = OnStreamReceived,
     .OnQosEvent = OnQosEvent,
+};
+
+static int32_t ClientListenerSessionOpened(int sessionId, int result)
+{
+    (void)sessionId;
+    (void)result;
+    return SOFTBUS_OK;
+}
+
+static void ClientListenerSessionClosed(int sessionId)
+{
+    (void)sessionId;
+}
+
+static void ClientListenerBytesReceived(int sessionId, const void *data, unsigned int dataLen)
+{
+    (void)sessionId;
+    (void)data;
+    (void)dataLen;
+}
+
+static void ClientListenerMessageReceived(int sessionId, const void *data, unsigned int dataLen)
+{
+    (void)sessionId;
+    (void)data;
+    (void)dataLen;
+}
+
+static void ClientListenerStreamReceived(
+    int sessionId, const StreamData *data, const StreamData *ext, const StreamFrameInfo *param)
+{
+    (void)sessionId;
+    (void)data;
+    (void)ext;
+    (void)param;
+}
+
+static void ClientListenerQosEvent(int sessionId, int eventId, int tvCount, const QosTv *tvList)
+{
+    (void)sessionId;
+    (void)eventId;
+    (void)tvCount;
+    (void)tvList;
+}
+
+static ISessionListener g_clientSessionListener = {
+    .OnSessionOpened = ClientListenerSessionOpened,
+    .OnSessionClosed = ClientListenerSessionClosed,
+    .OnBytesReceived = ClientListenerBytesReceived,
+    .OnMessageReceived = ClientListenerMessageReceived,
+    .OnStreamReceived = ClientListenerStreamReceived,
+    .OnQosEvent = ClientListenerQosEvent,
 };
 
 void ClientTransChannelManagerTest::SetUpTestCase(void)
@@ -579,5 +632,220 @@ HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseReserveChannelInvalidPar
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
     ret = ClientTransCloseReserveChannel(-1, CHANNEL_TYPE_UDP, 0, true);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseChannelUdpTest001
+ * @tc.desc: test ClientTransCloseChannel with UDP channel type without udp channel returns
+ *           SOFTBUS_TRANS_UDP_GET_CHANNEL_FAILED
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseChannelUdpTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransCloseChannel(TEST_CHANNEL_ID + 20, CHANNEL_TYPE_UDP, TEST_CHANNEL_ID + 20, false);
+    EXPECT_EQ(SOFTBUS_TRANS_UDP_GET_CHANNEL_FAILED, ret);
+    ret = ClientTransCloseChannel(TEST_CHANNEL_ID + 21, CHANNEL_TYPE_UDP, TEST_CHANNEL_ID + 21, true);
+    EXPECT_EQ(SOFTBUS_TRANS_UDP_GET_CHANNEL_FAILED, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseReserveChannelUdpTest001
+ * @tc.desc: test ClientTransCloseReserveChannel with UDP channel type without udp channel returns
+ *           SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseReserveChannelUdpTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransCloseReserveChannel(TEST_CHANNEL_ID + 30, CHANNEL_TYPE_UDP, 0, false);
+    EXPECT_EQ(SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND, ret);
+    ret = ClientTransCloseReserveChannel(TEST_CHANNEL_ID + 31, CHANNEL_TYPE_UDP, INVALID_CHANNEL_ID, false);
+    EXPECT_EQ(SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseReserveChannelUdpSecondPathTest001
+ * @tc.desc: test ClientTransCloseReserveChannel with UDP channel type and delSecondPath flag
+ *           returns SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseReserveChannelUdpSecondPathTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransCloseReserveChannel(TEST_CHANNEL_ID + 32, CHANNEL_TYPE_UDP, 0, true);
+    EXPECT_EQ(SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseReserveChannelTcpDirectTest001
+ * @tc.desc: test ClientTransCloseReserveChannel with TCP_DIRECT channel type returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseReserveChannelTcpDirectTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransCloseReserveChannel(TEST_CHANNEL_ID + 33, CHANNEL_TYPE_TCP_DIRECT, 0, false);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = ClientTransCloseReserveChannel(TEST_CHANNEL_ID + 34, CHANNEL_TYPE_TCP_DIRECT, 0, true);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseReserveChannelInvalidTypeTest001
+ * @tc.desc: test ClientTransCloseReserveChannel with unsupported channel types returns
+ *           SOFTBUS_TRANS_INVALID_CHANNEL_TYPE
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseReserveChannelInvalidTypeTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransCloseReserveChannel(TEST_CHANNEL_ID, CHANNEL_TYPE_AUTH, 0, false);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+    ret = ClientTransCloseReserveChannel(TEST_CHANNEL_ID, CHANNEL_TYPE_PROXY, 0, false);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+    ret = ClientTransCloseReserveChannel(TEST_CHANNEL_ID, CHANNEL_TYPE_BUTT, 0, false);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+}
+
+/*
+ * @tc.name: DeleteFileListenerTest001
+ * @tc.desc: test DeleteFileListener with null and valid session name
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, DeleteFileListenerTest001, TestSize.Level1)
+{
+    const char *sessionName = "ohos.distributedschedule.dms.test";
+    DeleteFileListener(nullptr);
+    DeleteFileListener(sessionName);
+}
+
+/*
+ * @tc.name: ClientGetSessionKeyTest001
+ * @tc.desc: test ClientGetSessionKey with null key and not existed tcp direct channel
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientGetSessionKeyTest001, TestSize.Level1)
+{
+    char key[SESSION_KEY_LENGTH] = { 0 };
+    unsigned int keyLen = static_cast<unsigned int>(sizeof(key));
+    int32_t ret = ClientGetSessionKey(TEST_CHANNEL_ID, nullptr, keyLen);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientGetSessionKey(TEST_CHANNEL_ID, key, keyLen);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientGetHandleTest001
+ * @tc.desc: test ClientGetHandle with null handle and not existed tcp direct channel
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientGetHandleTest001, TestSize.Level1)
+{
+    const int32_t invalidFd = -1;
+    int32_t handle = invalidFd;
+    int32_t ret = ClientGetHandle(TEST_CHANNEL_ID, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientGetHandle(TEST_CHANNEL_ID, &handle);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    EXPECT_EQ(invalidFd, handle);
+}
+
+/*
+ * @tc.name: ClientDisableSessionListenerTest001
+ * @tc.desc: test ClientDisableSessionListener with not existed tcp direct channel
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientDisableSessionListenerTest001, TestSize.Level1)
+{
+    int32_t ret = ClientDisableSessionListener(TEST_CHANNEL_ID);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransChannelInitTest001
+ * @tc.desc: test ClientTransChannelInit and ClientTransChannelDeinit with valid callback
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransChannelInitTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransChannelInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ClientTransChannelDeinit();
+}
+
+/*
+ * @tc.name: ClientTransChannelSendBytesWithSessionTest001
+ * @tc.desc: test ClientTransChannelSendBytes with existed session to cover channel type switch of AUTH,
+ *           PROXY, TCP_DIRECT and default branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransChannelSendBytesWithSessionTest001, TestSize.Level1)
+{
+    const char *sessionServerName = "ohos.distributed.test.sdk";
+    const char *pkgName = "ohos.distributed.test";
+    char data[] = "trans channel send bytes";
+    uint32_t dataLen = static_cast<uint32_t>(sizeof(data));
+
+    /* create the session server list, the ipc proxy step may fail but the list has been created */
+    (void)TransClientInit();
+    /* make sure the channel modules are initialized when the ipc proxy is not available */
+    ASSERT_EQ(SOFTBUS_OK, ClientTransChannelInit());
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(
+        SEC_TYPE_PLAINTEXT, pkgName, sessionServerName, &g_clientSessionListener, &timestamp);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    int32_t sessionId = -1;
+    ret = ClientAddAuthSession(sessionServerName, &sessionId);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ASSERT_GE(sessionId, 0);
+
+    TransInfo transInfo = { 0 };
+    transInfo.channelId = 41;
+    transInfo.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    ASSERT_EQ(SOFTBUS_OK, ClientSetChannelBySessionId(sessionId, &transInfo));
+    ret = ClientTransChannelSendBytes(41, CHANNEL_TYPE_TCP_DIRECT, data, dataLen);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    EXPECT_NE(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+
+    transInfo.channelId = 42;
+    transInfo.channelType = CHANNEL_TYPE_PROXY;
+    ASSERT_EQ(SOFTBUS_OK, ClientSetChannelBySessionId(sessionId, &transInfo));
+    ret = ClientTransChannelSendBytes(42, CHANNEL_TYPE_PROXY, data, dataLen);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    EXPECT_NE(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+
+    transInfo.channelId = 43;
+    transInfo.channelType = CHANNEL_TYPE_AUTH;
+    ASSERT_EQ(SOFTBUS_OK, ClientSetChannelBySessionId(sessionId, &transInfo));
+    ret = ClientTransChannelSendBytes(43, CHANNEL_TYPE_AUTH, data, dataLen);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    EXPECT_NE(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+
+    transInfo.channelId = 44;
+    transInfo.channelType = CHANNEL_TYPE_UDP;
+    ASSERT_EQ(SOFTBUS_OK, ClientSetChannelBySessionId(sessionId, &transInfo));
+    ret = ClientTransChannelSendBytes(44, CHANNEL_TYPE_UDP, data, dataLen);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+
+    (void)ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, sessionServerName);
+    TransClientDeinit();
 }
 } // namespace OHOS

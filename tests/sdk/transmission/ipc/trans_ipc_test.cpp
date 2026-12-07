@@ -905,4 +905,555 @@ HWTEST_F(TransIpcStandardTest, TransServerProxySetSocketOptEdca001, TestSize.Lev
         EDCA_SCENE_DATA_CLONE, EDCA_LEVEL_SEMI);
     EXPECT_TRUE(ret == SOFTBUS_TRANS_PROXY_REMOTE_NULL || ret == SOFTBUS_TRANS_PROXY_SEND_REQUEST_FAILED);
 }
+
+/*
+ * @tc.name: ServerIpcCloseChannelAsyncTest001
+ * @tc.desc: Verify ServerIpcCloseChannelAsync returns SOFTBUS_INVALID_PARAM when channelId is negative,
+ *           so that the invalid channel id branch before the ipc call is executed.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcCloseChannelAsyncTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcCloseChannelAsync(g_sessionName, INVALID_VALUE, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcCloseChannelAsyncTest002
+ * @tc.desc: Verify ServerIpcCloseChannelAsync returns SOFTBUS_OK when a valid channel is closed asynchronously.
+ *           The one way (TF_ASYNC) request is considered successfully sent when SendRequest returns ERR_NONE.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcCloseChannelAsyncTest002, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcCloseChannelAsync(g_sessionName, 0, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcCloseChannelAsyncTest003
+ * @tc.desc: Verify ServerIpcCloseChannelAsync writes the session name when channelType is the undefined type (-1).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcCloseChannelAsyncTest003, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    // channelType -1 is CHANNEL_TYPE_UNDEFINED for the proxy, which makes the session name be written.
+    ret = ServerIpcCloseChannelAsync(g_sessionName, 0, -1);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcReleaseResourcesTest001
+ * @tc.desc: Verify ServerIpcReleaseResources returns SOFTBUS_TRANS_INVALID_CHANNEL_ID for channel ids which are
+ *           out of the valid udp channel id range.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcReleaseResourcesTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcReleaseResources(INVALID_VALUE);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_INVALID_CHANNEL_ID);
+
+    // The valid udp channel id range of the proxy is [0, 31], so 32 is out of range.
+    ret = ServerIpcReleaseResources(32);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_INVALID_CHANNEL_ID);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcReleaseResourcesTest002
+ * @tc.desc: Verify ServerIpcReleaseResources reaches the ipc layer for a valid channel id.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcReleaseResourcesTest002, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcReleaseResources(0);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcSetSocketOptEdcaTest001
+ * @tc.desc: Verify ServerIpcSetSocketOptEdca converts a failed request into SOFTBUS_TRANS_PROXY_SEND_REQUEST_FAILED.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcSetSocketOptEdcaTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcSetSocketOptEdca(0, CHANNEL_TYPE_TCP_DIRECT, EDCA_SCENE_DATA_CLONE, EDCA_LEVEL_SEMI);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_SEND_REQUEST_FAILED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcProcessInnerEventTest001
+ * @tc.desc: Verify ServerIpcProcessInnerEvent returns SOFTBUS_INVALID_PARAM when eventType is out of range.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcProcessInnerEventTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    uint8_t buf[LEN] = {0};
+    ret = ServerIpcProcessInnerEvent(EVENT_TYPE_BUTT, buf, sizeof(buf));
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ServerIpcProcessInnerEvent(INVALID_VALUE, buf, sizeof(buf));
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcProcessInnerEventTest002
+ * @tc.desc: Verify ServerIpcProcessInnerEvent returns SOFTBUS_INVALID_PARAM when the event buffer is nullptr.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcProcessInnerEventTest002, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcProcessInnerEvent(EVENT_TYPE_CHANNEL_OPENED, nullptr, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcProcessInnerEventTest003
+ * @tc.desc: Verify ServerIpcProcessInnerEvent returns SOFTBUS_OK when a valid event is sent asynchronously.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcProcessInnerEventTest003, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    uint8_t buf[LEN] = {0};
+    ret = ServerIpcProcessInnerEvent(EVENT_TYPE_CHANNEL_OPENED, buf, sizeof(buf));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcSetDisconnectPolicyTest001
+ * @tc.desc: Verify ServerIpcSetDisconnectPolicy forwards the request to the ipc layer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcSetDisconnectPolicyTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcSetDisconnectPolicy(0, DISCONNECT_POLICY_FORCE);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcOpenBrProxyTest001
+ * @tc.desc: Verify ServerIpcOpenBrProxy returns SOFTBUS_INVALID_PARAM when brMac or uuid is nullptr.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcOpenBrProxyTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcOpenBrProxy(nullptr, g_peerDeviceId);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ServerIpcOpenBrProxy(g_peerDeviceId, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcOpenBrProxyTest002
+ * @tc.desc: Verify ServerIpcOpenBrProxy reaches the ipc layer when the br mac and uuid are valid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcOpenBrProxyTest002, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcOpenBrProxy("11:22:33:44:55:66", "00001101-0000-1000-8000-00805F9B34FB");
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcCloseBrProxyTest001
+ * @tc.desc: Verify ServerIpcCloseBrProxy reaches the ipc layer and reports the failed request.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcCloseBrProxyTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcCloseBrProxy(0);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcSendBrProxyDataTest001
+ * @tc.desc: Verify ServerIpcSendBrProxyData reaches the ipc layer and reports the failed request.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcSendBrProxyDataTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    char data[] = "br_proxy_data";
+    ret = ServerIpcSendBrProxyData(0, data, sizeof(data));
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcSetListenerStateTest001
+ * @tc.desc: Verify ServerIpcSetListenerState returns SOFTBUS_OK when the listener state is sent asynchronously.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcSetListenerStateTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcSetListenerState(0, 0, true);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcIsProxyChannelEnabledTest001
+ * @tc.desc: Verify ServerIpcIsProxyChannelEnabled queries the proxy channel state through the ipc layer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcIsProxyChannelEnabledTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    bool isEnable = false;
+    ret = ServerIpcIsProxyChannelEnabled(0, &isEnable);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcRegisterPushHookTest001
+ * @tc.desc: Verify ServerIpcRegisterPushHook reaches the ipc layer and reports the failed request.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcRegisterPushHookTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcRegisterPushHook();
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcCloseChannelWithStatisticsTest002
+ * @tc.desc: Verify ServerIpcCloseChannelWithStatistics reaches the ipc layer when channelId is valid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcCloseChannelWithStatisticsTest002, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    const char *dataInfo = "dataInfo";
+    uint32_t length = strlen(dataInfo);
+    ret = ServerIpcCloseChannelWithStatistics(0, CHANNEL_TYPE_TCP_DIRECT, 0, (const void *)dataInfo, length);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcCloseChannelWithStatisticsTest003
+ * @tc.desc: Verify ServerIpcCloseChannelWithStatistics returns SOFTBUS_INVALID_PARAM when dataInfo is nullptr.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcCloseChannelWithStatisticsTest003, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcCloseChannelWithStatistics(0, CHANNEL_TYPE_TCP_DIRECT, 0, nullptr, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcCloseChannelTest002
+ * @tc.desc: Verify ServerIpcCloseChannel writes the session name when channelType is the undefined type (-1).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcCloseChannelTest002, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ret = ServerIpcCloseChannel(g_sessionName, 0, -1);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: TransServerProxyCloseChannelNullNameTest001
+ * @tc.desc: Verify TransServerProxy::CloseChannel reports a failed parcel write when the session name is nullptr
+ *           and the channel type is undefined.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyCloseChannelNullNameTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.CloseChannel(nullptr, 0, -1);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED);
+}
+
+/*
+ * @tc.name: TransServerProxyCloseChannelAsyncNullNameTest001
+ * @tc.desc: Verify TransServerProxy::CloseChannelAsync reports a failed parcel write when the session name is nullptr
+ *           and the channel type is undefined.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyCloseChannelAsyncNullNameTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.CloseChannelAsync(nullptr, 0, -1);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED);
+}
+
+/*
+ * @tc.name: TransServerProxyRemovePermissionNullNameTest001
+ * @tc.desc: Verify TransServerProxy::RemovePermission reports a failed parcel write when sessionName is nullptr.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyRemovePermissionNullNameTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.RemovePermission(nullptr);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED);
+}
+
+/*
+ * @tc.name: TransServerProxyCloseChannelWithStatisticsNullDataTest001
+ * @tc.desc: Verify TransServerProxy::CloseChannelWithStatistics returns SOFTBUS_INVALID_PARAM when dataInfo is nullptr.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyCloseChannelWithStatisticsNullDataTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.CloseChannelWithStatistics(0, CHANNEL_TYPE_TCP_DIRECT, 0, nullptr, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: TransServerProxyGetSoftbusSpecObjectTest001
+ * @tc.desc: Verify TransServerProxy::GetSoftbusSpecObject forwards the request to the ipc layer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyGetSoftbusSpecObjectTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    sptr<IRemoteObject> object = nullptr;
+    int32_t ret = transServerProxy.GetSoftbusSpecObject(object);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransServerProxyGetRemoteObjectTest001
+ * @tc.desc: Verify TransServerProxy::GetRemoteObject returns SOFTBUS_TRANS_PROXY_REMOTE_NULL when it holds no remote.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyGetRemoteObjectTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    sptr<IRemoteObject> object = nullptr;
+    int32_t ret = transServerProxy.GetRemoteObject(object);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_REMOTE_NULL);
+}
+
+/*
+ * @tc.name: OpenSessionQosLaneTest001
+ * @tc.desc: Verify OpenSession writes the qos information when the session param requests a qos lane with one entry.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, OpenSessionQosLaneTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    SessionParam *param = (SessionParam*)SoftBusCalloc(sizeof(SessionParam));
+    TransInfo *info = (TransInfo*)SoftBusCalloc(sizeof(TransInfo));
+    ASSERT_TRUE(param != nullptr);
+    ASSERT_TRUE(info != nullptr);
+    (void)memset_s(param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(info, sizeof(TransInfo), 0, sizeof(TransInfo));
+
+    SessionAttribute sessionAttribute;
+    (void)memset_s(&sessionAttribute, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    sessionAttribute.dataType = DATA_TYPE_MESSAGE;
+    sessionAttribute.linkTypeNum = 1;
+    param->sessionName = g_sessionName;
+    param->peerSessionName = g_peerSessionName;
+    param->peerDeviceId = g_peerDeviceId;
+    param->groupId = g_groupId;
+    param->attr = &sessionAttribute;
+    param->isQosLane = true;
+    param->qosCount = 1;
+
+    int32_t ret = transServerProxy.OpenSession(param, info);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    SoftBusFree(param);
+    SoftBusFree(info);
+}
+
+/*
+ * @tc.name: OpenSessionQosLaneTest002
+ * @tc.desc: Verify OpenSession skips the qos buffer when a qos lane is requested with a zero qos count.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, OpenSessionQosLaneTest002, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    SessionParam *param = (SessionParam*)SoftBusCalloc(sizeof(SessionParam));
+    TransInfo *info = (TransInfo*)SoftBusCalloc(sizeof(TransInfo));
+    ASSERT_TRUE(param != nullptr);
+    ASSERT_TRUE(info != nullptr);
+    (void)memset_s(param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(info, sizeof(TransInfo), 0, sizeof(TransInfo));
+
+    SessionAttribute sessionAttribute;
+    (void)memset_s(&sessionAttribute, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    sessionAttribute.dataType = DATA_TYPE_MESSAGE;
+    sessionAttribute.linkTypeNum = 1;
+    param->sessionName = g_sessionName;
+    param->peerSessionName = g_peerSessionName;
+    param->peerDeviceId = g_peerDeviceId;
+    param->groupId = g_groupId;
+    param->attr = &sessionAttribute;
+    param->isQosLane = true;
+    param->qosCount = 0;
+
+    int32_t ret = transServerProxy.OpenSession(param, info);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    SoftBusFree(param);
+    SoftBusFree(info);
+}
+
+/*
+ * @tc.name: ServerIpcEvaluateQosTest002
+ * @tc.desc: Verify ServerIpcEvaluateQos writes the qos list when qosCount is greater than zero.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcEvaluateQosTest002, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    QosTV *qos = reinterpret_cast<QosTV *>(SoftBusCalloc(sizeof(QosTV)));
+    ASSERT_TRUE(qos != nullptr);
+    ret = ServerIpcEvaluateQos(g_peerNetworkId, DATA_TYPE_MESSAGE, qos, 1);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+    SoftBusFree(qos);
+
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: TransServerProxyNodeDataLevelApiTest001
+ * @tc.desc: Verify the node key and data level proxy interfaces which have no remote dependency return SOFTBUS_OK.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyNodeDataLevelApiTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    unsigned char buf[LEN] = {0};
+
+    EXPECT_EQ(transServerProxy.SetNodeKeyInfo(g_pkgName, g_networkId, 0, buf, sizeof(buf)), SOFTBUS_OK);
+    EXPECT_EQ(transServerProxy.RegDataLevelChangeCb(g_pkgName), SOFTBUS_OK);
+    EXPECT_EQ(transServerProxy.UnregDataLevelChangeCb(g_pkgName), SOFTBUS_OK);
+    EXPECT_EQ(transServerProxy.SetDataLevel(nullptr), SOFTBUS_OK);
+    EXPECT_EQ(transServerProxy.RegisterRangeCallbackForMsdp(g_pkgName), SOFTBUS_OK);
+    EXPECT_EQ(transServerProxy.UnregisterRangeCallbackForMsdp(g_pkgName), SOFTBUS_OK);
+}
 }

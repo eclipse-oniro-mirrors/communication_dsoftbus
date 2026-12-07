@@ -1015,4 +1015,84 @@ HWTEST_F(AuthSessionMessageTest, GET_DUMP_SESSIONKEY_LIST_TEST_001, TestSize.Lev
     SetIndataInfo(&inDataInfo, nullptr, compressLen, data);
     SetIndataInfo(&inDataInfo, compressData, 0, data);
 }
+
+/*
+ * @tc.name: POST_DEVICE_MESSAGE_TEST_001
+ * @tc.desc: Verify that PostDeviceMessage rejects null auth/messageParse, an invalid link type and
+ *           an unknown message type.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionMessageTest, POST_DEVICE_MESSAGE_TEST_001, TestSize.Level2)
+{
+    AuthManager auth;
+    (void)memset_s(&auth, sizeof(AuthManager), 0, sizeof(AuthManager));
+    DeviceMessageParse messageParse;
+    (void)memset_s(&messageParse, sizeof(DeviceMessageParse), 0, sizeof(DeviceMessageParse));
+    int32_t ret = PostDeviceMessage(nullptr, 0, AUTH_LINK_TYPE_WIFI, &messageParse);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = PostDeviceMessage(&auth, 0, AUTH_LINK_TYPE_WIFI, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = PostDeviceMessage(&auth, 0, AUTH_LINK_TYPE_MAX, &messageParse);
+    EXPECT_EQ(ret, SOFTBUS_AUTH_CONN_TYPE_INVALID);
+    messageParse.messageType = -1;
+    ret = PostDeviceMessage(&auth, 0, AUTH_LINK_TYPE_WIFI, &messageParse);
+    EXPECT_EQ(ret, SOFTBUS_AUTH_PACK_VERIFY_MSG_FAIL);
+}
+
+/*
+ * @tc.name: TRY_UPDATE_LANE_RESOURCE_LANE_ID_TEST_001
+ * @tc.desc: Verify that TryUpdateLaneResourceLaneId rejects a null session info and returns an
+ *           error when the local udid or lane resource can not be obtained.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionMessageTest, TRY_UPDATE_LANE_RESOURCE_LANE_ID_TEST_001, TestSize.Level2)
+{
+    int32_t ret = TryUpdateLaneResourceLaneId(nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
+    info.connInfo.type = AUTH_LINK_TYPE_WIFI;
+    ret = TryUpdateLaneResourceLaneId(&info);
+    EXPECT_NE(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: PACK_KEEPALIVE_MESSAGE_TEST_001
+ * @tc.desc: Verify that PackKeepaliveMessage and PackVerifyDeviceMessage can pack a valid message.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionMessageTest, PACK_KEEPALIVE_MESSAGE_TEST_001, TestSize.Level2)
+{
+    char *keepaliveMsg = PackKeepaliveMessage(UUID_TEST, HIGH_FREQ_CYCLE);
+    ASSERT_TRUE(keepaliveMsg != nullptr);
+    JSON_Free(keepaliveMsg);
+    char *verifyMsg = PackVerifyDeviceMessage(UUID_TEST);
+    ASSERT_TRUE(verifyMsg != nullptr);
+    JSON_Free(verifyMsg);
+}
+
+/*
+ * @tc.name: PROCESS_DEVICE_INFO_MESSAGE_TEST_001
+ * @tc.desc: Verify that ProcessDeviceInfoMessage and PostDeviceInfoMessage reject null parameters.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionMessageTest, PROCESS_DEVICE_INFO_MESSAGE_TEST_001, TestSize.Level2)
+{
+    int32_t ret = ProcessDeviceInfoMessage(1, nullptr, nullptr, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
+    ret = ProcessDeviceInfoMessage(1, &info, nullptr, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = PostDeviceInfoMessage(1, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
 } // namespace OHOS

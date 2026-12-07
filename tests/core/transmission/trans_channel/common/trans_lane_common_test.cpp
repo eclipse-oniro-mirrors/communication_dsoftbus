@@ -1134,4 +1134,101 @@ HWTEST_F(TransLaneCommonTest, TransSetSocketChannelStateExpectCancelBySession003
         TEST_SESSION_NAME, TEST_NEW_SESSION_ID, CORE_SESSION_STATE_LAN_COMPLETE);
     EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
 }
+
+/*
+ * @tc.name: TransGetLaneTransTypeBySessionTest002
+ * @tc.desc: null attr, unsupported data type and all stream types branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransGetLaneTransTypeBySessionTest002, TestSize.Level1)
+{
+    SessionAttribute attr;
+    SessionParam param;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+
+    EXPECT_EQ(LANE_T_BUTT, TransGetLaneTransTypeBySession(nullptr));
+    EXPECT_EQ(LANE_T_BUTT, TransGetLaneTransTypeBySession(&param));
+
+    param.attr = &attr;
+    attr.dataType = TYPE_MESSAGE;
+    EXPECT_EQ(LANE_T_MSG, TransGetLaneTransTypeBySession(&param));
+    attr.dataType = TYPE_BYTES;
+    EXPECT_EQ(LANE_T_BYTE, TransGetLaneTransTypeBySession(&param));
+    attr.dataType = TYPE_FILE;
+    EXPECT_EQ(LANE_T_FILE, TransGetLaneTransTypeBySession(&param));
+
+    attr.dataType = TYPE_STREAM;
+    attr.attr.streamAttr.streamType = RAW_STREAM;
+    EXPECT_EQ(LANE_T_RAW_STREAM, TransGetLaneTransTypeBySession(&param));
+    attr.attr.streamAttr.streamType = COMMON_VIDEO_STREAM;
+    EXPECT_EQ(LANE_T_COMMON_VIDEO, TransGetLaneTransTypeBySession(&param));
+    attr.attr.streamAttr.streamType = COMMON_AUDIO_STREAM;
+    EXPECT_EQ(LANE_T_COMMON_VOICE, TransGetLaneTransTypeBySession(&param));
+    attr.attr.streamAttr.streamType = -1;
+    EXPECT_EQ(LANE_T_BUTT, TransGetLaneTransTypeBySession(&param));
+
+    attr.dataType = -1;
+    EXPECT_EQ(LANE_T_BUTT, TransGetLaneTransTypeBySession(&param));
+}
+
+/*
+ * @tc.name: TransCommonGetLocalConfigTest002
+ * @tc.desc: invalid channel type or business type returns SOFTBUS_INVALID_PARAM
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransCommonGetLocalConfigTest002, TestSize.Level1)
+{
+    uint32_t len = 0;
+    int32_t ret = TransCommonGetLocalConfig(CHANNEL_TYPE_BUTT, BUSINESS_TYPE_BUTT, &len);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransCommonGetLocalConfig(-1, BUSINESS_TYPE_BYTE, &len);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    EXPECT_EQ(0u, len);
+}
+
+/*
+ * @tc.name: IsPeerDeviceLegacyOsTest001
+ * @tc.desc: OH_OS_TYPE is not legacy, other os type is legacy
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, IsPeerDeviceLegacyOsTest001, TestSize.Level1)
+{
+    EXPECT_FALSE(IsPeerDeviceLegacyOs(OH_OS_TYPE));
+    EXPECT_TRUE(IsPeerDeviceLegacyOs(OH_OS_TYPE + 1));
+    EXPECT_TRUE(IsPeerDeviceLegacyOs(-1));
+}
+
+/*
+ * @tc.name: TransCheckServerPermissionTest001
+ * @tc.desc: mismatched serviceId session name is denied and matched serviceId names are allowed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransCheckServerPermissionTest001, TestSize.Level1)
+{
+    int32_t ret = TransCheckServerPermission("serviceId_1", "abc");
+    EXPECT_EQ(SOFTBUS_PERMISSION_SERVER_DENIED, ret);
+    ret = TransCheckServerPermission("abc", "serviceId_2");
+    EXPECT_EQ(SOFTBUS_PERMISSION_SERVER_DENIED, ret);
+    ret = TransCheckServerPermission("serviceId_1", "serviceId_2");
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransCheckServerPermission("abc", "def");
+    EXPECT_TRUE(ret == SOFTBUS_OK || ret == SOFTBUS_PERMISSION_SERVER_DENIED);
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest001
+ * @tc.desc: null networkId returns DEVICE_STATE_INVALID and valid networkId does not crash
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransGetDeviceStateTest001, TestSize.Level1)
+{
+    EXPECT_EQ(DEVICE_STATE_INVALID, TransGetDeviceState(nullptr));
+    EXPECT_NO_FATAL_FAILURE(TransGetDeviceState("1234567890abcdef1234567890abcdef"));
+}
 } // namespace OHOS

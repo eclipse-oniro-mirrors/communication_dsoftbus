@@ -18,12 +18,15 @@
 
 #include "client_trans_auth_manager.h"
 #include "client_trans_channel_callback.h"
+#include "client_trans_channel_manager.h"
 #include "client_trans_proxy_manager.h"
 #include "client_trans_session_callback.h"
+#include "client_trans_session_manager.h"
 #include "client_trans_tcp_direct_callback.h"
 #include "client_trans_udp_manager.h"
 #include "softbus_def.h"
 #include "softbus_error_code.h"
+#include "softbus_conn_interface_struct.h"
 
 #define TEST_DATA_LENGTH 1024
 
@@ -74,6 +77,65 @@ static int32_t OnChannelBind(int32_t channelId, int32_t channelType)
     return SOFTBUS_OK;
 }
 
+static int32_t IfChannelForSocket(const char *sessionName, bool *isSocket)
+{
+    (void)sessionName;
+    *isSocket = false;
+    return SOFTBUS_OK;
+}
+
+static int32_t CallbackSessionOpened(int sessionId, int result)
+{
+    (void)sessionId;
+    (void)result;
+    return SOFTBUS_OK;
+}
+
+static void CallbackSessionClosed(int sessionId)
+{
+    (void)sessionId;
+}
+
+static void CallbackBytesReceived(int sessionId, const void *data, unsigned int dataLen)
+{
+    (void)sessionId;
+    (void)data;
+    (void)dataLen;
+}
+
+static void CallbackMessageReceived(int sessionId, const void *data, unsigned int dataLen)
+{
+    (void)sessionId;
+    (void)data;
+    (void)dataLen;
+}
+
+static void CallbackStreamReceived(
+    int sessionId, const StreamData *data, const StreamData *ext, const StreamFrameInfo *param)
+{
+    (void)sessionId;
+    (void)data;
+    (void)ext;
+    (void)param;
+}
+
+static void CallbackQosEvent(int sessionId, int eventId, int tvCount, const QosTv *tvList)
+{
+    (void)sessionId;
+    (void)eventId;
+    (void)tvCount;
+    (void)tvList;
+}
+
+static ISessionListener g_callbackSessionListener = {
+    .OnSessionOpened = CallbackSessionOpened,
+    .OnSessionClosed = CallbackSessionClosed,
+    .OnBytesReceived = CallbackBytesReceived,
+    .OnMessageReceived = CallbackMessageReceived,
+    .OnStreamReceived = CallbackStreamReceived,
+    .OnQosEvent = CallbackQosEvent,
+};
+
 static IClientSessionCallBack g_clientSessionCb = {
     .OnSessionOpened = OnSessionOpened,
     .OnSessionClosed = OnSessionClosed,
@@ -82,6 +144,7 @@ static IClientSessionCallBack g_clientSessionCb = {
     .OnStreamReceived = OnStreamReceived,
     .OnQosEvent = OnQosEvent,
     .OnChannelBind = OnChannelBind,
+    .IfChannelForSocket = IfChannelForSocket,
 };
 
 class ClientTransChannelCallbackTest : public testing::Test {
@@ -563,5 +626,287 @@ HWTEST_F(ClientTransChannelCallbackTest, TransOnCheckCollabRelationInvalidParamT
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     ret = TransOnCheckCollabRelation(nullptr, true, nullptr, INVALID_CHANNEL_ID, CHANNEL_TYPE_AUTH);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedMultiNegTcpDirectTest001
+ * @tc.desc: TransOnChannelOpened with TCP_DIRECT channel type and isMultiNeg enabled
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedMultiNegTcpDirectTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    info.channelId = 1;
+    info.linkedChannelId = 1;
+    info.isMultiNeg = true;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    EXPECT_NE(ret, SOFTBUS_OK);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedUdpMultiNegClientTest001
+ * @tc.desc: TransOnChannelOpened with UDP channel type, isMultiNeg enabled and isServer=0
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedUdpMultiNegClientTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_UDP;
+    info.channelId = 2;
+    info.sessionId = 2;
+    info.isServer = 0;
+    info.isMultiNeg = true;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_MEM_ERR, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedUdpMultiNegServerTest001
+ * @tc.desc: TransOnChannelOpened with UDP channel type, isMultiNeg enabled and isServer=1
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedUdpMultiNegServerTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_UDP;
+    info.channelId = 3;
+    info.sessionId = 3;
+    info.isServer = 1;
+    info.isMultiNeg = true;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedAuthServerTest001
+ * @tc.desc: TransOnChannelOpened with AUTH channel type and isServer=1 without access info
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedAuthServerTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_AUTH;
+    info.channelId = 4;
+    info.sessionId = 4;
+    info.isServer = 1;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedConnectTypeBrTest001
+ * @tc.desc: TransOnChannelOpened with AUTH client channel and CONNECT_BR connect type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedConnectTypeBrTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_AUTH;
+    info.channelId = 5;
+    info.sessionId = 5;
+    info.isServer = 0;
+    info.connectType = CONNECT_BR;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedConnectTypeBleTest001
+ * @tc.desc: TransOnChannelOpened with AUTH client channel and CONNECT_BLE connect type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedConnectTypeBleTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_AUTH;
+    info.channelId = 6;
+    info.sessionId = 6;
+    info.isServer = 0;
+    info.connectType = CONNECT_BLE;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedConnectTypeP2pTest001
+ * @tc.desc: TransOnChannelOpened with AUTH client channel and CONNECT_P2P connect type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedConnectTypeP2pTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_AUTH;
+    info.channelId = 7;
+    info.sessionId = 7;
+    info.isServer = 0;
+    info.connectType = CONNECT_P2P;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedConnectTypeHmlTest001
+ * @tc.desc: TransOnChannelOpened with AUTH client channel and CONNECT_HML connect type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedConnectTypeHmlTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_AUTH;
+    info.channelId = 8;
+    info.sessionId = 8;
+    info.isServer = 0;
+    info.connectType = CONNECT_HML;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedConnectTypeTcpTest001
+ * @tc.desc: TransOnChannelOpened with AUTH client channel and CONNECT_TCP connect type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedConnectTypeTcpTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_AUTH;
+    info.channelId = 9;
+    info.sessionId = 9;
+    info.isServer = 0;
+    info.connectType = CONNECT_TCP;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelLinkDownUserSwitchTest001
+ * @tc.desc: TransOnChannelLinkDown with user switch flag in routeType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelLinkDownUserSwitchTest001, TestSize.Level1)
+{
+    const uint32_t userSwitchRouteType = 1u << 10;
+    int32_t ret = TransOnChannelLinkDown(g_networkid, userSwitchRouteType);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelLinkDownBlockModeTest001
+ * @tc.desc: TransOnChannelLinkDown with block mode flag in routeType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelLinkDownBlockModeTest001, TestSize.Level1)
+{
+    const uint32_t blockModeRouteType = 1u << 12;
+    int32_t ret = TransOnChannelLinkDown(g_networkid, blockModeRouteType);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransSetChannelInfoTest001
+ * @tc.desc: TransSetChannelInfo with valid param when session server list is not inited
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransSetChannelInfoTest001, TestSize.Level1)
+{
+    int32_t ret = TransSetChannelInfo(g_sessionName, 1, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_TRANS_SESSION_SERVER_NOINIT, ret);
+}
+
+/**
+ * @tc.name: TransSetChannelInfoInvalidParamTest001
+ * @tc.desc: TransSetChannelInfo with null session name or invalid session id
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransSetChannelInfoInvalidParamTest001, TestSize.Level1)
+{
+    int32_t ret = TransSetChannelInfo(nullptr, 1, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransSetChannelInfo(g_sessionName, 0, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOnQosInvalidParamTest001
+ * @tc.desc: TransOnChannelOnQos with null qos param
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOnQosInvalidParamTest001, TestSize.Level1)
+{
+    int32_t ret = TransOnChannelOnQos(1, CHANNEL_TYPE_UDP, QOS_SATISFIED, nullptr, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOnQosTest001
+ * @tc.desc: TransOnChannelOnQos with valid qos param when session server list is not inited
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOnQosTest001, TestSize.Level1)
+{
+    QosTV qos;
+    qos.qos = QOS_TYPE_MIN_BW;
+    qos.value = 1;
+    int32_t ret = TransOnChannelOnQos(1, CHANNEL_TYPE_UDP, QOS_SATISFIED, &qos, 1);
+    EXPECT_EQ(SOFTBUS_TRANS_SESSION_SERVER_NOINIT, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedMultiNegWithSessionTest001
+ * @tc.desc: TransOnChannelOpened with TCP_DIRECT channel type and isMultiNeg enabled when the session
+ *           of the linked channel has been created
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedMultiNegWithSessionTest001, TestSize.Level1)
+{
+    const char *sessionServerName = "ohos.distributed.test.callback";
+    /* create the session server list, the ipc proxy step may fail but the list has been created */
+    (void)TransClientInit();
+    /* make sure the tcp direct channel list is available when the ipc proxy is not available */
+    ASSERT_EQ(SOFTBUS_OK, ClientTransChannelInit());
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(
+        SEC_TYPE_PLAINTEXT, "ohos.distributed.test", sessionServerName, &g_callbackSessionListener, &timestamp);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    int32_t sessionId = -1;
+    ret = ClientAddAuthSession(sessionServerName, &sessionId);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ASSERT_GE(sessionId, 0);
+
+    TransInfo transInfo = { 0 };
+    transInfo.channelId = 51;
+    transInfo.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    ASSERT_EQ(SOFTBUS_OK, ClientSetChannelBySessionId(sessionId, &transInfo));
+
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    info.channelId = 51;
+    info.linkedChannelId = 51;
+    info.sessionId = sessionId;
+    info.fd = -1;
+    info.isMultiNeg = true;
+    ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_NE(SOFTBUS_INVALID_PARAM, ret);
+
+    (void)ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, sessionServerName);
+    TransClientDeinit();
 }
 } // namespace OHOS

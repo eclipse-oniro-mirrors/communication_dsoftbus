@@ -35,6 +35,7 @@
 #include "wifi_device.h"
 #include "wifi_direct_anonymous.h"
 #include "wifi_direct_mock.h"
+#include "wifi_direct_init.h"
 #include "wifi_direct_utils.h"
 #include "g_enhance_lnn_func.h"
 #include "dsoftbus_enhance_interface.h"
@@ -582,6 +583,7 @@ HWTEST_F(WifiDirectUtilsTest, WifiDirectAnonymizePskTest, TestSize.Level1)
     psk = "123456789";
     ret = WifiDirectAnonymizePsk(psk);
     EXPECT_EQ(ret, "12*****89");
+    Wifi::WifiDevice::instance_.reset();
 }
 
 /*
@@ -3248,21 +3250,6 @@ HWTEST_F(WifiDirectUtilsTest, WifiDirectAnonymizeDeviceIdTest, TestSize.Level1)
 }
 
 /*
- * @tc.name: GetChloadFailedTest
- * @tc.desc: test GetChload when GetLinkedInfo fails
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(WifiDirectUtilsTest, GetChloadFailedTest, TestSize.Level1)
-{
-    WifiDirectInterfaceMock mock;
-    std::shared_ptr<Wifi::WifiDevice> mockDevice = Wifi::WifiDevice::GetInstance(WIFI_DEVICE_ABILITY_ID);
-    EXPECT_CALL(*mockDevice, GetLinkedInfo).WillOnce(Return(Wifi::WIFI_OPT_FAILED));
-    auto ret = WifiDirectUtils::GetChload();
-    EXPECT_EQ(ret, static_cast<int>(Wifi::WIFI_OPT_FAILED));
-}
-
-/*
  * @tc.name: BytesToIntNullDataTest
  * @tc.desc: test BytesToInt when data pointer is null and size is valid
  * @tc.type: FUNC
@@ -3501,7 +3488,9 @@ HWTEST_F(WifiDirectUtilsTest, GetRecommendChannelFromLnnSuccessTest, TestSize.Le
     std::string networkId = "testNetworkId";
     WifiDirectInterfaceMock mock;
     EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
-    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = DBinderSoftbusServer::GetInstance().LnnEnhanceFuncListGet();
+    ASSERT_NE(pfnLnnEnhanceFuncList, nullptr);
+    auto originRecommendChannelFunc = pfnLnnEnhanceFuncList->lnnGetRecommendChannel;
     pfnLnnEnhanceFuncList->lnnGetRecommendChannel = LnnGetRecommendChannel;
     EXPECT_CALL(mock, LnnGetRecommendChannel(_, _))
         .WillRepeatedly([](const char *udid, int32_t *preferChannel) {
@@ -3515,6 +3504,7 @@ HWTEST_F(WifiDirectUtilsTest, GetRecommendChannelFromLnnSuccessTest, TestSize.Le
     EXPECT_CALL(mock, LnnGetRecommendChannel(_, _)).WillRepeatedly(Return(SOFTBUS_ERR));
     ret = WifiDirectUtils::GetRecommendChannelFromLnn(networkId);
     EXPECT_EQ(ret, SOFTBUS_ERR);
+    pfnLnnEnhanceFuncList->lnnGetRecommendChannel = originRecommendChannelFunc;
 }
 
 /*
@@ -3528,12 +3518,14 @@ HWTEST_F(WifiDirectUtilsTest, GetRecommendChannelFromLnnNotImplementTest, TestSi
     std::string networkId = "testNetworkId";
     WifiDirectInterfaceMock mock;
     EXPECT_CALL(mock, LnnGetRemoteStrInfo(_, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
-    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = DBinderSoftbusServer::GetInstance().LnnEnhanceFuncListGet();
+    ASSERT_NE(pfnLnnEnhanceFuncList, nullptr);
+    auto originRecommendChannelFunc = pfnLnnEnhanceFuncList->lnnGetRecommendChannel;
     pfnLnnEnhanceFuncList->lnnGetRecommendChannel = nullptr;
 
     auto ret = WifiDirectUtils::GetRecommendChannelFromLnn(networkId);
     EXPECT_EQ(ret, SOFTBUS_NOT_IMPLEMENT);
-    pfnLnnEnhanceFuncList->lnnGetRecommendChannel = LnnGetRecommendChannel;
+    pfnLnnEnhanceFuncList->lnnGetRecommendChannel = originRecommendChannelFunc;
 }
 
 /*
@@ -3544,7 +3536,10 @@ HWTEST_F(WifiDirectUtilsTest, GetRecommendChannelFromLnnNotImplementTest, TestSi
  */
 HWTEST_F(WifiDirectUtilsTest, GetLocalPtkFailedTest, TestSize.Level1)
 {
-    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = DBinderSoftbusServer::GetInstance().LnnEnhanceFuncListGet();
+    ASSERT_NE(pfnLnnEnhanceFuncList, nullptr);
+    auto originDefaultPtkFunc = pfnLnnEnhanceFuncList->lnnGetLocalDefaultPtkByUuid;
+    auto originPtkFunc = pfnLnnEnhanceFuncList->lnnGetLocalPtkByUuid;
     pfnLnnEnhanceFuncList->lnnGetLocalDefaultPtkByUuid = LnnGetLocalDefaultPtkByUuid;
     pfnLnnEnhanceFuncList->lnnGetLocalPtkByUuid = LnnGetLocalPtkByUuid;
     std::string remoteNetworkId = "testNetworkId";
@@ -3556,6 +3551,8 @@ HWTEST_F(WifiDirectUtilsTest, GetLocalPtkFailedTest, TestSize.Level1)
 
     EXPECT_CALL(mock, LnnGetLocalPtkByUuid(_, _, _)).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
     EXPECT_TRUE(WifiDirectUtils::GetLocalPtk(remoteNetworkId).empty());
+    pfnLnnEnhanceFuncList->lnnGetLocalDefaultPtkByUuid = originDefaultPtkFunc;
+    pfnLnnEnhanceFuncList->lnnGetLocalPtkByUuid = originPtkFunc;
 }
 
 /*

@@ -850,4 +850,24 @@ HWTEST_F(TransUkManagerTest, GetUserkeyIdByAClInfoTest006, TestSize.Level1)
     int32_t ret = GetUserkeyIdByAClInfo(&appInfo, 0, 0, &userKeyId, &callBack);
     EXPECT_EQ(SOFTBUS_OK, ret);
 }
+
+/*
+ * @tc.name: TransUkRequestMgrRepeatedInitTest001
+ * @tc.desc: TransUkRequestMgrInit returns OK when the manager is already initialized.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, TransUkRequestMgrRepeatedInitTest001, TestSize.Level1)
+{
+    TransUkRequestMgrDeinit();
+    int32_t ret = TransUkRequestMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransUkRequestMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransUkRequestAddItem(100, 1, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransUkRequestMgrDeinit();
+    ret = TransUkRequestAddItem(100, 1, 1);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+}
 } // namespace OHOS
