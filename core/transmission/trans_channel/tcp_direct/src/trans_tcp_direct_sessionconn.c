@@ -1024,9 +1024,9 @@ int32_t TransGetTcpChannelByPeerId(int32_t peerChannelId, int32_t *localChannelI
     return SOFTBUS_NOT_FIND;
 }
 
-int32_t TransFillTcpChannelPeerId(const char *peerSessionName, const char *peerDeviceId, int32_t peerChannelId)
+int32_t TransSetTcpChannelPeerId(int32_t channelId, int32_t peerChannelId)
 {
-    if (g_tcpChannelInfoList == NULL || peerSessionName == NULL || peerDeviceId == NULL) {
+    if (g_tcpChannelInfoList == NULL) {
         return SOFTBUS_INVALID_PARAM;
     }
     if (SoftBusMutexLock(&(g_tcpChannelInfoList->lock)) != SOFTBUS_OK) {
@@ -1034,18 +1034,16 @@ int32_t TransFillTcpChannelPeerId(const char *peerSessionName, const char *peerD
     }
     TcpChannelInfo *info = NULL;
     LIST_FOR_EACH_ENTRY(info, &(g_tcpChannelInfoList->list), TcpChannelInfo, node) {
-        if (strcmp(info->peerSessionName, peerSessionName) == 0 &&
-            strcmp(info->peerDeviceId, peerDeviceId) == 0 &&
-            info->peerChannelId == INVALID_CHANNEL_ID) {
+        if (info->channelId == channelId) {
             info->peerChannelId = peerChannelId;
-            TRANS_LOGI(TRANS_CTRL, "fill peerChannelId=%{public}d to channelId=%{public}d",
-                peerChannelId, info->channelId);
+            TRANS_LOGI(TRANS_CTRL, "set peerChannelId=%{public}d to channelId=%{public}d",
+                peerChannelId, channelId);
             (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
             return SOFTBUS_OK;
         }
     }
     (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
-    TRANS_LOGE(TRANS_CTRL, "no matching TcpChannel for peerChannelId=%{public}d", peerChannelId);
+    TRANS_LOGE(TRANS_CTRL, "TcpChannel not found, channelId=%{public}d", channelId);
     return SOFTBUS_NOT_FIND;
 }
 

@@ -159,7 +159,7 @@ int32_t TransGetTdcChannelById(int32_t channelId, TcpChannelInfo *channel);
 
 int32_t TransGetTcpChannelByPeerId(int32_t peerChannelId, int32_t *localChannelId);
 
-int32_t TransFillTcpChannelPeerId(const char *peerSessionName, const char *peerDeviceId, int32_t peerChannelId);
+int32_t TransSetTcpChannelPeerId(int32_t channelId, int32_t peerChannelId);
 
 int32_t TransTdcGetWakeUpInfo(int32_t channelId, char *uuid, int32_t uuidLen, bool *needFastWakeUp);
 
