@@ -1281,8 +1281,7 @@ static int32_t OpenDataBusRequest(int32_t channelId, uint32_t flags, uint64_t se
     int32_t errCode = TransTdcFillAppInfoAndNotifyChannel(&conn->appInfo, channelId, errDesc);
     if (errCode == SOFTBUS_OK) {
         (void)TransSetTcpChannelPeerId(channelId, conn->appInfo.linkedChannelId);
-    }
-    if (errCode != SOFTBUS_OK) {
+    } else {
         if (OpenDataBusRequestError(channelId, seq, errDesc, errCode, flags) != SOFTBUS_OK) {
             TRANS_LOGE(TRANS_CTRL, "OpenDataBusRequestError error");
         }
