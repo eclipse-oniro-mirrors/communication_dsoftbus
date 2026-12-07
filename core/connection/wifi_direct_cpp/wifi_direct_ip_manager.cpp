@@ -29,6 +29,7 @@ static constexpr uint8_t INSERT_BYTE_1 = 0xfe;
 static constexpr int INSERT_POS = 3;
 static constexpr int IPV6_PREFIX = 64;
 
+static constexpr size_t WIFI_DIRECT_MAC_ADDR_LEN = 6;
 static constexpr int32_t HML_IP_NET_END = 256;
 static constexpr char HML_IP_PREFIX[] = "172.30.";
 static constexpr char HML_IP_SOURCE_SUFFIX[] = ".2";
@@ -53,6 +54,8 @@ SOFTBUS_DEFAULT_USED_EXPORT std::string WifiDirectIpManager::ApplyIpv6(const std
 {
     CONN_CHECK_AND_RETURN_RET_LOGE(!mac.empty(), "", CONN_WIFI_DIRECT, "mac is null");
     auto array = WifiDirectUtils::MacStringToArray(mac);
+    CONN_CHECK_AND_RETURN_RET_LOGE(
+        array.size() == WIFI_DIRECT_MAC_ADDR_LEN, "", CONN_WIFI_DIRECT, "invalid mac length=%{public}zu", array.size());
     if ((array[0] & U_L_BIT) == 0) {
         array[0] |= U_L_BIT;
     } else {
