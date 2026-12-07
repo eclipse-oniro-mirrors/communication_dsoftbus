@@ -19,7 +19,6 @@
 
 using namespace testing::ext;
 
-static constexpr int32_t DEFAULT_DISPLAY_ID = -1;
 static constexpr int32_t MAIN_DISPLAY_ID = 0;
 
 namespace OHOS {
@@ -38,6 +37,14 @@ public:
     void TearDown() override { }
 };
 
+static AbilityDisplayOption BuildDisplayOption(bool isSpecified, int32_t displayId)
+{
+    AbilityDisplayOption opt;
+    opt.isSpecifiedScreen = isSpecified;
+    opt.displayId = displayId;
+    return opt;
+}
+
 /*
  * @tc.name: StartAbility001
  * @tc.desc: invalid params return SOFTBUS_INVALID_PARAM,
@@ -47,19 +54,20 @@ public:
  */
 HWTEST_F(AbilityAdapterTest, StartAbility001, TestSize.Level1)
 {
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, "MainAbility", 100, DEFAULT_DISPLAY_ID));
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", nullptr, 100, DEFAULT_DISPLAY_ID));
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", "MainAbility", -1, DEFAULT_DISPLAY_ID));
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, nullptr, -1, DEFAULT_DISPLAY_ID));
-    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100, DEFAULT_DISPLAY_ID));
-    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100, MAIN_DISPLAY_ID));
-    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100, 1));
+    AbilityDisplayOption unspecified = BuildDisplayOption(false, -1);
+    AbilityDisplayOption mainDisplay = BuildDisplayOption(true, MAIN_DISPLAY_ID);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, "MainAbility", 100, unspecified));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", nullptr, 100, unspecified));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility("com.test.bundle", "MainAbility", -1, unspecified));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, StartAbility(nullptr, nullptr, -1, unspecified));
+    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100, unspecified));
+    EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, StartAbility("com.test.bundle", "MainAbility", 100, mainDisplay));
 }
 
 /*
  * @tc.name: StartAbilityWithOptions001
- * @tc.desc: displayId >= 0 branch: calls client->StartUIAbilityWithDisplayIdPassthrough;
- *           displayId < 0 branch: calls client->StartAbility.
+ * @tc.desc: isSpecifiedScreen=true branch: calls client->StartUIAbilityWithDisplayIdPassthrough;
+ *           isSpecifiedScreen=false branch: calls client->StartAbility.
  *           Bypasses IsSystemApp by calling the extracted helper directly.
  * @tc.type: FUNC
  * @tc.require:
@@ -70,8 +78,10 @@ HWTEST_F(AbilityAdapterTest, StartAbilityWithOptions001, TestSize.Level1)
     ASSERT_NE(nullptr, client);
     OHOS::AAFwk::Want want;
     want.SetElementName("com.test.bundle", "MainAbility");
-    EXPECT_NO_FATAL_FAILURE(StartAbilityWithOptions(client.get(), want, MAIN_DISPLAY_ID));
-    EXPECT_NO_FATAL_FAILURE(StartAbilityWithOptions(client.get(), want, DEFAULT_DISPLAY_ID));
+    AbilityDisplayOption specified = BuildDisplayOption(true, MAIN_DISPLAY_ID);
+    AbilityDisplayOption unspecified = BuildDisplayOption(false, -1);
+    EXPECT_NO_FATAL_FAILURE(StartAbilityWithOptions(client.get(), want, specified));
+    EXPECT_NO_FATAL_FAILURE(StartAbilityWithOptions(client.get(), want, unspecified));
 }
 
 /*
