@@ -25,6 +25,8 @@ namespace OHOS {
 using namespace testing::ext;
 using namespace testing;
 
+#define PROOF_INFO_MAX_BUFFER_LEN (2 * 1024)
+
 constexpr int32_t LOCAL_WEIGHT = 10;
 constexpr char NODE_UDID[] = "123456ABCDEF";
 constexpr char NODE_NETWORK_ID[] = "235689BNHFCF";
