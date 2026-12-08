@@ -128,14 +128,15 @@ int32_t SoftBusServerStub::CheckOpenSessionPermission(const SessionParam *param)
 /* Defined further down; the fast-path ownership checks below need them here. */
 static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t callingUid);
 static bool IsPkgNameWellFormed(const char *pkgName);
+static bool IsPkgNameOwnedByUid(const char *pkgName, pid_t callingUid);
 
 static int32_t CheckRemoveSessionPermission(const char *pkgName, const char *sessionName,
     pid_t callingUid, pid_t callingPid)
 {
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
     if (SoftbusCheckBasePermission(callingFullTokenId)) {
-        if (!IsPkgNameWellFormed(pkgName)) {
-            COMM_LOGE(COMM_SVC, "system app fast path rejected an invalid pkgName");
+        if (!IsPkgNameWellFormed(pkgName) || !IsPkgNameOwnedByUid(pkgName, callingUid)) {
+            COMM_LOGE(COMM_SVC, "system app fast path rejected an invalid or unowned pkgName");
             return SOFTBUS_PERMISSION_DENIED;
         }
         if (CheckNameContainServiceId(sessionName) &&
@@ -667,6 +668,52 @@ static bool IsPkgNameWellFormed(const char *pkgName)
     return true;
 }
 
+/* Verifies that pkgName really belongs to callingUid, by asking BundleMgr for the bundle names
+   registered under that uid. pkgName comes straight from the IPC payload, so without this a
+   system app could register a session server under somebody else's package name. */
+static bool IsPkgNameOwnedByUid(const char *pkgName, pid_t callingUid)
+{
+#ifndef SUPPORT_BUNDLENAME
+    /* Without the bundle manager we cannot resolve uid -> bundle name. Every caller reaching
+       here is a system app, and the API that needs session servers to serve other devices is
+       itself only built with SUPPORT_BUNDLENAME, so accept the (already format-checked) name. */
+    (void)pkgName;
+    (void)callingUid;
+    return true;
+#else
+    if (pkgName == NULL) {
+        return false;
+    }
+    sptr<ISystemAbilityManager> systemAbilityManager =
+        SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    if (systemAbilityManager == nullptr) {
+        COMM_LOGE(COMM_SVC, "Failed to get system ability manager.");
+        return false;
+    }
+    sptr<IRemoteObject> remoteObject =
+        systemAbilityManager->GetSystemAbility(BUNDLE_MGR_SERVICE_SYS_ABILITY_ID);
+    if (remoteObject == nullptr) {
+        COMM_LOGE(COMM_SVC, "Failed to get bundle manager service.");
+        return false;
+    }
+    sptr<AppExecFwk::IBundleMgr> iBundleMgr = iface_cast<AppExecFwk::IBundleMgr>(remoteObject);
+    if (iBundleMgr == nullptr) {
+        COMM_LOGE(COMM_SVC, "iface_cast failed");
+        return false;
+    }
+    std::string bundleName;
+    if (iBundleMgr->GetNameForUid(callingUid, bundleName) != SOFTBUS_OK) {
+        COMM_LOGE(COMM_SVC, "get bundleName failed, uid=%{public}d", callingUid);
+        return false;
+    }
+    if (bundleName != pkgName) {
+        COMM_LOGE(COMM_SVC, "pkgName does not belong to the calling uid");
+        return false;
+    }
+    return true;
+#endif
+}
+
 /* A system app holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP skips the trans permission entry
    check, but still has to pass a pkgName ownership check: the fast path must not let a system DMS
    client register an arbitrary pkgName (impersonation / session hijacking). */
@@ -674,8 +721,8 @@ static int32_t CheckSessionServerPermission(const char *pkgName, const char *ses
     pid_t callingPid, uint64_t callingFullTokenId)
 {
     if (SoftbusCheckBasePermission(callingFullTokenId)) {
-        if (!IsPkgNameWellFormed(pkgName)) {
-            COMM_LOGE(COMM_SVC, "system app fast path rejected an invalid pkgName");
+        if (!IsPkgNameWellFormed(pkgName) || !IsPkgNameOwnedByUid(pkgName, callingUid)) {
+            COMM_LOGE(COMM_SVC, "system app fast path rejected an invalid or unowned pkgName");
             return SOFTBUS_PERMISSION_DENIED;
         }
         if (CheckNameContainServiceId(sessionName) &&
