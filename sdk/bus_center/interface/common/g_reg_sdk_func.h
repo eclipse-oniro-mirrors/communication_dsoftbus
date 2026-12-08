@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -74,6 +74,8 @@ typedef int32_t (*ClientSetMultipathPackedFunc)(int32_t socket, bool optValue);
 typedef int32_t (*ClientGetMultipathPackedFunc)(int32_t socket, void *optValue);
 typedef int32_t (*ClientSetMultipathPolicyPackedFunc)(int32_t socket, const void *optValue);
 typedef int32_t (*ClientCancelEncryptionFunc)(int32_t socket, const LinkMediumType type);
+typedef int32_t (*TransMultipathGetReserveChannelFunc)(int32_t sessionId, int32_t *channelId,
+    int32_t *channelType, int32_t *routeType);
 
 typedef struct TagClientOpenFuncList {
     CheckPackageNameFunc checkPackageName;
@@ -110,6 +112,7 @@ typedef struct TagClientOpenFuncList {
     ClientGetMultipathPackedFunc clientGetMultipath;
     ClientSetMultipathPolicyPackedFunc clientSetMultipathPolicy;
     ClientCancelEncryptionFunc clientCancelEncryption;
+    TransMultipathGetReserveChannelFunc transMultipathGetReserveChannel;
 } ClientOpenFuncList;
 
 #ifdef __cplusplus
