@@ -70,7 +70,10 @@ public:
     static void SetUpTestCase() { }
     static void TearDownTestCase() { }
     void SetUp() override { }
-    void TearDown() override { }
+    void TearDown() override
+    {
+        Wifi::WifiDevice::instance_ = nullptr;
+    }
 };
 
 static LnnEnhanceFuncList *GetNullEnhanceFuncList()
