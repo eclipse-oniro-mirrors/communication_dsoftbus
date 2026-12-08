@@ -573,6 +573,7 @@ ohos_unittest("LNNNetBuilderMockTest") {
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_command_dm_stub.cpp",
     "net_builder/src/lnn_net_builder_deps_mock.cpp",
     "net_builder/src/lnn_net_builder_mock_test.cpp",
+    "net_builder/src/lnn_net_builder_mock_test_part2.cpp",
   ]
 
   include_dirs = [
