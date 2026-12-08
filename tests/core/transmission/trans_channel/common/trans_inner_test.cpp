@@ -2333,12 +2333,12 @@ HWTEST_F(TransInnerTest, TdcDataReceivedTest006, TestSize.Level1)
 }
 
 /*
- * @tc.name: DirectChannelCloseSocketTest002
+ * @tc.name: DirectChannelCloseSocketTest005
  * @tc.desc: negative fd and unknown fd are ignored
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransInnerTest, DirectChannelCloseSocketTest002, TestSize.Level1)
+HWTEST_F(TransInnerTest, DirectChannelCloseSocketTest005, TestSize.Level1)
 {
     DirectChannelCloseSocket(-1);
     InnerListInit();
@@ -2711,12 +2711,12 @@ HWTEST_F(TransInnerTest, ProxyDataRecvHandlerTest001, TestSize.Level1)
 }
 
 /*
- * @tc.name: CloseSessionInnerTest001
+ * @tc.name: CloseSessionInnerTest004
  * @tc.desc: unknown channel id branch without init
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransInnerTest, CloseSessionInnerTest001, TestSize.Level1)
+HWTEST_F(TransInnerTest, CloseSessionInnerTest004, TestSize.Level1)
 {
     NiceMock<TransInnerInterfaceMock> TransInnerMock;
     EXPECT_CALL(TransInnerMock, TransLaneMgrDelLane).WillRepeatedly(Return(SOFTBUS_OK));
@@ -2724,12 +2724,12 @@ HWTEST_F(TransInnerTest, CloseSessionInnerTest001, TestSize.Level1)
 }
 
 /*
- * @tc.name: CloseSessionInnerTest002
+ * @tc.name: CloseSessionInnerTest005
  * @tc.desc: tcp_direct session is closed and deleted
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransInnerTest, CloseSessionInnerTest002, TestSize.Level1)
+HWTEST_F(TransInnerTest, CloseSessionInnerTest005, TestSize.Level1)
 {
     SessionInnerCallback Innerlistener = { 0 };
     Innerlistener.func = TestInnerMessageHandler;

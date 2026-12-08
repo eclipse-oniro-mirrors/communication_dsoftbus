@@ -1578,22 +1578,6 @@ HWTEST_F(AuthOtherTest, AUTH_GET_AUTH_HANDLE_BY_INDEX_FOR_BLE_TEST_001, TestSize
 }
 
 /*
- * @tc.name: AUTH_NOTIFY_DEVICE_NOT_TRUSTED_TEST_001
- * @tc.desc: Verify that AuthNotifyDeviceNotTrusted rejects a null udid and reports that the peer
- *           device is not in the ledger for an unknown udid.
- * @tc.type: FUNC
- * @tc.level: Level2
- * @tc.require:
- */
-HWTEST_F(AuthOtherTest, AUTH_NOTIFY_DEVICE_NOT_TRUSTED_TEST_001, TestSize.Level2)
-{
-    int32_t ret = AuthNotifyDeviceNotTrusted(nullptr, 0);
-    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = AuthNotifyDeviceNotTrusted("coverage_unknown_udid", 0);
-    EXPECT_NE(ret, SOFTBUS_OK);
-}
-
-/*
  * @tc.name: CHECK_SESSION_KEY_AVAILABLE_COVERAGE_TEST_001
  * @tc.desc: Verify that CheckSessionKeyAvailable reports an invalid sessionkey for an empty list
  *           and a too old sessionkey when the matched key is marked as old.

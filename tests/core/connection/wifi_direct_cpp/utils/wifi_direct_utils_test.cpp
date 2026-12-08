@@ -3323,7 +3323,7 @@ HWTEST_F(WifiDirectUtilsTest, RemoteMacToDeviceIdBranchTest, TestSize.Level1)
                 (void)strcpy_s(info, len, "11:22:33:44:55:66");
                 return SOFTBUS_OK;
             }
-            if (key == STRING_KEY_UUID || key == STRING_KEY_UUID_WITH_TYPE) {
+            if (key == STRING_KEY_UUID) {
                 (void)strcpy_s(info, len, "uuidB");
             }
             return SOFTBUS_OK;
