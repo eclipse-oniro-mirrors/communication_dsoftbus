@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2022-2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <thread>
+#include <unistd.h>
 
 #include "ble_mock.h"
 #include "coap_mock.h"
@@ -2108,6 +2109,479 @@ HWTEST_F(DiscManagerMockTest, DiscStopConstraint001, TestSize.Level1)
     }
     DiscMgrDeInitFuncMock();
     DISC_LOGI(DISC_TEST, "DiscStopConstraint001 end ----");
+}
+
+/*
+ * @tc.name: DiscDeviceInfoChangedTest001
+ * @tc.desc: test local device info changed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscDeviceInfoChangedTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDeviceInfoChangedTest001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupStub();
+    CoapMock coapMock;
+    coapMock.SetupStub();
+    UsbMock usbMock;
+    usbMock.SetupStub();
+    NfcMock nfcMock;
+    nfcMock.SetupStub();
+
+    EXPECT_EQ(DiscMgrInit(), SOFTBUS_OK);
+    EXPECT_CALL(bleMock, UpdateLocalDeviceInfo(TYPE_LOCAL_DEVICE_NAME)).Times(1);
+    EXPECT_CALL(coapMock, UpdateLocalDeviceInfo(TYPE_LOCAL_DEVICE_NAME)).Times(1);
+    DiscDeviceInfoChanged(TYPE_LOCAL_DEVICE_NAME);
+    DiscMgrDeinit();
+    DiscDeviceInfoChanged(TYPE_ACCOUNT);
+    DISC_LOGI(DISC_TEST, "DiscDeviceInfoChangedTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscInnerDeviceFoundNoCbTest001
+ * @tc.desc: test device found of inner module without callback
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscInnerDeviceFoundNoCbTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscInnerDeviceFoundNoCbTest001 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        BleMock bleMock;
+        bleMock.SetupStub();
+        CoapMock coapMock;
+        coapMock.SetupStub();
+
+        SubscribeInfo info = {};
+        info.subscribeId = SUBSCRIBE_ID7;
+        info.mode = DISCOVER_MODE_ACTIVE;
+        info.medium = BLE;
+        info.freq = LOW;
+        info.capability = "osdCapability";
+        info.capabilityData = (uint8_t *)"test";
+        info.dataLen = 4;
+        EXPECT_EQ(DiscStartAdvertise(MODULE_LNN, &info, 0), SOFTBUS_OK);
+
+        DeviceInfo deviceInfo = {};
+        deviceInfo.capabilityBitmapNum = 1;
+        deviceInfo.capabilityBitmap[0] = 1 << OSD_CAPABILITY_BITMAP;
+        deviceInfo.addrNum = 1;
+        deviceInfo.addr[0].type = CONNECTION_ADDR_ETH;
+        innerDeviceInfo_.capabilityBitmapNum = 0;
+        BleMock::InjectDeviceFoundEvent(&deviceInfo);
+        EXPECT_EQ(innerDeviceInfo_.capabilityBitmapNum, 0);
+
+        EXPECT_EQ(DiscStopAdvertise(MODULE_LNN, SUBSCRIBE_ID7, 0), SOFTBUS_OK);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscInnerDeviceFoundNoCbTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscLinkStatusChangedTest001
+ * @tc.desc: test link status changed with coap and other medium
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscLinkStatusChangedTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscLinkStatusChangedTest001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupStub();
+    CoapMock coapMock;
+    coapMock.SetupStub();
+    UsbMock usbMock;
+    usbMock.SetupStub();
+    NfcMock nfcMock;
+    nfcMock.SetupStub();
+
+    EXPECT_EQ(DiscMgrInit(), SOFTBUS_OK);
+    EXPECT_CALL(coapMock, LinkStatusChanged(LINK_STATUS_UP, 0)).Times(1);
+    DiscLinkStatusChanged(LINK_STATUS_UP, COAP, 0);
+    EXPECT_CALL(bleMock, LinkStatusChanged(testing::_, testing::_)).Times(0);
+    DiscLinkStatusChanged(LINK_STATUS_DOWN, BLE, 0);
+    DiscMgrDeinit();
+    DiscLinkStatusChanged(LINK_STATUS_DOWN, COAP, 0);
+    DISC_LOGI(DISC_TEST, "DiscLinkStatusChangedTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscMgrDeathCallbackInvalidTest001
+ * @tc.desc: test death callback with invalid parameters
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscMgrDeathCallbackInvalidTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscMgrDeathCallbackInvalidTest001 begin ----");
+    DiscMgrDeathCallback(packageName_, 0);
+    DiscMgrInitFuncMock();
+    {
+        DiscMgrDeathCallback(nullptr, 0);
+        DiscMgrDeathCallback("MODULE_LNN", 0);
+        DiscMgrDeathCallback(packageName_, static_cast<int32_t>(getpid()));
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscMgrDeathCallbackInvalidTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscMgrDoubleInitTest001
+ * @tc.desc: test init and deinit twice
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscMgrDoubleInitTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscMgrDoubleInitTest001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupStub();
+    CoapMock coapMock;
+    coapMock.SetupStub();
+    UsbMock usbMock;
+    usbMock.SetupStub();
+    NfcMock nfcMock;
+    nfcMock.SetupStub();
+
+    EXPECT_EQ(DiscMgrInit(), SOFTBUS_OK);
+    EXPECT_EQ(DiscMgrInit(), SOFTBUS_OK);
+    DiscMgrDeinit();
+    DiscMgrDeinit();
+    DISC_LOGI(DISC_TEST, "DiscMgrDoubleInitTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscOnDeviceFoundAddrTest001
+ * @tc.desc: test device found with br and ble address info
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscOnDeviceFoundAddrTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscOnDeviceFoundAddrTest001 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        BleMock bleMock;
+        bleMock.SetupStub();
+        CoapMock coapMock;
+        coapMock.SetupStub();
+
+        SubscribeInfo info = {};
+        info.subscribeId = SUBSCRIBE_ID5;
+        info.mode = DISCOVER_MODE_ACTIVE;
+        info.medium = BLE;
+        info.freq = LOW;
+        info.capability = "osdCapability";
+        info.capabilityData = (uint8_t *)"test";
+        info.dataLen = 4;
+        EXPECT_EQ(DiscStartAdvertise(MODULE_LNN, &info, 0), SOFTBUS_OK);
+        EXPECT_EQ(DiscSetDiscoverCallback(MODULE_LNN, &innerCallback_), SOFTBUS_OK);
+
+        DeviceInfo deviceInfo = {};
+        deviceInfo.capabilityBitmapNum = 1;
+        deviceInfo.capabilityBitmap[0] = 1 << OSD_CAPABILITY_BITMAP;
+        deviceInfo.addrNum = 2;
+        deviceInfo.addr[0].type = CONNECTION_ADDR_BR;
+        deviceInfo.addr[1].type = CONNECTION_ADDR_BLE;
+        BleMock::InjectDeviceFoundEvent(&deviceInfo);
+        EXPECT_EQ(innerDeviceInfo_.capabilityBitmapNum, deviceInfo.capabilityBitmapNum);
+
+        EXPECT_EQ(DiscStopAdvertise(MODULE_LNN, SUBSCRIBE_ID5, 0), SOFTBUS_OK);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscOnDeviceFoundAddrTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscOnDeviceFoundAddrTest002
+ * @tc.desc: test device found with wlan address and unknown address type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscOnDeviceFoundAddrTest002, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscOnDeviceFoundAddrTest002 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        BleMock bleMock;
+        bleMock.SetupStub();
+        CoapMock coapMock;
+        coapMock.SetupStub();
+
+        SubscribeInfo info = {};
+        info.subscribeId = SUBSCRIBE_ID6;
+        info.mode = DISCOVER_MODE_ACTIVE;
+        info.medium = BLE;
+        info.freq = LOW;
+        info.capability = "osdCapability";
+        info.capabilityData = (uint8_t *)"test";
+        info.dataLen = 4;
+        EXPECT_EQ(DiscStartAdvertise(MODULE_LNN, &info, 0), SOFTBUS_OK);
+        EXPECT_EQ(DiscSetDiscoverCallback(MODULE_LNN, &innerCallback_), SOFTBUS_OK);
+
+        DeviceInfo deviceInfo = {};
+        deviceInfo.capabilityBitmapNum = 1;
+        deviceInfo.capabilityBitmap[0] = 1 << OSD_CAPABILITY_BITMAP;
+        deviceInfo.addrNum = 2;
+        deviceInfo.addr[0].type = CONNECTION_ADDR_WLAN;
+        deviceInfo.addr[1].type = CONNECTION_ADDR_SESSION;
+        BleMock::InjectDeviceFoundEvent(&deviceInfo);
+        EXPECT_EQ(innerDeviceInfo_.capabilityBitmapNum, deviceInfo.capabilityBitmapNum);
+
+        EXPECT_EQ(DiscStopAdvertise(MODULE_LNN, SUBSCRIBE_ID6, 0), SOFTBUS_OK);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscOnDeviceFoundAddrTest002 end ----");
+}
+
+/*
+ * @tc.name: DiscPublishServiceAutoFailTest001
+ * @tc.desc: test publish with AUTO medium, all medium publish failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscPublishServiceAutoFailTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscPublishServiceAutoFailTest001 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        BleMock bleMock;
+        bleMock.SetupStub();
+        CoapMock coapMock;
+        coapMock.SetupStub();
+        EXPECT_CALL(bleMock, Publish).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+        EXPECT_CALL(coapMock, Publish).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+
+        PublishInfo info = {};
+        info.publishId = PUBLISH_ID2;
+        info.mode = DISCOVER_MODE_ACTIVE;
+        info.medium = AUTO;
+        info.freq = LOW;
+        info.capability = "osdCapability";
+        info.capabilityData = (uint8_t *)"test";
+        info.dataLen = 4;
+        EXPECT_EQ(DiscPublishService(packageName_, &info, 0), SOFTBUS_DISCOVER_MANAGER_INNERFUNCTION_FAIL);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscPublishServiceAutoFailTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscPublishServiceCheckInfoTest001
+ * @tc.desc: test CheckPublishInfo with illegal capability data and null capability
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscPublishServiceCheckInfoTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscPublishServiceCheckInfoTest001 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        BleMock bleMock;
+        bleMock.SetupStub();
+        CoapMock coapMock;
+        coapMock.SetupStub();
+
+        PublishInfo info = {};
+        info.publishId = PUBLISH_ID1;
+        info.mode = DISCOVER_MODE_ACTIVE;
+        info.medium = BLE;
+        info.freq = LOW;
+        info.capability = "osdCapability";
+
+        // capabilityData is not NULL, but dataLen is zero
+        info.capabilityData = (uint8_t *)"capdata1";
+        info.dataLen = 0;
+        EXPECT_EQ(DiscPublishService(packageName_, &info, 0), SOFTBUS_INVALID_PARAM);
+
+        // capabilityData is not a c-string, the byte at dataLen is not '\0'
+        info.dataLen = 4;
+        EXPECT_EQ(DiscPublishService(packageName_, &info, 0), SOFTBUS_INVALID_PARAM);
+
+        // capabilityData length is not equal to dataLen
+        char capData[8] = "abc";
+        info.capabilityData = (uint8_t *)capData;
+        info.dataLen = 5;
+        EXPECT_EQ(DiscPublishService(packageName_, &info, 0), SOFTBUS_INVALID_PARAM);
+
+        // capability is NULL, info node can not be created
+        info.capabilityData = nullptr;
+        info.dataLen = 0;
+        info.capability = nullptr;
+        EXPECT_EQ(DiscPublishService(packageName_, &info, 0), SOFTBUS_DISCOVER_MANAGER_INFO_NOT_CREATE);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscPublishServiceCheckInfoTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscPublishServiceNullBleInterfaceTest001
+ * @tc.desc: test publish when ble interface is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscPublishServiceNullBleInterfaceTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscPublishServiceNullBleInterfaceTest001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupStub();
+    EXPECT_CALL(bleMock, DiscBleInit(testing::NotNull())).WillRepeatedly(Return(nullptr));
+    CoapMock coapMock;
+    coapMock.SetupStub();
+    UsbMock usbMock;
+    usbMock.SetupStub();
+    NfcMock nfcMock;
+    nfcMock.SetupStub();
+
+    EXPECT_EQ(DiscMgrInit(), SOFTBUS_OK);
+    PublishInfo info = {};
+    info.publishId = PUBLISH_ID3;
+    info.mode = DISCOVER_MODE_ACTIVE;
+    info.medium = BLE;
+    info.freq = LOW;
+    info.capability = "osdCapability";
+    info.capabilityData = (uint8_t *)"test";
+    info.dataLen = 4;
+    EXPECT_EQ(DiscPublishService(packageName_, &info, 0), SOFTBUS_DISCOVER_MANAGER_INNERFUNCTION_FAIL);
+    DiscMgrDeinit();
+    DISC_LOGI(DISC_TEST, "DiscPublishServiceNullBleInterfaceTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscSetDiscoverCallbackInnerCbTest001
+ * @tc.desc: test set inner callback with empty callback
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscSetDiscoverCallbackInnerCbTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscSetDiscoverCallbackInnerCbTest001 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        DiscInnerCallback emptyCallback = { nullptr };
+        EXPECT_EQ(DiscSetDiscoverCallback(MODULE_LNN, &innerCallback_), SOFTBUS_OK);
+        EXPECT_EQ(DiscSetDiscoverCallback(MODULE_LNN, &emptyCallback), SOFTBUS_OK);
+        EXPECT_EQ(DiscSetDiscoverCallback(MODULE_CONN, &emptyCallback), SOFTBUS_OK);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscSetDiscoverCallbackInnerCbTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscStartDiscoveryAutoFailTest001
+ * @tc.desc: test discovery with AUTO medium, all medium discovery failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscStartDiscoveryAutoFailTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscStartDiscoveryAutoFailTest001 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        BleMock bleMock;
+        bleMock.SetupStub();
+        CoapMock coapMock;
+        coapMock.SetupStub();
+        EXPECT_CALL(bleMock, StartAdvertise).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+        EXPECT_CALL(coapMock, StartAdvertise).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+
+        SubscribeInfo info = {};
+        info.subscribeId = SUBSCRIBE_ID2;
+        info.mode = DISCOVER_MODE_ACTIVE;
+        info.medium = AUTO;
+        info.freq = LOW;
+        info.capability = "osdCapability";
+        info.capabilityData = (uint8_t *)"test";
+        info.dataLen = 4;
+        EXPECT_EQ(DiscStartDiscovery(packageName_, &info, &serverCallback_, 0),
+            SOFTBUS_DISCOVER_MANAGER_INNERFUNCTION_FAIL);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscStartDiscoveryAutoFailTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscStartDiscoveryCheckInfoTest001
+ * @tc.desc: test CheckSubscribeInfo with illegal capability data and null capability
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscStartDiscoveryCheckInfoTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscStartDiscoveryCheckInfoTest001 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        BleMock bleMock;
+        bleMock.SetupStub();
+        CoapMock coapMock;
+        coapMock.SetupStub();
+
+        SubscribeInfo info = {};
+        info.subscribeId = SUBSCRIBE_ID3;
+        info.mode = DISCOVER_MODE_ACTIVE;
+        info.medium = BLE;
+        info.freq = LOW;
+        info.capability = "osdCapability";
+
+        // capabilityData is not NULL, but dataLen is zero
+        info.capabilityData = (uint8_t *)"capdata1";
+        info.dataLen = 0;
+        EXPECT_EQ(DiscStartDiscovery(packageName_, &info, &serverCallback_, 0), SOFTBUS_INVALID_PARAM);
+
+        // capabilityData is not a c-string, the byte at dataLen is not '\0'
+        info.dataLen = 4;
+        EXPECT_EQ(DiscStartDiscovery(packageName_, &info, &serverCallback_, 0), SOFTBUS_INVALID_PARAM);
+
+        // capabilityData length is not equal to dataLen
+        char capData[8] = "abc";
+        info.capabilityData = (uint8_t *)capData;
+        info.dataLen = 5;
+        EXPECT_EQ(DiscStartDiscovery(packageName_, &info, &serverCallback_, 0), SOFTBUS_INVALID_PARAM);
+
+        // capability is NULL, info node can not be created
+        info.capabilityData = nullptr;
+        info.dataLen = 0;
+        info.capability = nullptr;
+        EXPECT_EQ(DiscStartDiscovery(packageName_, &info, &serverCallback_, 0),
+            SOFTBUS_DISCOVER_MANAGER_INFO_NOT_CREATE);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscStartDiscoveryCheckInfoTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscStopDiscoveryPidMismatchTest001
+ * @tc.desc: test stop discovery with different pid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerMockTest, DiscStopDiscoveryPidMismatchTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscStopDiscoveryPidMismatchTest001 begin ----");
+    DiscMgrInitFuncMock();
+    {
+        BleMock bleMock;
+        bleMock.SetupStub();
+        CoapMock coapMock;
+        coapMock.SetupStub();
+
+        SubscribeInfo info = {};
+        info.subscribeId = SUBSCRIBE_ID4;
+        info.mode = DISCOVER_MODE_ACTIVE;
+        info.medium = BLE;
+        info.freq = LOW;
+        info.capability = "osdCapability";
+        info.capabilityData = (uint8_t *)"test";
+        info.dataLen = 4;
+
+        EXPECT_EQ(DiscStartDiscovery(packageName_, &info, &serverCallback_, 100), SOFTBUS_OK);
+        EXPECT_EQ(DiscStopDiscovery(packageName_, SUBSCRIBE_ID4, 200), SOFTBUS_DISCOVER_MANAGER_INFO_NOT_DELETE);
+        EXPECT_EQ(DiscStopDiscovery(packageName_, SUBSCRIBE_ID4, 100), SOFTBUS_OK);
+    }
+    DiscMgrDeInitFuncMock();
+    DISC_LOGI(DISC_TEST, "DiscStopDiscoveryPidMismatchTest001 end ----");
 }
 
 } // namespace OHOS

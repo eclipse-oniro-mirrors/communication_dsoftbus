@@ -283,4 +283,175 @@ HWTEST_F(SoftbusClientEventManagerTest, ConnClientDeinitTest001, TestSize.Level1
     ClientModuleDeinit();
     EXPECT_TRUE(1);
 }
+
+/**
+ * @tc.name: InitSoftBusInvalidPkgName002
+ * @tc.desc: InitSoftBus, pkgName is empty or too long.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientEventManagerTest, InitSoftBusInvalidPkgName002, TestSize.Level1)
+{
+    std::string longPkgName(PKG_NAME_SIZE_MAX + 8, 'a');
+    int32_t ret = InitSoftBus(longPkgName.c_str());
+    EXPECT_EQ(SOFTBUS_INVALID_PKGNAME, ret);
+
+    ret = InitSoftBus("");
+    EXPECT_EQ(SOFTBUS_INVALID_PKGNAME, ret);
+}
+
+/**
+ * @tc.name: AddClientPkgNameExceedLimit001
+ * @tc.desc: AddClientPkgName, number of pkgName exceeds maximum.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientEventManagerTest, AddClientPkgNameExceedLimit001, TestSize.Level1)
+{
+    FreeClientPkgName();
+    const char *pkgNames[SOFTBUS_PKGNAME_MAX_NUM] = { "pkg0", "pkg1", "pkg2", "pkg3", "pkg4" };
+    for (uint32_t i = 0; i < SOFTBUS_PKGNAME_MAX_NUM; i++) {
+        int32_t ret = AddClientPkgName(pkgNames[i]);
+        EXPECT_EQ(SOFTBUS_OK, ret);
+    }
+    int32_t ret = AddClientPkgName("pkg5");
+    EXPECT_EQ(SOFTBUS_INVALID_PKGNAME, ret);
+    FreeClientPkgName();
+}
+
+/**
+ * @tc.name: AddClientPkgNameTooLong001
+ * @tc.desc: AddClientPkgName, pkgName is too long for strcpy_s.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientEventManagerTest, AddClientPkgNameTooLong001, TestSize.Level1)
+{
+    FreeClientPkgName();
+    std::string longName(PKG_NAME_SIZE_MAX * 2, 'b');
+    int32_t ret = AddClientPkgName(longName.c_str());
+    EXPECT_EQ(SOFTBUS_STRCPY_ERR, ret);
+
+    char *clientName[1] = { 0 };
+    uint32_t clientNameNum = GetSoftBusClientNameList(clientName, 1);
+    EXPECT_EQ(0u, clientNameNum);
+    FreeClientPkgName();
+}
+
+/**
+ * @tc.name: CheckPackageNameExist001
+ * @tc.desc: CheckPackageName, pkgName exists and not exists.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientEventManagerTest, CheckPackageNameExist001, TestSize.Level1)
+{
+    FreeClientPkgName();
+    int32_t ret = AddClientPkgName("existPkg");
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    ret = CheckPackageName("existPkg");
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    ret = CheckPackageName("notExistPkg");
+    EXPECT_EQ(SOFTBUS_INVALID_PKGNAME, ret);
+    FreeClientPkgName();
+}
+
+/**
+ * @tc.name: GetSoftBusClientNameListLimit001
+ * @tc.desc: GetSoftBusClientNameList, len is less than the number of pkgName.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientEventManagerTest, GetSoftBusClientNameListLimit001, TestSize.Level1)
+{
+    FreeClientPkgName();
+    EXPECT_EQ(SOFTBUS_OK, AddClientPkgName("listPkg0"));
+    EXPECT_EQ(SOFTBUS_OK, AddClientPkgName("listPkg1"));
+
+    char *clientName[SOFTBUS_PKGNAME_MAX_NUM] = { 0 };
+    uint32_t clientNameNum = GetSoftBusClientNameList(clientName, 1);
+    EXPECT_EQ(1u, clientNameNum);
+    for (uint32_t i = 0; i < clientNameNum; i++) {
+        SoftBusFree(clientName[i]);
+        clientName[i] = NULL;
+    }
+
+    clientNameNum = GetSoftBusClientNameList(clientName, SOFTBUS_PKGNAME_MAX_NUM);
+    EXPECT_EQ(2u, clientNameNum);
+    for (uint32_t i = 0; i < clientNameNum; i++) {
+        SoftBusFree(clientName[i]);
+        clientName[i] = NULL;
+    }
+    FreeClientPkgName();
+}
+
+/**
+ * @tc.name: DelClientPkgNameNotExist001
+ * @tc.desc: DelClientPkgName, pkgName is not in the list.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientEventManagerTest, DelClientPkgNameNotExist001, TestSize.Level1)
+{
+    FreeClientPkgName();
+    EXPECT_EQ(SOFTBUS_OK, AddClientPkgName("delPkg"));
+
+    DelClientPkgName("otherPkg");
+    DelClientPkgName("delPkg");
+    DelClientPkgName("delPkg");
+
+    char *clientName[1] = { 0 };
+    uint32_t clientNameNum = GetSoftBusClientNameList(clientName, 1);
+    EXPECT_EQ(0u, clientNameNum);
+    FreeClientPkgName();
+}
+
+/**
+ * @tc.name: NotifyObserverCallbackFail001
+ * @tc.desc: CLIENT_NotifyObserver, the registered callback returns error.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientEventManagerTest, NotifyObserverCallbackFail001, TestSize.Level1)
+{
+    static EventCallback failCallback = [](void *arg, unsigned int argLen, void *userData) -> int32_t {
+        (void)arg;
+        (void)argLen;
+        (void)userData;
+        return SOFTBUS_ERR;
+    };
+
+    EventClientDeinit();
+    int32_t ret = EventClientInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    char data[FRAME_HEADER_LEN] = { 0 };
+    ret = RegisterEventCallback(EVENT_SERVER_RECOVERY, failCallback, data);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    CLIENT_NotifyObserver(EVENT_SERVER_RECOVERY, data, sizeof(data));
+    EventClientDeinit();
+}
+
+/**
+ * @tc.name: EventClientDeinitNullList001
+ * @tc.desc: EventClientDeinit, the observer list has been released before deinit.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientEventManagerTest, EventClientDeinitNullList001, TestSize.Level1)
+{
+    EventClientDeinit();
+    int32_t ret = EventClientInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    g_observerList = NULL;
+    EventClientDeinit();
+
+    ret = EventClientInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EventClientDeinit();
+}
 } // OHOS

@@ -2881,4 +2881,104 @@ HWTEST_F(TransLanePendingTest, UpdateChannelCancelEncryptionTest009, TestSize.Le
     EXPECT_NE(0, appInfo.udpChannelCapability & (1u << CHANNEL_ISMULTINEG_OFFSET));
     EXPECT_EQ(0, appInfo.udpChannelCapability & (1u << UDP_CHANNEL_CANCEL_ENCRYPTION));
 }
+
+/*
+ * @tc.name: TransAuthParaLanePendingInitDeinitTest001
+ * @tc.desc: init creates list, deinit frees existing items and null list is ignored
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransAuthParaLanePendingInitDeinitTest001, TestSize.Level1)
+{
+    const char *sessionName = "test_auth_para_session";
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    g_authWithParaAsyncReqLaneList = nullptr;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    EXPECT_EQ(SOFTBUS_OK, TransAuthWithParaReqLanePendingInit());
+    ASSERT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    EXPECT_EQ(SOFTBUS_OK, TransAuthWithParaAddLaneReqToList(TEST_LANE_ID, sessionName, true, TEST_CHANNEL_ID));
+    EXPECT_EQ(1u, g_authWithParaAsyncReqLaneList->cnt);
+    TransAuthWithParaReqLanePendingDeinit();
+    EXPECT_EQ(nullptr, g_authWithParaAsyncReqLaneList);
+    TransAuthWithParaReqLanePendingDeinit();
+    EXPECT_EQ(nullptr, g_authWithParaAsyncReqLaneList);
+}
+
+/*
+ * @tc.name: TransAuthParaLanePendingLockFailedTest001
+ * @tc.desc: all auth para lane interfaces return SOFTBUS_LOCK_ERR when list lock failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransAuthParaLanePendingLockFailedTest001, TestSize.Level1)
+{
+    const char *sessionName = "test_auth_para_session";
+    uintptr_t originalMutex = 0;
+    TransAuthWithParaNode paraNode;
+    (void)memset_s(&paraNode, sizeof(TransAuthWithParaNode), 0, sizeof(TransAuthWithParaNode));
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    g_authWithParaAsyncReqLaneList = CreateSoftBusList();
+    ASSERT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    originalMutex = g_authWithParaAsyncReqLaneList->lock.mutex;
+    g_authWithParaAsyncReqLaneList->lock.mutex = 0;
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, TransAuthWithParaAddLaneReqToList(TEST_LANE_ID, sessionName, true, TEST_CHANNEL_ID));
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, TransAuthWithParaDelLaneReqById(TEST_LANE_ID));
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, TransUpdateAuthWithParaLaneConnInfo(TEST_LANE_ID, true, nullptr, SOFTBUS_OK));
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, TransAuthWithParaGetLaneReqByLaneReqId(TEST_LANE_ID, &paraNode));
+    TransAuthWithParaReqLanePendingDeinit();
+    EXPECT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    g_authWithParaAsyncReqLaneList->lock.mutex = originalMutex;
+    DestroySoftBusList(g_authWithParaAsyncReqLaneList);
+    g_authWithParaAsyncReqLaneList = nullptr;
+}
+
+/*
+ * @tc.name: TransAuthParaAddLaneReqLongNameTest001
+ * @tc.desc: too long sessionName makes node fill failed and the item is released
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransAuthParaAddLaneReqLongNameTest001, TestSize.Level1)
+{
+    char longSessionName[512];
+    (void)memset_s(longSessionName, sizeof(longSessionName), 'a', sizeof(longSessionName));
+    longSessionName[sizeof(longSessionName) - 1] = '\0';
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    g_authWithParaAsyncReqLaneList = CreateSoftBusList();
+    ASSERT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    int32_t ret = TransAuthWithParaAddLaneReqToList(TEST_LANE_ID, longSessionName, true, TEST_CHANNEL_ID);
+    EXPECT_EQ(SOFTBUS_STRCPY_ERR, ret);
+    EXPECT_EQ(0u, g_authWithParaAsyncReqLaneList->cnt);
+    DestroySoftBusList(g_authWithParaAsyncReqLaneList);
+    g_authWithParaAsyncReqLaneList = nullptr;
+}
+
+/*
+ * @tc.name: TransUpdateAuthWithParaLaneConnInfoTest004
+ * @tc.desc: null connInfo only updates state and finished flag
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransUpdateAuthWithParaLaneConnInfoTest004, TestSize.Level1)
+{
+    const char *sessionName = "test_auth_para_session";
+    TransAuthWithParaNode paraNode;
+    (void)memset_s(&paraNode, sizeof(TransAuthWithParaNode), 0, sizeof(TransAuthWithParaNode));
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    g_authWithParaAsyncReqLaneList = CreateSoftBusList();
+    ASSERT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    EXPECT_EQ(SOFTBUS_OK, TransAuthWithParaAddLaneReqToList(TEST_LANE_ID, sessionName, true, TEST_CHANNEL_ID));
+    int32_t ret = TransUpdateAuthWithParaLaneConnInfo(TEST_LANE_ID, false, nullptr, SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransAuthWithParaGetLaneReqByLaneReqId(TEST_LANE_ID, &paraNode);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_FALSE(paraNode.bSucc);
+    EXPECT_TRUE(paraNode.isFinished);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, paraNode.errCode);
+    DestroySoftBusList(g_authWithParaAsyncReqLaneList);
+    g_authWithParaAsyncReqLaneList = nullptr;
+}
 } // namespace OHOS

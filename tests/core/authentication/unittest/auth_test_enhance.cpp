@@ -426,4 +426,53 @@ HWTEST_F(AuthEnhanceMockTest, CHECK_SESSION_KEY_VALID_BY_AUTH_HANDLE_Test_001, T
     EXPECT_EQ(AuthManagerSetSessionKey(authSeq, &info, &sessionKey, true, false), SOFTBUS_OK);
     EXPECT_EQ(AuthCheckSessionKeyValidByAuthHandle(&authHandle), SOFTBUS_OK);
 }
+
+/*
+ * @tc.name: CONVERT_TO_AUTH_INFO_FOR_SLE_TEST_001
+ * @tc.desc: Verify that ConvertToAuthInfoForSle validates its parameters, reports a memory error
+ *           when the sle mac can not be copied and succeeds for a valid connection info.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthEnhanceMockTest, CONVERT_TO_AUTH_INFO_FOR_SLE_TEST_001, TestSize.Level2)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    int32_t ret = ConvertToAuthInfoForSle(nullptr, &connInfo);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ConnectionInfo info;
+    (void)memset_s(&info, sizeof(ConnectionInfo), 0, sizeof(ConnectionInfo));
+    ret = ConvertToAuthInfoForSle(&info, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    (void)memset_s(info.sleInfo.address, sizeof(info.sleInfo.address), 'a', sizeof(info.sleInfo.address));
+    ret = ConvertToAuthInfoForSle(&info, &connInfo);
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+
+    (void)memset_s(info.sleInfo.address, sizeof(info.sleInfo.address), 0, sizeof(info.sleInfo.address));
+    ASSERT_EQ(strcpy_s(info.sleInfo.address, sizeof(info.sleInfo.address), "11:22:33:44:55:66"), EOK);
+    ASSERT_EQ(strcpy_s(info.sleInfo.networkId, sizeof(info.sleInfo.networkId), "coverageNetworkId"), EOK);
+    ret = ConvertToAuthInfoForSle(&info, &connInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(connInfo.type, AUTH_LINK_TYPE_SLE);
+}
+
+/*
+ * @tc.name: SET_DP_GROUP_SHARE_TEST_001
+ * @tc.desc: Verify that SetDpGroupShare returns directly for a null node info and for an authId
+ *           that has no auth manager.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthEnhanceMockTest, SET_DP_GROUP_SHARE_TEST_001, TestSize.Level2)
+{
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    EXPECT_NO_FATAL_FAILURE(SetDpGroupShare(nullptr, authHandle));
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_NO_FATAL_FAILURE(SetDpGroupShare(&nodeInfo, authHandle));
+}
 } // namespace OHOS

@@ -26,6 +26,7 @@
 #include "disc_manager.h"
 #include "disc_mgr_config.h"
 #include "nstackx.h"
+#include "softbus_disc_server.h"
 #include "softbus_error_code.h"
 
 #define DEVICE_NAME_BUF_LEN 128
@@ -2737,5 +2738,70 @@ HWTEST_F(DiscManagerTest, DiscMgrGetMaxCallTimesTest003, TestSize.Level1)
     int32_t ret = DiscMgrGetMaxCallTimes(NFC_SHARE_CAPABILITY_BITMAP);
     EXPECT_EQ(ret, NO_LIMITED_TIMES);
     DISC_LOGI(DISC_TEST, "DiscMgrGetMaxCallTimesTest003 end ----");
+}
+
+/*
+ * @tc.name: DiscMgrGetScreenBusinessTypeTest001
+ * @tc.desc: Test DiscMgrGetScreenBusinessType with invalid bitmap parameter
+ * @tc.type: FUNC
+ * @tc.require: DiscMgrGetScreenBusinessType returns DISC_SCREEN_BUSINESS_NONE for invalid bitmap
+ */
+HWTEST_F(DiscManagerTest, DiscMgrGetScreenBusinessTypeTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscMgrGetScreenBusinessTypeTest001 begin ----");
+    EXPECT_EQ(DiscMgrGetScreenBusinessType(-1), DISC_SCREEN_BUSINESS_NONE);
+    EXPECT_EQ(DiscMgrGetScreenBusinessType(CAPABILITY_MAX_BITNUM), DISC_SCREEN_BUSINESS_NONE);
+    DISC_LOGI(DISC_TEST, "DiscMgrGetScreenBusinessTypeTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscMgrGetScreenBusinessTypeTest002
+ * @tc.desc: Test DiscMgrGetScreenBusinessType with valid bitmap parameters
+ * @tc.type: FUNC
+ * @tc.require: DiscMgrGetScreenBusinessType returns the configured business type
+ */
+HWTEST_F(DiscManagerTest, DiscMgrGetScreenBusinessTypeTest002, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscMgrGetScreenBusinessTypeTest002 begin ----");
+    EXPECT_EQ(DiscMgrGetScreenBusinessType(OSD_CAPABILITY_BITMAP), DISC_SCREEN_BUSINESS_A);
+    EXPECT_EQ(DiscMgrGetScreenBusinessType(SHARE_CAPABILITY_BITMAP), DISC_SCREEN_BUSINESS_A);
+    EXPECT_EQ(DiscMgrGetScreenBusinessType(CASTPLUS_CAPABILITY_BITMAP), DISC_SCREEN_BUSINESS_B);
+    EXPECT_EQ(DiscMgrGetScreenBusinessType(SD_CAPABILITY_BITMAP), DISC_SCREEN_BUSINESS_B);
+    EXPECT_EQ(DiscMgrGetScreenBusinessType(HICALL_CAPABILITY_BITMAP), DISC_SCREEN_BUSINESS_NONE);
+    DISC_LOGI(DISC_TEST, "DiscMgrGetScreenBusinessTypeTest002 end ----");
+}
+
+/*
+ * @tc.name: DiscServerInitTest001
+ * @tc.desc: Test disc server init and deinit, deinit twice
+ * @tc.type: FUNC
+ * @tc.require: The DiscServerInit and DiscServerDeinit operate normally
+ */
+HWTEST_F(DiscManagerTest, DiscServerInitTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscServerInitTest001 begin ----");
+    EXPECT_EQ(DiscServerInit(), SOFTBUS_OK);
+    DiscServerDeinit();
+    DiscServerDeinit();
+    DISC_LOGI(DISC_TEST, "DiscServerInitTest001 end ----");
+}
+
+/*
+ * @tc.name: DiscServerDeathCallbackTest001
+ * @tc.desc: Test disc server death callback with invalid parameters
+ * @tc.type: FUNC
+ * @tc.require: The DiscServerDeathCallback operates normally
+ */
+HWTEST_F(DiscManagerTest, DiscServerDeathCallbackTest001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscServerDeathCallbackTest001 begin ----");
+    EXPECT_EQ(DiscServerInit(), SOFTBUS_OK);
+    DiscServerDeathCallback(nullptr, 0);
+    DiscServerDeathCallback("MODULE_LNN", 0);
+    DiscServerDeathCallback("pkgname3", static_cast<int32_t>(getpid()));
+    DiscServerDeathCallback("pkgname3", 0);
+    DiscServerDeinit();
+    DiscServerDeathCallback("pkgname3", 0);
+    DISC_LOGI(DISC_TEST, "DiscServerDeathCallbackTest001 end ----");
 }
 } // namespace OHOS

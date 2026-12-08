@@ -657,6 +657,47 @@ HWTEST_F(JsonProtocolTest, FactoryProtocolSetFormatAndWrite, TestSize.Level1)
     EXPECT_FALSE(output.empty());
 }
 
+HWTEST_F(JsonProtocolTest, ReadWithTooManyUnknownKeys, TestSize.Level1)
+{
+    JsonProtocol protocol;
+    std::string jsonStr = "{";
+    for (int i = 0; i < 40; i++) {
+        jsonStr += "\"aaa" + std::to_string(i) + "\":" + std::to_string(i) + ",";
+    }
+    jsonStr += "\"aaa_last\":1}";
+    std::vector<uint8_t> input(jsonStr.begin(), jsonStr.end());
+    protocol.SetInput(input);
+    int key = 0;
+    uint8_t *readValue = nullptr;
+    size_t readSize = 0;
+    EXPECT_FALSE(protocol.Read(key, readValue, readSize));
+}
+
+HWTEST_F(JsonProtocolTest, ReadWithTooLongStringValue, TestSize.Level1)
+{
+    JsonProtocol protocol;
+    std::string longValue(300, 'a');
+    std::string jsonStr = "{\"KEY_MAC\":\"" + longValue + "\"}";
+    std::vector<uint8_t> input(jsonStr.begin(), jsonStr.end());
+    protocol.SetInput(input);
+    int key = 0;
+    uint8_t *readValue = nullptr;
+    size_t readSize = 0;
+    EXPECT_FALSE(protocol.Read(key, readValue, readSize));
+}
+
+HWTEST_F(JsonProtocolTest, ReadWithNonPrimitiveValue, TestSize.Level1)
+{
+    JsonProtocol protocol;
+    std::string jsonStr = "{\"KEY_GO_PORT\":[1,2,3]}";
+    std::vector<uint8_t> input(jsonStr.begin(), jsonStr.end());
+    protocol.SetInput(input);
+    int key = 0;
+    uint8_t *readValue = nullptr;
+    size_t readSize = 0;
+    EXPECT_FALSE(protocol.Read(key, readValue, readSize));
+}
+
 HWTEST_F(JsonProtocolTest, WriteAndReadAllLegacyP2pKeys, TestSize.Level2)
 {
     JsonProtocol writeProtocol;

@@ -390,4 +390,125 @@ HWTEST_F(AdapterDsoftbusOtherTest, SoftBusCallocTest004, TestSize.Level0)
     EXPECT_EQ(nullptr, ret);
 }
 
+/*
+ * @tc.name: SoftBusFreeNullTest005
+ * @tc.desc: SoftBusFree do nothing when pt is null
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, SoftBusFreeNullTest005, TestSize.Level1)
+{
+    void *ret = SoftBusMalloc(sizeof(int32_t));
+    EXPECT_NE(nullptr, ret);
+    SoftBusFree(ret);
+    SoftBusFree(nullptr);
+    EXPECT_EQ(nullptr, SoftBusCalloc(MAX_MALLOC_SIZE + 1));
+}
+
+/*
+ * @tc.name: SoftBusClearFreeTest006
+ * @tc.desc: SoftBusClearFree do nothing when pt is null and clear the buffer when pt is not null
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, SoftBusClearFreeTest006, TestSize.Level1)
+{
+    SoftBusClearFree(nullptr, sizeof(int32_t));
+    void *buf = SoftBusMalloc(sizeof(int32_t));
+    EXPECT_NE(nullptr, buf);
+    SoftBusClearFree(buf, sizeof(int32_t));
+    EXPECT_EQ(nullptr, SoftBusMalloc(MAX_MALLOC_SIZE + 1));
+}
+
+/*
+ * @tc.name: GetNetworkIpByIfName004
+ * @tc.desc: ifName is too long for ifr_name
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName004, TestSize.Level1)
+{
+    const char *ifName = "dsoftbus_ut_ifname01";
+    char ip[32] = { 0 };
+    char netmask[32] = { 0 };
+    int32_t ret = GetNetworkIpByIfName(ifName, ip, netmask, sizeof(ip));
+    EXPECT_EQ(SOFTBUS_STRCPY_ERR, ret);
+}
+
+/*
+ * @tc.name: GetNetworkIpByIfName005
+ * @tc.desc: get ip and netmask of loopback interface
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName005, TestSize.Level1)
+{
+    char ip[32] = { 0 };
+    char netmask[32] = { 0 };
+    bool isUp = GetLinkUpStateByIfName("lo");
+    int32_t ret = GetNetworkIpByIfName("lo", ip, netmask, sizeof(ip));
+    if (isUp) {
+        EXPECT_EQ(SOFTBUS_OK, ret);
+    } else {
+        EXPECT_TRUE(ret == SOFTBUS_NETWORK_IFF_NOT_UP || ret == SOFTBUS_NETWORK_IOCTL_FAIL);
+    }
+}
+
+/*
+ * @tc.name: GetNetworkIpByIfName006
+ * @tc.desc: netmask is null, only get ip of loopback interface
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName006, TestSize.Level1)
+{
+    char ip[32] = { 0 };
+    bool isUp = GetLinkUpStateByIfName("lo");
+    int32_t ret = GetNetworkIpByIfName("lo", ip, nullptr, sizeof(ip));
+    if (isUp) {
+        EXPECT_EQ(SOFTBUS_OK, ret);
+    } else {
+        EXPECT_TRUE(ret == SOFTBUS_NETWORK_IFF_NOT_UP || ret == SOFTBUS_NETWORK_IOCTL_FAIL);
+    }
+}
+
+/*
+ * @tc.name: GetNetworkIpv6ByIfName005
+ * @tc.desc: get ipv6 of loopback interface
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpv6ByIfName005, TestSize.Level1)
+{
+    char ip[46] = { 0 };
+    int32_t ret = GetNetworkIpv6ByIfName("lo", ip, sizeof(ip));
+    EXPECT_NE(SOFTBUS_INVALID_PARAM, ret);
+    EXPECT_EQ(SOFTBUS_NETWORK_GET_IP_ADDR_FAILED, GetNetworkIpv6ByIfName("", ip, sizeof(ip)));
+}
+
+/*
+ * @tc.name: GetLinkUpStateByIfName003
+ * @tc.desc: ifname is too long for ifr_name
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, GetLinkUpStateByIfName003, TestSize.Level1)
+{
+    const char *ifName = "dsoftbus_ut_ifname01";
+    bool ret = GetLinkUpStateByIfName(ifName);
+    EXPECT_FALSE(ret);
+}
+
+/*
+ * @tc.name: GetLinkUpStateByIfName004
+ * @tc.desc: loopback interface is up
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, GetLinkUpStateByIfName004, TestSize.Level1)
+{
+    bool ret = GetLinkUpStateByIfName("lo");
+    EXPECT_TRUE(ret);
+}
+
 } // namespace OHOS

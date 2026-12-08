@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) 2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -315,6 +315,22 @@ HWTEST_F(AuthPreLinkTest, ADD_TO_AUTH_PRE_LINK_LIST_TEST_002, TestSize.Level1)
         EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkById(baseId + i));
     }
     EXPECT_EQ(g_authPreLinkList.cnt, 0);
+}
+
+/*
+ * @tc.name: DEL_AUTH_PRE_LINK_BY_UUID_TEST_001
+ * @tc.desc: Verify that DelAuthPreLinkByUuid tolerates a null uuid and an uuid that has no
+ *           pre-link node.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthPreLinkTest, DEL_AUTH_PRE_LINK_BY_UUID_TEST_001, TestSize.Level2)
+{
+    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(nullptr));
+    char uuid[UUID_BUF_LEN] = { 0 };
+    ASSERT_EQ(strcpy_s(uuid, sizeof(uuid), TEST_UUID), EOK);
+    EXPECT_NO_FATAL_FAILURE(DelAuthPreLinkByUuid(uuid));
 }
 
 } // namespace OHOS
