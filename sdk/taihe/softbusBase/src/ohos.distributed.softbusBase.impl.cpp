@@ -410,8 +410,7 @@ void offConnect(int32_t socket, EventCallbackOpt callback)
     if (!PreCheck()) {
         return;
     }
-    SoftbusChannelManager::GetInstance()
-        .UnregisterEventCallback(socket, CallbackEventType::ON_BIND);
+    SoftbusChannelManager::GetInstance().UnregisterAllOfType(socket, CallbackEventType::ON_BIND);
 }
 
 void onBytes(int32_t socket, EventCallbackView callback)
@@ -431,8 +430,7 @@ void offBytes(int32_t socket, EventCallbackOpt callback)
     if (!PreCheck()) {
         return;
     }
-    SoftbusChannelManager::GetInstance()
-        .UnregisterEventCallback(socket, CallbackEventType::ON_BYTES);
+    SoftbusChannelManager::GetInstance().UnregisterAllOfType(socket, CallbackEventType::ON_BYTES);
 }
 
 void onClose(int32_t socket, EventCallbackView callback)
@@ -452,8 +450,7 @@ void offClose(int32_t socket, EventCallbackOpt callback)
     if (!PreCheck()) {
         return;
     }
-    SoftbusChannelManager::GetInstance()
-        .UnregisterEventCallback(socket, CallbackEventType::ON_CLOSE);
+    SoftbusChannelManager::GetInstance().UnregisterAllOfType(socket, CallbackEventType::ON_CLOSE);
 }
 
 } // namespace Softbus

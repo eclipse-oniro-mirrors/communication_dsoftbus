@@ -38,13 +38,17 @@ namespace Communication {
 namespace OHOS::Softbus {
 
 /* CallbackEventType / BytesDataBuffer / SoftbusSocketInfo / SoftbusCallbackInfo and the
-   channel manager base are defined in OHOS::Softbus and shared with the taihe binding. */
-using OHOS::Softbus::CallbackEventType;
-using OHOS::Softbus::BytesDataBuffer;
-using OHOS::Softbus::SoftbusSocketInfo;
-using OHOS::Softbus::SoftbusCallbackInfo;
-using OHOS::Softbus::SoftbusSocketChannel;
-using OHOS::Softbus::K_EVENT_TYPE_COUNT;
+   channel manager base are defined in the global OHOS::Softbus namespace (this file lives in
+   Communication::OHOS::Softbus) and are shared with the taihe binding. */
+using ::OHOS::Softbus::CallbackEventType;
+using ::OHOS::Softbus::BytesDataBuffer;
+using ::OHOS::Softbus::SoftbusSocketInfo;
+using ::OHOS::Softbus::SoftbusCallbackInfo;
+using ::OHOS::Softbus::SoftbusSocketChannel;
+using ::OHOS::Softbus::K_EVENT_TYPE_COUNT;
+using ::OHOS::Softbus::MakeBindCallbackInfo;
+using ::OHOS::Softbus::MakeBytesCallbackInfo;
+using ::OHOS::Softbus::MakeCloseCallbackInfo;
 
 #define ARGS_ONE 1
 #define ARGS_TWO 2
@@ -614,7 +618,7 @@ napi_value NapiSoftbusListener::WrapSoftbusCallbackInfo(napi_env &env, const Sof
     napi_create_object(env, &jsObject);
 
     napi_value jsSocketId;
-    napi_create_int32(env, eventCallbackInfo.sessionId, &jsSocketId);
+    napi_create_int32(env, eventCallbackInfo.socketId, &jsSocketId);
     napi_set_named_property(env, jsObject, "socketId", jsSocketId);
 
     if (eventCallbackInfo.data != nullptr) {
