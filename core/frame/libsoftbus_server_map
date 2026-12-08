@@ -733,7 +733,7 @@
         TransDelPagingInfoByBusinessFlag;
         TransDelTcpChannelInfoByChannelId;
         TransGetChannelInfoByLaneHandle;
-        TransGetConnByChannId;
+        TransGetConnByChanId;
         TransGetDeviceState;
         TransGetPkgnameByBusinessFlag;
         TransGetUdpChannelById;

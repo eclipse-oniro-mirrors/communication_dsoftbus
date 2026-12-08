@@ -247,7 +247,8 @@ int32_t TransMultipathUpdateReserveChannel(int32_t sessionId, const ChannelInfo 
     return SOFTBUS_OK;
 }
 
-int32_t TransMultipathGetReserveChannel(int32_t sessionId, int32_t *channelId, int32_t *channelType, int32_t *routeType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransMultipathGetReserveChannel(int32_t sessionId,
+    int32_t *channelId, int32_t *channelType, int32_t *routeType)
 {
     if (sessionId == INVALID_SESSION_ID || channelId == NULL || channelType == NULL || routeType == NULL) {
         TRANS_LOGE(TRANS_SDK, "Invalid param");

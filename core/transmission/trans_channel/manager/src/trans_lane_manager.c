@@ -1121,7 +1121,7 @@ int32_t TransGetConnectTypeByChannelId(int32_t channelId, ConnectType *connectTy
     return SOFTBUS_TRANS_INVALID_CHANNEL_ID;
 }
 
-SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetTransLaneInfoByLaneHandle(uint32_t laneHandle, 
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetTransLaneInfoByLaneHandle(uint32_t laneHandle,
     TransLaneInfo *laneInfo)
 {
     if (laneInfo == NULL) {
