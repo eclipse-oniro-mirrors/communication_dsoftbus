@@ -125,11 +125,24 @@ int32_t SoftBusServerStub::CheckOpenSessionPermission(const SessionParam *param)
     return SOFTBUS_OK;
 }
 
+/* Defined further down; the fast-path ownership checks below need them here. */
+static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t callingUid);
+static bool IsPkgNameWellFormed(const char *pkgName);
+
 static int32_t CheckRemoveSessionPermission(const char *pkgName, const char *sessionName,
     pid_t callingUid, pid_t callingPid)
 {
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
     if (SoftbusCheckBasePermission(callingFullTokenId)) {
+        if (!IsPkgNameWellFormed(pkgName)) {
+            COMM_LOGE(COMM_SVC, "system app fast path rejected an invalid pkgName");
+            return SOFTBUS_PERMISSION_DENIED;
+        }
+        if (CheckNameContainServiceId(sessionName) &&
+            !CheckPkgPidUidServiceId(pkgName, callingPid, callingUid)) {
+            COMM_LOGE(COMM_SVC, "system app fast path rejected a serviceId session not owned by the caller");
+            return SOFTBUS_PERMISSION_DENIED;
+        }
         return SOFTBUS_OK;
     }
 
@@ -631,12 +644,45 @@ static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t
     return false;
 }
 
-/* A system app holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is allowed directly;
-   otherwise the legacy check (serviceId / trans permission) is applied. */
+/* Rejects pkgName values that cannot be a bundle name no matter who the caller is: empty,
+   over-long, or containing path/separator characters. Used by the system-app fast path, which
+   must not accept an arbitrary pkgName just because the caller holds the base permission. */
+static bool IsPkgNameWellFormed(const char *pkgName)
+{
+    if (pkgName == NULL || pkgName[0] == '\0') {
+        return false;
+    }
+    size_t len = strlen(pkgName);
+    if (len >= PKG_NAME_SIZE_MAX) {
+        return false;
+    }
+    for (size_t i = 0; i < len; i++) {
+        char c = pkgName[i];
+        bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                       c == '.' || c == '_' || c == ':';
+        if (!allowed) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* A system app holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP skips the trans permission entry
+   check, but still has to pass a pkgName ownership check: the fast path must not let a system DMS
+   client register an arbitrary pkgName (impersonation / session hijacking). */
 static int32_t CheckSessionServerPermission(const char *pkgName, const char *sessionName, pid_t callingUid,
     pid_t callingPid, uint64_t callingFullTokenId)
 {
     if (SoftbusCheckBasePermission(callingFullTokenId)) {
+        if (!IsPkgNameWellFormed(pkgName)) {
+            COMM_LOGE(COMM_SVC, "system app fast path rejected an invalid pkgName");
+            return SOFTBUS_PERMISSION_DENIED;
+        }
+        if (CheckNameContainServiceId(sessionName) &&
+            !CheckPkgPidUidServiceId(pkgName, callingPid, callingUid)) {
+            COMM_LOGE(COMM_SVC, "system app fast path rejected a serviceId session not owned by the caller");
+            return SOFTBUS_PERMISSION_DENIED;
+        }
         return SOFTBUS_OK;
     }
 
