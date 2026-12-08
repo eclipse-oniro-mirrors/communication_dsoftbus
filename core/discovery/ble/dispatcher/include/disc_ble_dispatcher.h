@@ -30,6 +30,8 @@ DiscoveryFuncInterface *DiscBleInit(DiscInnerCallback *discInnerCb);
 DiscoveryFuncInterface *DiscBleInitForTest(DiscoveryBleDispatcherInterface *interfaceA,
     DiscoveryBleDispatcherInterface *interfaceB);
 void DiscBleDeinit(void);
+int32_t DiscBleSetUuid(uint16_t uuid, int32_t pid);
+void DiscBleReleaseUuid(int32_t pid);
 
 #ifdef __cplusplus
 #if __cplusplus

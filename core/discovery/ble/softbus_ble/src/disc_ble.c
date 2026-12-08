@@ -68,6 +68,11 @@
 
 #define BLE_MSG_TIME_OUT               6000
 
+#define BLE_UUID_FILE_SHARE            0xFE35
+#define BLE_UUID_REF_MAX               16
+// One caller (file_share SA) holds at most two refs: publish share and start scan.
+#define BLE_UUID_REF_COUNT_MAX         2
+
 // Defination of boardcast
 #define BLE_VERSION                    4
 #define DISTRIBUTE_BUSINESS            0x5
@@ -222,6 +227,15 @@ static DiscBleListener g_bleListener = {
     .stateListenerId = -1,
     .scanListenerId = -1
 };
+typedef struct {
+    int32_t pid;
+    uint32_t count;
+} BleUuidRef;
+
+static uint16_t g_bleUuid = SERVICE_UUID;
+static SoftBusMutex g_bleUuidLock = {0};
+static BleUuidRef g_bleUuidRefs[BLE_UUID_REF_MAX];
+static uint32_t g_bleUuidRefNum = 0;
 
 static DiscEventDiscExtra g_bleDiscExtra[MAX_DISC_EVENT] = {};
 static DiscEventScanExtra g_bleScanExtra[MAX_SCAN_EVENT] = {};
@@ -273,6 +287,7 @@ static void DiscBleSetScanFilter(int32_t listenerId);
 static void BleEventExtraInit(void);
 static void CalcDurationTime(int32_t adv, uint32_t capabilityBitmap);
 static void CalcCount(int32_t adv, uint32_t capabilityBitmap, bool result);
+static int32_t GetBleUuid(void);
 
 // This function is used to compatibled with mobile phone, will remove later
 static int ConvertCapBitMap(int oldCap)
@@ -435,7 +450,7 @@ static int32_t ScanFilter(const BroadcastReportInfo *reportInfo)
     DISC_CHECK_AND_RETURN_RET_LOGE(reportInfo->packet.bcData.type == BC_DATA_TYPE_SERVICE,
         SOFTBUS_DISCOVER_BLE_REPORT_FILTER_FAIL, DISC_BLE,
         "type is invalid. type=%{public}u", reportInfo->packet.bcData.type);
-    DISC_CHECK_AND_RETURN_RET_LOGE(reportInfo->packet.bcData.id == SERVICE_UUID,
+    DISC_CHECK_AND_RETURN_RET_LOGE(reportInfo->packet.bcData.id == GetBleUuid(),
         SOFTBUS_DISCOVER_BLE_REPORT_FILTER_FAIL, DISC_BLE,
         "uuid is invalid. id=%{public}u", reportInfo->packet.bcData.id);
     DISC_CHECK_AND_RETURN_RET_LOGE(advData[POS_VERSION] == BLE_VERSION, SOFTBUS_DISCOVER_BLE_REPORT_FILTER_FAIL,
@@ -685,7 +700,7 @@ static void BleScanResultCallback(int listenerId, const BroadcastReportInfo *rep
     DISC_CHECK_AND_RETURN_LOGD(ScanFilter(reportInfo) == SOFTBUS_OK, DISC_BLE, "scan filter fail");
 
     uint8_t *advData = reportInfo->packet.bcData.payload;
-    if ((reportInfo->packet.bcData.id == SERVICE_UUID) && (advData[POS_BUSINESS] == DISTRIBUTE_BUSINESS)) {
+    if ((reportInfo->packet.bcData.id == GetBleUuid()) && (advData[POS_BUSINESS] == DISTRIBUTE_BUSINESS)) {
         SignalingMsgPrint("ble adv rcv", advData, reportInfo->packet.bcData.payloadLen, DISC_BLE);
         ProcessDistributePacket(reportInfo);
         AccumulateBleScanNum((uint32_t)advData[POS_CAPABILITY]);
@@ -925,7 +940,7 @@ static int32_t BuildBleConfigAdvData(BroadcastPacket *packet, const BroadcastDat
     packet->isSupportFlag = true;
     packet->flag = FLAG_AD_DATA;
     packet->bcData.type = BC_DATA_TYPE_SERVICE;
-    packet->bcData.id = SERVICE_UUID;
+    packet->bcData.id = GetBleUuid();
     packet->bcData.payloadLen = (broadcastData->dataLen > ADV_DATA_MAX_LEN) ? ADV_DATA_MAX_LEN :
         broadcastData->dataLen;
     if (memcpy_s(&packet->bcData.payload[0], ADV_DATA_MAX_LEN, broadcastData->data.advData,
@@ -1261,13 +1276,19 @@ static int32_t StartAdvertiser(int32_t adv)
     DISC_LOGD(DISC_BLE, "enter");
     DiscBleAdvertiser *advertiser = &g_bleAdvertiser[adv];
     if (advertiser->isAdvertising) {
-        if (GetNeedUpdateAdvertiser(adv)) {
-            DISC_LOGI(DISC_BLE, "advertising need update");
-            return UpdateAdvertiser(adv);
-        } else {
+        if (!GetNeedUpdateAdvertiser(adv)) {
             DISC_LOGI(DISC_BLE, "advertising no need update");
             return SOFTBUS_OK;
         }
+        DISC_LOGI(DISC_BLE, "advertising need update");
+        int32_t updateRet = UpdateAdvertiser(adv);
+        if (updateRet == SOFTBUS_OK) {
+            return updateRet;
+        }
+        // The broadcast manager below can have dropped its own advertising flag, so an
+        // update is rejected there; redo a full start to get the layers back in sync.
+        DISC_LOGW(DISC_BLE, "update adv fail, restart advertiser. adv=%{public}d, ret=%{public}d", adv, updateRet);
+        advertiser->isAdvertising = false;
     }
     int32_t ret = advertiser->GetDeviceInfo(&advertiser->deviceInfo);
     DISC_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, StopAdvertiser(adv),
@@ -1344,7 +1365,14 @@ static int32_t UpdateAdvertiser(int32_t adv)
     (void)updateIsRspDataEmpty(packet.rspData.payloadLen, adv);
     BroadcastParam advParam = {0};
     BuildAdvParam(&advParam);
-    ret = SchedulerUpdateBroadcast(advertiser->channel, &advParam, &packet);
+    // The BT stack drops in-place adv data and param changes: a payload reaches the
+    // controller only when the advertiser starts, so an update has to restart it.
+    ret = SchedulerStopBroadcast(advertiser->channel);
+    if (ret != SOFTBUS_OK) {
+        DISC_LOGW(DISC_BLE, "stop adv before update fail, adv=%{public}d, ret=%{public}d", adv, ret);
+    }
+    BroadcastContentType contentType = (adv == CON_ADV_ID) ? BC_TYPE_DISTRIB_CON : BC_TYPE_DISTRIB_NON;
+    ret = SchedulerStartBroadcast(advertiser->channel, contentType, &advParam, &packet);
     if (ret != SOFTBUS_OK) {
         CalcCount(adv, advertiser->deviceInfo.capabilityBitmap[0], false);
         DestroyBleConfigAdvData(&packet);
@@ -2046,9 +2074,11 @@ static void StartPassivePublish(SoftBusMessage *msg)
 static void StartActiveDiscovery(SoftBusMessage *msg)
 {
     DISC_LOGD(DISC_BLE, "enter");
-    if (StartAdvertiser(CON_ADV_ID) == SOFTBUS_OK) {
-        StartScaner();
+    int32_t ret = StartAdvertiser(CON_ADV_ID);
+    if (ret != SOFTBUS_OK) {
+        DISC_LOGW(DISC_BLE, "start advertiser failed, ret=%{public}d, start scan anyway", ret);
     }
+    StartScaner();
     DISC_LOGD(DISC_BLE, "end");
 }
 
@@ -2525,7 +2555,10 @@ static void BuildScannerFilterOption(DiscBleFilterOption **filterOption, uint8_t
 
 static void DiscBleFillSingleFilter(BcScanFilter *filter, DiscBleFilterOption *filterOption)
 {
-    filter->serviceId = SERVICE_UUID;
+    DISC_CHECK_AND_RETURN_LOGE(filter != NULL, DISC_BLE, "filter is nullptr");
+    DISC_CHECK_AND_RETURN_LOGE(filterOption != NULL, DISC_BLE, "filterOption is nullptr");
+
+    filter->serviceId = GetBleUuid();
     filter->serviceDataLength = BLE_SCAN_FILTER_LEN;
     filter->serviceData[POS_VERSION] = 0x0;
     filter->serviceData[POS_BUSINESS] = DISTRIBUTE_BUSINESS;
@@ -2635,7 +2668,8 @@ DiscoveryBleDispatcherInterface *DiscSoftBusBleInit(DiscInnerCallback *callback)
         .type = SOFTBUS_MUTEX_RECURSIVE,
     };
     if (SoftBusMutexInit(&g_recvMessageInfo.lock, &mutexAttr) != SOFTBUS_OK ||
-        SoftBusMutexInit(&g_bleInfoLock, NULL) != SOFTBUS_OK) {
+        SoftBusMutexInit(&g_bleInfoLock, NULL) != SOFTBUS_OK ||
+        SoftBusMutexInit(&g_bleUuidLock, NULL) != SOFTBUS_OK) {
         DiscSoftBusBleDeinit();
         DISC_LOGE(DISC_INIT, "init ble lock fail");
         return NULL;
@@ -2712,6 +2746,16 @@ static void DiscBleInfoDeinit(void)
     }
 }
 
+static void BleUuidDeinit(void)
+{
+    if (CheckLockInit(&g_bleUuidLock)) {
+        (void)SoftBusMutexDestroy(&g_bleUuidLock);
+    }
+    g_bleUuid = SERVICE_UUID;
+    g_bleUuidRefNum = 0;
+    (void)memset_s(g_bleUuidRefs, sizeof(g_bleUuidRefs), 0, sizeof(g_bleUuidRefs));
+}
+
 void DiscSoftBusBleDeinit(void)
 {
     if (g_isScanning) {
@@ -2722,6 +2766,7 @@ void DiscSoftBusBleDeinit(void)
     BleListenerDeinit();
     RecvMessageDeinit();
     DiscBleInfoDeinit();
+    BleUuidDeinit();
     AdvertiserDeinit();
     SchedulerDeinitBroadcast();
 }
@@ -2803,4 +2848,103 @@ static int32_t RecvMessageInfoDump(int fd)
     }
     (void)SoftBusMutexUnlock(&g_recvMessageInfo.lock);
     return SOFTBUS_OK;
+}
+
+static int32_t GetBleUuid(void)
+{
+    DISC_CHECK_AND_RETURN_RET_LOGE(SoftBusMutexLock(&g_bleUuidLock) == SOFTBUS_OK, SERVICE_UUID,
+        DISC_BLE, "lock ble uuid fail.");
+    uint16_t uuid = g_bleUuid;
+    (void)SoftBusMutexUnlock(&g_bleUuidLock);
+    return uuid;
+}
+
+static int32_t AddUuidRefLocked(int32_t pid)
+{
+    for (uint32_t i = 0; i < g_bleUuidRefNum; i++) {
+        if (g_bleUuidRefs[i].pid != pid) {
+            continue;
+        }
+        if (g_bleUuidRefs[i].count < BLE_UUID_REF_COUNT_MAX) {
+            g_bleUuidRefs[i].count++;
+        }
+        return SOFTBUS_OK;
+    }
+    if (g_bleUuidRefNum >= BLE_UUID_REF_MAX) {
+        DISC_LOGE(DISC_BLE, "ble uuid caller is full, num=%{public}u", g_bleUuidRefNum);
+        return SOFTBUS_MEM_ERR;
+    }
+    g_bleUuidRefs[g_bleUuidRefNum].pid = pid;
+    g_bleUuidRefs[g_bleUuidRefNum].count = 1;
+    g_bleUuidRefNum++;
+    return SOFTBUS_OK;
+}
+
+static void RemoveUuidRefLocked(int32_t pid)
+{
+    for (uint32_t i = 0; i < g_bleUuidRefNum; i++) {
+        if (g_bleUuidRefs[i].pid != pid) {
+            continue;
+        }
+        if (g_bleUuidRefs[i].count > 1) {
+            g_bleUuidRefs[i].count--;
+            return;
+        }
+        g_bleUuidRefs[i] = g_bleUuidRefs[g_bleUuidRefNum - 1];
+        g_bleUuidRefNum--;
+        return;
+    }
+}
+
+static void ReleaseUuidRefLocked(int32_t pid)
+{
+    for (uint32_t i = 0; i < g_bleUuidRefNum; i++) {
+        if (g_bleUuidRefs[i].pid != pid) {
+            continue;
+        }
+        g_bleUuidRefs[i] = g_bleUuidRefs[g_bleUuidRefNum - 1];
+        g_bleUuidRefNum--;
+        return;
+    }
+}
+
+int32_t SetBleUuid(uint16_t uuid, int32_t pid)
+{
+    DISC_CHECK_AND_RETURN_RET_LOGE(SoftBusMutexLock(&g_bleUuidLock) == SOFTBUS_OK, SOFTBUS_LOCK_ERR,
+        DISC_BLE, "lock ble uuid fail.");
+    int32_t ret = SOFTBUS_OK;
+    if (uuid == BLE_UUID_FILE_SHARE) {
+        ret = AddUuidRefLocked(pid);
+        if (ret == SOFTBUS_OK) {
+            g_bleUuid = uuid;
+        }
+    } else {
+        RemoveUuidRefLocked(pid);
+        if (g_bleUuidRefNum == 0) {
+            g_bleUuid = (uuid == 0) ? SERVICE_UUID : uuid;
+        }
+    }
+    uint32_t refNum = g_bleUuidRefNum;
+    uint16_t curUuid = g_bleUuid;
+    (void)SoftBusMutexUnlock(&g_bleUuidLock);
+    DISC_LOGI(DISC_BLE, "set ble uuid=%{public}u, pid=%{public}d, refNum=%{public}u",
+        curUuid, pid, refNum);
+    return ret;
+}
+
+void ReleaseBleUuid(int32_t pid)
+{
+    if (SoftBusMutexLock(&g_bleUuidLock) != SOFTBUS_OK) {
+        DISC_LOGE(DISC_BLE, "lock ble uuid fail.");
+        return;
+    }
+    ReleaseUuidRefLocked(pid);
+    if (g_bleUuidRefNum == 0) {
+        g_bleUuid = SERVICE_UUID;
+    }
+    uint32_t refNum = g_bleUuidRefNum;
+    uint16_t curUuid = g_bleUuid;
+    (void)SoftBusMutexUnlock(&g_bleUuidLock);
+    DISC_LOGI(DISC_BLE, "release ble uuid, uuid=%{public}u, pid=%{public}d, refNum=%{public}u",
+        curUuid, pid, refNum);
 }

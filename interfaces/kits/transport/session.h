@@ -270,6 +270,7 @@ typedef enum {
     SESSION_OPTION_MAX_SENDBYTES_SIZE = 0,   /**< Value type of this option is uint32_t, this option only can be get */
     SESSION_OPTION_MAX_SENDMESSAGE_SIZE,     /**< Value type of this option is uint32_t, this option only can be get */
     SESSION_OPTION_LINK_TYPE,                /**< Value type of this option is int32_t, this option only can be get */
+    SESSION_OPTION_DATA_TYPE,                /**< Value type of this option is int32_t, this option only can be get */
 
     SESSION_OPTION_BUTT,
 } SessionOption;
@@ -428,6 +429,21 @@ typedef struct {
      */
     void (*OnFileTransError)(int sessionId);
 } IFileReceiveListener;
+
+/**
+ * @brief Defines the callback for renaming a file that is about to be saved.
+ *
+ * @param sessionId Indicates the unique session ID.
+ * @param storagePath Indicates the pointer to the storage path of the receiving file.
+ * @param fileName Indicates the pointer to the original file name.
+ * @param newFileName Indicates the pointer to the buffer for storing the new file name.
+ * @param maxNewFileNameLen Indicates the maximum length of the new file name buffer.
+ * @return Returns <b>0</b> if the new file name is valid; returns a non-zero value otherwise.
+ * @since 1.0
+ * @version 1.0
+ */
+typedef int (*FileRenameCallback)(int sessionId, const char *storagePath, const char *fileName,
+    char *newFileName, int maxNewFileNameLen);
 
 /**
  * @brief Defines callbacks for file sending.
@@ -678,6 +694,23 @@ int GetSessionSide(int sessionId);
  */
 int SetFileReceiveListener(const char *pkgName, const char *sessionName,
     const IFileReceiveListener *recvListener, const char *rootDir);
+
+/**
+ * @brief Sets a callback for renaming a receiving file.
+ *
+ * @param pkgName Indicates the pointer to the registered bundle name, which can be used to check
+ * whether the session server is in this package. The value cannot be empty or exceed 64 characters.
+ * @param sessionName Indicates the pointer to the buffer for storing the session name.
+ * @param onRenameFile Indicates the callback used to rename the receiving file, which cannot be <b>NULL</b>.
+ *
+ * @return Returns <b>SOFTBUS_INVALID_PARAM</b> if invalid parameters are detected.
+ * @return Returns <b>SOFTBUS_TRANS_SESSION_ADDPKG_FAILED</b> if the bundle specified by <b>pkgName</b>
+ * fails to be added.
+ * @return Returns <b>SOFTBUS_OK</b> if the operation is successful; returns an error code otherwise.
+ * @since 1.0
+ * @version 1.0
+ */
+int SetFileRenameCallback(const char *pkgName, const char *sessionName, FileRenameCallback onRenameFile);
 
 /**
  * @brief Sets a listener for file sending.

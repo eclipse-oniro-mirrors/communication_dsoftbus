@@ -304,3 +304,13 @@ void DiscBleDeinit(void)
     DiscOopBleDeinitPacked();
     DiscRaiseBleDeinit();
 }
+
+int32_t DiscBleSetUuid(uint16_t uuid, int32_t pid)
+{
+    return SetBleUuid(uuid, pid);
+}
+
+void DiscBleReleaseUuid(int32_t pid)
+{
+    ReleaseBleUuid(pid);
+}

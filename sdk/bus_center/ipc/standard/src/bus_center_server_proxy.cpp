@@ -330,6 +330,17 @@ int32_t ServerIpcShiftLNNGear(const char *pkgName, const char *callerId, const c
     return ret;
 }
 
+int32_t ServerIpcSetBleUuidLNN(uint16_t uuid)
+{
+    LNN_CHECK_AND_RETURN_RET_LOGE(CheckAndInitBusCenterServerProxyInit() == SOFTBUS_OK, SOFTBUS_SERVER_NOT_INIT,
+        LNN_EVENT, "server not init");
+    int32_t ret = g_serverProxy->SetBleUuidLNN(uuid);
+    if (ret != 0) {
+        LNN_LOGE(LNN_EVENT, "SetBleUuidLNN failed");
+    }
+    return ret;
+}
+
 int32_t ServerIpcTriggerRangeForMsdp(const char *pkgName, const RangeConfig *config)
 {
     LNN_CHECK_AND_RETURN_RET_LOGE(CheckAndInitBusCenterServerProxyInit() == SOFTBUS_OK, SOFTBUS_SERVER_NOT_INIT,

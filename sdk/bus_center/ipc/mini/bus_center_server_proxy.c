@@ -312,3 +312,9 @@ int32_t ServerIpcGetPerceptionDeviceList(
         *count = 0;
     }
 }
+
+int32_t ServerIpcSetBleUuidLNN(uint16_t uuid)
+{
+    (void)uuid;
+    return SOFTBUS_FUNC_NOT_SUPPORT;
+}

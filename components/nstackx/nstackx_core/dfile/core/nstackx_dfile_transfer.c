@@ -1150,11 +1150,21 @@ static int32_t RenameFileIfExisting(DFileTrans *dFileTrans)
     if (dFileTrans->onRenameFile == NULL) {
         return NSTACKX_EOK;
     }
+
+    PeerInfo *peerInfo = dFileTrans->context;
+    DFileSession *session = peerInfo->session;
     for (uint16_t i = 0; i < FileListGetNum(dFileTrans->fileList); i++) {
+        const char *storagePath = GetStoragePathByType(dFileTrans->fileManager, pathType);
+        if (storagePath == NULL) {
+            DFILE_LOGE(TAG, "can't get storage path for pathType %u", pathType);
+            return NSTACKX_EFAILED;
+        }
         const char *fileName = FileListGetFileName(dFileTrans->fileList, i + 1);
         (void)memset_s(&renamePara, sizeof(DFileRenamePara), 0, sizeof(DFileRenamePara));
         renamePara.rootPathType = pathType;
         renamePara.initFileName = fileName;
+        renamePara.storagePath = storagePath;
+        renamePara.sessionId = session->sessionId;
         dFileTrans->onRenameFile(&renamePara);
 
         if (strlen(renamePara.newFileName) == 0 || strlen(renamePara.newFileName) + 1 > NSTACKX_MAX_REMOTE_PATH_LEN) {

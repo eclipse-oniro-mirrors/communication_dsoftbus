@@ -220,6 +220,7 @@ void SoftBusServerStub::InitMemberFuncMap()
     memberFuncMap_[SERVER_RIPPLE_STATS] = &SoftBusServerStub::RippleStatsInner;
     memberFuncMap_[SERVER_GET_SOFTBUS_SPEC_OBJECT] = &SoftBusServerStub::GetSoftbusSpecObjectInner;
     memberFuncMap_[SERVER_GET_BUS_CENTER_EX_OBJ] = &SoftBusServerStub::GetBusCenterExObjInner;
+    memberFuncMap_[SERVER_SET_BLE_UUID_LNN] = &SoftBusServerStub::SetBleUuidLNNInner;
     memberFuncMap_[SERVER_GET_DATASYNC_EX_OBJ] = &SoftBusServerStub::GetBusCenterExObjInner;
     memberFuncMap_[SERVER_GET_DM_EX_OBJ] = &SoftBusServerStub::GetBusCenterExObjInner;
     memberFuncMap_[SERVER_PROCESS_INNER_EVENT] = &SoftBusServerStub::ProcessInnerEventInner;
@@ -296,6 +297,7 @@ void SoftBusServerStub::InitMemberPermissionMap()
     memberPermissionMap_[SERVER_RIPPLE_STATS] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
     memberPermissionMap_[SERVER_GET_SOFTBUS_SPEC_OBJECT] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
     memberPermissionMap_[SERVER_GET_BUS_CENTER_EX_OBJ] = OHOS_PERMISSION_DISTRIBUTED_SOFTBUS_CENTER;
+    memberPermissionMap_[SERVER_SET_BLE_UUID_LNN] = OHOS_PERMISSION_DISTRIBUTED_SOFTBUS_CENTER;
     memberPermissionMap_[SERVER_GET_DATASYNC_EX_OBJ] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
     memberPermissionMap_[SERVER_GET_DM_EX_OBJ] = OHOS_PERMISSION_ACCESS_SERVICE_DM;
     memberPermissionMap_[SERVER_EVALUATE_QOS] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
@@ -3343,6 +3345,16 @@ int32_t SoftBusServerStub::SysHapPermissionVerify(uint32_t code)
             support ? "true" : "false");
         return SOFTBUS_PERMISSION_DENIED;
     }
+    return SOFTBUS_OK;
+}
+
+int32_t SoftBusServerStub::SetBleUuidLNNInner(MessageParcel &data, MessageParcel &reply)
+{
+    int32_t uuidInt32;
+    COMM_CHECK_AND_RETURN_RET_LOGE(data.ReadInt32(uuidInt32), SOFTBUS_IPC_ERR, COMM_SVC, "read uuid failed");
+    uint16_t uuid = static_cast<uint16_t>(uuidInt32);
+    int32_t retReply = SetBleUuidLNN(uuid);
+    COMM_CHECK_AND_RETURN_RET_LOGE(reply.WriteInt32(retReply), SOFTBUS_IPC_ERR, COMM_SVC, "write reply failed");
     return SOFTBUS_OK;
 }
 } // namespace OHOS

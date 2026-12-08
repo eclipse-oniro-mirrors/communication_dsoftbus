@@ -63,6 +63,7 @@ static ScanChannel g_scanChannel[GATT_SCAN_MAX_NUM];
 static bool SoftbusSetScanLpParam(LpServerType type, const SoftBusLpBroadcastParam *bcParam,
     const SoftBusLpScanParam *scanParam);
 static int32_t SoftbusSendParamsToLpDevice(const uint8_t *data, uint32_t dataSize, int32_t type);
+static int32_t SoftbusStopAdv(int32_t advId);
 
 static int32_t SoftbusGattInit(void)
 {
@@ -669,9 +670,22 @@ static int32_t SoftbusStartAdv(int32_t advId, const SoftbusBroadcastParam *param
     }
     int32_t btAdvId = g_advChannel[advId].advId;
     if (g_advChannel[advId].isAdvertising) {
-        DISC_LOGE(DISC_BLE_ADAPTER, "already started, advId=%{public}d, bt-advId=%{public}d", advId, btAdvId);
+        // An upper layer can skip the matching stop and lose track of this channel, which
+        // would otherwise reject every later start; restart so the new data reaches the
+        // controller and the layers above resync through the usual enable callback.
+        DISC_LOGW(DISC_BLE_ADAPTER, "already started, restart adv. advId=%{public}d, bt-advId=%{public}d",
+            advId, btAdvId);
         SoftBusMutexUnlock(&g_advLock);
-        return SOFTBUS_ALREADY_TRIGGERED;
+        int32_t stopRet = SoftbusStopAdv(advId);
+        if (stopRet != SOFTBUS_OK) {
+            DISC_LOGW(DISC_BLE_ADAPTER, "stop stale adv failed, advId=%{public}d, ret=%{public}d", advId, stopRet);
+        }
+        if (SoftBusMutexLock(&g_advLock) != SOFTBUS_OK) {
+            DISC_LOGE(DISC_BLE_ADAPTER, "lock failed, advId=%{public}d", advId);
+            return SOFTBUS_LOCK_ERR;
+        }
+        g_advChannel[advId].advId = -1;
+        btAdvId = -1;
     }
     g_advChannel[advId].isAdvertising = true;
     SoftBusMutexUnlock(&g_advLock);

@@ -101,6 +101,20 @@ int32_t DiscStartDiscovery(const char *packageName, const SubscribeInfo *info, c
  */
 int32_t DiscStopDiscovery(const char *packageName, int32_t subscribeId, int32_t callingPid);
 
+/**
+ * @brief Set BLE UUID.
+ * @param[in] uuid BLE UUID
+ * @param[in] pid caller process id, used to release the UUID when the process exits
+ * @return @return <b>SOFTBUS_OK</b> Set BLE UUID successfully.
+ */
+int32_t DiscSetBleUuid(uint16_t uuid, int32_t pid);
+
+/**
+ * @brief Release the BLE UUID reference held by the process.
+ * @param[in] pid caller process id
+ */
+void DiscReleaseBleUuid(int32_t pid);
+
 int32_t DiscSetDisplayName(const char *pkgName, const char *nameData, uint32_t len);
 
 int32_t DiscGetDisplayName(char *displayName, uint32_t length, uint32_t remainLen);

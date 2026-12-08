@@ -668,6 +668,11 @@ int32_t ShiftLNNGear(const char *pkgName, const char *callerId, const char *targ
     return ShiftLNNGearInner(pkgName, callerId, targetNetworkId, mode);
 }
 
+int32_t SetBleUuidLNN(uint16_t uuid)
+{
+    return SetBleUuidLNNInner(uuid);
+}
+
 int32_t TriggerRangeForMsdp(const char *pkgName, const RangeConfig *config)
 {
     if (pkgName == NULL || config == NULL) {

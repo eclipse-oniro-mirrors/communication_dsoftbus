@@ -704,11 +704,7 @@ int P2pV1Processor::CreateLink()
 
 int P2pV1Processor::CreateLinkAsNone()
 {
-    bool p2pEnable = false;
-    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::P2P, [&p2pEnable](const InterfaceInfo &interface) {
-        p2pEnable = interface.IsEnable();
-        return SOFTBUS_OK;
-    });
+    bool p2pEnable = InterfaceManager::GetInstance().RecheckP2pEnable();
     if (!p2pEnable) {
         CONN_LOGE(CONN_WIFI_DIRECT, "SOFTBUS_CONN_PV1_IF_NOT_AVAILABLE");
         return SOFTBUS_CONN_PV1_IF_NOT_AVAILABLE;
@@ -800,17 +796,16 @@ int P2pV1Processor::ProcessConnectRequest(std::shared_ptr<NegotiateCommand> &com
     auto peerRole = msg.GetLegacyP2pRole();
     auto expectRole = msg.GetLegacyP2pExpectedRole();
     LinkInfo::LinkMode myRole = LinkInfo::LinkMode::NONE;
-    bool p2pEnable = false;
     auto ret = InterfaceManager::GetInstance().ReadInterface(
-        InterfaceInfo::P2P, [&myRole, &p2pEnable](const InterfaceInfo &interface) {
+        InterfaceInfo::P2P, [&myRole](const InterfaceInfo &interface) {
             myRole = interface.GetRole();
-            p2pEnable = interface.IsEnable();
             return SOFTBUS_OK;
         });
     CONN_CHECK_AND_RETURN_RET_LOGW(
         ret == SOFTBUS_OK, ret, CONN_WIFI_DIRECT, "get role info fail, ret=%{public}d", ret);
 
-    if (myRole == LinkInfo::LinkMode::NONE && !p2pEnable) {
+    /* p2p may start after softbus init and the state changed event may be missed */
+    if (myRole == LinkInfo::LinkMode::NONE && !InterfaceManager::GetInstance().RecheckP2pEnable()) {
         CONN_LOGE(CONN_WIFI_DIRECT, "SOFTBUS_CONN_PV1_IF_NOT_AVAILABLE");
         return SOFTBUS_CONN_PV1_IF_NOT_AVAILABLE;
     }
@@ -1165,7 +1160,12 @@ int P2pV1Processor::ProcessConflictRequest(std::shared_ptr<NegotiateCommand> &co
         return SOFTBUS_OK;
     }
     executor_->SendEvent(command);
-    CONN_LOGI(CONN_WIFI_DIRECT, "activeCommand=NULL");
+    if (connectCommand_ != nullptr) {
+        CONN_LOGE(CONN_WIFI_DIRECT, "roll back connect command");
+        WifiDirectSchedulerFactory::GetInstance().GetScheduler().ConnectDevice(connectCommand_);
+        connectCommand_ = nullptr;
+        active_ = false;
+    }
     SwitchState(&P2pV1Processor::AvailableState, 0);
     return SOFTBUS_OK;
 }

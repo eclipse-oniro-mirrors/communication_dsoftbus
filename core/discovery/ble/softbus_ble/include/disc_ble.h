@@ -32,6 +32,8 @@ void DiscSoftbusBleSetHandleId(uint32_t handleId);
 void PrintBleInfo(int32_t index);
 void PrintDeviceInfo(const DeviceInfo *info);
 int BleTest(int argc, const char **argv);
+int32_t SetBleUuid(uint16_t uuid, int32_t pid);
+void ReleaseBleUuid(int32_t pid);
 
 #ifdef __cplusplus
 #if __cplusplus

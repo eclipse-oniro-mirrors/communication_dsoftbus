@@ -1052,6 +1052,7 @@ void BusCenterServerDeathCallback(const char *pkgName, int32_t pid)
     RemoveAccountAuthInfoByPkgName(pkgName);
     StopTimeSyncReq(pkgName);
     RemoveAgentCommunicationInfoByPid(pid);
+    LnnReleaseBleUuid(pid);
     SdMgrDeathCallbackPacked(pkgName);
     DcWifiDirectExclusiveClearByPidPacked(pid);
 }
@@ -1386,4 +1387,11 @@ int32_t LnnIpcGetPerceptionDeviceList(
     const char *pkgName, PerceptionType type, PerceptionDeviceInfo **list, uint32_t *count)
 {
     return LnnGetPerceptionDeviceList(pkgName, type, list, count);
+}
+
+int32_t LnnIpcSetBleUuidLNN(uint16_t uuid)
+{
+    int32_t pid = OHOS::IPCSkeleton::GetCallingPid();
+    std::lock_guard<std::mutex> autoLock(g_lock);
+    return LnnSetBleUuid(uuid, pid);
 }

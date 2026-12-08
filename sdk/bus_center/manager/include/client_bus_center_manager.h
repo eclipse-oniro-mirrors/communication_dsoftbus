@@ -82,6 +82,7 @@ int32_t DeactiveMetaNodeInner(const char *pkgName, const char *metaNodeId);
 int32_t GetAllMetaNodeInfoInner(const char *pkgName, MetaNodeInfo *infos, int32_t *infoNum);
 int32_t ShiftLNNGearInner(const char *pkgName, const char *callerId, const char *targetNetworkId,
     const GearMode *mode);
+int32_t SetBleUuidLNNInner(uint16_t uuid);
 int32_t TriggerRangeForMsdpInner(const char *pkgName, const RangeConfig *config);
 int32_t StopRangeForMsdpInner(const char *pkgName, const RangeConfig *config);
 int32_t SyncTrustedRelationShipInner(const char *pkgName, const char *msg, uint32_t msgLen);

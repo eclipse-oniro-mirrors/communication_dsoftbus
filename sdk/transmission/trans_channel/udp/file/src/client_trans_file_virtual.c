@@ -34,6 +34,13 @@ int32_t TransSetFileReceiveListener(const char *sessionName,
     return SOFTBUS_FUNC_NOT_SUPPORT;
 }
 
+int32_t TransSetFileRenameCallback(const char *sessionName, FileRenameCallback onRenameFile)
+{
+    (void)sessionName;
+    (void)onRenameFile;
+    return SOFTBUS_FUNC_NOT_SUPPORT;
+}
+
 int32_t TransSetFileSendListener(const char *sessionName, const IFileSendListener *sendListener)
 {
     (void)sessionName;

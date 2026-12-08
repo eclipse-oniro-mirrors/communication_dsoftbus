@@ -51,6 +51,13 @@ int32_t ISoftBusServer::StopPublishLNN(const char *pkgName, int32_t publishId)
     return SOFTBUS_IPC_ERR;
 }
 
+int32_t ISoftBusServer::SetBleUuidLNN(uint16_t uuid)
+{
+    (void)uuid;
+    COMM_LOGI(COMM_SVC, "SetBleUuidLNN ipc default impl");
+    return SOFTBUS_IPC_ERR;
+}
+
 int32_t ISoftBusServer::RefreshLNN(const char *pkgName, const SubscribeInfo *info)
 {
     (void)pkgName;

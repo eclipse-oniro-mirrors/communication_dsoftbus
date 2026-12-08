@@ -30,6 +30,7 @@ typedef struct {
     char mySessionName[SESSION_NAME_SIZE_MAX];
     IFileSendListener sendListener;
     IFileReceiveListener recvListener;
+    FileRenameCallback onRenameFile;
     char rootDir[FILE_RECV_ROOT_DIR_SIZE_MAX];
     SocketFileCallbackFunc socketSendCallback;
     SocketFileCallbackFunc socketRecvCallback;
@@ -41,6 +42,8 @@ void TransFileDeinit(void);
 
 int32_t TransSetFileReceiveListener(const char *sessionName,
     const IFileReceiveListener *recvListener, const char *rootDir);
+
+int32_t TransSetFileRenameCallback(const char *sessionName, FileRenameCallback onRenameFile);
 
 int32_t TransSetFileSendListener(const char *sessionName, const IFileSendListener *sendListener);
 

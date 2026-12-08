@@ -61,11 +61,21 @@ void TransFileDeinit(void)
     g_fileListener = NULL;
 }
 
+static void CopyFileReceiveListener(IFileReceiveListener *dst, const IFileReceiveListener *src)
+{
+    dst->OnReceiveFileStarted = src->OnReceiveFileStarted;
+    dst->OnReceiveFileProcess = src->OnReceiveFileProcess;
+    dst->OnReceiveFileFinished = src->OnReceiveFileFinished;
+    dst->OnFileTransError = src->OnFileTransError;
+}
+
 int32_t TransSetFileReceiveListener(const char *sessionName,
     const IFileReceiveListener *recvListener, const char *rootDir)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(
         g_fileListener != NULL, SOFTBUS_TRANS_FILE_LISTENER_NOT_INIT, TRANS_CTRL, "file listener hasn't init.");
+    TRANS_CHECK_AND_RETURN_RET_LOGE(
+        recvListener != NULL, SOFTBUS_INVALID_PARAM, TRANS_CTRL, "recvListener is null.");
     if (SoftBusMutexLock(&(g_fileListener->lock)) != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_FILE, "file receive listener lock failed");
         return SOFTBUS_LOCK_ERR;
@@ -79,13 +89,12 @@ int32_t TransSetFileReceiveListener(const char *sessionName,
         }
     }
     if (exist) {
-        if (strcpy_s(fileNode->rootDir, FILE_RECV_ROOT_DIR_SIZE_MAX, rootDir) != EOK ||
-            memcpy_s(&(fileNode->recvListener), sizeof(IFileReceiveListener),
-                recvListener, sizeof(IFileReceiveListener)) != EOK) {
+        if (strcpy_s(fileNode->rootDir, FILE_RECV_ROOT_DIR_SIZE_MAX, rootDir) != EOK) {
             (void)SoftBusMutexUnlock(&(g_fileListener->lock));
             TRANS_LOGE(TRANS_FILE, "update file receive listener failed");
-            return SOFTBUS_MEM_ERR;
+            return SOFTBUS_STRCPY_ERR;
         }
+        CopyFileReceiveListener(&(fileNode->recvListener), recvListener);
         (void)SoftBusMutexUnlock(&(g_fileListener->lock));
         TRANS_LOGI(TRANS_FILE, "update file receive listener success");
         return SOFTBUS_OK;
@@ -97,14 +106,13 @@ int32_t TransSetFileReceiveListener(const char *sessionName,
         return SOFTBUS_MALLOC_ERR;
     }
     if (strcpy_s(fileNode->mySessionName, SESSION_NAME_SIZE_MAX, sessionName) != EOK ||
-        strcpy_s(fileNode->rootDir, FILE_RECV_ROOT_DIR_SIZE_MAX, rootDir) != EOK ||
-        memcpy_s(&(fileNode->recvListener), sizeof(IFileReceiveListener),
-            recvListener, sizeof(IFileReceiveListener)) != EOK) {
+        strcpy_s(fileNode->rootDir, FILE_RECV_ROOT_DIR_SIZE_MAX, rootDir) != EOK) {
         TRANS_LOGE(TRANS_FILE, "file node copy failed.");
         SoftBusFree(fileNode);
         (void)SoftBusMutexUnlock(&(g_fileListener->lock));
         return SOFTBUS_MEM_ERR;
     }
+    CopyFileReceiveListener(&(fileNode->recvListener), recvListener);
     ListAdd(&(g_fileListener->list), &(fileNode->node));
     char *tmpName = NULL;
     Anonymize(sessionName, &tmpName);
@@ -112,6 +120,30 @@ int32_t TransSetFileReceiveListener(const char *sessionName,
     AnonymizeFree(tmpName);
     (void)SoftBusMutexUnlock(&(g_fileListener->lock));
     return SOFTBUS_OK;
+}
+
+int32_t TransSetFileRenameCallback(const char *sessionName, FileRenameCallback onRenameFile)
+{
+    TRANS_CHECK_AND_RETURN_RET_LOGE(
+        g_fileListener != NULL, SOFTBUS_TRANS_FILE_LISTENER_NOT_INIT, TRANS_CTRL, "file listener hasn't init.");
+    TRANS_CHECK_AND_RETURN_RET_LOGE(
+        sessionName != NULL && onRenameFile != NULL, SOFTBUS_INVALID_PARAM, TRANS_CTRL, "invalid param.");
+    if (SoftBusMutexLock(&(g_fileListener->lock)) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_FILE, "file rename callback lock failed");
+        return SOFTBUS_LOCK_ERR;
+    }
+    FileListener *fileNode = NULL;
+    LIST_FOR_EACH_ENTRY(fileNode, &(g_fileListener->list), FileListener, node) {
+        if (strcmp(fileNode->mySessionName, sessionName) == 0) {
+            fileNode->onRenameFile = onRenameFile;
+            (void)SoftBusMutexUnlock(&(g_fileListener->lock));
+            TRANS_LOGI(TRANS_FILE, "set file rename callback success");
+            return SOFTBUS_OK;
+        }
+    }
+    (void)SoftBusMutexUnlock(&(g_fileListener->lock));
+    TRANS_LOGE(TRANS_FILE, "file listener not found.");
+    return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
 int32_t TransSetFileSendListener(const char *sessionName, const IFileSendListener *sendListener)

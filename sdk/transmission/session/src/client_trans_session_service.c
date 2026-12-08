@@ -48,6 +48,7 @@
 #include "trans_server_proxy.h"
 
 #include "trans_split_serviceid.h"
+#include "client_trans_file.h"
 
 typedef int32_t (*SessionOptionRead)(int32_t channelId, int32_t type, void *value, uint32_t valueSize);
 typedef int32_t (*SessionOptionWrite)(int32_t channelId, int32_t type, void *value, uint32_t valueSize);
@@ -672,6 +673,20 @@ int32_t SetFileReceiveListener(const char *pkgName, const char *sessionName,
     return TransSetFileReceiveListener(sessionName, recvListener, rootDir);
 }
 
+int32_t SetFileRenameCallback(const char *pkgName, const char *sessionName, FileRenameCallback onRenameFile)
+{
+    if (!IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX) || !IsValidStringSafe(sessionName, SESSION_NAME_SIZE_MAX) ||
+        onRenameFile == NULL) {
+        TRANS_LOGW(TRANS_SDK, "set file rename callback invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (InitSoftBus(pkgName) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "set file rename callback init softbus client error");
+        return SOFTBUS_TRANS_SESSION_ADDPKG_FAILED;
+    }
+    return TransSetFileRenameCallback(sessionName, onRenameFile);
+}
+
 int32_t SetFileSendListener(const char *pkgName, const char *sessionName, const IFileSendListener *sendListener)
 {
     if (!IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX) || !IsValidStringSafe(sessionName, SESSION_NAME_SIZE_MAX) ||
@@ -870,6 +885,27 @@ int32_t ReadSessionLinkType(int32_t channelId, int32_t type, void* value, uint32
     return SOFTBUS_OK;
 }
 
+int ReadSessionDataType(int32_t sessionId, void* value, uint32_t valueSize)
+{
+    if (value == NULL) {
+        TRANS_LOGE(TRANS_SDK, "param invalid");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (valueSize != sizeof(uint32_t)) {
+        TRANS_LOGE(TRANS_SDK, "valueSize not match. valueSize=%{public}d", valueSize);
+        return SOFTBUS_INVALID_PARAM;
+    }
+
+    int businessType = BUSINESS_TYPE_NOT_CARE;
+    if (ClientGetChannelBusinessTypeBySessionId(sessionId, &businessType) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "get data type failed.");
+        return SOFTBUS_GET_CONFIG_VAL_ERR;
+    }
+
+    (*(int32_t*)value) = businessType;
+    return SOFTBUS_OK;
+}
+
 static const SessionOptionItem g_SessionOptionArr[SESSION_OPTION_BUTT] = {
     {true, ReadMaxSendBytesSize},
     {true, ReadMaxSendMessageSize},
@@ -882,6 +918,10 @@ int32_t GetSessionOption(int32_t sessionId, SessionOption option, void* optionVa
         TRANS_LOGW(TRANS_SDK, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
+    if (option == SESSION_OPTION_DATA_TYPE) {
+        return ReadSessionDataType(sessionId, optionValue, valueSize);
+    }
+
     if (!g_SessionOptionArr[option].canRead) {
         TRANS_LOGE(TRANS_SDK, "option can not be get. option=%{public}d", option);
         return SOFTBUS_INVALID_PARAM;

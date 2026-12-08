@@ -138,3 +138,19 @@ int32_t LnnDisSetDisplayName(const char *pkgName, const char *nameData, uint32_t
         (pkgName != NULL && nameData != NULL && len > 0), SOFTBUS_INVALID_PARAM, LNN_BUILDER, "invalid param");
     return DiscSetDisplayName(pkgName, nameData, len);
 }
+
+int32_t LnnSetBleUuid(uint16_t uuid, int32_t pid)
+{
+    int32_t ret;
+    if ((ret = DiscSetBleUuid(uuid, pid)) != SOFTBUS_OK) {
+        DfxRecordLnnDiscServiceEnd(DISC_SERVER_SET_BLE_UUID, LNN_DEFAULT_PKG_NAME, ret);
+        LNN_LOGE(LNN_BUILDER, "DiscSetBleUuid failed\n");
+        return SOFTBUS_ERR;
+    }
+    return SOFTBUS_OK;
+}
+
+void LnnReleaseBleUuid(int32_t pid)
+{
+    DiscReleaseBleUuid(pid);
+}
