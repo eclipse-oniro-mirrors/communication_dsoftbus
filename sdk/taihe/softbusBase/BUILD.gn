@@ -66,11 +66,12 @@ taihe_shared_library("softbusbase_taihe_native") {
       "include",
       "${dsoftbus_root_path}/interfaces/kits/common",
       "${dsoftbus_root_path}/interfaces/kits/transport",
+      "${dsoftbus_root_path}/sdk/napi/softbusBase/include",
     ]
     sources += [
       "src/ani_constructor.cpp",
+      "${dsoftbus_root_path}/sdk/napi/softbusBase/src/softbus_socket_channel.cpp",
       "src/ohos.distributed.softbusBase.impl.cpp",
-      "src/softbus_callback_info.cpp",
     ]
     deps = [
       ":run_softbus_taihe",

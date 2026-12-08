@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,7 +13,7 @@
  * limitations under the License.
  */
 
-#include "softbus_callback_info.h"
+#include "softbus_socket_channel.h"
 
 #include <new>
 
@@ -21,10 +21,11 @@
 
 namespace OHOS {
 namespace Softbus {
+
 BytesDataBuffer::BytesDataBuffer(uint32_t capacity)
 {
-    if (capacity != 0 && capacity < MAX_BUFFER_SIZE) {
-        uint8_t *buffer = new (std::nothrow) uint8_t[capacity] { 0 };
+    if (capacity != 0 && capacity < maxBufferSize) {
+        uint8_t *buffer = new (std::nothrow) uint8_t[capacity]{0};
         if (buffer == nullptr) {
             return;
         }
@@ -33,12 +34,12 @@ BytesDataBuffer::BytesDataBuffer(uint32_t capacity)
     }
 }
 
-BytesDataBuffer::BytesDataBuffer(const void* data, uint32_t dataLen)
+BytesDataBuffer::BytesDataBuffer(const void *data, uint32_t dataLen)
 {
-    if (data == nullptr || dataLen == 0 || dataLen >= MAX_BUFFER_SIZE) {
+    if (data == nullptr || dataLen == 0 || dataLen >= maxBufferSize) {
         return;
     }
-    uint8_t *buffer = new (std::nothrow) uint8_t[dataLen] { 0 };
+    uint8_t *buffer = new (std::nothrow) uint8_t[dataLen]{0};
     if (buffer == nullptr) {
         return;
     }
@@ -63,9 +64,10 @@ uint32_t BytesDataBuffer::Size()
     return capacity_;
 }
 
-uint8_t* BytesDataBuffer::Data()
+uint8_t *BytesDataBuffer::Data()
 {
     return data_;
 }
+
 } // namespace Softbus
 } // namespace OHOS

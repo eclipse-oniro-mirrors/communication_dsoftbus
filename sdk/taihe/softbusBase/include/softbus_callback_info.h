@@ -23,16 +23,18 @@
 #include <utility>
 
 #include "softbus_error_code.h"
+#include "softbus_socket_channel.h"
 
 namespace OHOS {
 namespace Softbus {
+
+/* CallbackEventType / BytesDataBuffer / SoftbusSocketInfo / SoftbusCallbackInfo come from
+   softbus_socket_channel.h and are shared with the NAPI binding. */
 
 // G.EXP.05: expose g_ani_vm via getter/setter instead of extern declaration.
 // Use void* to avoid depending on ani_vm type (defined in ANI SDK) in this header.
 void *GetAniVm();
 void SetAniVm(void *vm);
-
-enum class CallbackEventType : int32_t { ON_BIND = 0, ON_BYTES = 1, ON_CLOSE = 2, DEFAULT = 3 };
 
 enum BussinessErrorCode : int32_t {
     SOFTBUSBASE_PERMISSION_DENIED = 201,
@@ -144,51 +146,6 @@ inline bool IsSoftbusError(int32_t errCode)
 {
     return SOFTBUS_ERR_TO_BUSSINESS_MAP.find(errCode) != SOFTBUS_ERR_TO_BUSSINESS_MAP.end();
 }
-
-class BytesDataBuffer {
-public:
-    explicit BytesDataBuffer(uint32_t capacity);
-    BytesDataBuffer(const void *data, uint32_t dataLen);
-    ~BytesDataBuffer();
-
-    BytesDataBuffer(const BytesDataBuffer &) = delete;
-    BytesDataBuffer &operator=(const BytesDataBuffer &) = delete;
-    BytesDataBuffer(BytesDataBuffer &&) = delete;
-    BytesDataBuffer &operator=(BytesDataBuffer &&) = delete;
-
-    uint32_t Size();
-    uint8_t *Data();
-
-private:
-    uint8_t *data_ = nullptr;
-    uint32_t capacity_ = 0;
-    static const uint32_t MAX_BUFFER_SIZE = 80 * 1024 * 1024;
-};
-
-struct SoftbusSocketInfo {
-    std::string name;
-    std::string networkId;
-    std::string packageName;
-    int32_t dataType;
-};
-
-struct SoftbusCallbackInfo {
-    int32_t socketId = -1;
-    CallbackEventType eventType;
-    SoftbusSocketInfo socketInfo;
-    std::shared_ptr<BytesDataBuffer> data = nullptr;
-
-    explicit SoftbusCallbackInfo(int32_t sid, CallbackEventType evt) : socketId(sid), eventType(std::move(evt))
-    {}
-
-    SoftbusCallbackInfo(int32_t sid, CallbackEventType evt, std::shared_ptr<BytesDataBuffer> d)
-        : socketId(sid), eventType(std::move(evt)), data(std::move(d))
-    {}
-
-    SoftbusCallbackInfo(int32_t sid, CallbackEventType evt, SoftbusSocketInfo info)
-        : socketId(sid), eventType(std::move(evt)), socketInfo(std::move(info))
-    {}
-};
 
 }  // namespace Softbus
 }  // namespace OHOS

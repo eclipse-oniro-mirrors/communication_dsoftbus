@@ -29,6 +29,7 @@ ohos_shared_library("softbusbase") {
     sources += [
       "$dsoftbus_sdk_path/napi/softbusBase/src/napi_softbus_base.cpp",
       "$dsoftbus_sdk_path/napi/softbusBase/src/napi_softbus_base_utils.cpp",
+      "$dsoftbus_sdk_path/napi/softbusBase/src/softbus_socket_channel.cpp",
     ]
 
     deps += [
