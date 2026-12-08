@@ -26,6 +26,7 @@
 #include "softbus_adapter_mem.h"
 #include "wifi_direct_mock.h"
 #include "wifi_direct_utils.h"
+#include "wifi_direct_init.h"
 
 using namespace testing::ext;
 using testing::_;

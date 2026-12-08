@@ -56,7 +56,6 @@ constexpr int32_t CHAN1 = 6;
 constexpr int32_t CHAN2 = 149;
 constexpr int32_t INVALID_CHANNEL = -1;
 constexpr int32_t INVALID_CHLOAD = -1;
-constexpr int32_t WAIT_SERIAL_THREAD_MS = 100;
 constexpr int32_t REMOTE_NETWORK_NODE_NUM = 2;
 constexpr int32_t PTK_128BIT_LEN = 16;
 
