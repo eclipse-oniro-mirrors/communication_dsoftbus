@@ -96,9 +96,23 @@ static const char *SHARE_PACKAGE_NAME = "ohos.InterConnection.iShare";
 
 int32_t SoftBusServerStub::CheckOpenSessionPermission(const SessionParam *param)
 {
+    if (param == nullptr) {
+        COMM_LOGE(COMM_SVC, "OpenSession param is null");
+        return SOFTBUS_INVALID_PARAM;
+    }
+
+    /* same base rule as CheckSessionServerPermission and CheckRemoveSessionPermission: a system
+       app holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP may open a session directly, without
+       the permission-entry (softbus_trans_permission.json) and session ownership checks. Keeping
+       the three entry points consistent is required - CreateSessionServer succeeding while
+       OpenSession is rejected makes the socket unusable and is not a meaningful boundary. */
+    uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
+        return SOFTBUS_OK;
+    }
+
     char pkgName[PKG_NAME_SIZE_MAX] = { 0 };
-    if ((param == nullptr) ||
-        (TransGetPkgNameBySessionName(param->sessionName, pkgName, PKG_NAME_SIZE_MAX) != SOFTBUS_OK)) {
+    if (TransGetPkgNameBySessionName(param->sessionName, pkgName, PKG_NAME_SIZE_MAX) != SOFTBUS_OK) {
         COMM_LOGE(COMM_SVC, "OpenSession pararm error or lock mutex or copy pkgName failed");
         return SOFTBUS_INVALID_PARAM;
     }
