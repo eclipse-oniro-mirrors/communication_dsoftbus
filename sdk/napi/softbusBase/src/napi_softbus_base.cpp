@@ -739,23 +739,24 @@ bool SoftbusChannelManager::IsListenerMatching(const std::shared_ptr<NapiSoftbus
 
 void SoftbusChannelManager::UnregisterMatching(int32_t socketId, CallbackEventType type, napi_value target)
 {
-    /* The shared base can only hand out a whole snapshot; the identity filter needs the
-       napi_value, so take the list, filter here and drop the survivors back. */
-    auto snapshot = Snapshot(socketId, type);
+    /* Take the callbacks of this (socket, event) out of the shared table, then put back the
+       ones whose napi_value differs from target. Taking first keeps the table untouched when
+       nothing matches, and avoids rebuilding an unrelated socket's registrations. */
+    auto snapshot = Take(socketId, type);
     std::vector<std::shared_ptr<NapiSoftbusListener>> toDelete;
+    std::vector<std::shared_ptr<NapiSoftbusListener>> survivors;
     for (auto &listener : snapshot) {
         if (IsListenerMatching(listener, target)) {
             toDelete.push_back(listener);
+        } else {
+            survivors.push_back(listener);
         }
+    }
+    for (auto &listener : survivors) {
+        RegisterEventCallback(socketId, type, listener);
     }
     if (toDelete.empty()) {
         return;
-    }
-    UnregisterAllOfType(socketId, type);
-    for (auto &listener : snapshot) {
-        if (!IsListenerMatching(listener, target)) {
-            RegisterEventCallback(socketId, type, listener);
-        }
     }
     COMM_LOGI(COMM_SDK, "unregister socket=%{public}d, type=%{public}d: removed %{public}zu listeners",
         socketId, static_cast<int32_t>(type), toDelete.size());

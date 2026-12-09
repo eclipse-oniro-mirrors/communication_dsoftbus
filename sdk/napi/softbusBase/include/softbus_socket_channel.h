@@ -16,9 +16,9 @@
 #ifndef SOFTBUS_SOCKET_CHANNEL_H
 #define SOFTBUS_SOCKET_CHANNEL_H
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -87,8 +87,8 @@ struct SoftbusCallbackInfo {
  * Listener stores whatever the binding needs to dispatch an event (a threadsafe function
  * handle for NAPI, a std::function for taihe). The two bindings differ only in how a
  * callback is invoked, so Dispatch is supplied by the concrete subclass; everything else
- * (socket lifecycle, the socketId -> eventType listener table, register/unregister/close
- * cleanup) is identical and lives here.
+ * (socket lifecycle, the eventType listener table, register/unregister/close cleanup) is
+ * identical and lives here.
  *
  * Template on Listener so that no virtual call is needed on the dispatch path.
  */
@@ -96,7 +96,6 @@ template <typename Listener>
 class SoftbusSocketChannel {
 public:
     using ListenerPtr = std::shared_ptr<Listener>;
-    using EventListenerList = std::array<std::vector<ListenerPtr>, K_EVENT_TYPE_COUNT>;
 
     SoftbusSocketChannel() = default;
     virtual ~SoftbusSocketChannel() = default;
@@ -122,7 +121,8 @@ public:
     void Close(int32_t socketId)
     {
         ::Shutdown(socketId);
-        /* Release the callbacks bound to this socket; they can never fire again. */
+        /* Release the callbacks registered on this socket; they can never fire again. Sockets
+           accepted from a listening one are released through OnClose instead. */
         UnregisterAllOfSocket(socketId);
     }
 
@@ -139,18 +139,28 @@ public:
             return false;
         }
         std::lock_guard<std::mutex> lock(mutex_);
-        auto &vec = listeners_[socketId][idx];
+        auto &vec = listeners_[idx];
         if (vec.size() >= K_MAX_CALLBACKS_PER_EVENT) {
             return false;
         }
-        vec.push_back(std::move(listener));
+        vec.push_back(Registration{socketId, std::move(listener)});
         return true;
     }
 
-    /* Snapshot of the listeners registered for (socketId, eventType). Taken under the lock so
-       that the caller can dispatch outside it: user callbacks may be slow or re-enter the
-       register/unregister paths, and holding mutex_ across them would deadlock. */
-    std::vector<ListenerPtr> Snapshot(int32_t socketId, CallbackEventType type)
+    /* Snapshot of the listeners to notify for one event type, taken under the lock so that the
+       caller can dispatch outside it: user callbacks may be slow or re-enter the register/
+       unregister paths, and holding mutex_ across them would deadlock.
+
+       The table is keyed by event type only, never by socketId. That mirrors the transmission
+       layer, where a listener belongs to the session server - one ISocketListener per
+       sessionName, see ClientSessionServer::listener in
+       client_trans_session_manager_struct.h - and not to a single connection: ::Listen and
+       ::Bind hand out a NEW fd for every accepted connection, so the OnBind/OnBytes/OnShutdown
+       callbacks carry that new fd while the app registered its callbacks on the one it created.
+       Keying the table by socketId would therefore never match on the server side and would
+       silently drop every event. socketId is still kept on each registration so that
+       offConnect/offBytes/offClose and close can remove exactly the callbacks of one socket. */
+    std::vector<ListenerPtr> Snapshot(CallbackEventType type)
     {
         std::vector<ListenerPtr> snapshot;
         auto idx = static_cast<size_t>(type);
@@ -158,37 +168,30 @@ public:
             return snapshot;
         }
         std::lock_guard<std::mutex> lock(mutex_);
-        auto it = listeners_.find(socketId);
-        if (it == listeners_.end()) {
-            return snapshot;
+        snapshot.reserve(listeners_[idx].size());
+        for (auto &registration : listeners_[idx]) {
+            snapshot.push_back(registration.listener);
         }
-        snapshot = it->second[idx];
         return snapshot;
     }
 
-    /* Removes and returns every listener of (socketId, eventType), or of all event types
-       when type is DEFAULT. */
+    /* Removes and returns the listeners of (socketId, eventType), or of every event type of
+       that socket when type is DEFAULT. */
     std::vector<ListenerPtr> Take(int32_t socketId, CallbackEventType type)
     {
         std::vector<ListenerPtr> taken;
         std::lock_guard<std::mutex> lock(mutex_);
-        auto it = listeners_.find(socketId);
-        if (it == listeners_.end()) {
-            return taken;
-        }
         if (type == CallbackEventType::DEFAULT) {
-            for (auto &vec : it->second) {
-                taken.insert(taken.end(), vec.begin(), vec.end());
-                vec.clear();
+            for (auto &vec : listeners_) {
+                TakeFrom(vec, socketId, taken);
             }
-            listeners_.erase(socketId);
             return taken;
         }
         auto idx = static_cast<size_t>(type);
         if (idx >= K_EVENT_TYPE_COUNT) {
             return taken;
         }
-        taken.swap(it->second[idx]);
+        TakeFrom(listeners_[idx], socketId, taken);
         return taken;
     }
 
@@ -210,13 +213,12 @@ public:
         std::vector<ListenerPtr> taken;
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            for (auto &entry : listeners_) {
-                for (auto &vec : entry.second) {
-                    taken.insert(taken.end(), vec.begin(), vec.end());
-                    vec.clear();
+            for (auto &vec : listeners_) {
+                for (auto &registration : vec) {
+                    taken.push_back(registration.listener);
                 }
+                vec.clear();
             }
-            listeners_.clear();
         }
         taken.clear();
     }
@@ -230,11 +232,12 @@ protected:
        callbacks are static members of the concrete manager. */
     virtual const ISocketListener *GetSocketListener() const = 0;
 
-    /* Shared body of the OnBind/OnBytes/OnClose callbacks: filter invalid ids, build the
-       event and hand it to every registered listener for that socket. */
+    /* Shared body of the OnBind/OnBytes/OnClose callbacks: hand the event to every listener
+       registered for its type. callbackInfo.socketId is passed through as-is so the app can tell
+       which connection the event belongs to; it is not used to look the listeners up. */
     void NotifyListeners(const SoftbusCallbackInfo &callbackInfo)
     {
-        auto snapshot = Snapshot(callbackInfo.socketId, callbackInfo.eventType);
+        auto snapshot = Snapshot(callbackInfo.eventType);
         for (auto &listener : snapshot) {
             if (listener != nullptr) {
                 Dispatch(listener, callbackInfo);
@@ -245,8 +248,30 @@ protected:
 private:
     static constexpr size_t K_MAX_CALLBACKS_PER_EVENT = 10;
 
+    /* One registration: the callback plus the socket it was registered on. socketId is not
+       used for dispatch (see Snapshot), only to let the unregister paths - and Close - drop
+       exactly the callbacks of one socket without touching the others. */
+    struct Registration {
+        int32_t socketId;
+        ListenerPtr listener;
+    };
+
+    /* Moves the registrations of `socketId` out of one event list into `taken`. */
+    static void TakeFrom(std::vector<Registration> &vec, int32_t socketId, std::vector<ListenerPtr> &taken)
+    {
+        auto match = [socketId](const Registration &registration) {
+            return registration.socketId == socketId;
+        };
+        auto it = std::find_if(vec.begin(), vec.end(), match);
+        while (it != vec.end()) {
+            taken.push_back(std::move(it->listener));
+            it = vec.erase(it);
+            it = std::find_if(it, vec.end(), match);
+        }
+    }
+
     std::mutex mutex_;
-    std::map<int32_t, EventListenerList> listeners_;
+    std::array<std::vector<Registration>, K_EVENT_TYPE_COUNT> listeners_;
 };
 
 /* Builds the event objects for the three socket callbacks; shared by both bindings. */
