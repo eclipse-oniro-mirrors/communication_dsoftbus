@@ -1500,4 +1500,107 @@ HWTEST(SoftbusBleUtilsTest, ParseScanResult020, TestSize.Level3)
 
     DISC_LOGI(DISC_TEST, "ParseScanResult020 end");
 }
+
+/*
+ * @tc.name: SoftbusBleUtilsTest_ParseScanResult021
+ * @tc.desc: test ParseScanResult SERVICE_UUID_BC_TYPE branch (payload/zero payload/parse fail)
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST(SoftbusBleUtilsTest, ParseScanResult021, TestSize.Level3)
+{
+    DISC_LOGI(DISC_TEST, "ParseScanResult021 begin");
+
+    // 1. SERVICE_UUID_BC_TYPE (0x03) with payload -> SOFTBUS_OK
+    uint8_t advData1[] = {0x04, 0x03, 0x03, 0x00, 0xCC};  // len=4, type=0x03, id=0x0003, payload=0xCC
+    uint8_t advLen1 = sizeof(advData1);
+    SoftBusBcScanResult scanResult1 = {};
+    (void)memset_s(&scanResult1, sizeof(SoftBusBcScanResult), 0, sizeof(SoftBusBcScanResult));
+
+    int32_t ret = ParseScanResult(advData1, advLen1, &scanResult1);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(scanResult1.data.uuidData.type, BROADCAST_DATA_TYPE_BUTT);
+    EXPECT_EQ(scanResult1.data.uuidData.id, 0x0003);
+    EXPECT_EQ(scanResult1.data.uuidData.payloadLen, 1);
+    EXPECT_NE(scanResult1.data.uuidData.payload, nullptr);
+    if (scanResult1.data.uuidData.payload != nullptr) {
+        EXPECT_EQ(scanResult1.data.uuidData.payload[0], 0xCC);
+    }
+    SoftBusFree(scanResult1.data.uuidData.payload);
+
+    // 2. SERVICE_UUID_BC_TYPE (0x03) with zero payload -> SOFTBUS_OK
+    uint8_t advData2[] = {0x03, 0x03, 0x01, 0x00};  // len=3, type=0x03, id=0x0001, no payload
+    uint8_t advLen2 = sizeof(advData2);
+    SoftBusBcScanResult scanResult2 = {};
+    (void)memset_s(&scanResult2, sizeof(SoftBusBcScanResult), 0, sizeof(SoftBusBcScanResult));
+
+    ret = ParseScanResult(advData2, advLen2, &scanResult2);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(scanResult2.data.uuidData.id, 0x0001);
+    EXPECT_EQ(scanResult2.data.uuidData.payloadLen, 0);
+    EXPECT_EQ(scanResult2.data.uuidData.payload, nullptr);
+
+    // 3. SERVICE_UUID_BC_TYPE (0x03) with invalid len (len < ID_LEN + 1) -> parse fail
+    uint8_t advData3[] = {0x02, 0x03, 0x01, 0x00};  // len=2, type=0x03, not enough for id
+    uint8_t advLen3 = sizeof(advData3);
+    SoftBusBcScanResult scanResult3 = {};
+    (void)memset_s(&scanResult3, sizeof(SoftBusBcScanResult), 0, sizeof(SoftBusBcScanResult));
+
+    ret = ParseScanResult(advData3, advLen3, &scanResult3);
+    EXPECT_EQ(ret, SOFTBUS_BC_ADAPTER_PARSE_FAIL);
+
+    DISC_LOGI(DISC_TEST, "ParseScanResult021 end");
+}
+
+/*
+ * @tc.name: SoftbusBleUtilsTest_ParseScanResult022
+ * @tc.desc: test ParseScanResult SERVICE_16UUID_BC_TYPE branch (payload/zero payload/parse fail)
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST(SoftbusBleUtilsTest, ParseScanResult022, TestSize.Level3)
+{
+    DISC_LOGI(DISC_TEST, "ParseScanResult022 begin");
+
+    // 4. SERVICE_16UUID_BC_TYPE (0x07) with payload -> SOFTBUS_OK
+    uint8_t advData1[] = {0x05, 0x07, 0x04, 0x00, 0xAA, 0xBB};  // len=5, type=0x07, id=0x0004, payload=0xAABB
+    uint8_t advLen1 = sizeof(advData1);
+    SoftBusBcScanResult scanResult1 = {};
+    (void)memset_s(&scanResult1, sizeof(SoftBusBcScanResult), 0, sizeof(SoftBusBcScanResult));
+
+    int32_t ret = ParseScanResult(advData1, advLen1, &scanResult1);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(scanResult1.data.uuidData.type, BROADCAST_DATA_TYPE_BUTT);
+    EXPECT_EQ(scanResult1.data.uuidData.id, 0x0004);
+    EXPECT_EQ(scanResult1.data.uuidData.payloadLen, 2);
+    EXPECT_NE(scanResult1.data.uuidData.payload, nullptr);
+    if (scanResult1.data.uuidData.payload != nullptr) {
+        EXPECT_EQ(scanResult1.data.uuidData.payload[0], 0xAA);
+        EXPECT_EQ(scanResult1.data.uuidData.payload[1], 0xBB);
+    }
+    SoftBusFree(scanResult1.data.uuidData.payload);
+
+    // 5. SERVICE_16UUID_BC_TYPE (0x07) with zero payload -> SOFTBUS_OK
+    uint8_t advData2[] = {0x03, 0x07, 0x02, 0x00};  // len=3, type=0x07, id=0x0002, no payload
+    uint8_t advLen2 = sizeof(advData2);
+    SoftBusBcScanResult scanResult2 = {};
+    (void)memset_s(&scanResult2, sizeof(SoftBusBcScanResult), 0, sizeof(SoftBusBcScanResult));
+
+    ret = ParseScanResult(advData2, advLen2, &scanResult2);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(scanResult2.data.uuidData.id, 0x0002);
+    EXPECT_EQ(scanResult2.data.uuidData.payloadLen, 0);
+    EXPECT_EQ(scanResult2.data.uuidData.payload, nullptr);
+
+    // 6. SERVICE_16UUID_BC_TYPE (0x07) with invalid len (len < ID_LEN + 1) -> parse fail
+    uint8_t advData3[] = {0x02, 0x07, 0x01, 0x00};  // len=2, type=0x07, not enough for id
+    uint8_t advLen3 = sizeof(advData3);
+    SoftBusBcScanResult scanResult3 = {};
+    (void)memset_s(&scanResult3, sizeof(SoftBusBcScanResult), 0, sizeof(SoftBusBcScanResult));
+
+    ret = ParseScanResult(advData3, advLen3, &scanResult3);
+    EXPECT_EQ(ret, SOFTBUS_BC_ADAPTER_PARSE_FAIL);
+
+    DISC_LOGI(DISC_TEST, "ParseScanResult022 end");
+}
 } // namespace OHOS
