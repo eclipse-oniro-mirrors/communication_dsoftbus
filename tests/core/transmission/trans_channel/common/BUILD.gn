@@ -135,6 +135,7 @@ ohos_unittest("TransLanePendingTest") {
   sources = [
     "mock/trans_lane_pending_test_mock.cpp",
     "trans_lane_pending_test.cpp",
+    "trans_lane_pending_test_part2.cpp",
   ]
 
   include_dirs = [

@@ -121,6 +121,7 @@ ohos_unittest("WifiDirectUtilsTest") {
     "$wifi_direct_cpp_path/wifi_direct_executor_factory.cpp",
     "$wifi_direct_cpp_path/wifi_direct_scheduler_factory.cpp",
     "wifi_direct_utils_test.cpp",
+    "wifi_direct_utils_test_part2.cpp",
   ]
   remove_configs = [
     "//build/config/compiler:no_rtti",

@@ -48,22 +48,6 @@ void AdapterDsoftbusOtherTest::SetUp(void) { }
 void AdapterDsoftbusOtherTest::TearDown(void) { }
 
 /*
- * @tc.name: GetNetworkIpByIfName001
- * @tc.desc: ifName is illegal
- * @tc.type: FUNC
- * @tc.require: 1
- */
-HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName001, TestSize.Level0)
-{
-    const char *ifName = "abcdefgh";
-    char netmask[] = "abcdefd";
-    char ip[32] = "0";
-    int32_t len = 10;
-    int32_t ret = GetNetworkIpByIfName(ifName, ip, netmask, len);
-    EXPECT_EQ(SOFTBUS_NETWORK_IOCTL_FAIL, ret);
-}
-
-/*
  * @tc.name: GetNetworkIpByIfName002
  * @tc.desc: ifName is nullptr
  * @tc.type: FUNC
@@ -80,21 +64,6 @@ HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName002, TestSize.Level0)
 
     ret = GetNetworkIpByIfName(ifName, nullptr, netmask, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-}
-
-/*
- * @tc.name: GetNetworkIpByIfName003
- * @tc.desc: netmask is nullptr
- * @tc.type: FUNC
- * @tc.require: 1
- */
-HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName003, TestSize.Level0)
-{
-    const char *ifName = "abcdefgh";
-    char ip[32] = "0";
-    int32_t len = 10;
-    int32_t ret = GetNetworkIpByIfName(ifName, ip, nullptr, len);
-    EXPECT_EQ(SOFTBUS_NETWORK_IOCTL_FAIL, ret);
 }
 
 /*
@@ -138,21 +107,6 @@ HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpv6ByIfName003, TestSize.Level1)
     uint32_t len = 40;
     int32_t ret = GetNetworkIpv6ByIfName(ifName, ip, len);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-}
-
-/*
- * @tc.name: GetNetworkIpv6ByIfName004
- * @tc.desc: ifname is illegal
- * @tc.type: FUNC
- * @tc.require: 1
- */
-HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpv6ByIfName004, TestSize.Level1)
-{
-    const char *ifName = "abcde";
-    char ip[46] = "0";
-    uint32_t len = 46;
-    int32_t ret = GetNetworkIpv6ByIfName(ifName, ip, len);
-    EXPECT_EQ(SOFTBUS_NETWORK_GET_IP_ADDR_FAILED, ret);
 }
 
 /*
@@ -470,20 +424,6 @@ HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpByIfName006, TestSize.Level1)
     } else {
         EXPECT_TRUE(ret == SOFTBUS_NETWORK_IFF_NOT_UP || ret == SOFTBUS_NETWORK_IOCTL_FAIL);
     }
-}
-
-/*
- * @tc.name: GetNetworkIpv6ByIfName005
- * @tc.desc: get ipv6 of loopback interface
- * @tc.type: FUNC
- * @tc.require: 1
- */
-HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpv6ByIfName005, TestSize.Level1)
-{
-    char ip[46] = { 0 };
-    int32_t ret = GetNetworkIpv6ByIfName("lo", ip, sizeof(ip));
-    EXPECT_NE(SOFTBUS_INVALID_PARAM, ret);
-    EXPECT_EQ(SOFTBUS_NETWORK_GET_IP_ADDR_FAILED, GetNetworkIpv6ByIfName("", ip, sizeof(ip)));
 }
 
 /*

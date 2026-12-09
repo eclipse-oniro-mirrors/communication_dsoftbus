@@ -402,7 +402,7 @@ HWTEST_F(SoftbusClientEventManagerTest, DelClientPkgNameNotExist001, TestSize.Le
     DelClientPkgName("delPkg");
     DelClientPkgName("delPkg");
 
-    char *clientName[1] = { 0 };
+    char *clientName[1] = { nullptr };
     uint32_t clientNameNum = GetSoftBusClientNameList(clientName, 1);
     EXPECT_EQ(0u, clientNameNum);
     FreeClientPkgName();
