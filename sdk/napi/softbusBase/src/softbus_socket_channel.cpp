@@ -39,7 +39,8 @@ BytesDataBuffer::BytesDataBuffer(const void *data, uint32_t dataLen)
     if (data == nullptr || dataLen == 0 || dataLen >= maxBufferSize) {
         return;
     }
-    uint8_t *buffer = new (std::nothrow) uint8_t[dataLen]{0};
+    /* No value-initialisation: memcpy_s below overwrites the whole buffer anyway. */
+    uint8_t *buffer = new (std::nothrow) uint8_t[dataLen];
     if (buffer == nullptr) {
         return;
     }
