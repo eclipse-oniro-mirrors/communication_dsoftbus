@@ -289,5 +289,17 @@
     "PROCESS_NAME": [
       "device_manager"
     ]
+  },
+  {
+    "INTERFACE_NAME": "EX_OBJ_CMD_ENABLE_DISCOVERY_POLICY",
+    "PROCESS_NAME": [
+      "CollaborationFwk"
+    ]
+  },
+  {
+    "INTERFACE_NAME": "EX_OBJ_CMD_SET_DISCOVERY_POLICY",
+    "PROCESS_NAME": [
+      "CollaborationFwk"
+    ]
   }
 ]
