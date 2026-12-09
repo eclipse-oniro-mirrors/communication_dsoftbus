@@ -35,6 +35,7 @@ copy_taihe_idl("copy_linkEnhance") {
 
 ohos_taihe("run_linkEnhance_taihe") {
   taihe_generated_file_path = "$taihe_generated_file_path"
+  use_ats = true
   deps = [":copy_linkEnhance"]
   outputs = [
     "$taihe_generated_file_path/src/ohos.distributedsched.linkEnhance.ani.cpp",
@@ -105,7 +106,7 @@ taihe_shared_library("linkEnhance_taihe_native") {
 
 generate_static_abc("linkEnhance_taihe_ani") {
   base_url = "$taihe_generated_file_path"
-  files = [ "$taihe_generated_file_path/@ohos.distributedsched.linkEnhance.ets" ]
+  files = [ "$taihe_generated_file_path/@ohos.distributedsched.linkEnhance.ats" ]
   is_boot_abc = "True"
   device_dst_file = "system/framework/linkEnhance_taihe_ani.abc"
   dependencies = [ ":run_linkEnhance_taihe" ]
