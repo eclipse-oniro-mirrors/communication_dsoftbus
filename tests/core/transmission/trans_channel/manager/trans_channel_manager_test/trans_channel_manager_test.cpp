@@ -1233,6 +1233,61 @@ HWTEST_F(TransChannelManagerTest, TransReleaseUdpResources001, TestSize.Level1)
 }
 
 /*
+ * @tc.name: TransCheckChannelOpenRemoveFromLooper001
+ * @tc.desc: test TransCheckChannelOpenRemoveFromLooper after loop init
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, TransCheckChannelOpenRemoveFromLooper001, TestSize.Level1)
+{
+    int32_t ret = TransChannelResultLoopInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ASSERT_NE(nullptr, g_channelResultHandler.looper);
+
+    EXPECT_NO_FATAL_FAILURE(TransCheckChannelOpenRemoveFromLooper(TEST_PROXY_CHANNEL_ID));
+}
+
+/*
+ * @tc.name: TransCheckChannelOpenRemoveFromLooper002
+ * @tc.desc: test TransCheckChannelOpenRemoveFromLooper with looper not initialized
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, TransCheckChannelOpenRemoveFromLooper002, TestSize.Level1)
+{
+    SoftBusLooper *looper = g_channelResultHandler.looper;
+    g_channelResultHandler.looper = nullptr;
+    EXPECT_NO_FATAL_FAILURE(TransCheckChannelOpenRemoveFromLooper(TEST_PROXY_CHANNEL_ID));
+    g_channelResultHandler.looper = looper;
+}
+
+/*
+ * @tc.name: RemoveMessageDestroy001
+ * @tc.desc: test RemoveMessageDestroy with matched and unmatched message
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, RemoveMessageDestroy001, TestSize.Level1)
+{
+    int32_t channelId = TEST_PROXY_CHANNEL_ID;
+    SoftBusMessage msg;
+    (void)memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage));
+    msg.what = LOOP_CHANNEL_OPEN_MSG;
+    msg.arg1 = static_cast<uint64_t>(channelId);
+
+    EXPECT_EQ(SOFTBUS_OK, RemoveMessageDestroy(&msg, &channelId));
+
+    int32_t otherChannelId = TEST_TDC_CHANNEL_ID;
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, RemoveMessageDestroy(&msg, &otherChannelId));
+
+    SoftBusMessage limitMsg;
+    (void)memset_s(&limitMsg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage));
+    limitMsg.what = LOOP_LIMIT_CHANGE_MSG;
+    limitMsg.arg1 = static_cast<uint64_t>(channelId);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, RemoveMessageDestroy(&limitMsg, &channelId));
+}
+
+/*
  * @tc.name: TransCloseChannelWithStatistics001
  * @tc.desc: test TransCloseChannelWithStatistics with valid params (success)
  * @tc.type: FUNC

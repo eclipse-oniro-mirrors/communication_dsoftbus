@@ -37,7 +37,7 @@ typedef struct {
     * @param[in] isServer indicates server side or client side.
     * @return <b>SOFTBUS_OK</b> the processing success after the callback; returns an error code otherwise..
     */
-    int (*onChannelOpened)(int32_t channelId, const char *uuid, unsigned char isServer);
+    int32_t (*onChannelOpened)(int32_t channelId, const char *uuid, unsigned char isServer);
     /**
     * @brief callback after open channel failed.
     * @see {@link TransRegisterNetworkingChannelListener}
@@ -70,7 +70,7 @@ typedef struct {
  * @return <b>INVALID_CHANNEL_ID</b> Failed to open channel, return invalid channel id.
  * @return <b>NewChannelId</b> Success to open channel, and return valid channel id.
  */
-int TransOpenNetWorkingChannel(
+int32_t TransOpenNetWorkingChannel(
     const char *sessionName, const char *peerNetworkId, const LanePreferredLinkList *preferred);
 
 /**
@@ -81,7 +81,7 @@ int TransOpenNetWorkingChannel(
  * @return <b>SOFTBUS_MALLOC_ERR</b> Failed to allocate space for global variable of information.
  * @return <b>SOFTBUS_OK</b> Success to close this proxy channel, returns other internal error codes otherwise.
  */
-int TransCloseNetWorkingChannel(int32_t channelId);
+int32_t TransCloseNetWorkingChannel(int32_t channelId);
 
 /**
  * @brief send message through the sepcified channel.
@@ -96,7 +96,7 @@ int TransCloseNetWorkingChannel(int32_t channelId);
  * @return <b>SOFTBUS_TRANS_PROXY_PACKMSG_ERR</b> Failed to packaged the message data.
  * @return <b>SOFTBUS_OK</b> Success to send message to the channel, returns other internal error codes otherwise.
  */
-int TransSendNetworkingMessage(int32_t channelId, const char *data, uint32_t dataLen, int32_t priority);
+int32_t TransSendNetworkingMessage(int32_t channelId, const char *data, uint32_t dataLen, int32_t priority);
 
 /**
  * @brief regiester listener to channel listener manager.
@@ -105,7 +105,7 @@ int TransSendNetworkingMessage(int32_t channelId, const char *data, uint32_t dat
  * @param[in] listener indicates regiestered function callback.
  * @return <b>SOFTBUS_OK</b> Success to register channel listener, return other internal errorcodes otherwise.
  */
-int TransRegisterNetworkingChannelListener(const char *sessionName, const INetworkingListener *listener);
+int32_t TransRegisterNetworkingChannelListener(const char *sessionName, const INetworkingListener *listener);
 
 /**
  * @brief Creates a session server.
