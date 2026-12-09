@@ -115,6 +115,9 @@ SessionInfo *CreateNewSession(const SessionParam *param)
     session->sessionId = INVALID_SESSION_ID;
     session->channelId = INVALID_CHANNEL_ID;
     session->channelType = CHANNEL_TYPE_BUTT;
+    session->channelIdReserve = INVALID_CHANNEL_ID;
+    session->channelTypeReserve = CHANNEL_TYPE_BUTT;
+    session->routeTypeReserve = INVALID_ROUTE_TYPE;
     session->isServer = false;
     session->role = SESSION_ROLE_INIT;
     session->enableStatus = ENABLE_STATUS_INIT;
@@ -660,6 +663,7 @@ static void ClientInitSession(SessionInfo *session, const SessionParam *param)
     session->keyType = KEY_TYPE_DEFAULT;
     session->channelIdReserve = INVALID_CHANNEL_ID;
     session->channelTypeReserve = CHANNEL_TYPE_BUTT;
+    session->routeTypeReserve = INVALID_ROUTE_TYPE;
 }
 
 SessionInfo *CreateNewSocketSession(const SessionParam *param)

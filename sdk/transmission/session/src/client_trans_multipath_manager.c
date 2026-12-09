@@ -247,7 +247,7 @@ int32_t TransMultipathUpdateReserveChannel(int32_t sessionId, const ChannelInfo 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransMultipathGetReserveChannel(int32_t sessionId,
+SOFTBUS_VISIBILITY int32_t TransMultipathGetReserveChannel(int32_t sessionId,
     int32_t *channelId, int32_t *channelType, int32_t *routeType)
 {
     if (sessionId == INVALID_SESSION_ID || channelId == NULL || channelType == NULL || routeType == NULL) {
@@ -268,6 +268,14 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransMultipathGetReserveChannel
         UnlockClientSessionServerList();
         TRANS_LOGE(TRANS_SDK, "socketFd=%{public}d not found", sessionId);
         return ret;
+    }
+    if (sessionNode->channelIdReserve <= 0) {
+        TRANS_LOGW(TRANS_SDK, "no reserve channel, sessionId=%{public}d", sessionId);
+        *channelId = INVALID_CHANNEL_ID;
+        *channelType = CHANNEL_TYPE_BUTT;
+        *routeType = INVALID_ROUTE_TYPE;
+        UnlockClientSessionServerList();
+        return SOFTBUS_NOT_FIND;
     }
     *channelId = sessionNode->channelIdReserve;
     *channelType = sessionNode->channelTypeReserve;

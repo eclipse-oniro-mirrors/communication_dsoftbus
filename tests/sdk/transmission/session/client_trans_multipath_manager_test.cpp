@@ -187,6 +187,95 @@ HWTEST_F(TransMultipathManagerTest, TransMultipathGetReserveChannelInvalidParamT
 }
 
 /*
+ * @tc.name: TransMultipathGetReserveChannelSuccessTest001
+ * @tc.desc: test TransMultipathGetReserveChannel with a registered session holding a
+ *           reserve channel, returns SOFTBUS_OK and outputs the reserve channel info
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathGetReserveChannelSuccessTest001, TestSize.Level1)
+{
+    ISessionListener listener = {};
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_PKG_NAME, MULTIPATH_SESSION_NAME,
+        &listener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SessionParam *sessionParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(sessionParam != nullptr);
+    TestGenerateMultipathCommParam(sessionParam);
+    SessionInfo *session = TestGenerateMultipathSession(sessionParam);
+    ASSERT_TRUE(session != nullptr);
+    session->channelId = TEST_PRIMARY_CH_ID;
+    session->channelType = CHANNEL_TYPE_PROXY;
+    session->role = SESSION_ROLE_CLIENT;
+    session->channelIdReserve = TEST_RESERVE_CH_ID;
+    session->channelTypeReserve = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeTypeReserve = WIFI_P2P;
+    ret = ClientAddNewSession(MULTIPATH_SESSION_NAME, session);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    int32_t channelId = 0;
+    int32_t channelType = 0;
+    int32_t routeType = 0;
+    ret = TransMultipathGetReserveChannel(session->sessionId, &channelId, &channelType, &routeType);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(channelId, TEST_RESERVE_CH_ID);
+    EXPECT_EQ(channelType, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(routeType, WIFI_P2P);
+
+    ret = ClientDeleteSession(session->sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_SESSION_NAME);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(sessionParam);
+}
+
+/*
+ * @tc.name: TransMultipathGetReserveChannelNoReserveTest001
+ * @tc.desc: test TransMultipathGetReserveChannel with a registered session that has no
+ *           reserve channel, returns SOFTBUS_NOT_FIND and outputs invalid values
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathGetReserveChannelNoReserveTest001, TestSize.Level1)
+{
+    ISessionListener listener = {};
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_PKG_NAME, MULTIPATH_SESSION_NAME,
+        &listener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SessionParam *sessionParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(sessionParam != nullptr);
+    TestGenerateMultipathCommParam(sessionParam);
+    SessionInfo *session = TestGenerateMultipathSession(sessionParam);
+    ASSERT_TRUE(session != nullptr);
+    session->channelId = TEST_PRIMARY_CH_ID;
+    session->channelType = CHANNEL_TYPE_PROXY;
+    session->role = SESSION_ROLE_CLIENT;
+    ret = ClientAddNewSession(MULTIPATH_SESSION_NAME, session);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    int32_t channelId = 0;
+    int32_t channelType = 0;
+    int32_t routeType = 0;
+    ret = TransMultipathGetReserveChannel(session->sessionId, &channelId, &channelType, &routeType);
+    EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
+    EXPECT_EQ(channelId, INVALID_CHANNEL_ID);
+    EXPECT_EQ(channelType, CHANNEL_TYPE_BUTT);
+    EXPECT_EQ(routeType, INVALID_ROUTE_TYPE);
+
+    ret = ClientDeleteSession(session->sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_SESSION_NAME);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(sessionParam);
+}
+
+/*
  * @tc.name: TransMultipathGetRouteTypeInvalidParamTest001
  * @tc.desc: test TransMultipathGetRouteType with null params and invalid sessionId
  * @tc.type: FUNC

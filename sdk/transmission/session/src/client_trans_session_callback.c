@@ -62,11 +62,37 @@ static int32_t FillSessionInfoEx(SessionInfo *session, const ChannelInfo *channe
     return SOFTBUS_OK;
 }
 
+static int32_t FillSessionInfoD2D(SessionInfo *session, const ChannelInfo *channel)
+{
+    session->isD2D = channel->isD2D;
+    if (channel->dataLen <= EXTRA_DATA_MAX_LEN) {
+        session->dataLen = channel->dataLen;
+    }
+    if (session->dataLen > 0 &&
+        memcpy_s(session->extraData, EXTRA_DATA_MAX_LEN, channel->extraData, channel->dataLen) != EOK) {
+        TRANS_LOGE(TRANS_SDK, "copy extraData failed");
+        return SOFTBUS_MEM_ERR;
+    }
+    if (channel->isServer &&
+        strcpy_s(session->peerPagingAccountId, ACCOUNT_UID_LEN_MAX, channel->pagingAccountId) != EOK) {
+        TRANS_LOGE(TRANS_SDK, "copy peerPagingAccountId failed");
+        return SOFTBUS_STRCPY_ERR;
+    }
+    if (strcpy_s(session->info.peerDeviceId, DEVICE_ID_SIZE_MAX, channel->peerDeviceId) != EOK) {
+        TRANS_LOGE(TRANS_SDK, "copy peerDeviceId failed");
+        return SOFTBUS_STRCPY_ERR;
+    }
+    return SOFTBUS_OK;
+}
+
 static int32_t FillSessionInfo(SessionInfo *session, const ChannelInfo *channel, uint32_t flag)
 {
     session->channelId = channel->channelId;
     session->channelType = (ChannelType)channel->channelType;
     session->routeType = channel->routeType;
+    session->channelIdReserve = INVALID_CHANNEL_ID;
+    session->channelTypeReserve = CHANNEL_TYPE_BUTT;
+    session->routeTypeReserve = INVALID_ROUTE_TYPE;
     session->enableMultipath = channel->enableMultipath;
     if (!channel->isServer || channel->channelType == CHANNEL_TYPE_UDP) {
         (void)TransMultipathMarkUpOnNode(session, channel->routeType);
@@ -90,25 +116,7 @@ static int32_t FillSessionInfo(SessionInfo *session, const ChannelInfo *channel,
     session->tokenType = channel->tokenType;
     session->keyType = channel->keyType;
     if (channel->isD2D) {
-        session->isD2D = channel->isD2D;
-        if (channel->dataLen <= EXTRA_DATA_MAX_LEN) {
-            session->dataLen = channel->dataLen;
-        }
-        if (session->dataLen > 0 &&
-            memcpy_s(session->extraData, EXTRA_DATA_MAX_LEN, channel->extraData, channel->dataLen) != EOK) {
-            TRANS_LOGE(TRANS_SDK, "copy extraData failed");
-            return SOFTBUS_MEM_ERR;
-        }
-        if (channel->isServer &&
-            strcpy_s(session->peerPagingAccountId, ACCOUNT_UID_LEN_MAX, channel->pagingAccountId) != EOK) {
-            TRANS_LOGE(TRANS_SDK, "copy peerPagingAccountId failed");
-            return SOFTBUS_STRCPY_ERR;
-        }
-        if (strcpy_s(session->info.peerDeviceId, DEVICE_ID_SIZE_MAX, channel->peerDeviceId) != EOK) {
-            TRANS_LOGE(TRANS_SDK, "copy peerDeviceId failed");
-            return SOFTBUS_STRCPY_ERR;
-        }
-        return SOFTBUS_OK;
+        return FillSessionInfoD2D(session, channel);
     }
     return FillSessionInfoEx(session, channel);
 }
