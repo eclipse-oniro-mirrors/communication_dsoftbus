@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <cstdint>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <securec.h>
@@ -30,6 +31,8 @@ using namespace testing;
 constexpr char NODE_NETWORK_ID[] = "networkId";
 constexpr char NODE_PEER_UDID[] = "udid";
 constexpr char PEER_UDID[] = "111122223333abcdef";
+constexpr char LONG_UDID[] = "12345678901234567890123456789012345678901234567890"
+                             "1234567890123456789012345678901234567890";
 constexpr uint32_t DEFAULT_QOSINFO_MIN_BW = 10;
 constexpr uint32_t DEFAULT_QOSINFO_MAX_LATENCY = 10000;
 constexpr uint32_t DEFAULT_QOSINFO_MIN_LATENCY = 2500;
@@ -919,4 +922,538 @@ HWTEST_F(LNNSelectRuleTest, LNN_LANE_DECIDEREUSELANE_07, TestSize.Level1)
     EXPECT_EQ(laneLinkList.linkTypeNum, 1);
     EXPECT_EQ(laneLinkList.linkType[0], LANE_WLAN_2P4G);
 }
+
+/*
+ * @tc.name: UPDATE_P2P_AVAILABILITY_EXISTING_TEST
+ * @tc.desc: cover GetValidWifiDirectExtCap item found branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, UPDATE_P2P_AVAILABILITY_EXISTING_TEST, TestSize.Level1)
+{
+    EXPECT_EQ(SOFTBUS_OK, UpdateP2pAvailability(PEER_UDID, true));
+    EXPECT_EQ(SOFTBUS_OK, UpdateP2pAvailability(PEER_UDID, false));
+}
+/*
+ * @tc.name: UPDATE_P2P_AVAILABILITY_CALLOC_FAIL_TEST
+ * @tc.desc: cover CreateNewWifiDirectExtCapInfo calloc fail branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, UPDATE_P2P_AVAILABILITY_CALLOC_FAIL_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    EXPECT_CALL(ruleMock, SoftBusCalloc(_)).WillOnce(Return(nullptr));
+    int32_t ret = UpdateP2pAvailability("callocFailUdid", true);
+    EXPECT_EQ(ret, SOFTBUS_MALLOC_ERR);
+}
+/*
+ * @tc.name: UPDATE_P2P_AVAILABILITY_STRCPY_FAIL_TEST
+ * @tc.desc: cover CreateNewWifiDirectExtCapInfo strcpy_s fail branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, UPDATE_P2P_AVAILABILITY_STRCPY_FAIL_TEST, TestSize.Level1)
+{
+    int32_t ret = UpdateP2pAvailability(LONG_UDID, true);
+    EXPECT_EQ(ret, SOFTBUS_STRCPY_ERR);
+}
+/*
+ * @tc.name: UPDATE_P2P_AVAILABILITY_LOCK_FAIL_TEST
+ * @tc.desc: cover CreateNewWifiDirectExtCapInfo lock fail branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, UPDATE_P2P_AVAILABILITY_LOCK_FAIL_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    EXPECT_CALL(ruleMock, SoftBusMutexLockInner(_))
+        .WillOnce(Return(SOFTBUS_OK))
+        .WillOnce(Return(SOFTBUS_LOCK_ERR));
+    EXPECT_CALL(ruleMock, SoftBusMutexUnlockInner(_)).WillOnce(Return(SOFTBUS_OK));
+    int32_t ret = UpdateP2pAvailability("lockFailUdid", true);
+    EXPECT_EQ(ret, SOFTBUS_LOCK_ERR);
+}
+/*
+ * @tc.name: HML_FEATURE_CHECK_REMOTE_NO_SUPPORT_TEST
+ * @tc.desc: cover HmlFeatureCheck remote not support branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, HML_FEATURE_CHECK_REMOTE_NO_SUPPORT_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    uint32_t staticCap = 1 << STATIC_CAP_BIT_ENHANCED_P2P;
+    uint32_t dynamicCap = 1 << BIT_WIFI_P2P;
+    uint64_t localFeature = 1 << BIT_WIFI_DIRECT_ENHANCE_CAPABILITY;
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap | dynamicCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap | dynamicCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(localFeature), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    int32_t ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_HML, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_REMOTE_NO_WIFI_DIRECT_ENHANCE_FEATURE);
+}
+/*
+ * @tc.name: P2P_REUSE_FEATURE_CHECK_FAIL_TEST
+ * @tc.desc: cover P2pReuseFeatureCheck GetFeatureCap fail and remote not support branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, P2P_REUSE_FEATURE_CHECK_FAIL_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    uint32_t staticCap = 1 << BIT_WIFI_P2P;
+    uint32_t dynamicCap = 1 << BIT_WIFI_P2P;
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap | dynamicCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap | dynamicCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND))
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    int32_t ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_P2P_REUSE, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_GET_LEDGER_INFO_ERR);
+    ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_P2P_REUSE, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_LOCAL_NO_P2P_REUSE_FEATURE);
+}
+/*
+ * @tc.name: BLE_DIRECT_FEATURE_CHECK_FAIL_TEST
+ * @tc.desc: cover BleDirectFeatureCheck GetFeatureCap fail, local and remote not support branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, BLE_DIRECT_FEATURE_CHECK_FAIL_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_BLE) | (1 << BIT_BLE);
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND))
+        .WillOnce(DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0), Return(SOFTBUS_OK)))
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM2>(1 << BIT_BLE_DIRECT_CONNECT_CAPABILITY),
+            Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillOnce(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0),
+        Return(SOFTBUS_OK)))
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    int32_t ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_BLE_DIRECT, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_GET_LEDGER_INFO_ERR);
+    ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_BLE_DIRECT, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_LOCAL_NO_BLE_DIRECT_FEATURE);
+    ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_BLE_DIRECT, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_REMOTE_NO_BLE_DIRECT_FEATURE);
+}
+/*
+ * @tc.name: COC_FEATURE_CHECK_REMOTE_NO_SUPPORT_TEST
+ * @tc.desc: cover CocFeatureCheck remote not support branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, COC_FEATURE_CHECK_REMOTE_NO_SUPPORT_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_BLE) | (1 << BIT_BLE);
+    uint64_t localFeature = 1 << BIT_COC_CONNECT_CAPABILITY;
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(localFeature), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    int32_t ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_COC, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_REMOTE_NO_COC_FEATURE);
+}
+/*
+ * @tc.name: COC_DIRECT_FEATURE_CHECK_BLE_FAIL_TEST
+ * @tc.desc: cover CocDirectFeatureCheck ble direct check fail branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, COC_DIRECT_FEATURE_CHECK_BLE_FAIL_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_BLE) | (1 << BIT_BLE);
+    uint64_t localFeature = (1 << BIT_COC_CONNECT_CAPABILITY) | (1 << BIT_BLE_DIRECT_CONNECT_CAPABILITY);
+    uint64_t remoteFeature = 1 << BIT_COC_CONNECT_CAPABILITY;
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(localFeature), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(remoteFeature), Return(SOFTBUS_OK)));
+    int32_t ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_COC_DIRECT, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_REMOTE_NO_BLE_DIRECT_FEATURE);
+}
+/*
+ * @tc.name: SLE_FEATURE_CHECK_FAIL_TEST
+ * @tc.desc: cover SleFeatureCheck GetFeatureCap fail, local and remote not support branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, SLE_FEATURE_CHECK_FAIL_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_SLE) | (1 << BIT_SLE);
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND))
+        .WillOnce(DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0), Return(SOFTBUS_OK)))
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM2>(1 << BIT_SUPPORT_SLE_CAPABILITY),
+            Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillOnce(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0),
+        Return(SOFTBUS_OK)))
+        .WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    int32_t ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_SLE, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_GET_LEDGER_INFO_ERR);
+    ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_SLE, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_LOCAL_NO_SLE_FEATURE);
+    ret = LaneCheckLinkValid(NODE_NETWORK_ID, LANE_SLE, LANE_T_BUTT);
+    EXPECT_EQ(ret, SOFTBUS_LANE_REMOTE_NO_SLE_FEATURE);
+}
+/*
+ * @tc.name: GET_LINKED_CHANNEL_SCORE_NON_POSITIVE_TEST
+ * @tc.desc: cover GetLinkedChannelScore score <= 0 branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, GET_LINKED_CHANNEL_SCORE_NON_POSITIVE_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    LaneSelectParam request = {};
+    LanePreferredLinkList recommendList = {};
+    request.transType = LANE_T_MSG;
+    request.qosRequire.minBW = LOW_BW;
+    request.qosRequire.maxLaneLatency = DEFAULT_QOSINFO_MAX_LATENCY;
+    request.qosRequire.minLaneLatency = DEFAULT_QOSINFO_MIN_LATENCY;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_WIFI) | (1 << BIT_WIFI_24G) | (1 << BIT_WIFI_5G);
+    EXPECT_CALL(ruleMock, SoftBusGetWifiState).WillRepeatedly(Return(SOFTBUS_WIFI_STATE_ACTIVED));
+    EXPECT_CALL(ruleMock, LnnGetOsTypeByNetworkId).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(OH_OS_TYPE), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_RESOURCE_NOT_FOUND));
+    EXPECT_CALL(ruleMock, LnnGetRemoteStrInfo).WillRepeatedly(Invoke(ActionOfLnnGetRemoteStrInfo));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNodeInfoById).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(ruleMock, LnnHasDiscoveryType).WillRepeatedly(Return(true));
+    EXPECT_CALL(ruleMock, LnnGetCurrChannelScorePacked).WillRepeatedly(Return(0));
+    int32_t ret = DecideAvailableLane(NODE_NETWORK_ID, &request, &recommendList);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+/*
+ * @tc.name: FILTER_LINKS_WITH_CONTINUOUS_TEST
+ * @tc.desc: cover FilterLinksWithContinuous p2p/hml filter branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, FILTER_LINKS_WITH_CONTINUOUS_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    LaneSelectParam request = {};
+    LanePreferredLinkList recommendList = {};
+    request.transType = LANE_T_MSG;
+    request.qosRequire.minBW = LOW_BW;
+    request.qosRequire.maxLaneLatency = DEFAULT_QOSINFO_MAX_LATENCY;
+    request.qosRequire.minLaneLatency = DEFAULT_QOSINFO_MIN_LATENCY;
+    request.qosRequire.continuousTask = true;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_WIFI) | (1 << STATIC_CAP_BIT_ENHANCED_P2P) |
+        (1 << BIT_WIFI_24G) | (1 << BIT_WIFI_5G) | (1 << BIT_WIFI_P2P);
+    uint64_t featureCap = 1 << BIT_WIFI_DIRECT_ENHANCE_CAPABILITY;
+    EXPECT_CALL(ruleMock, SoftBusGetWifiState).WillRepeatedly(Return(SOFTBUS_WIFI_STATE_ACTIVED));
+    EXPECT_CALL(ruleMock, LnnGetOsTypeByNetworkId).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(OH_OS_TYPE + 1), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(featureCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(featureCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_RESOURCE_NOT_FOUND));
+    EXPECT_CALL(ruleMock, LnnGetRemoteStrInfo).WillRepeatedly(Invoke(ActionOfLnnGetRemoteStrInfo));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNodeInfoById).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(ruleMock, LnnHasDiscoveryType).WillRepeatedly(Return(true));
+    int32_t ret = DecideAvailableLane(NODE_NETWORK_ID, &request, &recommendList);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    bool foundP2pOrHml = false;
+    for (uint32_t i = 0; i < recommendList.linkTypeNum; i++) {
+        if (recommendList.linkType[i] == LANE_P2P || recommendList.linkType[i] == LANE_HML) {
+            foundP2pOrHml = true;
+            break;
+        }
+    }
+    EXPECT_FALSE(foundP2pOrHml);
+}
+/*
+ * @tc.name: DECIDE_LINKS_WITH_LEGACY_VALID_OS_TEST
+ * @tc.desc: cover DecideLinksWithLegacy valid os no need filter branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, DECIDE_LINKS_WITH_LEGACY_VALID_OS_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    LaneSelectParam request = {};
+    LanePreferredLinkList recommendList = {};
+    request.transType = LANE_T_MSG;
+    request.qosRequire.minBW = LOW_BW;
+    request.qosRequire.maxLaneLatency = DEFAULT_QOSINFO_MAX_LATENCY;
+    request.qosRequire.minLaneLatency = DEFAULT_QOSINFO_MIN_LATENCY;
+    request.qosRequire.continuousTask = true;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_WIFI) | (1 << BIT_WIFI_24G) | (1 << BIT_WIFI_5G);
+    EXPECT_CALL(ruleMock, SoftBusGetWifiState).WillRepeatedly(Return(SOFTBUS_WIFI_STATE_ACTIVED));
+    EXPECT_CALL(ruleMock, LnnGetOsTypeByNetworkId).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(OH_OS_TYPE), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_RESOURCE_NOT_FOUND));
+    EXPECT_CALL(ruleMock, LnnGetRemoteStrInfo).WillRepeatedly(Invoke(ActionOfLnnGetRemoteStrInfo));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNodeInfoById).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(ruleMock, LnnHasDiscoveryType).WillRepeatedly(Return(true));
+    int32_t ret = DecideAvailableLane(NODE_NETWORK_ID, &request, &recommendList);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+/*
+ * @tc.name: DEL_HAS_ALLOCED_LINK_INVALID_LANE_ID_TEST
+ * @tc.desc: cover DelHasAllocedLink invalid allocedLaneId branch through DecideAvailableLane
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, DEL_HAS_ALLOCED_LINK_INVALID_LANE_ID_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    LaneSelectParam request = {};
+    LanePreferredLinkList recommendList = {};
+    request.transType = LANE_T_MSG;
+    request.qosRequire.minBW = LOW_BW;
+    request.qosRequire.maxLaneLatency = DEFAULT_QOSINFO_MAX_LATENCY;
+    request.qosRequire.minLaneLatency = DEFAULT_QOSINFO_MIN_LATENCY;
+    request.allocedLaneId = 1;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_BR) | (1 << BIT_BR);
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, FindLaneResourceByLaneId).WillRepeatedly(Return(SOFTBUS_LANE_RESOURCE_NOT_FOUND));
+    int32_t ret = DecideAvailableLane(NODE_NETWORK_ID, &request, &recommendList);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+/*
+ * @tc.name: DECIDE_LINKS_WITH_DEVICE_NO_FILTER_TEST
+ * @tc.desc: cover DecideLinksWithDevice no need filter branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, DECIDE_LINKS_WITH_DEVICE_NO_FILTER_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    LaneSelectParam request = {};
+    LanePreferredLinkList recommendList = {};
+    request.transType = LANE_T_MSG;
+    request.qosRequire.minBW = LOW_BW;
+    request.qosRequire.maxLaneLatency = DEFAULT_QOSINFO_MAX_LATENCY;
+    request.qosRequire.minLaneLatency = DEFAULT_QOSINFO_MIN_LATENCY;
+    request.qosRequire.continuousTask = true;
+    uint32_t staticCap = (1 << STATIC_CAP_BIT_BR) | (1 << BIT_BR);
+    EXPECT_CALL(ruleMock, SoftBusGetWifiState).WillRepeatedly(Return(SOFTBUS_WIFI_STATE_ACTIVED));
+    EXPECT_CALL(ruleMock, LnnGetOsTypeByNetworkId).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(OH_OS_TYPE), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(staticCap), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumInfo).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(TYPE_UNKNOW_ID), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumInfo).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(TYPE_UNKNOW_ID), Return(SOFTBUS_OK)));
+    int32_t ret = DecideAvailableLane(NODE_NETWORK_ID, &request, &recommendList);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+/*
+ * @tc.name: DECIDE_DEFAULT_LINK_INVALID_PARAM_TEST
+ * @tc.desc: cover DecideDefaultLink invalid param branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, DECIDE_DEFAULT_LINK_INVALID_PARAM_TEST, TestSize.Level1)
+{
+    LaneLinkType resList[LANE_LINK_TYPE_BUTT] = {LANE_BR};
+    uint32_t resNum = 0;
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, DecideDefaultLink(nullptr, LANE_T_MSG, resList, &resNum));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, DecideDefaultLink(NODE_NETWORK_ID, LANE_T_BUTT, resList, &resNum));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, DecideDefaultLink(NODE_NETWORK_ID, LANE_T_MSG, nullptr, &resNum));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, DecideDefaultLink(NODE_NETWORK_ID, LANE_T_MSG, resList, nullptr));
+}
+/*
+ * @tc.name: DECIDE_CUSTOM_LINK_INVALID_PARAM_TEST
+ * @tc.desc: cover DecideCustomLink invalid param and unsupported customQos branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, DECIDE_CUSTOM_LINK_INVALID_PARAM_TEST, TestSize.Level1)
+{
+    LaneLinkType resList[LANE_LINK_TYPE_BUTT] = {LANE_BR};
+    uint32_t resNum = 0;
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, DecideCustomLink(nullptr, CUSTOM_QOS_MESH, resList, &resNum));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, DecideCustomLink(NODE_NETWORK_ID, CUSTOM_QOS_MESH, nullptr, &resNum));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, DecideCustomLink(NODE_NETWORK_ID, CUSTOM_QOS_MESH, resList, nullptr));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, DecideCustomLink(NODE_NETWORK_ID, CUSTOM_QOS_BUTT, resList, &resNum));
+}
+/*
+ * @tc.name: DECIDE_CUSTOM_LINK_NO_AVAILABLE_LINK_TEST
+ * @tc.desc: cover DecideCustomLink no available link branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, DECIDE_CUSTOM_LINK_NO_AVAILABLE_LINK_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    LaneLinkType resList[LANE_LINK_TYPE_BUTT] = {LANE_BR};
+    uint32_t resNum = 0;
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0),
+        Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0),
+        Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, GetErrCodeOfLink).WillRepeatedly(Return(SOFTBUS_LANE_WIFI_OFF));
+    EXPECT_EQ(SOFTBUS_LANE_WIFI_OFF, DecideCustomLink(NODE_NETWORK_ID, CUSTOM_QOS_MESH, resList, &resNum));
+}
+/*
+ * @tc.name: DECIDE_REUSE_LANE_NO_VALID_LINK_TEST
+ * @tc.desc: cover FilterWithReuse no valid reuse link branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, DECIDE_REUSE_LANE_NO_VALID_LINK_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    LaneSelectParam request = {};
+    LanePreferredLinkList laneLinkList = {};
+    EXPECT_CALL(ruleMock, FindLaneResourceByLinkType).WillRepeatedly(Return(SOFTBUS_LANE_RESOURCE_NOT_FOUND));
+    EXPECT_CALL(ruleMock, LnnGetRemoteStrInfo).WillRepeatedly(Invoke(ActionOfLnnGetRemoteStrInfo));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNodeInfoById).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(ruleMock, LnnHasDiscoveryType).WillRepeatedly(Return(false));
+    EXPECT_CALL(ruleMock, LnnGetOnlineStateById).WillRepeatedly(Return(true));
+    uint32_t wifiCap = (1 << BIT_WIFI_5G) | (1 << STATIC_CAP_BIT_WIFI);
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU32Info).WillRepeatedly(DoAll(SetArgPointee<1>(wifiCap),
+        Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU32Info).WillRepeatedly(DoAll(SetArgPointee<2>(wifiCap),
+        Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetLocalNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM2>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, LnnGetRemoteNumU64Info).WillRepeatedly(
+        DoAll(SetArgPointee<LANE_MOCK_PARAM3>(0), Return(SOFTBUS_OK)));
+    int32_t ret = DecideReuseLane(NODE_NETWORK_ID, &request, &laneLinkList);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(laneLinkList.linkTypeNum, 0);
+}
+/*
+ * @tc.name: INIT_LANE_SELECT_RULE_MUTEX_INIT_FAIL_TEST
+ * @tc.desc: cover InitLaneSelectRule mutex init fail branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, INIT_LANE_SELECT_RULE_MUTEX_INIT_FAIL_TEST, TestSize.Level1)
+{
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    EXPECT_CALL(ruleMock, SoftBusMutexInit(_, _)).WillOnce(Return(SOFTBUS_LOCK_ERR));
+    EXPECT_EQ(SOFTBUS_NO_INIT, InitLaneSelectRule());
+}
+/*
+ * @tc.name: GET_ALL_SUPPORT_REUSE_BAND_WIDTH_NO_QOS_TEST
+ * @tc.desc: cover BuildSupportReuseQosList no support reuse qos branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, GET_ALL_SUPPORT_REUSE_BAND_WIDTH_NO_QOS_TEST, TestSize.Level1)
+{
+    LaneLinkType *linkList = (LaneLinkType *)SoftBusCalloc(1 * sizeof(LaneLinkType));
+    ASSERT_NE(linkList, nullptr);
+    linkList[0] = LANE_BR;
+    uint32_t *supportBw = nullptr;
+    uint8_t bwCnt = 0;
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    EXPECT_CALL(ruleMock, LnnGetRemoteStrInfo).WillRepeatedly(Invoke(ActionOfLnnGetRemoteStrInfo));
+    EXPECT_CALL(ruleMock, GetAllLinkWithDevId).WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM2>(linkList),
+        SetArgPointee<LANE_MOCK_PARAM3>(1), Return(SOFTBUS_OK)));
+    int32_t ret = GetAllSupportReuseBandWidth(NODE_NETWORK_ID, LANE_T_RAW_STREAM, &supportBw, &bwCnt);
+    EXPECT_EQ(ret, SOFTBUS_LANE_NO_AVAILABLE_LINK);
+    EXPECT_EQ(supportBw, nullptr);
+}
+/*
+ * @tc.name: GET_ALL_SUPPORT_REUSE_BAND_WIDTH_CALLOC_FAIL_TEST
+ * @tc.desc: cover BuildSupportReuseQosList calloc fail branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSelectRuleTest, GET_ALL_SUPPORT_REUSE_BAND_WIDTH_CALLOC_FAIL_TEST, TestSize.Level1)
+{
+    LaneLinkType *linkList = (LaneLinkType *)SoftBusCalloc(1 * sizeof(LaneLinkType));
+    ASSERT_NE(linkList, nullptr);
+    linkList[0] = LANE_HML;
+    uint32_t *supportBw = nullptr;
+    uint8_t bwCnt = 0;
+    NiceMock<LnnSelectRuleInterfaceMock> ruleMock;
+    EXPECT_CALL(ruleMock, LnnGetRemoteStrInfo).WillRepeatedly(Invoke(ActionOfLnnGetRemoteStrInfo));
+    EXPECT_CALL(ruleMock, GetAllLinkWithDevId).WillRepeatedly(DoAll(SetArgPointee<LANE_MOCK_PARAM2>(linkList),
+        SetArgPointee<LANE_MOCK_PARAM3>(1), Return(SOFTBUS_OK)));
+    EXPECT_CALL(ruleMock, SoftBusCalloc(_)).WillOnce(Return(nullptr));
+    int32_t ret = GetAllSupportReuseBandWidth(NODE_NETWORK_ID, LANE_T_MSG, &supportBw, &bwCnt);
+    EXPECT_EQ(ret, SOFTBUS_MALLOC_ERR);
+    EXPECT_EQ(supportBw, nullptr);
+}
+
 } // namespace OHOS
