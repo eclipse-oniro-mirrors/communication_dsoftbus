@@ -155,6 +155,10 @@ int32_t TransProxyPackBytes(
 static uint8_t *TransProxyPackTlvData(DataHead *pktHead, int32_t tlvBufferSize, uint32_t dataLen)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(pktHead != NULL, NULL, TRANS_CTRL, "invalid param");
+    uint8_t *tlvCursor = pktHead->tlvElement;
+    if (tlvCursor != NULL) {
+        pktHead->tlvElement += (size_t)pktHead->tlvCount * sizeof(TlvElement);
+    }
     uint32_t newDataHeadSize = MAGICNUM_SIZE + TLVCOUNT_SIZE + tlvBufferSize;
     int32_t bufLen = (int32_t)dataLen + newDataHeadSize;
     uint8_t *buf = (uint8_t *)SoftBusCalloc(bufLen);
@@ -175,7 +179,7 @@ static uint8_t *TransProxyPackTlvData(DataHead *pktHead, int32_t tlvBufferSize, 
     uint8_t *temp = buf + MAGICNUM_SIZE + TLVCOUNT_SIZE;
     int32_t tempLen = bufLen - MAGICNUM_SIZE - TLVCOUNT_SIZE;
     for (int32_t index = 0; index < pktHead->tlvCount; index++) {
-        TlvElement *ement = (TlvElement *)pktHead->tlvElement;
+        TlvElement *ement = (TlvElement *)tlvCursor;
         if (memcpy_s(temp, tempLen, &ement->type, sizeof(ement->type)) != EOK) {
             SoftBusFree(buf);
             TRANS_LOGE(TRANS_CTRL, "memcpy tlvEment type failed");
@@ -195,7 +199,7 @@ static uint8_t *TransProxyPackTlvData(DataHead *pktHead, int32_t tlvBufferSize, 
             return NULL;
         }
         temp += ement->length;
-        pktHead->tlvElement += sizeof(TlvElement);
+        tlvCursor += sizeof(TlvElement);
     }
     return buf;
 }

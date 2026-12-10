@@ -706,6 +706,178 @@ HWTEST_F(TransProcessDataTest, TransTdcPackAllDataTest002, TestSize.Level1)
 }
 
 /*
+ * @tc.name: TransTdcPackTlvDataFailTest001
+ * @tc.desc: test tlvElement points to the end of elements when TransTdcPackTlvData returns failure
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcPackTlvDataFailTest001, TestSize.Level1)
+{
+    DataHead pktHead = {};
+    int32_t tlvBufferSize = 0;
+    int32_t ret = BuildDataHead(&pktHead, TEST_SEQ, FLAG_ACK, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = BuildNeedAckTlvData(&pktHead, true, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    uint8_t *base = pktHead.tlvElement;
+    uint8_t tlvCount = pktHead.tlvCount;
+
+    char *buf = TransTdcPackTlvData(&pktHead, 0, 0);
+    EXPECT_EQ(nullptr, buf);
+    EXPECT_EQ(base + static_cast<size_t>(tlvCount) * sizeof(TlvElement), pktHead.tlvElement);
+    ReleaseDataHeadResource(&pktHead);
+}
+
+/*
+ * @tc.name: TransTdcPackTlvDataFailTest002
+ * @tc.desc: test tlvElement points to the end of elements when TransTdcPackTlvData fails before the loop
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcPackTlvDataFailTest002, TestSize.Level1)
+{
+    DataHead pktHead = {};
+    int32_t tlvBufferSize = 0;
+    int32_t ret = BuildDataHead(&pktHead, TEST_SEQ, FLAG_ACK, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = BuildNeedAckTlvData(&pktHead, true, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    uint8_t *base = pktHead.tlvElement;
+    uint8_t tlvCount = pktHead.tlvCount;
+
+    char *buf = TransTdcPackTlvData(&pktHead, -static_cast<int32_t>(MAGICNUM_SIZE + TLVCOUNT_SIZE), 0);
+    EXPECT_EQ(nullptr, buf);
+    EXPECT_EQ(base + static_cast<size_t>(tlvCount) * sizeof(TlvElement), pktHead.tlvElement);
+    ReleaseDataHeadResource(&pktHead);
+}
+
+/*
+ * @tc.name: TransTdcPackTlvDataSuccTest001
+ * @tc.desc: test tlvElement points to the end of elements when TransTdcPackTlvData succeeds
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcPackTlvDataSuccTest001, TestSize.Level1)
+{
+    DataHead pktHead = {};
+    int32_t tlvBufferSize = 0;
+    int32_t ret = BuildDataHead(&pktHead, TEST_SEQ, FLAG_ACK, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = BuildNeedAckTlvData(&pktHead, true, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    uint8_t *base = pktHead.tlvElement;
+    uint8_t tlvCount = pktHead.tlvCount;
+
+    char *buf = TransTdcPackTlvData(&pktHead, tlvBufferSize, TEST_SEQ);
+    EXPECT_NE(nullptr, buf);
+    EXPECT_EQ(base + static_cast<size_t>(tlvCount) * sizeof(TlvElement), pktHead.tlvElement);
+    SoftBusFree(buf);
+    ReleaseDataHeadResource(&pktHead);
+}
+
+/*
+ * @tc.name: TransTdcPackTlvDataNullElementTest001
+ * @tc.desc: test TransTdcPackTlvData with null tlvElement and zero tlvCount
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcPackTlvDataNullElementTest001, TestSize.Level1)
+{
+    DataHead pktHead = { };
+
+    char *buf = TransTdcPackTlvData(&pktHead, 0, 0);
+    EXPECT_NE(nullptr, buf);
+    EXPECT_EQ(nullptr, pktHead.tlvElement);
+    SoftBusFree(buf);
+}
+
+/*
+ * @tc.name: TransProxyPackTlvDataFailTest001
+ * @tc.desc: test tlvElement points to the end of elements when TransProxyPackTlvData returns failure
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackTlvDataFailTest001, TestSize.Level1)
+{
+    DataHead pktHead = {};
+    int32_t tlvBufferSize = 0;
+    int32_t ret = ProxyBuildTlvDataHead(&pktHead, TEST_SEQ, TEST_SEQ, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = ProxyBuildNeedAckTlvData(&pktHead, true, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    uint8_t *base = pktHead.tlvElement;
+    uint8_t tlvCount = pktHead.tlvCount;
+
+    uint8_t *buf = TransProxyPackTlvData(&pktHead, 0, 0);
+    EXPECT_EQ(nullptr, buf);
+    EXPECT_EQ(base + static_cast<size_t>(tlvCount) * sizeof(TlvElement), pktHead.tlvElement);
+    ReleaseDataHeadResource(&pktHead);
+}
+
+/*
+ * @tc.name: TransProxyPackTlvDataFailTest002
+ * @tc.desc: test tlvElement points to the end of elements when TransProxyPackTlvData fails before the loop
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackTlvDataFailTest002, TestSize.Level1)
+{
+    DataHead pktHead = {};
+    int32_t tlvBufferSize = 0;
+    int32_t ret = ProxyBuildTlvDataHead(&pktHead, TEST_SEQ, TEST_SEQ, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = ProxyBuildNeedAckTlvData(&pktHead, true, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    uint8_t *base = pktHead.tlvElement;
+    uint8_t tlvCount = pktHead.tlvCount;
+
+    uint8_t *buf = TransProxyPackTlvData(&pktHead, -static_cast<int32_t>(MAGICNUM_SIZE + TLVCOUNT_SIZE), 0);
+    EXPECT_EQ(nullptr, buf);
+    EXPECT_EQ(base + static_cast<size_t>(tlvCount) * sizeof(TlvElement), pktHead.tlvElement);
+    ReleaseDataHeadResource(&pktHead);
+}
+
+/*
+ * @tc.name: TransProxyPackTlvDataSuccTest001
+ * @tc.desc: test tlvElement points to the end of elements when TransProxyPackTlvData succeeds
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackTlvDataSuccTest001, TestSize.Level1)
+{
+    DataHead pktHead = {};
+    int32_t tlvBufferSize = 0;
+    int32_t ret = ProxyBuildTlvDataHead(&pktHead, TEST_SEQ, TEST_SEQ, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = ProxyBuildNeedAckTlvData(&pktHead, true, TEST_SEQ, &tlvBufferSize);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    uint8_t *base = pktHead.tlvElement;
+    uint8_t tlvCount = pktHead.tlvCount;
+
+    uint8_t *buf = TransProxyPackTlvData(&pktHead, tlvBufferSize, TEST_SEQ);
+    EXPECT_NE(nullptr, buf);
+    EXPECT_EQ(base + static_cast<size_t>(tlvCount) * sizeof(TlvElement), pktHead.tlvElement);
+    SoftBusFree(buf);
+    ReleaseDataHeadResource(&pktHead);
+}
+
+/*
+ * @tc.name: TransProxyPackTlvDataNullElementTest001
+ * @tc.desc: test TransProxyPackTlvData with null tlvElement and zero tlvCount
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransProxyPackTlvDataNullElementTest001, TestSize.Level1)
+{
+    DataHead pktHead = {};
+
+    uint8_t *buf = TransProxyPackTlvData(&pktHead, 0, 0);
+    EXPECT_NE(nullptr, buf);
+    EXPECT_EQ(nullptr, pktHead.tlvElement);
+    SoftBusFree(buf);
+}
+
+/*
  * @tc.name: TransTdcUnPackAllTlvDataTest001
  * @tc.desc: test TransTdcUnPackAllTlvData returns SOFTBUS_INVALID_PARAM when any param is null
  * @tc.type: FUNC

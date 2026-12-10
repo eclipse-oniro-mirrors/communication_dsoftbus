@@ -351,6 +351,10 @@ void ReleaseDataHeadResource(DataHead *pktHead)
 char *TransTdcPackTlvData(DataHead *pktHead, int32_t tlvBufferSize, uint32_t dataLen)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(pktHead != NULL, NULL, TRANS_CTRL, "invalid param");
+    uint8_t *tlvCursor = pktHead->tlvElement;
+    if (tlvCursor != NULL) {
+        pktHead->tlvElement += (size_t)pktHead->tlvCount * sizeof(TlvElement);
+    }
     int32_t headSize = MAGICNUM_SIZE + TLVCOUNT_SIZE + tlvBufferSize;
     int32_t bufLen = (int32_t)dataLen + headSize;
     char *buf = (char *)SoftBusCalloc(bufLen);
@@ -372,7 +376,7 @@ char *TransTdcPackTlvData(DataHead *pktHead, int32_t tlvBufferSize, uint32_t dat
     char *temp = buf + MAGICNUM_SIZE + TLVCOUNT_SIZE;
     int32_t tempLen = bufLen - MAGICNUM_SIZE - TLVCOUNT_SIZE;
     for (int32_t index = 0; index < pktHead->tlvCount; index++) {
-        TlvElement *ement = (TlvElement *)pktHead->tlvElement;
+        TlvElement *ement = (TlvElement *)tlvCursor;
         if (memcpy_s(temp, tempLen, &ement->type, sizeof(ement->type)) != EOK) {
             SoftBusFree(buf);
             TRANS_LOGE(TRANS_CTRL, "memcpy tlvEment type failed");
@@ -385,14 +389,13 @@ char *TransTdcPackTlvData(DataHead *pktHead, int32_t tlvBufferSize, uint32_t dat
             return NULL;
         }
         temp += sizeof(ement->length);
-        if (memcpy_s(temp, tempLen - sizeof(ement->type) - sizeof(ement->length), ement->value, ement->length)
-            != EOK) {
+        if (memcpy_s(temp, tempLen - sizeof(ement->type) - sizeof(ement->length), ement->value, ement->length) != EOK) {
             SoftBusFree(buf);
             TRANS_LOGE(TRANS_CTRL, "memcpy tlvEment value failed");
             return NULL;
         }
         temp += ement->length;
-        pktHead->tlvElement += sizeof(TlvElement);
+        tlvCursor += sizeof(TlvElement);
     }
     return buf;
 }

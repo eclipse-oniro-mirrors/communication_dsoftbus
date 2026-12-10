@@ -320,9 +320,11 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusThreadCreate(SoftBusThread *thread, SoftBus
         ret = SoftBusConfTransPthreadAttr(threadAttr, &attr);
         if (ret != 0) {
             COMM_LOGE(COMM_ADAPTER, "SoftBusConfTransPthreadAttr failed, ret=%{public}d", ret);
+            (void)pthread_attr_destroy(&attr);
             return SOFTBUS_ERR;
         }
         ret = pthread_create((pthread_t *)thread, &attr, threadEntry, arg);
+        (void)pthread_attr_destroy(&attr);
         if (ret != 0) {
             COMM_LOGE(COMM_ADAPTER, "Thread create failed, ret=%{public}d", ret);
             return SOFTBUS_ERR;

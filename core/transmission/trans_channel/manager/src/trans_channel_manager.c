@@ -237,6 +237,7 @@ static SoftBusMessage *TransChannelResultCreateLoopMsg(int32_t what, uint64_t ar
 
 void TransCheckChannelOpenToLooperDelay(int32_t channelId, int32_t channelType, uint32_t delayTime)
 {
+    TRANS_CHECK_AND_RETURN_LOGE(g_channelResultHandler.looper != NULL, TRANS_MSG, "looper is null");
     SoftBusMessage *msg  = TransChannelResultCreateLoopMsg(LOOP_CHANNEL_OPEN_MSG, channelId, channelType, NULL);
     TRANS_CHECK_AND_RETURN_LOGE(msg != NULL, TRANS_MSG, "msg create failed");
 
@@ -255,6 +256,7 @@ static int32_t RemoveMessageDestroy(const SoftBusMessage *msg, void *data)
 
 SOFTBUS_VISIBILITY void TransCheckChannelOpenRemoveFromLooper(int32_t channelId)
 {
+    TRANS_CHECK_AND_RETURN_LOGE(g_channelResultHandler.looper != NULL, TRANS_MSG, "looper is null");
     g_channelResultHandler.looper->RemoveMessageCustom(
         g_channelResultHandler.looper, &g_channelResultHandler, RemoveMessageDestroy, &channelId);
 }
