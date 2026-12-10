@@ -117,6 +117,8 @@ struct WifiDirectManager {
     bool (*isSoftbusCreateGo)(void);
     int32_t (*fastWakeUpByUuid)(const char *remoteUuid, WakeUpLevel level);
     int32_t (*setEdcaParam)(int scene, int speedMode);
+
+    bool (*hasReuseLink)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
 };
 
 #ifdef __cplusplus

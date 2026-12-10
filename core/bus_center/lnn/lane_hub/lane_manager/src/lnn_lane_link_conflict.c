@@ -221,6 +221,38 @@ static int32_t GenerateConflictInfo(const LinkConflictInfo *inputInfo, LinkConfl
     return SOFTBUS_OK;
 }
 
+static void FreeLinkConflictNode(LinkConflictInfo *item)
+{
+    if (item == NULL) {
+        return;
+    }
+    ListDelete(&item->node);
+    if (item->devIdList != NULL) {
+        SoftBusFree(item->devIdList);
+        item->devIdList = NULL;
+    }
+    if (item->devIpList != NULL) {
+        SoftBusFree(item->devIpList);
+        item->devIpList = NULL;
+    }
+    SoftBusFree(item);
+    if (g_linkConflictList.cnt > 0) {
+        g_linkConflictList.cnt--;
+    }
+}
+
+static LinkConflictInfo *FindLinkConflictNodeLocked(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType)
+{
+    LinkConflictInfo *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, &g_linkConflictList.list, LinkConflictInfo, node) {
+        if (item->conflictType == conflictType &&
+            memcmp(&item->identifyInfo, inputInfo, sizeof(DevIdentifyInfo)) == 0) {
+            return item;
+        }
+    }
+    return NULL;
+}
+
 static int32_t UpdateExistsLinkConflictInfo(const LinkConflictInfo *inputInfo)
 {
     if (inputInfo == NULL) {
@@ -231,23 +263,19 @@ static int32_t UpdateExistsLinkConflictInfo(const LinkConflictInfo *inputInfo)
         LNN_LOGE(LNN_LANE, "linkConflictInfo lock fail");
         return SOFTBUS_LOCK_ERR;
     }
-    LinkConflictInfo *item = NULL;
-    LinkConflictInfo *next = NULL;
-    LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_linkConflictList.list, LinkConflictInfo, node) {
-        if (item->conflictType == inputInfo->conflictType &&
-            memcmp(&item->identifyInfo, &inputInfo->identifyInfo, sizeof(DevIdentifyInfo)) == 0) {
-            int32_t ret = GenerateConflictInfo(inputInfo, item);
-            if (ret != SOFTBUS_OK) {
-                LNN_LOGE(LNN_LANE, "generate conflictDevInfo fail");
-                LinkConflictUnlock();
-                return ret;
-            }
-            LinkConflictUnlock();
-            return SOFTBUS_OK;
-        }
+    LinkConflictInfo *item = FindLinkConflictNodeLocked(&inputInfo->identifyInfo, inputInfo->conflictType);
+    if (item == NULL) {
+        LinkConflictUnlock();
+        return SOFTBUS_LANE_NOT_FOUND;
+    }
+    int32_t ret = GenerateConflictInfo(inputInfo, item);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "generate conflictDevInfo fail");
+        LinkConflictUnlock();
+        return ret;
     }
     LinkConflictUnlock();
-    return SOFTBUS_LANE_NOT_FOUND;
+    return SOFTBUS_OK;
 }
 
 static int32_t CreateNewLinkConflictInfo(const LinkConflictInfo *inputInfo)
@@ -298,32 +326,18 @@ SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DelLinkConflictInfo(
     LNN_LOGI(LNN_LANE, "start to del link conflict info by identifyType=%{public}d, devInfo=%{public}s,"
         " conflictType=%{public}d", inputInfo->type, AnonymizeWrapper(anonyDevInfo), conflictType);
     AnonymizeFree(anonyDevInfo);
-    LinkConflictInfo *item = NULL;
-    LinkConflictInfo *next = NULL;
-    LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_linkConflictList.list, LinkConflictInfo, node) {
-        if (item->conflictType == conflictType &&
-            memcmp(&item->identifyInfo, inputInfo, sizeof(DevIdentifyInfo)) == 0) {
-            ListDelete(&item->node);
-            if (item->devIdCnt > 0) {
-                SoftBusFree(item->devIdList);
-                item->devIdList = NULL;
-            }
-            if (item->devIpCnt > 0) {
-                SoftBusFree(item->devIpList);
-                item->devIpList = NULL;
-            }
-            SoftBusFree(item);
-            g_linkConflictList.cnt--;
-            LinkConflictUnlock();
-            return SOFTBUS_OK;
-        }
+    LinkConflictInfo *item = FindLinkConflictNodeLocked(inputInfo, conflictType);
+    if (item == NULL) {
+        LinkConflictUnlock();
+        LNN_LOGE(LNN_LANE, "not found link conflict info when del");
+        return SOFTBUS_LANE_NOT_FOUND;
     }
+    FreeLinkConflictNode(item);
     LinkConflictUnlock();
-    LNN_LOGE(LNN_LANE, "not found link conflict info when del");
-    return SOFTBUS_LANE_NOT_FOUND;
+    return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
 {
     if (inputInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -355,6 +369,57 @@ SOFTBUS_SYMBOL_EXPORT int32_t AddLinkConflictInfo(const LinkConflictInfo *inputI
     return SOFTBUS_OK;
 }
 
+static bool IsDevIdListEmpty(const LinkConflictInfo *item)
+{
+    if (item == NULL) {
+        return true;
+    }
+    for (int32_t i = 0; i < item->devIdCnt; i++) {
+        for (int32_t j = 0; j < NETWORK_ID_BUF_LEN; j++) {
+            if (item->devIdList[i][j] != 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t RemoveDevIdFromLinkConflictInfo(const DevIdentifyInfo *inputInfo,
+    LinkConflictType conflictType, const char *device)
+{
+    if (inputInfo == NULL || device == NULL) {
+        LNN_LOGE(LNN_LANE, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (LinkConflictLock() != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "linkConflict lock fail");
+        return SOFTBUS_LOCK_ERR;
+    }
+    LinkConflictInfo *item = FindLinkConflictNodeLocked(inputInfo, conflictType);
+    if (item == NULL) {
+        LinkConflictUnlock();
+        LNN_LOGE(LNN_LANE, "not found link conflict info when remove devId");
+        return SOFTBUS_LANE_NOT_FOUND;
+    }
+    for (int32_t i = 0; i < item->devIdCnt; i++) {
+        if (strncmp(item->devIdList[i], device, NETWORK_ID_BUF_LEN) != 0) {
+            continue;
+        }
+        (void)memset_s(item->devIdList[i], NETWORK_ID_BUF_LEN, 0, NETWORK_ID_BUF_LEN);
+        if (IsDevIdListEmpty(item)) {
+            LNN_LOGI(LNN_LANE, "devIdList is empty, free link conflict node");
+            FreeLinkConflictNode(item);
+            RemoveConflictInfoTimelinessMsg(inputInfo, conflictType);
+        }
+        LinkConflictUnlock();
+        LNN_LOGI(LNN_LANE, "remove devId from link conflict succ");
+        return SOFTBUS_OK;
+    }
+    LinkConflictUnlock();
+    LNN_LOGE(LNN_LANE, "device not in conflict devIdList");
+    return SOFTBUS_LANE_NOT_FOUND;
+}
+
 static void GenerateConflictInfoWithDevIdHash(const DevIdentifyInfo *inputInfo, DevIdentifyInfo *outputInfo)
 {
     char peerUdid[UDID_BUF_LEN] = {0};
@@ -378,8 +443,7 @@ static void GenerateConflictInfoWithDevIdHash(const DevIdentifyInfo *inputInfo, 
 }
 
 SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(
-    const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
-    LinkConflictInfo *outputInfo)
+    const DevIdentifyInfo *inputInfo, LinkConflictType conflictType, LinkConflictInfo *outputInfo)
 {
     if (inputInfo == NULL || outputInfo == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -423,6 +487,33 @@ SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfoByDevId(
     AnonymizeFree(anonyDevInfo);
     AnonymizeFree(anonyHashInfo);
     return SOFTBUS_LANE_NOT_FOUND;
+}
+
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo,
+    LinkConflictType conflictType, LinkConflictInfo *outputInfo)
+{
+    if (inputInfo == NULL || outputInfo == NULL) {
+        LNN_LOGE(LNN_LANE, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (LinkConflictLock() != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "linkConflict lock fail");
+        return SOFTBUS_LOCK_ERR;
+    }
+    LinkConflictInfo *item = FindLinkConflictNodeLocked(inputInfo, conflictType);
+    if (item == NULL) {
+        LinkConflictUnlock();
+        LNN_LOGE(LNN_LANE, "not found link conflict info");
+        return SOFTBUS_LANE_NOT_FOUND;
+    }
+    int32_t ret = GenerateConflictInfo(item, outputInfo);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_LANE, "generate link conflict devInfo fail");
+        LinkConflictUnlock();
+        return ret;
+    }
+    LinkConflictUnlock();
+    return SOFTBUS_OK;
 }
 
 SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t CheckLinkConflictByReleaseLink(LaneLinkType releaseLink)
@@ -491,7 +582,7 @@ static int32_t InitLinkConflictLooper(void)
     return SOFTBUS_OK;
 }
 
-int32_t InitLaneLinkConflict(void)
+SOFTBUS_VISIBILITY int32_t InitLaneLinkConflict(void)
 {
     if (InitLinkConflictLooper() != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "init link conflict looper fail");
@@ -512,7 +603,7 @@ int32_t InitLaneLinkConflict(void)
     return SOFTBUS_OK;
 }
 
-void DeinitLaneLinkConflict(void)
+SOFTBUS_VISIBILITY void DeinitLaneLinkConflict(void)
 {
     DeInitLinkWifiDirect();
     g_linkConflictLoopHandler.HandleMessage = NULL;
@@ -524,15 +615,7 @@ void DeinitLaneLinkConflict(void)
     LinkConflictInfo *item = NULL;
     LinkConflictInfo *next = NULL;
     LIST_FOR_EACH_ENTRY_SAFE(item, next, &g_linkConflictList.list, LinkConflictInfo, node) {
-        ListDelete(&item->node);
-        if (item->devIdCnt > 0) {
-            SoftBusFree(item->devIdList);
-        }
-        if (item->devIpCnt > 0) {
-            SoftBusFree(item->devIpList);
-        }
-        SoftBusFree(item);
-        g_linkConflictList.cnt--;
+        FreeLinkConflictNode(item);
     }
     LinkConflictUnlock();
     (void)SoftBusMutexDestroy(&g_linkConflictList.lock);

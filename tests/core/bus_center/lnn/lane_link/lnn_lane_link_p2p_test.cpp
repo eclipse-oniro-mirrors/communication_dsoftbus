@@ -1216,27 +1216,14 @@ HWTEST_F(LNNLaneLinkP2pTest, NOTIFY_RAW_LINK_CONNECT_SUCC_TEST_001, TestSize.Lev
 }
 
 /*
-* @tc.name: HANDLE_WIFI_DIRECT_CONFLICT_TEST_001
-* @tc.desc: HandleWifiDirectConflict test
+* @tc.name: POST_GUIDE_CHANNEL_SELECT_MESSAGE_TEST_001
+* @tc.desc: PostGuideChannelSelectMessage test
 * @tc.type: FUNC
 * @tc.require:
 */
-HWTEST_F(LNNLaneLinkP2pTest, HANDLE_WIFI_DIRECT_CONFLICT_TEST_001, TestSize.Level1)
+HWTEST_F(LNNLaneLinkP2pTest, POST_GUIDE_CHANNEL_SELECT_MESSAGE_TEST_001, TestSize.Level1)
 {
-    int32_t ret = HandleWifiDirectConflict(P2P_REQ_ID, CONFLICT_THREE_VAP);
-    EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
-    LinkRequest request = {
-        .isVirtualLink = true,
-    };
-    LaneLinkCb callback = {0};
-    uint32_t requestId = 0;
-    ret = AddP2pLinkReqItem(ASYNC_RESULT_P2P, requestId, LANE_REQUEST_ID, &request, &callback);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = HandleWifiDirectConflict(P2P_REQ_ID, CONFLICT_THREE_VAP);
-    EXPECT_EQ(ret, SOFTBUS_LANE_CHECK_CONFLICT_FAIL);
-    ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, requestId);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = PostGuideChannelSelectMessage(LANE_REQUEST_ID, nullptr);
+    int32_t ret = PostGuideChannelSelectMessage(LANE_REQUEST_ID, nullptr);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
 
@@ -1775,8 +1762,6 @@ HWTEST_F(LNNLaneLinkP2pTest, ON_WIFI_DIRECT_CONNECT_FAILURE_TEST_002, TestSize.L
 
     NiceMock<LaneDepsInterfaceMock> linkMock;
     EXPECT_CALL(linkMock, AuthDeviceCheckConnInfo).WillRepeatedly(Return(false));
-    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
-    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
     EXPECT_NO_FATAL_FAILURE(OnWifiDirectConnectFailure(P2P_REQ_ID, SOFTBUS_CONN_HV3_WAIT_CONNECTION_TIMEOUT));
 
     ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, P2P_REQ_ID);
@@ -1799,8 +1784,6 @@ HWTEST_F(LNNLaneLinkP2pTest, ON_WIFI_DIRECT_CONNECT_FAILURE_TEST_003, TestSize.L
 
     NiceMock<LaneDepsInterfaceMock> linkMock;
     EXPECT_CALL(linkMock, AuthDeviceCheckConnInfo).WillRepeatedly(Return(false));
-    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
-    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_ROLE));
     EXPECT_NO_FATAL_FAILURE(OnWifiDirectConnectFailure(P2P_REQ_ID, SOFTBUS_CONN_P2P_STA_SAME_MAC));
 
     ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, P2P_REQ_ID);

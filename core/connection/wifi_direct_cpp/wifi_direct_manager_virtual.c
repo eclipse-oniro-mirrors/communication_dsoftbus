@@ -143,6 +143,13 @@ static bool IsNegotiateChannelNeeded(const char *remoteNetworkId, enum WifiDirec
     return false;
 }
 
+static bool HasReuseLink(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
+{
+    (void)remoteNetworkId;
+    (void)linkType;
+    return false;
+}
+
 static void RefreshRelationShip(const char *remoteUuid, const char *remoteMac)
 {
     (void)remoteUuid;
@@ -262,6 +269,8 @@ static struct WifiDirectManager g_manager = {
     .registerEnhanceManager = RegisterEnhanceManager,
     .notifyPtkSyncResult = NotifyPtkSyncResult,
     .notifyHmlState = NotifyHmlState,
+
+    .hasReuseLink = HasReuseLink,
 };
 
 struct WifiDirectManager *GetWifiDirectManager(void)

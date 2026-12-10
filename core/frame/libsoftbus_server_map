@@ -236,6 +236,8 @@
         FarfieldParseModuleType;
         FindLaneResourceByDevInfo;
         FindLaneResourceByLinkType;
+        FindLinkConflictInfo;
+        FindLinkConflictInfoByDevId;
         FreeBtFilter;
         FreeSoftbusChain;
         GenApplyKeySeq;
@@ -359,6 +361,7 @@
         LnnDumpRemotePtk;
         LnnDumpSparkCheck;
         LnnEnhanceFuncListGet;
+        LnnForceDownLinkByDevice;
         LnnFreePreLink;
         LnnGenerateHexStringHash;
         LnnGenerateLocalPtk;
@@ -616,6 +619,7 @@
         RemoveAuthEvent;
         RemoveAuthSessionServer;
         RemoveConnId;
+        RemoveDevIdFromLinkConflictInfo;
         RemoveLnnCloudEvent;
         RequireAuthLock;
         RequireAuthTcpConnFdListLock;
