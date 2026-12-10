@@ -314,6 +314,25 @@ HWTEST_F(WifiDirectIpManagerTest, ApplyIpv6WithDifferentMacFormats, TestSize.Lev
 }
 
 /*
+ * @tc.name: ApplyIpv6WithInvalidMacLength
+ * @tc.desc: check ApplyIpv6 with mac of invalid length (not 6 bytes)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectIpManagerTest, ApplyIpv6WithInvalidMacLength, TestSize.Level1)
+{
+    // mac with too few segments (5 bytes)
+    std::string macTooShort("10:dc:b6:90:84");
+    std::string ipv6 = WifiDirectIpManager::GetInstance().ApplyIpv6(macTooShort);
+    EXPECT_EQ(ipv6.empty(), true);
+
+    // mac with too many segments (7 bytes)
+    std::string macTooLong("10:dc:b6:90:84:82:99");
+    ipv6 = WifiDirectIpManager::GetInstance().ApplyIpv6(macTooLong);
+    EXPECT_EQ(ipv6.empty(), true);
+}
+
+/*
  * @tc.name: ApplySubNetWhenAllSubnetsOccupied
  * @tc.desc: check ApplySubNet when all subnets are occupied
  * @tc.type: FUNC
