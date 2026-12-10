@@ -19,7 +19,7 @@
 #include <securec.h>
 
 #include "auth_device_profile_listener.h"
-#include "auth_device_profile_mock.h"
+#include "auth_device_profile_extra_mock.h"
 #include "auth_deviceprofile.cpp"
 #include "auth_log.h"
 #include "device_profile_listener.h"
@@ -248,7 +248,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, UPDATE_DP_SAME_ACCOUNT_WITHOUT_USER_KEY_TES
         .peerUserId = TEST_USER_ID_ONE,
         .localUserId = TEST_LOCAL_USER_ID };
     bool isNeedUpdateAclState = false;
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
     EXPECT_CALL(mock, LnnGetLocalNum64Info).WillRepeatedly(Return(SOFTBUS_NETWORK_NOT_FOUND));
     UpdateDpSameAccountWithoutUserKey(&aclParams, ACL_CAN_WRITE, &isNeedUpdateAclState);
@@ -274,7 +274,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, GET_DP_POINT_TO_POINT_LOCAL_USER_ID_TEST_00
     ret = GetDpPointToPointLocalUserId(TEST_UDID);
     EXPECT_EQ(ret, 0);
 
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, GetAllForegroundAccountIds).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
     ret = GetDpPointToPointLocalUserIdByFilter(TEST_UDID, TEST_USER_ID_ONE, TestFilterAlwaysTrue);
     EXPECT_EQ(ret, 0);
@@ -289,7 +289,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, GET_DP_POINT_TO_POINT_LOCAL_USER_ID_TEST_00
  */
 HWTEST_F(AuthDeviceProfileExtraTest, GET_DP_POINT_TO_POINT_LOCAL_USER_ID_BY_FILTER_TEST_001, TestSize.Level1)
 {
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, GetAllForegroundAccountIds).WillRepeatedly(Invoke(MockGetAllForegroundAccountIds));
     int32_t ret = GetDpPointToPointLocalUserIdByFilter(TEST_UDID, TEST_USER_ID_ONE, TestFilterAlwaysFalse);
     EXPECT_EQ(ret, 0);
@@ -317,7 +317,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, UPDATE_GROUP_SHARE_TO_DP_TEST_001, TestSize
     ASSERT_LT(strlen(TEST_UDID), UDID_BUF_LEN);
     int32_t ret = strcpy_s(peerAclInfo.udid, UDID_BUF_LEN, TEST_UDID);
     ASSERT_EQ(ret, EOK);
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, IdServiceGetCredInfoByUdid).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
     UpdateGroupShareToDp(&peerAclInfo, ACCOUNT_SHARED, sessionKey, false);
     EXPECT_EQ(peerAclInfo.userId, -1);
@@ -339,7 +339,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, UPDATE_GROUP_SHARE_TO_DP_TEST_002, TestSize
     ASSERT_EQ(ret, EOK);
     SessionKey sessionKey;
     (void)memset_s(&sessionKey, sizeof(SessionKey), 0, sizeof(SessionKey));
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     SoftBusCredInfo credInfo = {};
     credInfo.credIdType = ACCOUNT_SHARED;
     credInfo.subject = SUBJECT_ACCESSORY_DEVICE;
@@ -357,7 +357,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, UPDATE_GROUP_SHARE_TO_DP_TEST_002, TestSize
  */
 HWTEST_F(AuthDeviceProfileExtraTest, UPDATE_DP_RELATED_APP_ACL_TEST_001, TestSize.Level1)
 {
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
     EXPECT_NO_FATAL_FAILURE(UpdateDpRelatedAppAcl(TEST_UDID, TEST_USER_ID_ONE, "credId"));
 }
@@ -423,7 +423,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, UPDATE_ASSET_SESSION_KEY_BY_ACL_TEST_001, T
     AuthACLInfo aclInfo;
     int32_t result = SetAclInfo(&aclInfo);
     ASSERT_EQ(result, SOFTBUS_OK);
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, SoftBusGetSysTimeMs).WillRepeatedly(Return(12345));
     UpdateAssetSessionKeyByAcl(&aclInfo, keyBuf, SESSION_KEY_LENGTH, &sessionKeyId, true);
 
@@ -453,7 +453,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, GET_ACCESS_UK_ID_BY_GROUP_SHARE_TEST_001, T
     ret = GetAccessUkIdByGroupShare(&aclInfo, &ukId, nullptr);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, CheckAclInfoIsAccesser).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
     ret = GetAccessUkIdByGroupShare(&aclInfo, &ukId, &time);
     EXPECT_EQ(ret, SOFTBUS_AUTH_ACL_NOT_FOUND);
@@ -510,7 +510,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, LNN_NOTIFY_COMMAND_TO_DM_AUTH_PASSED_TEST_0
  */
 HWTEST_F(AuthDeviceProfileExtraTest, DEL_SESSION_KEY_PROFILE_TEST_001, TestSize.Level1)
 {
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, JudgeDeviceTypeAndGetOsAccountIds).WillOnce(Return(-1));
     EXPECT_NO_FATAL_FAILURE(DelSessionKeyProfile(TEST_SESSION_KEY_ID));
 }
@@ -573,7 +573,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, IS_TRUST_DEVICE_TEST_004, TestSize.Level1)
     aclProfile.SetAccesser(accesser);
     trustDevices.push_back(aclProfile);
 
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, GetAllForegroundAccountIds).WillRepeatedly(Invoke(MockGetAllForegroundAccountIds));
     EXPECT_CALL(mock, SoftBusGenerateStrHash).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, ConvertBytesToHexString).WillRepeatedly(Invoke(WriteFixedHexString));
@@ -596,7 +596,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, INSERT_USER_KEY_TO_UK_CACHE_TEST_001, TestS
     AuthACLInfo aclInfo;
     int32_t ret = SetAclInfo(&aclInfo);
     ASSERT_EQ(ret, SOFTBUS_OK);
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, GetUserKeyByUkId).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, AuthInsertUserKey).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_NO_FATAL_FAILURE(InsertUserKeyToUKCache(&aclInfo, TEST_SESSION_KEY_ID, 0, true, DP_BIND_TYPE_SHARE));
@@ -615,7 +615,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, INSERT_USER_KEY_TO_UK_CACHE_TEST_002, TestS
     int32_t ret = SetAclInfo(&aclInfo);
     ASSERT_EQ(ret, SOFTBUS_OK);
     aclInfo.isServer = false;
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, GetUserKeyByUkId).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, AuthInsertUserKey).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_NO_FATAL_FAILURE(InsertUserKeyToUKCache(&aclInfo, TEST_SESSION_KEY_ID, 0, false, DP_BIND_TYPE_SHARE));
@@ -631,7 +631,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, INSERT_USER_KEY_TO_UK_CACHE_TEST_002, TestS
 HWTEST_F(AuthDeviceProfileExtraTest, IS_LOCAL_ACCOUNT_MATCH_ANY_FOREGROUND_USER_TEST_001, TestSize.Level1)
 {
     const char *accountId = "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890";
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     EXPECT_CALL(mock, GetAllForegroundAccountIds).WillRepeatedly(Invoke(MockGetAllForegroundAccountIds));
     int64_t accountIdVal = TEST_ACCOUNT_ID;
@@ -668,7 +668,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, IS_MATCH_ANY_FOREGROUND_USER_ID_TEST_001, T
     accesser.SetAccesserUserId(TEST_USER_ID_ONE);
     aclProfile.SetAccesser(accesser);
 
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, GetAllForegroundAccountIds).WillRepeatedly(Invoke(MockGetAllForegroundAccountIds));
     bool result = IsMatchAnyForegroundUserId(aclProfile, peerUdid, localUdid, peerUserId);
     EXPECT_TRUE(result);
@@ -699,7 +699,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, IS_POINT_TO_POINT_ACL_MATCHED_TEST_001, Tes
     accesser.SetAccesserUserId(localUserId);
     aclProfile.SetAccesser(accesser);
 
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, GetOsAccountUidByUserId).WillRepeatedly(Return(SOFTBUS_OK));
     bool result = IsPointToPointAclMatched(aclProfile, localUserId, peerUdid.c_str());
     EXPECT_TRUE(result);
@@ -880,7 +880,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, COPY_ACL_INFO_TEST_002, TestSize.Level1)
  */
 HWTEST_F(AuthDeviceProfileExtraTest, GET_STRING_HASH_TEST_001, TestSize.Level1)
 {
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, SoftBusGenerateStrHash).WillOnce(Return(SOFTBUS_INVALID_PARAM));
     char hashStrBuf[CUST_UDID_LEN + 1] = { 0 };
     int32_t ret = GetStringHash(TEST_UDID, hashStrBuf, CUST_UDID_LEN);
@@ -896,7 +896,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, GET_STRING_HASH_TEST_001, TestSize.Level1)
  */
 HWTEST_F(AuthDeviceProfileExtraTest, GET_STRING_HASH_TEST_002, TestSize.Level1)
 {
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, SoftBusGenerateStrHash).WillOnce(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, ConvertBytesToHexString).WillOnce(Return(SOFTBUS_INVALID_PARAM));
     char hashStrBuf[CUST_UDID_LEN + 1] = { 0 };
@@ -941,7 +941,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, COMPARE_ACL_WITH_PEER_DEVICE_INFO_TEST_003,
     accessee.SetAccesseeAccountId(peerAccountHash);
     aclProfile.SetAccessee(accessee);
 
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, LnnGetLocalStrInfo)
         .WillRepeatedly(DoAll(
             SetArrayArgument<1>(localUdid.c_str(), localUdid.c_str() + localUdid.length() + 1), Return(SOFTBUS_OK)));
@@ -984,7 +984,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, IS_SK_ID_INVALID_INNER_TEST_001, TestSize.L
     accessee.SetAccesseeUserId(TEST_USER_ID_TWO);
     aclProfile.SetAccessee(accessee);
 
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, SoftBusGenerateStrHash).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, ConvertBytesToHexString).WillRepeatedly(Invoke(WriteFixedHexString));
     bool result =
@@ -1019,7 +1019,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, IS_SK_ID_INVALID_INNER_TEST_002, TestSize.L
     accessee.SetAccesseeUserId(TEST_USER_ID_TWO);
     aclProfile.SetAccessee(accessee);
 
-    AuthDeviceProfileInterfaceMock mock;
+    AuthDeviceProfileExtraInterfaceMock mock;
     EXPECT_CALL(mock, SoftBusGenerateStrHash).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, ConvertBytesToHexString).WillRepeatedly(Invoke(WriteFixedHexString));
     bool result =

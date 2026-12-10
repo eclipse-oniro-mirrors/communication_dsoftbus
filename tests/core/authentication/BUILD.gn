@@ -952,7 +952,7 @@ ohos_unittest("AuthDeviceProfileExtraTest") {
     debug = false
   }
   sources = [
-    "unittest/auth_device_profile_mock.cpp",
+    "unittest/auth_device_profile_extra_mock.cpp",
     "unittest/auth_device_profile_extra_test.cpp",
   ]
 
