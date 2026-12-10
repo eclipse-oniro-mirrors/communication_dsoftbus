@@ -4793,6 +4793,44 @@ ohos_unittest("LnnCloudQueryFragmentTest") {
   ]
 }
 
+ohos_unittest("LnnCloudQueryFragmentMockTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "$dsoftbus_root_path/tests/core/bus_center/lnn/decision_center/agent_communication/lnn_cloud_query_fragment_mock.cpp",
+    "$dsoftbus_root_path/tests/core/bus_center/lnn/decision_center/agent_communication/lnn_cloud_query_fragment_mock_test.cpp",
+  ]
+
+  include_dirs = lnn_mock_test_include_dirs + [
+    "$dsoftbus_root_path/core/bus_center/lnn/decision_center/agent_communication/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/decision_center/agent_communication/src",
+    "$dsoftbus_root_path/core/frame/init/include",
+    "$dsoftbus_root_path/dfx/interface/include",
+    "$dsoftbus_root_path/adapter/common/include",
+    "$dsoftbus_root_path/core/common/include",
+    "$dsoftbus_root_path/interfaces/kits/common",
+    "$dsoftbus_root_path/interfaces/kits/lnn/enhance",
+    "$dsoftbus_root_path/interfaces/kits/authentication/enhance",
+  ]
+
+  deps = [
+    "$dsoftbus_dfx_path:softbus_dfx",
+  ]
+
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "cJSON:cjson",
+    "c_utils:utils",
+    "googletest:gmock",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+  ]
+}
+
 ohos_unittest("LnnFragmentRecvTest") {
   module_out_path = module_output_path
   sanitize = {
@@ -4924,6 +4962,7 @@ group("unittest") {
     ":LNNUsbNetworkImplMockTest",
     ":LedgerLaneHubTest",
     ":LnnCloudQueryFragmentTest",
+    ":LnnCloudQueryFragmentMockTest",
     ":LnnConversationQueryTest",
     ":LnnFragmentRecvTest",
     ":LnnHeartBeatConstraintTest",
