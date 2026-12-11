@@ -507,6 +507,10 @@ private:
 {
     auto server = taihe::make_holder<ServerImpl,
        ::ohos::distributedsched::linkEnhance::Server>((const std::string) name);
+    if (GeneralIsEmulatorEnv()) {
+        ThrowEmulatorNotSupport();
+        return server;
+    }
     if (!CheckAccessToken()) {
         ThrowException(SOFTBUS_ACCESS_TOKEN_DENIED);
         return server;
@@ -515,10 +519,6 @@ private:
     if (nameStr.size() == 0 || nameStr.size() > SOFTBUS_NAME_MAX_LEN) {
         COMM_LOGE(COMM_SDK, "invalid parameter, name=%{public}s", name.c_str());
         ThrowException(SOFTBUS_INVALID_PARAM);
-        return server;
-    }
-    if (GeneralIsEmulatorEnv()) {
-        ThrowEmulatorNotSupport();
         return server;
     }
     bool isExist = false;
@@ -544,6 +544,10 @@ private:
 {
     auto connection = taihe::make_holder<ConnectionImpl,
         ::ohos::distributedsched::linkEnhance::Connection>((const std::string)deviceId, (const std::string)name);
+    if (GeneralIsEmulatorEnv()) {
+        ThrowEmulatorNotSupport();
+        return connection;
+    }
     if (!CheckAccessToken()) {
         ThrowException(SOFTBUS_ACCESS_TOKEN_DENIED);
         return connection;
@@ -553,10 +557,6 @@ private:
     if (deviceIdStr.size() == 0 || nameStr.size() == 0 || nameStr.size() > SOFTBUS_NAME_MAX_LEN) {
         COMM_LOGE(COMM_SDK, "invalid parameter, name=%{public}s", name.c_str());
         ThrowException(SOFTBUS_INVALID_PARAM);
-        return connection;
-    }
-    if (GeneralIsEmulatorEnv()) {
-        ThrowEmulatorNotSupport();
         return connection;
     }
     std::lock_guard<std::mutex> guard(connectionLock_);
