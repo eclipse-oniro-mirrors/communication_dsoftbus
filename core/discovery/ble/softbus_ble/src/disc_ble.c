@@ -1478,17 +1478,47 @@ static void GetBleOption(BleOption *bleOption, const DiscBleOption *option)
     }
 }
 
-static int32_t RegisterCapability(DiscBleInfo *info, const DiscBleOption *option)
+static void FreePreparedCapabilityData(uint8_t **newCapData)
 {
-    BleOption bleOption;
-    (void)memset_s(&bleOption, sizeof(BleOption), 0, sizeof(BleOption));
-    GetBleOption(&bleOption, option);
-    uint32_t *optionCapBitMap = bleOption.optionCapBitMap;
-    uint32_t custDataLen = bleOption.custDataLen;
-    uint32_t freq = bleOption.freq;
-    uint8_t *custData = bleOption.custData;
-    bool isSameAccount = bleOption.isSameAccount;
-    bool isWakeRemote = bleOption.isWakeRemote;
+    for (uint32_t pos = 0; pos < CAPABILITY_MAX_BITNUM; pos++) {
+        SoftBusFree(newCapData[pos]);
+        newCapData[pos] = NULL;
+    }
+}
+
+static int32_t PrepareCapabilityData(uint8_t **newCapData, const uint32_t *optionCapBitMap,
+    const uint8_t *custData, uint32_t custDataLen)
+{
+    if (custData == NULL) {
+        return SOFTBUS_OK;
+    }
+    for (uint32_t pos = 0; pos < CAPABILITY_MAX_BITNUM; pos++) {
+        if (!CheckCapBitMapExist(CAPABILITY_NUM, optionCapBitMap, pos)) {
+            continue;
+        }
+        uint8_t *buf = (uint8_t *)SoftBusCalloc(MAX_CAPABILITYDATA_LEN);
+        if (buf == NULL) {
+            DISC_LOGE(DISC_BLE, "calloc capability data failed, please check memory, pos=%{public}u", pos);
+            FreePreparedCapabilityData(newCapData);
+            return SOFTBUS_MALLOC_ERR;
+        }
+        if (memcpy_s(buf, MAX_CAPABILITYDATA_LEN, custData, custDataLen) != EOK) {
+            DISC_LOGE(DISC_BLE, "memcpy capability data failed, please check capabilityData, "
+                "pos=%{public}u, custDataLen=%{public}u", pos, custDataLen);
+            SoftBusFree(buf);
+            FreePreparedCapabilityData(newCapData);
+            return SOFTBUS_MEM_ERR;
+        }
+        newCapData[pos] = buf;
+    }
+    return SOFTBUS_OK;
+}
+
+static void CommitCapability(DiscBleInfo *info, const BleOption *bleOption, uint8_t **newCapData)
+{
+    const uint32_t *optionCapBitMap = bleOption->optionCapBitMap;
+    uint32_t custDataLen = bleOption->custDataLen;
+    uint32_t freq = bleOption->freq;
     for (uint32_t pos = 0; pos < CAPABILITY_MAX_BITNUM; pos++) {
         if (!CheckCapBitMapExist(CAPABILITY_NUM, optionCapBitMap, pos)) {
             continue;
@@ -1498,32 +1528,37 @@ static int32_t RegisterCapability(DiscBleInfo *info, const DiscBleOption *option
             info->needUpdate = true;
         }
         info->capCount[pos] += 1;
-        info->isSameAccount[pos] = isSameAccount;
-        info->isWakeRemote[pos] = isWakeRemote;
+        info->isSameAccount[pos] = bleOption->isSameAccount;
+        info->isWakeRemote[pos] = bleOption->isWakeRemote;
         info->freq[pos] = (int32_t)freq;
-        info->capDataLen[pos] = 0;
-        if (custData == NULL) {
-            continue;
-        }
-        if (info->capabilityData[pos] == NULL) {
-            info->capabilityData[pos] = (uint8_t *)SoftBusCalloc(MAX_CAPABILITYDATA_LEN);
-            if (info->capabilityData[pos] == NULL) {
-                return SOFTBUS_MALLOC_ERR;
-            }
-        }
-        if (memcpy_s(info->capabilityData[pos], MAX_CAPABILITYDATA_LEN, custData, custDataLen) != EOK) {
+        if (newCapData[pos] != NULL) {
             SoftBusFree(info->capabilityData[pos]);
-            info->capabilityData[pos] = NULL;
-            return SOFTBUS_MEM_ERR;
+            info->capabilityData[pos] = newCapData[pos];
+            newCapData[pos] = NULL;
+            info->capDataLen[pos] = custDataLen;
+        } else {
+            info->capDataLen[pos] = 0;
         }
-        info->capDataLen[pos] = custDataLen;
     }
-
-    if (bleOption.ranging) {
+    if (bleOption->ranging) {
         info->rangingRefCnt += 1;
         info->needUpdate = true;
     }
+}
 
+static int32_t RegisterCapability(DiscBleInfo *info, const DiscBleOption *option)
+{
+    BleOption bleOption;
+    (void)memset_s(&bleOption, sizeof(BleOption), 0, sizeof(BleOption));
+    GetBleOption(&bleOption, option);
+    uint8_t *newCapData[CAPABILITY_MAX_BITNUM] = {NULL};
+    int32_t status = PrepareCapabilityData(newCapData, bleOption.optionCapBitMap, bleOption.custData,
+        bleOption.custDataLen);
+    if (status != SOFTBUS_OK) {
+        return status;
+    }
+    CommitCapability(info, &bleOption, newCapData);
+    FreePreparedCapabilityData(newCapData);
     return SOFTBUS_OK;
 }
 

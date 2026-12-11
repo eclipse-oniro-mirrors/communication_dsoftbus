@@ -473,6 +473,55 @@ HWTEST_F(DiscBleTest, StartActivePublish001, TestSize.Level1)
 }
 
 /*
+ * @tc.name: StartActivePublishWithOversizedCapData001
+ * @tc.desc: start active publish with oversized capabilityData fails without residue
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, StartActivePublishWithOversizedCapData001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "StartActivePublishWithOversizedCapData001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    // clean up the castplus publish left running by StartActivePublish001 so
+    // this case starts from a known clean state
+    PublishOption cleanOption = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->Unpublish(&cleanOption), SOFTBUS_OK);
+    BleMock::WaitForBleMockSafeDestruction();
+
+    // capabilityData longer than MAX_CAPABILITYDATA_LEN makes the prepare copy fail,
+    // the registration must fail cleanly and no advertising should start
+    PublishOption badOption = GetPublishOptionForCastPlus();
+    std::string oversizedData(MAX_CAPABILITYDATA_LEN + 1, 'x');
+    badOption.capabilityData = reinterpret_cast<uint8_t *>(oversizedData.data());
+    badOption.dataLen = oversizedData.length();
+    EXPECT_NE(g_interface->mediumInterface->Publish(&badOption), SOFTBUS_OK);
+    EXPECT_EQ(bleMock.GetAsyncAdvertiseResult(), false);
+
+    // no residue: a subsequent valid publish registers and advertises normally
+    PublishOption validOption = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->Publish(&validOption), SOFTBUS_OK);
+    EXPECT_EQ(bleMock.GetAsyncAdvertiseResult(), true);
+
+    // register the same capability again without unregistering first:
+    // the second registration reuses the capability slot (count 1->2, old buffer replaced)
+    EXPECT_EQ(g_interface->mediumInterface->Publish(&validOption), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    // clean teardown: two registrations need two unregistrations to release the capability
+    EXPECT_EQ(g_interface->mediumInterface->Unpublish(&validOption), SOFTBUS_OK);
+    EXPECT_EQ(g_interface->mediumInterface->Unpublish(&validOption), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    BleMock::WaitForBleMockSafeDestruction();
+
+    DISC_LOGI(DISC_TEST, "StartActivePublishWithOversizedCapData001 end ----");
+}
+
+/*
  * @tc.name: StartActivePublishForCommShare001
  * @tc.desc: start active publish for commShare, cover ConvertCapBitMap new case (1<<COMM_SHARE -> 0x80)
  * @tc.type: FUNC
