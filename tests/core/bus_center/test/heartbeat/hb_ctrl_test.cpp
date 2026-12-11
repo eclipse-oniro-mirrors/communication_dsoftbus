@@ -461,6 +461,7 @@ HWTEST_F(HeartBeatCtrlTest, HB_SCREEN_OFF_SEND_CHECK_OFFLINE_LSA_TEST_001, TestS
     event.basic.event = LNN_EVENT_SCREEN_STATE_CHANGED;
     event.status = SOFTBUS_SCREEN_OFF ;
     it->second((const LnnEventBasicInfo *)&event);
+    SoftBusFree(info);
 }
 
 /*
@@ -498,6 +499,7 @@ HWTEST_F(HeartBeatCtrlTest, HB_SCREEN_ON_BURST_FEATURE_TEST_001, TestSize.Level1
     event.basic.event = LNN_EVENT_SCREEN_STATE_CHANGED;
     event.status = SOFTBUS_SCREEN_ON ;
     it->second((const LnnEventBasicInfo *)&event);
+    SoftBusFree(info);
 }
 
 /*
@@ -937,6 +939,7 @@ HWTEST_F(HeartBeatCtrlTest, HMOS_SHIFT_LNN_GEAR_TEST_001, TestSize.Level1)
 
     int32_t ret = HmosShiftLNNGear(CALLERID, &mode, STRATEGY_HB_SEND_ADJUSTABLE_PERIOD);
     EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(info);
 }
 
 /*
