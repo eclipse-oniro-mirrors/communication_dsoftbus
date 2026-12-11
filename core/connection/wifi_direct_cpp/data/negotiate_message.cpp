@@ -20,6 +20,8 @@
 #include "protocol/wifi_direct_protocol_factory.h"
 #include "utils/wifi_direct_utils.h"
 
+static constexpr int MAC_PARSE_RECORD_COUNT = 128;
+
 namespace OHOS::SoftBus {
 std::set<NegotiateMessageKey> NegotiateMessage::keyIgnoreTable_ = {
     NegotiateMessageKey::REMOTE_DEVICE_ID,
@@ -264,7 +266,12 @@ int NegotiateMessage::Unmarshalling(WifiDirectProtocol &protocol, const std::vec
     size_t size = 0;
 
     protocol.SetInput(input);
+    int recordCount = 0;
     while (protocol.Read(key, data, size)) {
+        if (++recordCount > MAC_PARSE_RECORD_COUNT) {
+            CONN_LOGE(CONN_WIFI_DIRECT, "record count exceeds limit, recordCount=%{public}d", recordCount);
+            break;
+        }
         if (keyTypeTable_.find(static_cast<NegotiateMessageKey>(key)) == keyTypeTable_.end()) {
             continue;
         }

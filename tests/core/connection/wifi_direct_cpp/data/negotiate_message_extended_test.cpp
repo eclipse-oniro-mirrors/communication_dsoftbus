@@ -730,4 +730,35 @@ HWTEST_F(NegotiateMessageExtendedTest, JsonMarshallingUnmarshallingCycleTest001,
     EXPECT_EQ(msg2.GetLegacyP2pGoPort(), 9999);
 }
 
+/*
+ * @tc.name: UnmarshallingExceedsRecordLimit001
+ * @tc.desc: test Unmarshalling breaks when record count exceeds MAC_PARSE_RECORD_COUNT
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingExceedsRecordLimit001, TestSize.Level1)
+{
+    std::vector<uint8_t> input;
+    auto addRecord = [&input](uint8_t tag, const std::vector<uint8_t> &value) {
+        input.push_back(tag);
+        input.push_back(static_cast<uint8_t>(value.size() & 0xFF));
+        input.push_back(static_cast<uint8_t>((value.size() >> 8) & 0xFF));
+        input.insert(input.end(), value.begin(), value.end());
+    };
+
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::SESSION_ID), { 0x2A, 0x00, 0x00, 0x00 });
+    for (int i = 0; i < 127; i++) {
+        addRecord(0xFF, { 0x00 });
+    }
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::RESULT_CODE), { 0xE7, 0x03, 0x00, 0x00 });
+
+    NegotiateMessage msg;
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg.Unmarshalling(*protocol, input);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(msg.GetSessionId(), static_cast<uint32_t>(42));
+    EXPECT_EQ(msg.GetResultCode(), NegotiateMessage::RESULT_CODE_INVALID);
+}
 } // namespace OHOS::SoftBus
