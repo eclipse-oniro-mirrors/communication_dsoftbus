@@ -57,6 +57,10 @@ static napi_status CheckCreateServerParams(napi_env env, napi_callback_info info
 
 napi_value NapiLinkEnhanceServer::Create(napi_env env, napi_callback_info info)
 {
+    if (GeneralIsEmulatorEnv()) {
+        HandleSyncErr(env, LINK_ENHANCE_EMULATOR_NOT_SUPPORT);
+        return NapiGetUndefinedRet(env);
+    }
     if (!CheckAccessToken()) {
         HandleSyncErr(env, LINK_ENHANCE_PERMISSION_DENIED);
         return NapiGetUndefinedRet(env);
@@ -65,10 +69,6 @@ napi_value NapiLinkEnhanceServer::Create(napi_env env, napi_callback_info info)
     auto status = CheckCreateServerParams(env, info, result);
     if (status != napi_ok) {
         HandleSyncErr(env, LINK_ENHANCE_PARAMETER_INVALID);
-        return NapiGetUndefinedRet(env);
-    }
-    if (GeneralIsEmulatorEnv()) {
-        HandleSyncErr(env, LINK_ENHANCE_EMULATOR_NOT_SUPPORT);
         return NapiGetUndefinedRet(env);
     }
     return result;
