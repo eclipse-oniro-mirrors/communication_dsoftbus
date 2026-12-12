@@ -87,11 +87,6 @@ bool CheckPermission(void)
 {
     uint32_t tokenId = ::OHOS::IPCSkeleton::GetCallingTokenID();
     if (::OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
-        tokenId, OHOS_PERMISSION_SEC_ACCESS_UDID) != ::OHOS::Security::AccessToken::PERMISSION_GRANTED) {
-        COMM_LOGE(COMM_SDK, "permission %{public}s denied.", OHOS_PERMISSION_SEC_ACCESS_UDID);
-        return false;
-    }
-    if (::OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
         tokenId, OHOS_PERMISSION_DISTRIBUTED_DATASYNC) != ::OHOS::Security::AccessToken::PERMISSION_GRANTED) {
         COMM_LOGE(COMM_SDK, "permission %{public}s denied.", OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
         return false;
