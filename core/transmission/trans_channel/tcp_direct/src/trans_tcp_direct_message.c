@@ -1256,6 +1256,17 @@ static int32_t OpenDataBusRequest(int32_t channelId, uint32_t flags, uint64_t se
     TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d, flags=%{public}d, seq=%{public}" PRIu64, channelId, flags, seq);
     SessionConn *conn = GetSessionConnFromDataBusRequest(channelId, request, flags);
     TRANS_CHECK_AND_RETURN_RET_LOGE(conn != NULL, SOFTBUS_INVALID_PARAM, TRANS_CTRL, "conn is null");
+    if (conn->appInfo.linkedChannelId > 0) {
+        int32_t localChannelId = INVALID_CHANNEL_ID;
+        if (TransGetTcpChannelByPeerId(conn->appInfo.linkedChannelId, &localChannelId) == SOFTBUS_OK) {
+            TRANS_LOGI(TRANS_CTRL, "linkedChannelId %{public}d -> local %{public}d",
+                conn->appInfo.linkedChannelId, localChannelId);
+            conn->appInfo.linkedChannelId = localChannelId;
+        } else {
+            TRANS_LOGE(TRANS_CTRL, "get linked channel failed. linkedChannelId=%{public}d",
+                conn->appInfo.linkedChannelId);
+        }
+    }
     int32_t ret = VerifyAuthMetaPermission(channelId, conn, flags);
     if (ret != SOFTBUS_OK) {
         ReleaseSessionConn(conn);
@@ -1268,7 +1279,9 @@ static int32_t OpenDataBusRequest(int32_t channelId, uint32_t flags, uint64_t se
     ReportTransEventExtra(&extra, channelId, conn, &nodeInfo, peerUuid);
     char errDesc[MAX_ERRDESC_LEN] = { 0 };
     int32_t errCode = TransTdcFillAppInfoAndNotifyChannel(&conn->appInfo, channelId, errDesc);
-    if (errCode != SOFTBUS_OK) {
+    if (errCode == SOFTBUS_OK) {
+        (void)TransSetTcpChannelPeerId(channelId, conn->appInfo.linkedChannelId);
+    } else {
         if (OpenDataBusRequestError(channelId, seq, errDesc, errCode, flags) != SOFTBUS_OK) {
             TRANS_LOGE(TRANS_CTRL, "OpenDataBusRequestError error");
         }

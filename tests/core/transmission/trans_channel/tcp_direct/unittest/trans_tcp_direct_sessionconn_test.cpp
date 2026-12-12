@@ -1098,4 +1098,83 @@ INSTANTIATE_TEST_SUITE_P(TransTdcSetWakeUpInfoTest, TransTdcSetWakeUpInfoTest, t
     // @tc.desc: test TransTdcSetWakeUpInfoTest node not found.
     TransTdcSetWakeUpInfoTestParam {TEST_CHANNEL_ID, true, false, nullptr, SOFTBUS_TRANS_INVALID_CHANNEL_ID}
 ));
+
+/*
+ * @tc.name: TransGetTcpChannelByPeerIdFoundTest001
+ * @tc.desc: test TransGetTcpChannelByPeerId returns local channelId when peerChannelId matches
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransGetTcpChannelByPeerIdFoundTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    (void)memset_s(info, sizeof(TcpChannelInfo), 0, sizeof(TcpChannelInfo));
+    info->channelId = 200;
+    info->peerChannelId = 100;
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    int32_t localChannelId = INVALID_CHANNEL_ID;
+    EXPECT_EQ(TransGetTcpChannelByPeerId(100, &localChannelId), SOFTBUS_OK);
+    EXPECT_EQ(localChannelId, 200);
+
+    EXPECT_EQ(TransDelTcpChannelInfoByChannelId(200), SOFTBUS_OK);
 }
+
+/*
+ * @tc.name: TransGetTcpChannelByPeerIdNotFoundTest001
+ * @tc.desc: test TransGetTcpChannelByPeerId returns SOFTBUS_NOT_FIND when peerChannelId not matched
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransGetTcpChannelByPeerIdNotFoundTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    int32_t localChannelId = INVALID_CHANNEL_ID;
+    EXPECT_EQ(TransGetTcpChannelByPeerId(999, &localChannelId), SOFTBUS_NOT_FIND);
+    EXPECT_EQ(localChannelId, INVALID_CHANNEL_ID);
+}
+
+/*
+ * @tc.name: TransSetTcpChannelPeerIdSuccessTest001
+ * @tc.desc: test TransSetTcpChannelPeerId sets peerChannelId on matching channel
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransSetTcpChannelPeerIdSuccessTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    (void)memset_s(info, sizeof(TcpChannelInfo), 0, sizeof(TcpChannelInfo));
+    info->channelId = 300;
+    info->peerChannelId = INVALID_CHANNEL_ID;
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    EXPECT_EQ(TransSetTcpChannelPeerId(300, 555), SOFTBUS_OK);
+    EXPECT_EQ(info->peerChannelId, 555);
+
+    int32_t localChannelId = INVALID_CHANNEL_ID;
+    EXPECT_EQ(TransGetTcpChannelByPeerId(555, &localChannelId), SOFTBUS_OK);
+    EXPECT_EQ(localChannelId, 300);
+
+    EXPECT_EQ(TransDelTcpChannelInfoByChannelId(300), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransSetTcpChannelPeerIdNotFoundTest001
+ * @tc.desc: test TransSetTcpChannelPeerId returns SOFTBUS_NOT_FIND when channelId not matched
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransSetTcpChannelPeerIdNotFoundTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    EXPECT_EQ(TransSetTcpChannelPeerId(999, 555), SOFTBUS_NOT_FIND);
+}
+} // namespace OHOS
