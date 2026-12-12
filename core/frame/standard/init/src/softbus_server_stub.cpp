@@ -3334,11 +3334,6 @@ int32_t SoftBusServerStub::BasicPermissionVerify(uint32_t code)
         return SOFTBUS_PERMISSION_DENIED;
     }
     if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
-        tokenId, OHOS_PERMISSION_SEC_ACCESS_UDID) != Security::AccessToken::PERMISSION_GRANTED) {
-        COMM_LOGE(COMM_SVC, "permission %{public}s denied.", OHOS_PERMISSION_SEC_ACCESS_UDID);
-        return SOFTBUS_PERMISSION_DENIED;
-    }
-    if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
         tokenId, OHOS_PERMISSION_DISTRIBUTED_DATASYNC) != Security::AccessToken::PERMISSION_GRANTED) {
         COMM_LOGE(COMM_SVC, "permission %{public}s denied.", OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
         return SOFTBUS_PERMISSION_DENIED;
