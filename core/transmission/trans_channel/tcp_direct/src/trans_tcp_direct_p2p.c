@@ -1451,6 +1451,7 @@ static int32_t BuildSessionConn(const AppInfo *appInfo, SessionConn **conn)
     }
     (*conn)->appInfo.fastTransData = NULL;
     (*conn)->appInfo.fastTransDataSize = 0;
+    (*conn)->appInfo.myData.channelId = (*conn)->channelId;
     return SOFTBUS_OK;
 }
 
