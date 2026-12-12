@@ -197,7 +197,7 @@ static void TransTdcDeleteChannelInfo(int32_t channelId)
 
 void TransTdcCloseChannel(int32_t channelId, bool async)
 {
-    TRANS_LOGI(TRANS_SDK, "Close tdc Channel, channelId=%{public}d, async=%{public}d", channelId, async);
+    TRANS_LOGI(TRANS_SDK, "channelId=%{public}d, async=%{public}d", channelId, async);
     TransTdcDeleteChannelInfo(channelId);
     if (async) {
         (void)ServerIpcCloseChannelAsync(NULL, channelId, CHANNEL_TYPE_TCP_DIRECT);

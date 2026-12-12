@@ -45,7 +45,7 @@ static void TdcLockInit(void)
 {
     if (!atomic_load_explicit(&(g_lock.lockInit), memory_order_acquire)) {
         if (SoftBusMutexInit(&g_lock.lock, NULL) != SOFTBUS_OK) {
-            TRANS_LOGE(TRANS_INIT, "TDC lock init failed");
+            TRANS_LOGE(TRANS_INIT, "SoftBusMutexInit failed");
             return;
         }
         atomic_store_explicit(&(g_lock.lockInit), true, memory_order_release);
@@ -157,7 +157,7 @@ int32_t TransTdcCreateListenerWithoutAddTrigger(int32_t fd)
             return ret;
         }
         g_isInitedFlag = true;
-        TRANS_LOGI(TRANS_SDK, "create sdk listener success.fd=%{public}d", fd);
+        TRANS_LOGI(TRANS_SDK, "create sdk listener success. fd=%{public}d", fd);
     }
     SoftBusMutexUnlock(&g_lock.lock);
 
