@@ -16,9 +16,18 @@
 #include "lnn_conversation_query_mock.h"
 
 #include <securec.h>
-#include <string.h>
+#include <cstring>
 
+#include "auth_interface.h"
+#include "auth_manager.h"
+#include "bus_center_manager.h"
+#include "lnn_bus_center_ipc.h"
+#include "lnn_cloud_query_fragment.h"
+#include "lnn_compress.h"
+#include "lnn_device_cloud_convergence_struct.h"
 #include "lnn_distributed_net_ledger.h"
+#include "lnn_feature_capability.h"
+#include "lnn_lane_interface.h"
 #include "lnn_local_net_ledger.h"
 #include "lnn_ohos_account.h"
 #include "lnn_ohos_account_adapter.h"
@@ -26,15 +35,6 @@
 #include "softbus_adapter_mem.h"
 #include "softbus_adapter_timer.h"
 #include "softbus_bus_center.h"
-#include "auth_manager.h"
-#include "auth_interface.h"
-#include "lnn_cloud_query_fragment.h"
-#include "lnn_compress.h"
-#include "lnn_device_cloud_convergence_struct.h"
-#include "lnn_feature_capability.h"
-#include "lnn_lane_interface.h"
-#include "bus_center_manager.h"
-#include "lnn_bus_center_ipc.h"
 #include "softbus_error_code.h"
 
 static ConversationQueryMockFlags g_flags;
@@ -42,6 +42,7 @@ static NodeInfo g_mockRemoteNodeInfo;
 static NodeInfo g_mockLocalNodeInfo;
 static NodeInfo *g_mockRemoteDevInfo = nullptr;
 static int32_t g_mockRemoteDevNum = 0;
+static const uint64_t MOCK_SYS_TIME_MS = 1000;
 
 void SetConversationQueryMockFlags(const ConversationQueryMockFlags *flags)
 {
@@ -179,9 +180,7 @@ int32_t LnnInitLocalLedger(void)
     return SOFTBUS_OK;
 }
 
-void LnnDeinitLocalLedger(void)
-{
-}
+void LnnDeinitLocalLedger(void) { }
 
 bool LnnIsDefaultOhosAccount(void)
 {
@@ -232,22 +231,18 @@ int32_t RegAuthTransListener(int32_t module, const AuthTransListener *listener)
     return g_flags.regAuthTransRet;
 }
 
-void UnregAuthTransListener(int32_t module)
-{
-}
+void UnregAuthTransListener(int32_t module) { }
 
-void DataFragmentInit(void)
-{
-}
+void DataFragmentInit(void) { }
 
 uint64_t SoftBusGetSysTimeMs(void)
 {
-    return 1000;
+    return MOCK_SYS_TIME_MS;
 }
 
 uint64_t SoftBusGetTimeMs(void)
 {
-    return 1000;
+    return MOCK_SYS_TIME_MS;
 }
 
 LnnLaneManager *GetLaneManager(void)
@@ -295,8 +290,7 @@ extern "C" int32_t LnnGetAllDevicesUdidPacked(bool isCloud, char (**udidList)[UD
         return g_flags.getAllDevicesUdidRet;
     }
     *count = g_flags.udidCount;
-    *udidList = static_cast<char(*)[UDID_BUF_LEN]>(
-        SoftBusCalloc(sizeof(char[UDID_BUF_LEN]) * g_flags.udidCount));
+    *udidList = static_cast<char (*)[UDID_BUF_LEN]>(SoftBusCalloc(sizeof(char[UDID_BUF_LEN]) * g_flags.udidCount));
     if (*udidList == nullptr) {
         *count = 0;
         return SOFTBUS_MALLOC_ERR;
@@ -331,8 +325,8 @@ extern "C" bool IsMultiScreenDevicePacked(void)
     return false;
 }
 
-extern "C" int32_t PostLnnCloudEventPacked(LnnCloudMsgType event, LnnCloudHandler handler,
-    const void *obj, uint32_t size, uint64_t delayMs)
+extern "C" int32_t PostLnnCloudEventPacked(
+    LnnCloudMsgType event, LnnCloudHandler handler, const void *obj, uint32_t size, uint64_t delayMs)
 {
     (void)event;
     (void)handler;
@@ -355,9 +349,7 @@ extern "C" void AntiSleepHoldRunningLockPacked(int32_t timeOutMs)
     (void)timeOutMs;
 }
 
-extern "C" void AntiSleepUnHoldRunningLockPacked(void)
-{
-}
+extern "C" void AntiSleepUnHoldRunningLockPacked(void) { }
 
 int32_t AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
 {
@@ -379,8 +371,7 @@ bool IsFeatureSupport(uint64_t feature, FeatureCapability capaBit)
     return ((feature & (1ULL << (uint64_t)capaBit)) != 0);
 }
 
-int32_t DataSlice(const char *udid, const DataFragmentMsgInfo *info, LnnEventExtra *extra,
-    bool isAckMsg)
+int32_t DataSlice(const char *udid, const DataFragmentMsgInfo *info, LnnEventExtra *extra, bool isAckMsg)
 {
     (void)udid;
     (void)info;
@@ -407,8 +398,7 @@ int32_t DataDecompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *out
     return SOFTBUS_OK;
 }
 
-void OnConversationRecvMsg(const ConversationBusiness *info, const char *deviceId,
-    const char *data, uint32_t dataLen)
+void OnConversationRecvMsg(const ConversationBusiness *info, const char *deviceId, const char *data, uint32_t dataLen)
 {
     (void)info;
     (void)deviceId;
@@ -416,8 +406,8 @@ void OnConversationRecvMsg(const ConversationBusiness *info, const char *deviceI
     (void)dataLen;
 }
 
-int32_t DataAggregate(const uint8_t *data, uint32_t dataLen, uint8_t **assembledData,
-    uint32_t *assembledLen, uint32_t *msgId)
+int32_t DataAggregate(
+    const uint8_t *data, uint32_t dataLen, uint8_t **assembledData, uint32_t *assembledLen, uint32_t *msgId)
 {
     (void)data;
     (void)dataLen;

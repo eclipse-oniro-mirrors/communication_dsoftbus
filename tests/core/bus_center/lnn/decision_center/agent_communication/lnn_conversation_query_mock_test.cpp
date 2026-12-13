@@ -13,13 +13,12 @@
  * limitations under the License.
  */
 
-#define private public
+#include <cstring>
 #include <gtest/gtest.h>
 #include <securec.h>
-#include <cstring>
 
-#include "lnn_conversation_query_mock.h"
 #include "lnn_conversation_query.cpp"
+#include "lnn_conversation_query_mock.h"
 
 namespace OHOS {
 using namespace testing;
@@ -40,9 +39,7 @@ void LnnConversationQueryMockTest::SetUpTestCase()
     ResetConversationQueryMockFlags();
 }
 
-void LnnConversationQueryMockTest::TearDownTestCase()
-{
-}
+void LnnConversationQueryMockTest::TearDownTestCase() { }
 
 void LnnConversationQueryMockTest::SetUp()
 {
@@ -62,14 +59,13 @@ static NodeInfo MakeOnlineNodeInfo(const char *networkId, const char *udid)
     (void)strcpy_s(info.deviceInfo.deviceUdid, UDID_BUF_LEN, udid);
     info.accountId = TEST_ACCOUNT_ID;
     info.aclState = ACL_CAN_WRITE;
-    info.feature = (1ULL << BIT_SUPPORT_AGENT_COMMUNICATION) |
-                   (1ULL << BIT_DEVICE_CLOUD_CONVERGENCE_CAPABILITY);
+    info.feature = (1ULL << BIT_SUPPORT_AGENT_COMMUNICATION) | (1ULL << BIT_DEVICE_CLOUD_CONVERGENCE_CAPABILITY);
     return info;
 }
 
 static ConversationBusiness MakeBusiness()
 {
-    ConversationBusiness info = {};
+    ConversationBusiness info = { };
     (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.bundle");
     (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "TestAbility");
     return info;
@@ -187,14 +183,15 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_002, TestS
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_FOUND_TEST_003
- * @tc.desc: SendToDeviceFound: near field supported + onlyNearField=true + far field supported → far field blocked.
+ * @tc.desc: SendToDeviceFound: near field not supported + onlyNearField + far field supported → far field blocked.
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_003, TestSize.Level1)
 {
     NodeInfo nodeInfo = MakeOnlineNodeInfo("mock_nid", "mock_udid");
+    SetMockRemoteNodeInfo(&nodeInfo);
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
-    flags.onlineState = true;
+    flags.onlineState = false;
     flags.isDefaultAccount = false;
     flags.localNum64Ret = SOFTBUS_OK;
     flags.localAccountId = TEST_ACCOUNT_ID;
@@ -227,7 +224,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_001,
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_FOUND_TEST_005
- * @tc.desc: SendToDeviceFound: near field not supported + far field not supported + deviceId=udid → return NETWORK_NOT_SUPPORT.
+ * @tc.desc: SendToDeviceFound: near+far not supported + deviceId=udid → NETWORK_NOT_SUPPORT.
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_005, TestSize.Level1)
@@ -639,7 +636,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_002, TestSiz
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_TEST_003
- * @tc.desc: OnLaneAllocFail: channel found + cached msg deviceId=udid + IsNetworkId=false → far field via stored deviceId.
+ * @tc.desc: OnLaneAllocFail: deviceId=udid + IsNetworkId=false → far field via stored deviceId.
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_003, TestSize.Level1)
@@ -729,7 +726,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_004, TestSize.Lev
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_001, TestSize.Level1)
 {
-    DeviceNodeInfo input[1] = {};
+    DeviceNodeInfo input[1] = { };
     DeviceNodeInfo *output = nullptr;
     EXPECT_EQ(ReallocateDeviceInfoArray(input, &output, 0), SOFTBUS_OK);
     EXPECT_EQ(output, nullptr);
@@ -742,7 +739,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_00
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_002, TestSize.Level1)
 {
-    DeviceNodeInfo input[1] = {};
+    DeviceNodeInfo input[1] = { };
     if (strcpy_s(input[0].udid, UDID_BUF_LEN, "secret_udid") != EOK ||
         strcpy_s(input[0].networkId, NETWORK_ID_BUF_LEN, "nid") != EOK) {
         return;
@@ -764,7 +761,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_00
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_003, TestSize.Level1)
 {
-    DeviceNodeInfo input[1] = {};
+    DeviceNodeInfo input[1] = { };
     if (strcpy_s(input[0].udid, UDID_BUF_LEN, "secret_udid") != EOK ||
         strcpy_s(input[0].networkId, NETWORK_ID_BUF_LEN, "nid") != EOK) {
         return;
@@ -842,7 +839,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_004, TestS
     ConversationBusiness info = MakeBusiness();
     (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.bundle");
     (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "TestAbility");
-    EXPECT_EQ(AddAckWaitItem(500, "near_ok_udid", &info), SOFTBUS_OK);
+    EXPECT_EQ(AddAckWaitItem(500, "mock_udid", &info), SOFTBUS_OK);
     NodeInfo nodeInfo = MakeOnlineNodeInfo("near_ok_nid", "near_ok_udid");
     SetMockRemoteNodeInfo(&nodeInfo);
     const char *data = "test_data";

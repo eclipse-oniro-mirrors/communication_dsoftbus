@@ -16,8 +16,8 @@
 #ifndef LNN_CONVERSATION_QUERY_MOCK_H
 #define LNN_CONVERSATION_QUERY_MOCK_H
 
-#include "softbus_bus_center.h"
 #include "lnn_node_info.h"
+#include "softbus_bus_center.h"
 
 #ifdef __cplusplus
 extern "C" {
