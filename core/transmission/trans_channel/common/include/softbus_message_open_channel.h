@@ -53,6 +53,7 @@
 #define TRANS_CAPABILITY          "TRANS_CAPABILITY"
 #define FORCE_GENERATE_UK         "FORCE_GENERATE_UK"
 #define LINKED_CHANNEL_ID         "LINKED_CHANNEL_ID"
+#define MY_CHANNEL_ID             "MY_CHANNEL_ID"
 
 #ifdef __cplusplus
 extern "C" {

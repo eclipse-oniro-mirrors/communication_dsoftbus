@@ -123,6 +123,7 @@ int32_t OpenTcpDirectChannel(const AppInfo *appInfo, const ConnectOption *connIn
     }
     newConn->appInfo.fastTransData = NULL;
     newConn->appInfo.fastTransDataSize = 0;
+    newConn->appInfo.myData.channelId = newConn->channelId;
 
     if (module == DIRECT_CHANNEL_SERVER_USB) {
         AuthGetLatestIdByUuid(newConn->appInfo.peerData.deviceId, AUTH_LINK_TYPE_USB, false, &newConn->authHandle);
