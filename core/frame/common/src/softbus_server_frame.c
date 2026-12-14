@@ -309,4 +309,5 @@ void ClientDeathCallback(const char *pkgName, int32_t pid)
     AuthServerDeathCallback(pkgName, pid);
     ConnDeathCallback(pkgName, pid);
     BrProxyClientDeathClearResource(pid);
+    ActionListenDeathCallbackPacked(pkgName, pid);
 }

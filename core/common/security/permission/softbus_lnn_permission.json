@@ -301,5 +301,17 @@
     "PROCESS_NAME": [
       "CollaborationFwk"
     ]
+  },
+  {
+    "INTERFACE_NAME": "EX_OBJ_CMD_SUPPRESS_ACTION_LISTEN",
+    "PROCESS_NAME": [
+      "CollaborationFwk"
+    ]
+  },
+  {
+    "INTERFACE_NAME": "EX_OBJ_CMD_RESUME_ACTION_LISTEN",
+    "PROCESS_NAME": [
+      "CollaborationFwk"
+    ]
   }
 ]

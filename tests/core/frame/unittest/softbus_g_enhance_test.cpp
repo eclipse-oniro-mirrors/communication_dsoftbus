@@ -1363,6 +1363,31 @@ HWTEST_F(SoftbusGEnhanceTest, IsMultiScreenDevicePackedTest001, TestSize.Level1)
     pfnLnnEnhanceFuncList->isMultiScreenDevice = nullptr;
 }
 
+static void ActionListenDeathCallbackStub(const char *pkgName, int32_t pid)
+{
+    (void)pkgName;
+    (void)pid;
+}
+
+/*
+ * @tc.name: ActionListenDeathCallbackPackedTest001
+ * @tc.desc: ActionListenDeathCallbackPacked function test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusGEnhanceTest, ActionListenDeathCallbackPackedTest001, TestSize.Level1)
+{
+    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
+    ASSERT_NE(pfnLnnEnhanceFuncList, nullptr);
+    pfnLnnEnhanceFuncList->actionListenDeathCallback = nullptr;
+    EXPECT_NO_FATAL_FAILURE(ActionListenDeathCallbackPacked(TEST_PKG_NAME, TEST_PID));
+
+    pfnLnnEnhanceFuncList->actionListenDeathCallback = ActionListenDeathCallbackStub;
+    EXPECT_NO_FATAL_FAILURE(ActionListenDeathCallbackPacked(TEST_PKG_NAME, TEST_PID));
+    EXPECT_NO_FATAL_FAILURE(ActionListenDeathCallbackPacked(NULL, TEST_PID));
+}
+
 struct EnhanceFuncLists {
     LnnEnhanceFuncList *lnn;
     ConnEnhanceFuncList *conn;
