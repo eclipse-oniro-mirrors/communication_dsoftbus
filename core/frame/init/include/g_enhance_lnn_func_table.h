@@ -429,5 +429,6 @@ LNN_ENHANCE_FUNC(dcWifiDirectExclusiveClearByPid, DcWifiDirectExclusiveClearByPi
 LNN_ENHANCE_FUNC(dcWifiDirectExclusiveCancelBySessionName, DcWifiDirectExclusiveCancelBySessionName, int32_t,
     (const char *sessionName), (sessionName), SOFTBUS_NOT_IMPLEMENT);
 LNN_ENHANCE_FUNC(isMultiScreenDevice, IsMultiScreenDevice, bool, (void), (), false);
+LNN_ENHANCE_FUNC(lnnMarkLocalDeviceInfoReady, LnnMarkLocalDeviceInfoReady, void, (void), (),);
 
 #endif /* G_ENHANCE_LNN_FUNC_TABLE_H */
