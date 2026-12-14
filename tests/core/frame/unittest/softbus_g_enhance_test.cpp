@@ -521,6 +521,7 @@ HWTEST_F(SoftbusGEnhanceTest, SoftbusGEnhanceTest014, TestSize.Level1)
     LoadBleBroadcastKeyPacked();
     LnnClearPtkListPacked();
     ClearDeviceInfoPacked();
+    LnnMarkLocalDeviceInfoReadyPacked();
     ret = GenerateNewLocalCipherKeyPacked();
     EXPECT_EQ(ret, SOFTBUS_OK);
     ret = LnnRetrieveDeviceInfoPacked(nullptr, nullptr);

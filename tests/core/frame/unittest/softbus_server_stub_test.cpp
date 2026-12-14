@@ -3043,4 +3043,21 @@ HWTEST_F(SoftbusServerStubTest, IsEmulatorInnerTest001, TestSize.Level1)
     EXPECT_TRUE(reply.ReadBool(isEmulator));
     EXPECT_FALSE(isEmulator);
 }
+
+/*
+ * @tc.name: BasicPermissionVerifyConversationTest001
+ * @tc.desc: test BasicPermissionVerify returns OK for conversation codes (UDID check removed).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerStubTest, BasicPermissionVerifyConversationTest001, TestSize.Level1)
+{
+    SetAccessTokenPermission("SoftBusServerStubTest");
+    sptr<OHOS::SoftBusServerStub> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(nullptr, softBusServer);
+    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_GET_TRUSTED_DEVICES), SOFTBUS_OK);
+    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_POST_CONVERSATION_DATA), SOFTBUS_OK);
+    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_REGISTER_CONVERSATION_LISTENER), SOFTBUS_OK);
+    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_UNREGISTER_CONVERSATION_LISTENER), SOFTBUS_OK);
+}
 }

@@ -200,17 +200,18 @@ static int32_t WlanDetectReliability(uint32_t laneReqId, const LaneLinkInfo *lan
         return SOFTBUS_LOCK_ERR;
     }
     infoItem->laneDetectId = GetLaneDetectIdWithoutLock();
+    uint32_t detectId = infoItem->laneDetectId;
     ListTailInsert(&g_laneDetectList.list, &infoItem->node);
     SoftBusMutexUnlock(&g_laneDetectList.lock);
     int32_t ret = AddLaneTriggerAndTimeOut(fd, infoItem->laneDetectId);
     if (ret != SOFTBUS_OK) {
         ConnShutdownSocket(fd);
         DelLaneDetectInfo(infoItem->laneDetectId);
-        LNN_LOGI(LNN_LANE, "wlan add trigger and timrout msg fail, laneReqId=%{public}u", infoItem->laneDetectId);
+        LNN_LOGI(LNN_LANE, "add trigger and timrout msg fail, detectId=%{public}u", detectId);
         return ret;
     }
-    LNN_LOGI(LNN_LANE, "wlan first detectId=%{public}u, fd=%{public}d, laneReqId=%{public}u",
-        infoItem->laneDetectId, fd, infoItem->laneReqId);
+     LNN_LOGI(LNN_LANE, "wlan first detectId=%{public}u, fd=%{public}d, laneReqId=%{public}u",
+        detectId, fd, laneReqId);
     return SOFTBUS_OK;
 }
 

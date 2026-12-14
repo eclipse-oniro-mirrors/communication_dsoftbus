@@ -468,5 +468,10 @@ void LnnDeinitDistributedUserLedger(void)
 {
     return GetNetLedgerDepsInterface()->LnnDeinitDistributedUserLedger();
 }
+
+void LnnMarkLocalDeviceInfoReadyPacked(void)
+{
+    return GetNetLedgerDepsInterface()->LnnMarkLocalDeviceInfoReadyPacked();
+}
 } // extern "C"
 } // namespace OHOS

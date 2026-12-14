@@ -1002,6 +1002,50 @@ int32_t TransGetTdcChannelById(int32_t channelId, TcpChannelInfo *channel)
     return SOFTBUS_NOT_FIND;
 }
 
+int32_t TransGetTcpChannelByPeerId(int32_t peerChannelId, int32_t *localChannelId)
+{
+    if (g_tcpChannelInfoList == NULL || localChannelId == NULL) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&(g_tcpChannelInfoList->lock)) != SOFTBUS_OK) {
+        return SOFTBUS_LOCK_ERR;
+    }
+    TcpChannelInfo *info = NULL;
+    LIST_FOR_EACH_ENTRY(info, &(g_tcpChannelInfoList->list), TcpChannelInfo, node) {
+        if (info->peerChannelId == peerChannelId) {
+            *localChannelId = info->channelId;
+            (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
+            return SOFTBUS_OK;
+        }
+    }
+    (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
+    TRANS_LOGE(TRANS_CTRL, "TcpChannel not found by peerChannelId=%{public}d", peerChannelId);
+    return SOFTBUS_NOT_FIND;
+}
+
+int32_t TransSetTcpChannelPeerId(int32_t channelId, int32_t peerChannelId)
+{
+    if (g_tcpChannelInfoList == NULL) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (SoftBusMutexLock(&(g_tcpChannelInfoList->lock)) != SOFTBUS_OK) {
+        return SOFTBUS_LOCK_ERR;
+    }
+    TcpChannelInfo *info = NULL;
+    LIST_FOR_EACH_ENTRY(info, &(g_tcpChannelInfoList->list), TcpChannelInfo, node) {
+        if (info->channelId == channelId) {
+            info->peerChannelId = peerChannelId;
+            TRANS_LOGI(TRANS_CTRL, "set peerChannelId=%{public}d to channelId=%{public}d",
+                peerChannelId, channelId);
+            (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
+            return SOFTBUS_OK;
+        }
+    }
+    (void)SoftBusMutexUnlock(&(g_tcpChannelInfoList->lock));
+    TRANS_LOGE(TRANS_CTRL, "TcpChannel not found, channelId=%{public}d", channelId);
+    return SOFTBUS_NOT_FIND;
+}
+
 SOFTBUS_VISIBILITY int32_t TransTdcGetWakeUpInfo(int32_t channelId, char *uuid, int32_t uuidLen, bool *needFastWakeUp)
 {
     TcpChannelInfo channelInfo;
