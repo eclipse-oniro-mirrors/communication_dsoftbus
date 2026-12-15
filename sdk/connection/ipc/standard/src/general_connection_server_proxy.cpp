@@ -149,7 +149,7 @@ int32_t ServerIpcIsEmulator(bool *isEmulator)
         return SOFTBUS_IPC_ERR;
     }
     MessageParcel data;
-    if (!data.WriteInterfaceToken(ConnectionServerProxyGetDescriptor())) {
+    if (!data.WriteInterfaceToken(ConnectionServerProxy::GetDescriptor())) {
         CONN_LOGE(CONN_COMMON, "write InterfaceToken fail");
         return SOFTBUS_IPC_ERR;
     }
