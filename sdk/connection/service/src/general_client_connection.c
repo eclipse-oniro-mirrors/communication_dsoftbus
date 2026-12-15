@@ -315,18 +315,13 @@ int32_t ServerStopped(const char *name)
     return SOFTBUS_OK;
 }
 
-static int32_t GeneralIsEmulator(const char *pkgName, bool *isEmulator)
+static int32_t GeneralIsEmulator(bool *isEmulator)
 {
-    if (pkgName == NULL || isEmulator == NULL) {
+    if (isEmulator == NULL) {
         CONN_LOGE(CONN_COMMON, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
-    int32_t ret = InitSoftBus(pkgName);
-    if (ret != SOFTBUS_OK) {
-        CONN_LOGE(CONN_COMMON, "register service fail");
-        return ret;
-    }
-    ret = ServerIpcIsEmulator(isEmulator);
+    int32_t ret = ServerIpcIsEmulator(isEmulator);
     if (ret != SOFTBUS_OK) {
         CONN_LOGE(CONN_COMMON, "is emulator fail");
         return ret;
@@ -341,7 +336,7 @@ bool GeneralIsEmulatorEnv(void)
         return state == EMULATOR_STATE_IS_EMULATOR;
     }
     bool isEmulator = false;
-    if (GeneralIsEmulator(g_limitPkgName, &isEmulator) != SOFTBUS_OK) {
+    if (GeneralIsEmulator(&isEmulator) != SOFTBUS_OK) {
         CONN_LOGE(CONN_COMMON, "query emulator fail");
         return false;
     }

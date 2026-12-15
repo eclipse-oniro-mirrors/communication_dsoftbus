@@ -64,7 +64,7 @@ HWTEST_F(ConnectionServerProxyTest, ConnectionServerProxyNotInitTest, TestSize.L
     ASSERT_EQ(ret, SOFTBUS_NO_INIT);
 
     ret = ServerIpcIsEmulator(nullptr);
-    ASSERT_EQ(ret, SOFTBUS_NO_INIT);
+    ASSERT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
 
 /*

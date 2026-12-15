@@ -139,8 +139,32 @@ int32_t ServerIpcGetPeerDeviceId(uint32_t handle, char *deviceId, uint32_t len)
 
 int32_t ServerIpcIsEmulator(bool *isEmulator)
 {
-    CONN_CHECK_AND_RETURN_RET_LOGE(
-        g_serverProxy != nullptr, SOFTBUS_NO_INIT, CONN_COMMON, "softbus server g_serverProxy is null");
-
-    return g_serverProxy->IsEmulator(isEmulator);
+    if (isEmulator == nullptr) {
+        CONN_LOGE(CONN_COMMON, "isEmulator is null");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    sptr<IRemoteObject> remote = GetSystemAbility();
+    if (remote == nullptr) {
+        CONN_LOGE(CONN_COMMON, "remote is null");
+        return SOFTBUS_IPC_ERR;
+    }
+    MessageParcel data;
+    if (!data.WriteInterfaceToken(ConnectionServerProxyGetDescriptor())) {
+        CONN_LOGE(CONN_COMMON, "write InterfaceToken fail");
+        return SOFTBUS_IPC_ERR;
+    }
+    MessageParcel reply;
+    MessageOption option;
+    int32_t ret = remote->SendRequest(SERVER_GENERAL_IS_EMULATOR, data, reply, option);
+    if (ret != SOFTBUS_OK) {
+        CONN_LOGE(CONN_COMMON, "send request fail, err=%{public}d", ret);
+        return ret;
+    }
+    bool result = false;
+    if (!reply.ReadBool(result)) {
+        CONN_LOGE(CONN_COMMON, "read isEmulator fail");
+        return SOFTBUS_IPC_ERR;
+    }
+    *isEmulator = result;
+    return SOFTBUS_OK;
 }
