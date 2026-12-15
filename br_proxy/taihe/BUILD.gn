@@ -27,6 +27,7 @@ copy_taihe_idl("proxychannelmanager_taihe_idl") {
 ohos_taihe("run_proxychannelmanager_taihe") {
   taihe_generated_file_path = "$taihe_generated_file_path"
   deps = [ ":proxychannelmanager_taihe_idl" ]
+  use_ats = true
   outputs = [
     "$taihe_generated_file_path/src/ohos.distributedsched.proxyChannelManager.ani.cpp",
     "$taihe_generated_file_path/src/ohos.distributedsched.proxyChannelManager.abi.c",
@@ -95,7 +96,7 @@ taihe_shared_library("proxychannelmanager_taihe_native") {
 generate_static_abc("proxychannelmanager_taihe_ani") {
   base_url = "$taihe_generated_file_path"
   files = [
-    "$taihe_generated_file_path/@ohos.distributedsched.proxyChannelManager.ets",
+    "$taihe_generated_file_path/@ohos.distributedsched.proxyChannelManager.ats",
   ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/proxychannelmanager_taihe_ani.abc"
