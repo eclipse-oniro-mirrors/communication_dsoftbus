@@ -145,12 +145,12 @@ int32_t ServerIpcIsEmulator(bool *isEmulator)
     }
     sptr<IRemoteObject> remote = GetSystemAbility();
     if (remote == nullptr) {
-        CONN_LOGE(CONN_COMMON, "remote is null");
+        CONN_LOGE(CONN_COMMON, "get system ability fail");
         return SOFTBUS_IPC_ERR;
     }
     MessageParcel data;
     if (!data.WriteInterfaceToken(ConnectionServerProxy::GetDescriptor())) {
-        CONN_LOGE(CONN_COMMON, "write InterfaceToken fail");
+        CONN_LOGE(CONN_COMMON, "write interface token fail");
         return SOFTBUS_IPC_ERR;
     }
     MessageParcel reply;
