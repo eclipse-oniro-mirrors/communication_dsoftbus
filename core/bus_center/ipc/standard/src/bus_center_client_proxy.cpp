@@ -15,9 +15,12 @@
 
 #include "bus_center_client_proxy.h"
 
+#include <functional>
+
 #include "securec.h"
 
 #include "bus_center_client_proxy_standard.h"
+#include "lnn_bus_center_ipc.h"
 #include "lnn_log.h"
 #include "softbus_access_token_adapter.h"
 #include "softbus_client_info_manager.h"
@@ -130,48 +133,49 @@ int32_t ClinetOnLocalNetworkIdChanged()
     return SOFTBUS_OK;
 }
 
-int32_t ClinetNotifyDeviceTrustedChange(int32_t type, const char *msg, uint32_t msgLen)
+static const char *DM_PROCESS_NAME = "device_manager";
+
+static bool IsDmNativeService(uint64_t tokenId)
 {
-    std::multimap<std::string, sptr<IRemoteObject>> proxyMap;
-    SoftbusClientInfoManager::GetInstance().GetSoftbusClientProxyMap(proxyMap);
-    for (auto proxy : proxyMap) {
-        const char *dmPkgName = "ohos.distributedhardware.devicemanager";
-        if (strcmp(dmPkgName, proxy.first.c_str()) != 0) {
+    char processName[PROCESS_NAME_SIZE_MAX] = {0};
+    return SoftBusGetNativeProcessName(tokenId, processName, sizeof(processName)) == SOFTBUS_OK &&
+        strcmp(processName, DM_PROCESS_NAME) == 0;
+}
+
+static void NotifyDmClients(const std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> &clientList,
+    const std::function<int32_t(sptr<BusCenterClientProxy> &)> &deliver)
+{
+    for (auto &client : clientList) {
+        if (!IsDmNativeService(client.second)) {
             continue;
         }
-        sptr<BusCenterClientProxy> clientProxy = new (std::nothrow) BusCenterClientProxy(proxy.second);
+        sptr<BusCenterClientProxy> clientProxy = new (std::nothrow) BusCenterClientProxy(client.first);
         if (clientProxy == nullptr) {
             LNN_LOGE(LNN_EVENT, "bus center client proxy is nullptr");
-            return SOFTBUS_NETWORK_GET_CLIENT_PROXY_NULL;
+            return;
         }
-        clientProxy->OnNodeDeviceTrustedChange(proxy.first.c_str(), type, msg, msgLen);
+        (void)deliver(clientProxy);
     }
+}
+
+int32_t ClinetNotifyDeviceTrustedChange(int32_t type, const char *msg, uint32_t msgLen)
+{
+    std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> clientList;
+    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(LNN_DM_PKG_NAME, clientList);
+    NotifyDmClients(clientList, [type, msg, msgLen](sptr<BusCenterClientProxy> &proxy) {
+        return proxy->OnNodeDeviceTrustedChange(LNN_DM_PKG_NAME, type, msg, msgLen);
+    });
     return SOFTBUS_OK;
 }
 
 int32_t ClientNotifyHichainProofException(
     const char *proofInfo, uint32_t proofLen, uint16_t deviceTypeId, int32_t errCode)
 {
-    const char *dmPkgName = "ohos.distributedhardware.devicemanager";
-    const char *dmProcessName = "device_manager"; /* dm native service process name */
     std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> clientList;
-    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(dmPkgName, clientList);
-    for (auto &client : clientList) {
-        /* only the real dm native service may receive sensitive proof info: verify the registration
-         * token resolves to the dm process name; hap tokens fail the native process query itself */
-        char processName[PKG_NAME_SIZE_MAX] = {0};
-        if (SoftBusGetNativeProcessName(client.second, processName, sizeof(processName)) != SOFTBUS_OK ||
-            strcmp(processName, dmProcessName) != 0) {
-            LNN_LOGW(LNN_EVENT, "hichain proof client is not dm native service, skip");
-            continue;
-        }
-        sptr<BusCenterClientProxy> clientProxy = new (std::nothrow) BusCenterClientProxy(client.first);
-        if (clientProxy == nullptr) {
-            LNN_LOGE(LNN_EVENT, "bus center client proxy is nullptr");
-            return SOFTBUS_NETWORK_GET_CLIENT_PROXY_NULL;
-        }
-        clientProxy->OnHichainProofException(dmPkgName, proofInfo, proofLen, deviceTypeId, errCode);
-    }
+    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(LNN_DM_PKG_NAME, clientList);
+    NotifyDmClients(clientList, [proofInfo, proofLen, deviceTypeId, errCode](sptr<BusCenterClientProxy> &proxy) {
+        return proxy->OnHichainProofException(LNN_DM_PKG_NAME, proofInfo, proofLen, deviceTypeId, errCode);
+    });
     return SOFTBUS_OK;
 }
 

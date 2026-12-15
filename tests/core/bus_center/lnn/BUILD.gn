@@ -750,6 +750,38 @@ ohos_unittest("LNNConnectionFsmTest") {
   }
 }
 
+ohos_unittest("SensitiveNotifyTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [ "ipc/sensitive_notify_test.cpp" ]
+  include_dirs = [
+    "$dsoftbus_root_path/adapter/common/security/access_token/include",
+    "$dsoftbus_root_path/core/bus_center/ipc/standard/include",
+    "$dsoftbus_root_path/core/frame/standard/client_manager/include",
+    "ipc",
+  ]
+
+  deps = [
+    "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
+    "$dsoftbus_root_path/sdk:softbus_client",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "googletest:gmock",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+    "ipc:ipc_single",
+    "safwk:system_ability_fwk",
+    "samgr:samgr_proxy",
+  ]
+}
+
 ohos_unittest("LNNConnectionFsmMockTest") {
   module_out_path = module_output_path
   sanitize = {
@@ -4970,6 +5002,7 @@ group("unittest") {
   testonly = true
   deps = [
     ":BusCenterClientAgentTest",
+    ":SensitiveNotifyTest",
     ":LNNBatteryInfoTest",
     ":LNNBtNetworkImplMockTest",
     ":LNNConnIdCbManagerTest",
