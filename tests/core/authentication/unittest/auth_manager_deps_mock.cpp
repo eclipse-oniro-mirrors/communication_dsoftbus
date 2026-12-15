@@ -530,5 +530,20 @@ uint64_t GenConnId(int32_t connType, int32_t id)
 {
     return GetAuthMangerIf()->GenConnId(connType, id);
 }
+
+int32_t LnnConvertDlId(const char *srcId, IdCategory srcType, IdCategory dstType, char *dstId, uint32_t len)
+{
+    return GetAuthMangerIf()->LnnConvertDlId(srcId, srcType, dstType, dstId, len);
+}
+
+void AuthRemoveDeviceKeyByUdidPacked(const char *udidOrHash)
+{
+    return GetAuthMangerIf()->AuthRemoveDeviceKeyByUdidPacked(udidOrHash);
+}
+
+int32_t AuthSessionProcessAuthDataByconnId(uint64_t connId, int64_t authSeq, const uint8_t *data, uint32_t len)
+{
+    return GetAuthMangerIf()->AuthSessionProcessAuthDataByconnId(connId, authSeq, data, len);
+}
 }
 } // namespace OHOS

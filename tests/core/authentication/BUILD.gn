@@ -1020,6 +1020,7 @@ ohos_unittest("AuthDeviceProfileExtraTest") {
 
 ohos_unittest("AuthSessionJsonTest") {
   module_out_path = module_output_path
+  ldflags = [ "-Wl,--allow-multiple-definition" ]
   sources = [
     "$dsoftbus_root_path/core/authentication/src/auth_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
@@ -1070,6 +1071,7 @@ ohos_unittest("AuthSessionJsonTest") {
     "$dsoftbus_root_path/core/common:softbus_utils",
     "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/dfx:softbus_dfx",
+    "$dsoftbus_root_path/sdk:softbus_client",
     "$dsoftbus_root_path/tests/sdk/common:softbus_access_token_test",
   ]
 
@@ -1079,7 +1081,6 @@ ohos_unittest("AuthSessionJsonTest") {
       "cJSON:cjson",
       "c_utils:utils",
       "device_auth:deviceauth_sdk",
-      "dsoftbus:softbus_client",
       "googletest:gmock",
       "googletest:gtest_main",
       "hilog:libhilog",
@@ -1089,7 +1090,6 @@ ohos_unittest("AuthSessionJsonTest") {
       "bounds_checking_function:libsec_shared",
       "cJSON:cjson",
       "c_utils:utils",
-      "dsoftbus:softbus_client",
       "googletest:gmock",
       "googletest:gtest_main",
       "hilog:libhilog",

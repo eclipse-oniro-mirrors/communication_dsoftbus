@@ -13,28 +13,13 @@
  * limitations under the License.
  */
 
-#include "bus_center_manager.h"
+#include <stdbool.h>
 #include "lnn_distributed_net_ledger_struct.h"
 #include "lnn_node_info_struct.h"
 #include "auth_manager.h"
 #include "auth_session_key.h"
 #include "auth_deviceprofile.h"
-#include "auth_device.h"
 #include "softbus_error_code.h"
-
-int32_t LnnConvertDlId(const char *srcId, IdCategory srcType, IdCategory dstType, char *dstId, uint32_t len)
-{
-    (void)srcId; (void)srcType; (void)dstType;
-    if (dstId && len > 0) { dstId[0] = '\0'; }
-    return SOFTBUS_NOT_FIND;
-}
-
-int32_t LnnGetRemoteNumU32Info(const char *networkId, InfoKey key, uint32_t *info)
-{
-    (void)networkId; (void)key;
-    if (info) { *info = 0; }
-    return SOFTBUS_NOT_IMPLEMENT;
-}
 
 int32_t LnnRetrieveDeviceInfoByNetworkIdPacked(const char *networkId, NodeInfo *info)
 {
@@ -66,7 +51,3 @@ void UpdateGroupShareToDp(SoftBusAclInfo *peerAclInfo, int32_t creIdType, Sessio
 {
     (void)peerAclInfo; (void)creIdType; (void)sessionKey; (void)isNeedUpdateDk;
 }
-
-int32_t AuthRegisterToDpDelay(void) { return SOFTBUS_OK; }
-
-void AuthRemoveDeviceKeyByUdidPacked(const char *udidOrHash) { (void)udidOrHash; }
