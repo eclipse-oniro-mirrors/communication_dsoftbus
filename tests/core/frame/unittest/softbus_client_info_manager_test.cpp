@@ -430,4 +430,54 @@ HWTEST_F(SoftbusClientInfoManagerTest, SoftbusClientInfoManagerTest013, TestSize
     ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveService(objectA, removedPkgName, &removedPid);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
+
+/*
+ * @tc.name: SoftbusClientInfoManagerTest014
+ * @tc.desc: SoftbusClientIsExist is permission-scope aware and both scopes can be removed independently
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientInfoManagerTest, SoftbusClientInfoManagerTest014, TestSize.Level1)
+{
+    sptr<IRemoteObject> object = GenerateRemoteObject();
+    ASSERT_NE(object, nullptr);
+    sptr<IRemoteObject::DeathRecipient> deathRecipient = new TestDeathRecipient();
+    ASSERT_NE(deathRecipient, nullptr);
+    std::string pkgName = "softbus.client.info.test014";
+    std::string datasyncPermission = "ohos.permission.DISTRIBUTED_DATASYNC";
+    std::string btPermission = "ohos.permission.ACCESS_BLUETOOTH";
+
+    int32_t ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(
+        pkgName, object, deathRecipient, TEST_PID, datasyncPermission);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    bool isExist = SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, TEST_PID);
+    EXPECT_EQ(isExist, true);
+    isExist = SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, TEST_PID, datasyncPermission);
+    EXPECT_EQ(isExist, true);
+    isExist = SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, TEST_PID, btPermission);
+    EXPECT_EQ(isExist, false);
+    isExist = SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, TEST_PID + 1, datasyncPermission);
+    EXPECT_EQ(isExist, false);
+
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(
+        pkgName, object, deathRecipient, TEST_PID, btPermission);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    isExist = SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, TEST_PID, btPermission);
+    EXPECT_EQ(isExist, true);
+    isExist = SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, TEST_PID, datasyncPermission);
+    EXPECT_EQ(isExist, true);
+
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, TEST_PID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    isExist = SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, TEST_PID);
+    EXPECT_EQ(isExist, true);
+
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, TEST_PID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    isExist = SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, TEST_PID);
+    EXPECT_EQ(isExist, false);
+}
 }

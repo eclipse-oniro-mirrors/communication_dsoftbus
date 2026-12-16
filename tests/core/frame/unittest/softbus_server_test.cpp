@@ -831,4 +831,68 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest030, TestSize.Level1)
     EXPECT_EQ(pid, TEST_PUSH_CERTIFIED_PID);
     EXPECT_EQ(SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid(), -1);
 }
+
+/**
+ * @tc.name: SoftbusServerTest031
+ * @tc.desc: SoftbusRegisterService with the same (pkgName, pid) under a different permission scope must not
+ *           suppress the new scope's permission observer.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest031, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+    sptr<IRemoteObject> obj = GenerateRemoteObject();
+    ASSERT_NE(obj, nullptr);
+    const char *pkgName = "test031";
+    int32_t callingPid = (int32_t)IPCSkeleton::GetCallingPid();
+
+    int32_t ret = softBusServer->SoftbusRegisterService(pkgName, obj, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, callingPid));
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_DISTRIBUTED_DATASYNC));
+    EXPECT_FALSE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_ACCESS_BLUETOOTH));
+
+    ret = softBusServer->SoftbusRegisterService(pkgName, obj, OHOS_PERMISSION_ACCESS_BLUETOOTH);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_ACCESS_BLUETOOTH));
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_DISTRIBUTED_DATASYNC));
+
+    SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, callingPid);
+    SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, callingPid);
+    EXPECT_FALSE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, callingPid));
+}
+
+/**
+ * @tc.name: SoftbusServerTest032
+ * @tc.desc: SoftbusRegisterService with the same permission scope stays idempotent.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest032, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+    sptr<IRemoteObject> obj = GenerateRemoteObject();
+    ASSERT_NE(obj, nullptr);
+    const char *pkgName = "test032";
+    int32_t callingPid = (int32_t)IPCSkeleton::GetCallingPid();
+
+    int32_t ret = softBusServer->SoftbusRegisterService(pkgName, obj, OHOS_PERMISSION_ACCESS_BLUETOOTH);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = softBusServer->SoftbusRegisterService(pkgName, obj, OHOS_PERMISSION_ACCESS_BLUETOOTH);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, callingPid);
+    EXPECT_FALSE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, callingPid));
+    EXPECT_FALSE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_ACCESS_BLUETOOTH));
+}
 }
