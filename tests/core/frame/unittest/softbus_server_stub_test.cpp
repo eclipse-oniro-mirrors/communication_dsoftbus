@@ -3046,7 +3046,7 @@ HWTEST_F(SoftbusServerStubTest, IsEmulatorInnerTest001, TestSize.Level1)
 
 /*
  * @tc.name: BasicPermissionVerifyConversationTest001
- * @tc.desc: test BasicPermissionVerify returns OK for conversation codes (UDID check removed).
+ * @tc.desc: test BasicPermissionVerify returns PERMISSION_DENIED for conversation codes.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -3055,9 +3055,9 @@ HWTEST_F(SoftbusServerStubTest, BasicPermissionVerifyConversationTest001, TestSi
     SetAccessTokenPermission("SoftBusServerStubTest");
     sptr<OHOS::SoftBusServerStub> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
     ASSERT_NE(nullptr, softBusServer);
-    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_GET_TRUSTED_DEVICES), SOFTBUS_OK);
-    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_POST_CONVERSATION_DATA), SOFTBUS_OK);
-    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_REGISTER_CONVERSATION_LISTENER), SOFTBUS_OK);
-    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_UNREGISTER_CONVERSATION_LISTENER), SOFTBUS_OK);
+    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_GET_TRUSTED_DEVICES), SOFTBUS_PERMISSION_DENIED);
+    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_POST_CONVERSATION_DATA), SOFTBUS_PERMISSION_DENIED);
+    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_REGISTER_CONVERSATION_LISTENER), SOFTBUS_PERMISSION_DENIED);
+    EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_UNREGISTER_CONVERSATION_LISTENER), SOFTBUS_PERMISSION_DENIED);
 }
 }
