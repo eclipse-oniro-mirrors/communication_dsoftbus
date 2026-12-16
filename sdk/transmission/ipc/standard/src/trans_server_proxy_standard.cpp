@@ -52,7 +52,7 @@ static sptr<IRemoteObject> GetSystemAbility()
     }
     int32_t err = samgr->SendRequest(g_getSystemAbilityId, data, reply, option);
     if (err != SOFTBUS_OK) {
-        TRANS_LOGD(TRANS_SDK, "Get GetSystemAbility failed!");
+        TRANS_LOGD(TRANS_SDK, "send request failed");
         return nullptr;
     }
     return reply.ReadRemoteObject();
@@ -131,7 +131,7 @@ int32_t TransServerProxy::RemoveSessionServer(const char *pkgName, const char *s
         return SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED;
     }
     if (!data.WriteCString(sessionName)) {
-        TRANS_LOGE(TRANS_SDK, "session name failed!");
+        TRANS_LOGE(TRANS_SDK, "write session name failed!");
         return SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED;
     }
     if (!data.WriteUint64(timestamp)) {
@@ -179,7 +179,7 @@ int32_t TransServerProxy::ReleaseResources(int32_t channelId)
     }
     int32_t serverRet = 0;
     if (!reply.ReadInt32(serverRet)) {
-        TRANS_LOGE(TRANS_SDK, "failed to read serverRet failed");
+        TRANS_LOGE(TRANS_SDK, "read serverRet failed");
         return SOFTBUS_TRANS_PROXY_READINT_FAILED;
     }
     return SOFTBUS_OK;
@@ -555,7 +555,7 @@ int32_t TransServerProxy::SendMessage(int32_t channelId, int32_t channelType, co
         return SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED;
     }
     if (!data.WriteInt32(msgType)) {
-        TRANS_LOGE(TRANS_SDK, "wirte msgType failed!");
+        TRANS_LOGE(TRANS_SDK, "write msgType failed!");
         return SOFTBUS_TRANS_PROXY_WRITEINT_FAILED;
     }
 
@@ -946,7 +946,7 @@ int32_t TransServerProxy::GetSoftbusSpecObject(sptr<IRemoteObject> &object)
         return ret;
     }
     if (!reply.ReadInt32(ret)) {
-        TRANS_LOGE(TRANS_SDK, "send ret failed");
+        TRANS_LOGE(TRANS_SDK, "read ret failed");
         return SOFTBUS_TRANS_PROXY_READINT_FAILED;
     }
     if (ret == SOFTBUS_OK) {
@@ -1332,7 +1332,7 @@ int32_t TransServerProxy::GetProxyChannelState(int32_t uid, bool *isEnable)
     }
  
     if (!data.WriteInt32(uid)) {
-        TRANS_LOGE(TRANS_SDK, "[br_proxy] write channelId failed!");
+        TRANS_LOGE(TRANS_SDK, "[br_proxy] write uid failed!");
         return SOFTBUS_TRANS_PROXY_WRITEINT_FAILED;
     }
  
