@@ -16,6 +16,7 @@
 #include <gtest/gtest.h>
 #include <securec.h>
 
+#include "ipc_skeleton.h"
 #include "iservice_registry.h"
 #include "softbus_client_info_manager.h"
 #include "softbus_error_code.h"
@@ -285,6 +286,148 @@ HWTEST_F(SoftbusClientInfoManagerTest, SoftbusClientInfoManagerTest009, TestSize
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 
     ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceInner(pkgName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: SoftbusClientInfoManagerTest010
+ * @tc.desc: SoftbusAddService records the registration token, GetSoftbusClientTokenList returns the pair
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientInfoManagerTest, SoftbusClientInfoManagerTest010, TestSize.Level1)
+{
+    sptr<IRemoteObject> object = GenerateRemoteObject();
+    ASSERT_NE(object, nullptr);
+    sptr<IRemoteObject::DeathRecipient> deathRecipient = new TestDeathRecipient();
+    ASSERT_NE(deathRecipient, nullptr);
+    std::string pkgName = "softbus.client.info.test010";
+    std::string permissionName = "ohos.permission.DISTRIBUTED_DATASYNC";
+
+    int32_t ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(
+        pkgName, object, deathRecipient, TEST_PID, permissionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> clientList;
+    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(pkgName, clientList);
+    EXPECT_EQ(clientList.size(), static_cast<size_t>(1));
+    if (clientList.size() == 1) {
+        EXPECT_EQ(clientList[0].first, object);
+        EXPECT_EQ(clientList[0].second, static_cast<uint64_t>(IPCSkeleton::GetCallingTokenID()));
+    }
+
+    std::string removedPkgName;
+    int32_t removedPid = 0;
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveService(object, removedPkgName, &removedPid);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: SoftbusClientInfoManagerTest011
+ * @tc.desc: SoftbusRemoveService erases the token record in pair with the entry
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientInfoManagerTest, SoftbusClientInfoManagerTest011, TestSize.Level1)
+{
+    sptr<IRemoteObject> object = GenerateRemoteObject();
+    ASSERT_NE(object, nullptr);
+    sptr<IRemoteObject::DeathRecipient> deathRecipient = new TestDeathRecipient();
+    ASSERT_NE(deathRecipient, nullptr);
+    std::string pkgName = "softbus.client.info.test011";
+    std::string permissionName = "ohos.permission.DISTRIBUTED_DATASYNC";
+
+    int32_t ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(
+        pkgName, object, deathRecipient, TEST_PID, permissionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> clientList;
+    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(pkgName, clientList);
+    EXPECT_EQ(clientList.size(), static_cast<size_t>(1));
+
+    std::string removedPkgName;
+    int32_t removedPid = 0;
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveService(object, removedPkgName, &removedPid);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    clientList.clear();
+    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(pkgName, clientList);
+    EXPECT_EQ(clientList.size(), static_cast<size_t>(0));
+}
+
+/*
+ * @tc.name: SoftbusClientInfoManagerTest012
+ * @tc.desc: SoftbusRemoveServiceWithPid erases the token record in pair with the entry
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientInfoManagerTest, SoftbusClientInfoManagerTest012, TestSize.Level1)
+{
+    sptr<IRemoteObject> object = GenerateRemoteObject();
+    ASSERT_NE(object, nullptr);
+    sptr<IRemoteObject::DeathRecipient> deathRecipient = new TestDeathRecipient();
+    ASSERT_NE(deathRecipient, nullptr);
+    std::string pkgName = "softbus.client.info.test012";
+    std::string permissionName = "ohos.permission.DISTRIBUTED_DATASYNC";
+
+    int32_t ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(
+        pkgName, object, deathRecipient, TEST_PID, permissionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, TEST_PID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> clientList;
+    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(pkgName, clientList);
+    EXPECT_EQ(clientList.size(), static_cast<size_t>(0));
+}
+
+/*
+ * @tc.name: SoftbusClientInfoManagerTest013
+ * @tc.desc: composite key isolation: removing one entry of the same pid keeps the other entry's token
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusClientInfoManagerTest, SoftbusClientInfoManagerTest013, TestSize.Level1)
+{
+    sptr<IRemoteObject> objectA = GenerateRemoteObject();
+    ASSERT_NE(objectA, nullptr);
+    sptr<IRemoteObject> objectB = GenerateRemoteObject();
+    ASSERT_NE(objectB, nullptr);
+    sptr<IRemoteObject::DeathRecipient> deathRecipient = new TestDeathRecipient();
+    ASSERT_NE(deathRecipient, nullptr);
+    std::string pkgNameA = "softbus.client.info.test013a";
+    std::string pkgNameB = "softbus.client.info.test013b";
+    std::string permissionName = "ohos.permission.DISTRIBUTED_DATASYNC";
+
+    int32_t ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(
+        pkgNameA, objectA, deathRecipient, TEST_PID, permissionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(
+        pkgNameB, objectB, deathRecipient, TEST_PID, permissionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* remove only entry B (same pid as entry A) */
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgNameB, TEST_PID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* entry A's token record survives */
+    std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> clientList;
+    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(pkgNameA, clientList);
+    EXPECT_EQ(clientList.size(), static_cast<size_t>(1));
+    if (clientList.size() == 1) {
+        EXPECT_EQ(clientList[0].first, objectA);
+    }
+    clientList.clear();
+    SoftbusClientInfoManager::GetInstance().GetSoftbusClientTokenList(pkgNameB, clientList);
+    EXPECT_EQ(clientList.size(), static_cast<size_t>(0));
+
+    std::string removedPkgName;
+    int32_t removedPid = 0;
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveService(objectA, removedPkgName, &removedPid);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 }

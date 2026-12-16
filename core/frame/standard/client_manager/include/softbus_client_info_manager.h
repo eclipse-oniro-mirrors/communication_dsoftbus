@@ -17,6 +17,8 @@
 #define SOFTBUS_CLIENT_INFO_MANAGER_H
 
 #include <map>
+#include <utility>
+#include <vector>
 #include "iremote_proxy.h"
 #include "session.h"
 #include "trans_inner_session.h"
@@ -37,12 +39,15 @@ public:
     sptr<IRemoteObject> GetSoftbusClientProxy(const std::string &pkgName, int32_t pid);
     void GetSoftbusClientProxyMap(std::multimap<std::string, sptr<IRemoteObject>> &softbusClientMap);
     bool SoftbusClientIsExist(const std::string &pkgName, int32_t pid);
+    void GetSoftbusClientTokenList(const std::string &pkgName,
+        std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> &clientList);
 
 private:
     ~SoftbusClientInfoManager() = default;
     SoftbusClientInfoManager() = default;
     std::recursive_mutex clientObjectMapLock_;
     std::unordered_multimap<std::string, ClientObjPair> clientObjectMap_;
+    std::map<std::pair<std::string, int32_t>, uint64_t> clientTokenMap_;
     std::map<std::string, ISessionListenerInner> innerObjectMap_;
     DISALLOW_COPY_AND_MOVE(SoftbusClientInfoManager);
 };

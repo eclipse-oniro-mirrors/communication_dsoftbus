@@ -46,6 +46,7 @@ int32_t SoftbusClientInfoManager::SoftbusAddService(const std::string &pkgName, 
     clientObjectMap_.emplace(pkgName, clientObjPair);
 
     uint32_t tokenCaller = IPCSkeleton::GetCallingTokenID();
+    clientTokenMap_[std::make_pair(pkgName, pid)] = tokenCaller;
     SoftBusRegisterPermission(tokenCaller, permissionName.c_str(), pkgName.c_str(), pid);
 
     return SOFTBUS_OK;
@@ -92,6 +93,7 @@ int32_t SoftbusClientInfoManager::SoftbusRemoveService(const sptr<IRemoteObject>
             pkgName = iter->first;
             *pid = iter->second.first;
             object->RemoveDeathRecipient(iter->second.second.second);
+            (void)clientTokenMap_.erase(std::make_pair(iter->first, iter->second.first));
             (void)clientObjectMap_.erase(iter);
             break;
         }
@@ -108,6 +110,7 @@ int32_t SoftbusClientInfoManager::SoftbusRemoveServiceWithPid(const std::string 
     for (auto iter = clientObjectMap_.begin(); iter != clientObjectMap_.end(); ++iter) {
         if (iter->first == pkgName && iter->second.first == pid) {
             iter->second.second.first->RemoveDeathRecipient(iter->second.second.second);
+            (void)clientTokenMap_.erase(std::make_pair(pkgName, pid));
             (void)clientObjectMap_.erase(iter);
             COMM_LOGI(COMM_SVC, "[br_proxy]SoftbusRemoveServiceWithPid, pid=%{public}d, pkgName=%{public}s",
                 pid, pkgName.c_str());
@@ -177,6 +180,20 @@ bool SoftbusClientInfoManager::SoftbusClientIsExist(const std::string &pkgName, 
         }
     }
     return false;
+}
+
+void SoftbusClientInfoManager::GetSoftbusClientTokenList(const std::string &pkgName,
+    std::vector<std::pair<sptr<IRemoteObject>, uint64_t>> &clientList)
+{
+    std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
+    ClientObjRange range = clientObjectMap_.equal_range(pkgName);
+    for (auto iter = range.first; iter != range.second; ++iter) {
+        auto tokenIter = clientTokenMap_.find(std::make_pair(iter->first, iter->second.first));
+        if (tokenIter == clientTokenMap_.end()) {
+            continue;
+        }
+        clientList.emplace_back(std::make_pair(iter->second.second.first, tokenIter->second));
+    }
 }
 extern "C"
 {
