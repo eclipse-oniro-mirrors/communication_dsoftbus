@@ -1626,4 +1626,101 @@ HWTEST_F(LNNConnectionFsmTest, IS_WIFI_CONNECT_INFO_CHANGED_TEST_002, TestSize.L
     NodeInfo newNodeInfo = {};
     EXPECT_FALSE(IsWifiConnectInfoChanged(&oldNodeInfo, &newNodeInfo, CONNECTION_ADDR_WLAN));
 }
+
+/*
+ * @tc.name: NOTIFY_JOIN_RESULT_TEST_001
+ * @tc.desc: test NotifyJoinResult with CONNECTION_ADDR_ETH and port mismatch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNConnectionFsmTest, NOTIFY_JOIN_RESULT_TEST_001, TestSize.Level1)
+{
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    EXPECT_CALL(serviceMock, LnnNotifyJoinResult).WillRepeatedly(Return());
+
+    LnnConnectionFsm fsm = {};
+    fsm.isDead = false;
+    NodeInfo nodeInfo = {};
+    (void)strcpy_s(nodeInfo.networkId, NETWORK_ID_BUF_LEN, NETWORKID1);
+    nodeInfo.connectInfo.ifInfo[WLAN_IF].authPort = 2000;
+    fsm.connInfo.nodeInfo = &nodeInfo;
+    fsm.connInfo.addr.type = CONNECTION_ADDR_ETH;
+    fsm.connInfo.addr.info.ip.port = 1000;
+
+    NotifyJoinResult(&fsm, NETWORKID1, SOFTBUS_OK);
+    EXPECT_EQ(fsm.connInfo.addr.info.ip.port, 2000);
+}
+
+/*
+ * @tc.name: NOTIFY_JOIN_RESULT_TEST_002
+ * @tc.desc: test NotifyJoinResult with CONNECTION_ADDR_ETH and port same, and null fsm
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNConnectionFsmTest, NOTIFY_JOIN_RESULT_TEST_002, TestSize.Level1)
+{
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    EXPECT_CALL(serviceMock, LnnNotifyJoinResult).WillRepeatedly(Return());
+
+    LnnConnectionFsm fsm = {};
+    fsm.isDead = false;
+    NodeInfo nodeInfo = {};
+    (void)strcpy_s(nodeInfo.networkId, NETWORK_ID_BUF_LEN, NETWORKID1);
+    nodeInfo.connectInfo.ifInfo[WLAN_IF].authPort = 1000;
+    fsm.connInfo.nodeInfo = &nodeInfo;
+    fsm.connInfo.addr.type = CONNECTION_ADDR_ETH;
+    fsm.connInfo.addr.info.ip.port = 1000;
+
+    NotifyJoinResult(&fsm, NETWORKID1, SOFTBUS_OK);
+    EXPECT_EQ(fsm.connInfo.addr.info.ip.port, 1000);
+
+    NotifyJoinResult(nullptr, NETWORKID1, SOFTBUS_OK);
+
+    fsm.connInfo.flag = 0;
+    NotifyJoinResult(&fsm, NETWORKID1, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_FILL_CONN_INFO_TEST_001
+ * @tc.desc: test LnnFillConnInfo with moved strcpy_s success and AuthGetVersion fail
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNConnectionFsmTest, LNN_FILL_CONN_INFO_TEST_001, TestSize.Level1)
+{
+    NiceMock<LnnConnFsmInterfaceMock> lnnConnMock;
+    NiceMock<LnnAuthtInterfaceMock> authMock;
+    ON_CALL(lnnConnMock, LnnConvAddrTypeToDiscType).WillByDefault(Return(DISCOVERY_TYPE_WIFI));
+    ON_CALL(lnnConnMock, AuthGetServerSide).WillByDefault(Return(SOFTBUS_OK));
+    EXPECT_CALL(authMock, AuthGetVersion).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+
+    LnnConntionInfo connInfo = {};
+    NodeInfo nodeInfo = {};
+    (void)strcpy_s(nodeInfo.networkId, NETWORK_ID_BUF_LEN, NETWORKID1);
+    connInfo.nodeInfo = &nodeInfo;
+    connInfo.addr.type = CONNECTION_ADDR_WLAN;
+    connInfo.authHandle.authId = 1;
+
+    int32_t ret = LnnFillConnInfo(&connInfo);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    EXPECT_STREQ(connInfo.peerNetworkId, NETWORKID1);
+}
+
+/*
+ * @tc.name: LNN_FILL_CONN_INFO_TEST_002
+ * @tc.desc: test LnnFillConnInfo with null nodeInfo
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNConnectionFsmTest, LNN_FILL_CONN_INFO_TEST_002, TestSize.Level1)
+{
+    LnnConntionInfo connInfo = {};
+    connInfo.nodeInfo = nullptr;
+    int32_t ret = LnnFillConnInfo(&connInfo);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
 } // namespace OHOS

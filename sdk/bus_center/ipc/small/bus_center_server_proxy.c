@@ -129,9 +129,15 @@ static int32_t OnActiveMetaNode(Reply *info, IpcIo *reply, uint32_t infoSize)
 {
     ReadInt32(reply, &(info->retCode));
     if (info->retCode == SOFTBUS_OK) {
-        info->data = (void *)ReadString(reply, &infoSize);
-        if (infoSize != (NETWORK_ID_BUF_LEN - 1)) {
-            LNN_LOGE(LNN_EVENT, "invalid meta node id length=%{public}u", infoSize);
+        size_t len = 0;
+        info->data = (void *)ReadString(reply, &len);
+        if (info->data == NULL) {
+            LNN_LOGE(LNN_EVENT, "read meta node id failed");
+            return SOFTBUS_NETWORK_INVALID_REPLY_DATA;
+        }
+        info->dataLen = (int32_t)len;
+        if (len != (NETWORK_ID_BUF_LEN - 1)) {
+            LNN_LOGE(LNN_EVENT, "invalid meta node id length=%{public}zu", len);
             return SOFTBUS_INVALID_PARAM;
         }
     }

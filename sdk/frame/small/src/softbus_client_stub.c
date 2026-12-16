@@ -134,6 +134,7 @@ static void *DeathProcTask(void *arg)
     ListNode sessionServerInfoList;
     ListInit(&sessionServerInfoList);
     ClientCleanAllSessionWhenServerDeath(&sessionServerInfoList);
+    BusCenterCleanAllRequestWhenServerDeath();
 
     int32_t cnt = 0;
     for (cnt = 0; cnt < CYCLE_NUM_MAX; cnt++) {

@@ -48,6 +48,7 @@ typedef struct {
 
 int32_t BusCenterClientInit(void);
 void BusCenterClientDeinit(void);
+void BusCenterCleanAllRequestWhenServerDeath(void);
 
 int32_t JoinLNNInner(const char *pkgName, ConnectionAddr *target, OnJoinLNNResult cb, bool isForceJoin);
 int32_t LeaveLNNInner(const char *pkgName, const char *networkId, OnLeaveLNNResult cb);
