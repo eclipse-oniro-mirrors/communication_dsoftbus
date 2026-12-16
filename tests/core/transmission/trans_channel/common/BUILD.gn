@@ -182,6 +182,7 @@ ohos_unittest("TransInnerTest") {
   sources = [
     "mock/trans_inner_test_mock.cpp",
     "trans_inner_test.cpp",
+    "trans_inner_test_part2.cpp",
   ]
 
   include_dirs = [

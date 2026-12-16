@@ -386,4 +386,424 @@ HWTEST_F(SoftBusMessageOpenChannelTest, TransPackMetaTypeSpecificData001, TestSi
     int32_t ret = TransPackMetaTypeSpecificData(&appInfo, nullptr);
     EXPECT_EQ(ret, SOFTBUS_FUNC_NOT_SUPPORT);
 }
+
+/*
+ * @tc.name: UnpackRequest005
+ * @tc.desc: UnpackRequest005, UnpackFirstData fails on invalid base64 fast data.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest005, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddNumberToObject(msg, FIRST_DATA_SIZE, fastTransDataSize);
+    cJSON_AddStringToObject(msg, FIRST_DATA, "invalid-fast-data!!!");
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    int32_t ret = UnpackRequest(msg, appInfo);
+    EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
+    EXPECT_EQ(nullptr, appInfo->fastTransData);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackRequest006
+ * @tc.desc: UnpackRequest006, missing GROUP_ID fails in ParseMessageToAppInfo.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest006, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, BUS_NAME, "com.test.unpack.request");
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    int32_t ret = UnpackRequest(msg, appInfo);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    EXPECT_STREQ("com.test.unpack.request", appInfo->myData.sessionName);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackRequest007
+ * @tc.desc: UnpackRequest007, valid session key with default API_V1 returns ok.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest007, TestSize.Level1)
+{
+    unsigned char keyBytes[SESSION_KEY_LENGTH] = { 0 };
+    for (int32_t i = 0; i < SESSION_KEY_LENGTH; i++) {
+        keyBytes[i] = (unsigned char)(i + 1);
+    }
+    unsigned char encodeKey[BASE64KEY] = { 0 };
+    size_t keyLen = 0;
+    int32_t ret = SoftBusBase64Encode(encodeKey, BASE64KEY, &keyLen, keyBytes, SESSION_KEY_LENGTH);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, BUS_NAME, "com.test.unpack.request");
+    cJSON_AddStringToObject(msg, GROUP_ID, g_groupid);
+    cJSON_AddStringToObject(msg, SESSION_KEY, (char *)encodeKey);
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    ret = UnpackRequest(msg, appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(0, memcmp(appInfo->sessionKey, keyBytes, SESSION_KEY_LENGTH));
+    EXPECT_STREQ("com.test.unpack.request", appInfo->myData.sessionName);
+    EXPECT_STREQ(g_groupid, appInfo->groupId);
+    EXPECT_EQ(API_V1, appInfo->peerData.apiVersion);
+    EXPECT_EQ(-1, appInfo->myHandleId);
+    EXPECT_EQ(-1, appInfo->peerHandleId);
+    EXPECT_EQ(INVALID_USER_ID, appInfo->peerData.userId);
+    EXPECT_EQ(-1, appInfo->peerData.uid);
+    EXPECT_EQ(-1, appInfo->peerData.pid);
+    EXPECT_EQ(0, appInfo->peerData.dataConfig);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackRequest008
+ * @tc.desc: UnpackRequest008, API_V2 missing PKG_NAME fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest008, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, BUS_NAME, "com.test.unpack.request");
+    cJSON_AddStringToObject(msg, GROUP_ID, g_groupid);
+    cJSON_AddNumberToObject(msg, API_VERSION, API_V2);
+    cJSON_AddStringToObject(msg, CLIENT_BUS_NAME, g_sessionName);
+    cJSON_AddStringToObject(msg, AUTH_STATE, g_sessionKey);
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    int32_t ret = UnpackRequest(msg, appInfo);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackRequest009
+ * @tc.desc: UnpackRequest009, API_V2 missing CLIENT_BUS_NAME fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest009, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, BUS_NAME, "com.test.unpack.request");
+    cJSON_AddStringToObject(msg, GROUP_ID, g_groupid);
+    cJSON_AddNumberToObject(msg, API_VERSION, API_V2);
+    cJSON_AddStringToObject(msg, PKG_NAME, g_pkgName);
+    cJSON_AddStringToObject(msg, AUTH_STATE, g_sessionKey);
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    int32_t ret = UnpackRequest(msg, appInfo);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackRequest010
+ * @tc.desc: UnpackRequest010, API_V2 missing AUTH_STATE fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest010, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, BUS_NAME, "com.test.unpack.request");
+    cJSON_AddStringToObject(msg, GROUP_ID, g_groupid);
+    cJSON_AddNumberToObject(msg, API_VERSION, API_V2);
+    cJSON_AddStringToObject(msg, PKG_NAME, g_pkgName);
+    cJSON_AddStringToObject(msg, CLIENT_BUS_NAME, g_sessionName);
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    int32_t ret = UnpackRequest(msg, appInfo);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackRequest011
+ * @tc.desc: UnpackRequest011, API_V2 minimal valid message uses default optional fields.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest011, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, BUS_NAME, "com.test.unpack.request");
+    cJSON_AddStringToObject(msg, GROUP_ID, g_groupid);
+    cJSON_AddNumberToObject(msg, API_VERSION, API_V2);
+    cJSON_AddStringToObject(msg, PKG_NAME, g_pkgName);
+    cJSON_AddStringToObject(msg, CLIENT_BUS_NAME, g_sessionName);
+    cJSON_AddStringToObject(msg, AUTH_STATE, g_sessionKey);
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    int32_t ret = UnpackRequest(msg, appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(API_V2, appInfo->peerData.apiVersion);
+    EXPECT_STREQ(g_pkgName, appInfo->peerData.pkgName);
+    EXPECT_STREQ(g_sessionName, appInfo->peerData.sessionName);
+    EXPECT_STREQ(g_sessionKey, appInfo->peerData.authState);
+    EXPECT_EQ(WIFI_STA, appInfo->routeType);
+    EXPECT_EQ(BUSINESS_TYPE_NOT_CARE, appInfo->businessType);
+    EXPECT_EQ(TOKENID_NOT_SET, appInfo->callingTokenId);
+    EXPECT_EQ(0, appInfo->channelCapability);
+    EXPECT_FALSE(appInfo->isMultiNeg);
+    EXPECT_EQ(0, appInfo->peerData.channelId);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackRequest012
+ * @tc.desc: UnpackRequest012, API_V2 full optional fields are parsed.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest012, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, BUS_NAME, "com.test.unpack.request");
+    cJSON_AddStringToObject(msg, GROUP_ID, g_groupid);
+    cJSON_AddNumberToObject(msg, API_VERSION, API_V2);
+    cJSON_AddStringToObject(msg, PKG_NAME, g_pkgName);
+    cJSON_AddStringToObject(msg, CLIENT_BUS_NAME, g_sessionName);
+    cJSON_AddStringToObject(msg, AUTH_STATE, g_sessionKey);
+    cJSON_AddNumberToObject(msg, MSG_ROUTE_TYPE, 3);
+    cJSON_AddNumberToObject(msg, BUSINESS_TYPE, 2);
+    cJSON_AddNumberToObject(msg, JSON_KEY_CALLING_TOKEN_ID, 999);
+    cJSON_AddNumberToObject(msg, TRANS_CAPABILITY, 8);
+    cJSON_AddNumberToObject(msg, LINKED_CHANNEL_ID, 5);
+    cJSON_AddNumberToObject(msg, MY_CHANNEL_ID, 77);
+    cJSON_AddNumberToObject(msg, USER_ID, 101);
+    cJSON_AddNumberToObject(msg, MY_HANDLE_ID, 11);
+    cJSON_AddNumberToObject(msg, PEER_HANDLE_ID, 22);
+    cJSON_AddNumberToObject(msg, MTU_SIZE, 2048);
+    cJSON_AddNumberToObject(msg, UID, 1000);
+    cJSON_AddNumberToObject(msg, PID, 2000);
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    int32_t ret = UnpackRequest(msg, appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(3, (int32_t)appInfo->routeType);
+    EXPECT_EQ(2, (int32_t)appInfo->businessType);
+    EXPECT_EQ(999, (int32_t)appInfo->callingTokenId);
+    EXPECT_EQ(8 & TRANS_CHANNEL_CAPABILITY, appInfo->channelCapability);
+    EXPECT_TRUE(appInfo->isMultiNeg);
+    EXPECT_EQ(5, appInfo->linkedChannelId);
+    EXPECT_EQ(77, appInfo->peerData.channelId);
+    EXPECT_EQ(101, appInfo->peerData.userId);
+    EXPECT_EQ(11, appInfo->peerHandleId);
+    EXPECT_EQ(22, appInfo->myHandleId);
+    EXPECT_EQ(2048, (int32_t)appInfo->peerData.dataConfig);
+    EXPECT_EQ(1000, appInfo->peerData.uid);
+    EXPECT_EQ(2000, appInfo->peerData.pid);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackReply003
+ * @tc.desc: UnpackReply003, missing or mismatched DEVICE_ID fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackReply003, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    uint16_t fastDataSize = 0;
+
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    int32_t ret = UnpackReply(msg, appInfo, &fastDataSize);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+
+    cJSON_AddStringToObject(msg, DEVICE_ID, "otherDeviceId");
+    ret = UnpackReply(msg, appInfo, &fastDataSize);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_UUID, ret);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackReply004
+ * @tc.desc: UnpackReply004, default API_V1 with only matched DEVICE_ID returns ok.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackReply004, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    uint16_t fastDataSize = 12345;
+
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, DEVICE_ID, "");
+    int32_t ret = UnpackReply(msg, appInfo, &fastDataSize);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(12345, fastDataSize);
+    EXPECT_EQ(API_V1, appInfo->peerData.apiVersion);
+    EXPECT_EQ(-1, appInfo->myHandleId);
+    EXPECT_EQ(-1, appInfo->peerHandleId);
+    EXPECT_EQ(-1, appInfo->peerData.uid);
+    EXPECT_EQ(-1, appInfo->peerData.pid);
+    EXPECT_EQ(INVALID_USER_ID, appInfo->peerData.userId);
+    EXPECT_EQ(0, appInfo->channelCapability);
+    EXPECT_EQ(0, (int32_t)appInfo->peerData.dataConfig);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackReply005
+ * @tc.desc: UnpackReply005, API_V2 missing PKG_NAME fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackReply005, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    uint16_t fastDataSize = 0;
+
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, DEVICE_ID, "");
+    cJSON_AddNumberToObject(msg, API_VERSION, API_V2);
+    cJSON_AddStringToObject(msg, AUTH_STATE, g_sessionKey);
+    int32_t ret = UnpackReply(msg, appInfo, &fastDataSize);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackReply006
+ * @tc.desc: UnpackReply006, API_V2 missing AUTH_STATE fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackReply006, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    uint16_t fastDataSize = 0;
+
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, DEVICE_ID, "");
+    cJSON_AddNumberToObject(msg, API_VERSION, API_V2);
+    cJSON_AddStringToObject(msg, PKG_NAME, g_pkgName);
+    int32_t ret = UnpackReply(msg, appInfo, &fastDataSize);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackReply007
+ * @tc.desc: UnpackReply007, API_V2 valid message parses channelCapability without mask.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackReply007, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    uint16_t fastDataSize = 0;
+
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, DEVICE_ID, "");
+    cJSON_AddNumberToObject(msg, API_VERSION, API_V2);
+    cJSON_AddStringToObject(msg, PKG_NAME, g_pkgName);
+    cJSON_AddStringToObject(msg, AUTH_STATE, g_sessionKey);
+    cJSON_AddNumberToObject(msg, TRANS_CAPABILITY, 8);
+    int32_t ret = UnpackReply(msg, appInfo, &fastDataSize);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(API_V2, appInfo->peerData.apiVersion);
+    EXPECT_STREQ(g_pkgName, appInfo->peerData.pkgName);
+    EXPECT_STREQ(g_sessionKey, appInfo->peerData.authState);
+    EXPECT_EQ(8, appInfo->channelCapability);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: UnpackReply008
+ * @tc.desc: UnpackReply008, API_V1 full optional fields are parsed.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusMessageOpenChannelTest, UnpackReply008, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    uint16_t fastDataSize = 0;
+
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    cJSON_AddStringToObject(msg, DEVICE_ID, "");
+    cJSON_AddNumberToObject(msg, FIRST_DATA_SIZE, fastTransDataSize);
+    cJSON_AddNumberToObject(msg, UID, 1000);
+    cJSON_AddNumberToObject(msg, PID, 2000);
+    cJSON_AddNumberToObject(msg, USER_ID, 101);
+    cJSON_AddNumberToObject(msg, MY_HANDLE_ID, 11);
+    cJSON_AddNumberToObject(msg, PEER_HANDLE_ID, 22);
+    cJSON_AddNumberToObject(msg, MTU_SIZE, 4096);
+    int32_t ret = UnpackReply(msg, appInfo, &fastDataSize);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(fastTransDataSize, fastDataSize);
+    EXPECT_EQ(1000, appInfo->peerData.uid);
+    EXPECT_EQ(2000, appInfo->peerData.pid);
+    EXPECT_EQ(101, appInfo->peerData.userId);
+    EXPECT_EQ(11, appInfo->peerHandleId);
+    EXPECT_EQ(22, appInfo->myHandleId);
+    EXPECT_EQ(4096, (int32_t)appInfo->peerData.dataConfig);
+    EXPECT_EQ(0, appInfo->channelCapability);
+
+    cJSON_Delete(msg);
+    SoftBusFree(appInfo);
+}
 } // OHOS

@@ -52,6 +52,100 @@ extern "C" struct WifiDirectManager *GetWifiDirectManager(void)
     return &g_wifiDirectManager;
 }
 
+namespace {
+constexpr int32_t TEST_WIFI_STATE_DEACTIVATING = 3;
+constexpr int32_t TEST_WIFI_STATE_SEMIACTIVATING = 4;
+constexpr int32_t TEST_WIFI_STATE_SEMIACTIVE = 5;
+constexpr uint32_t TEST_CAP_BIT_BLE = (1U << 0);
+constexpr uint32_t TEST_CAP_BIT_BR = (1U << 1);
+constexpr uint32_t TEST_CAP_BIT_WIFI = (1U << 2);
+constexpr uint32_t TEST_CAP_BIT_WIFI_P2P = (1U << 3);
+constexpr uint32_t TEST_CAP_BIT_WIFI_24G = (1U << 4);
+constexpr uint32_t TEST_CAP_BIT_WIFI_5G = (1U << 5);
+
+std::function<int32_t(void)> g_wifiStateHook;
+std::function<int32_t(uint32_t *)> g_localNumInfoHook;
+std::function<int32_t(const char *, uint32_t *)> g_remoteNumInfoHook;
+std::function<int32_t(char *, uint32_t)> g_localStrInfoHook;
+std::function<bool(int32_t)> g_checkHtpPermissionHook;
+std::function<int32_t(const char *, uint64_t *)> g_getTokenIdHook;
+std::function<int32_t(const char *, char *, int32_t)> g_getLocalIpHook;
+std::function<int32_t(const char *, char *, size_t, char *, size_t)> g_getMacHook;
+
+int32_t MockGetLocalIpByRemoteIp(const char *remoteIp, char *localIp, int32_t localIpSize)
+{
+    if (g_getLocalIpHook) {
+        return g_getLocalIpHook(remoteIp, localIp, localIpSize);
+    }
+    return SOFTBUS_NOT_FIND;
+}
+
+int32_t MockGetLocalAndRemoteMacByRemoteIp(
+    const char *remoteIp, char *localMac, size_t localMacSize, char *remoteMac, size_t remoteMacSize)
+{
+    if (g_getMacHook) {
+        return g_getMacHook(remoteIp, localMac, localMacSize, remoteMac, remoteMacSize);
+    }
+    return SOFTBUS_NOT_FIND;
+}
+
+struct WifiDirectManager g_ipMgr = {
+    .getLocalIpByRemoteIp = MockGetLocalIpByRemoteIp,
+};
+
+struct WifiDirectManager g_macMgr = {
+    .getLocalAndRemoteMacByRemoteIp = MockGetLocalAndRemoteMacByRemoteIp,
+};
+} // namespace
+
+extern "C" int32_t SoftBusGetWifiState(void)
+{
+    if (g_wifiStateHook) {
+        return g_wifiStateHook();
+    }
+    return TEST_WIFI_STATE_DEACTIVATING;
+}
+
+extern "C" int32_t LnnGetLocalNumU32Info(InfoKey, uint32_t *info)
+{
+    if (g_localNumInfoHook) {
+        return g_localNumInfoHook(info);
+    }
+    return SOFTBUS_NO_INIT;
+}
+
+extern "C" int32_t LnnGetRemoteNumU32Info(const char *networkId, InfoKey, uint32_t *info)
+{
+    if (g_remoteNumInfoHook) {
+        return g_remoteNumInfoHook(networkId, info);
+    }
+    return SOFTBUS_NO_INIT;
+}
+
+extern "C" int32_t LnnGetLocalStrInfo(InfoKey, char *info, uint32_t len)
+{
+    if (g_localStrInfoHook) {
+        return g_localStrInfoHook(info, len);
+    }
+    return SOFTBUS_NO_INIT;
+}
+
+extern "C" bool CheckHtpPermissionPacked(int32_t uid)
+{
+    if (g_checkHtpPermissionHook) {
+        return g_checkHtpPermissionHook(uid);
+    }
+    return false;
+}
+
+extern "C" int32_t TransGetTokenIdBySessionName(const char *sessionName, uint64_t *tokenId)
+{
+    if (g_getTokenIdHook) {
+        return g_getTokenIdHook(sessionName, tokenId);
+    }
+    return SOFTBUS_NO_INIT;
+}
+
 class TransChannelCommonTest : public testing::Test {
 public:
     TransChannelCommonTest()
@@ -66,11 +160,27 @@ public:
     {
         g_setEdcaParamHook = nullptr;
         g_getMgrHook = nullptr;
+        g_wifiStateHook = nullptr;
+        g_localNumInfoHook = nullptr;
+        g_remoteNumInfoHook = nullptr;
+        g_localStrInfoHook = nullptr;
+        g_checkHtpPermissionHook = nullptr;
+        g_getTokenIdHook = nullptr;
+        g_getLocalIpHook = nullptr;
+        g_getMacHook = nullptr;
     }
     void TearDown() override
     {
         g_setEdcaParamHook = nullptr;
         g_getMgrHook = nullptr;
+        g_wifiStateHook = nullptr;
+        g_localNumInfoHook = nullptr;
+        g_remoteNumInfoHook = nullptr;
+        g_localStrInfoHook = nullptr;
+        g_checkHtpPermissionHook = nullptr;
+        g_getTokenIdHook = nullptr;
+        g_getLocalIpHook = nullptr;
+        g_getMacHook = nullptr;
     }
 };
 
@@ -944,5 +1054,551 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest019, TestSize.Level
     EXPECT_CALL(mock, TransOpenUdpChannel(_, _, _)).WillOnce(Return(SOFTBUS_OK));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_UDP, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: FillAppInfoTest001
+ * @tc.desc: FillAppInfo returns directly when any parameter is NULL.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, FillAppInfoTest001, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    SessionParam param;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo transInfo;
+    (void)memset_s(&transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    LaneConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+
+    FillAppInfo(nullptr, &param, &transInfo, &connInfo);
+    FillAppInfo(&appInfo, nullptr, &transInfo, &connInfo);
+    FillAppInfo(&appInfo, &param, nullptr, &connInfo);
+    FillAppInfo(&appInfo, &param, &transInfo, nullptr);
+    EXPECT_EQ(0, transInfo.channelType);
+    EXPECT_EQ(0, appInfo.channelType);
+}
+
+/*
+ * @tc.name: FillAppInfoTest002
+ * @tc.desc: FillAppInfo fills CHANNEL_TYPE_BUTT without attr and CHANNEL_TYPE_PROXY for proxy link types.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, FillAppInfoTest002, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    SessionParam param;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo transInfo;
+    (void)memset_s(&transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    LaneConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+
+    connInfo.type = LANE_HML;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_BUTT, transInfo.channelType);
+    EXPECT_EQ(CHANNEL_TYPE_BUTT, appInfo.channelType);
+
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    attr.dataType = TYPE_BYTES;
+    param.attr = &attr;
+    LaneLinkType proxyLinkTypes[] = {
+        LANE_BR, LANE_BLE, LANE_BLE_DIRECT, LANE_COC, LANE_COC_DIRECT, LANE_SLE, LANE_SLE_DIRECT,
+    };
+    for (uint32_t i = 0; i < sizeof(proxyLinkTypes) / sizeof(proxyLinkTypes[0]); i++) {
+        connInfo.type = proxyLinkTypes[i];
+        transInfo.channelType = -1;
+        appInfo.channelType = -1;
+        FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+        EXPECT_EQ(CHANNEL_TYPE_PROXY, transInfo.channelType);
+        EXPECT_EQ(CHANNEL_TYPE_PROXY, appInfo.channelType);
+    }
+
+    connInfo.type = LANE_HML;
+    transInfo.channelType = -1;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_TCP_DIRECT, transInfo.channelType);
+}
+
+/*
+ * @tc.name: FillAppInfoTest003
+ * @tc.desc: FillAppInfo fills CHANNEL_TYPE_UDP for file and stream data types.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, FillAppInfoTest003, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    SessionParam param;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo transInfo;
+    (void)memset_s(&transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    LaneConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    param.attr = &attr;
+    connInfo.type = LANE_P2P;
+
+    attr.dataType = TYPE_FILE;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_UDP, transInfo.channelType);
+
+    attr.dataType = TYPE_STREAM;
+    attr.attr.streamAttr.streamType = RAW_STREAM;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_UDP, transInfo.channelType);
+
+    attr.attr.streamAttr.streamType = COMMON_VIDEO_STREAM;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_UDP, transInfo.channelType);
+
+    attr.attr.streamAttr.streamType = COMMON_AUDIO_STREAM;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_UDP, transInfo.channelType);
+}
+
+/*
+ * @tc.name: FillAppInfoTest004
+ * @tc.desc: FillAppInfo fills TCP_DIRECT/BUTT channel type and copies flow info.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, FillAppInfoTest004, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    SessionParam param;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo transInfo;
+    (void)memset_s(&transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    LaneConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    param.attr = &attr;
+    connInfo.type = LANE_P2P;
+
+    attr.dataType = TYPE_MESSAGE;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_TCP_DIRECT, transInfo.channelType);
+
+    attr.dataType = TYPE_STREAM;
+    attr.attr.streamAttr.streamType = -1;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_BUTT, transInfo.channelType);
+
+    attr.dataType = -1;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(CHANNEL_TYPE_BUTT, transInfo.channelType);
+
+    attr.dataType = TYPE_MESSAGE;
+    param.flowInfo.flowSize = 12345;
+    param.flowInfo.sessionType = (FlowSessionType)1;
+    param.flowInfo.flowQosType = (FlowQosType)2;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_EQ(12345, appInfo.flowInfo.flowSize);
+    EXPECT_EQ((FlowSessionType)1, appInfo.flowInfo.sessionType);
+    EXPECT_EQ((FlowQosType)2, appInfo.flowInfo.flowQosType);
+    EXPECT_EQ(LANE_P2P, appInfo.linkType);
+}
+
+/*
+ * @tc.name: FillAppInfoTest005
+ * @tc.desc: FillAppInfo copies local ip for LANE_P2P and LANE_HML link types.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, FillAppInfoTest005, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    SessionParam param;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo transInfo;
+    (void)memset_s(&transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    LaneConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    attr.dataType = TYPE_MESSAGE;
+    param.attr = &attr;
+    (void)strcpy_s(connInfo.connInfo.p2p.localIp, IP_LEN, "10.1.1.1");
+
+    connInfo.type = LANE_P2P;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_STREQ("10.1.1.1", appInfo.myData.addr);
+
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    connInfo.type = LANE_HML;
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_STREQ("10.1.1.1", appInfo.myData.addr);
+}
+
+/*
+ * @tc.name: FillAppInfoTest006
+ * @tc.desc: FillAppInfo gets local ip by remote ip for LANE_P2P_REUSE link type.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, FillAppInfoTest006, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    SessionParam param;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo transInfo;
+    (void)memset_s(&transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    LaneConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    attr.dataType = TYPE_MESSAGE;
+    param.attr = &attr;
+    connInfo.type = LANE_P2P_REUSE;
+    (void)strcpy_s(connInfo.connInfo.wlan.addr, MAX_SOCKET_ADDR_LEN, "172.16.0.9");
+
+    g_getMgrHook = []() -> struct WifiDirectManager * {
+        return nullptr;
+    };
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_STREQ("", appInfo.myData.addr);
+
+    g_getMgrHook = []() -> struct WifiDirectManager * {
+        return &g_nullEdcaMgr;
+    };
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_STREQ("", appInfo.myData.addr);
+
+    g_getMgrHook = []() -> struct WifiDirectManager * {
+        return &g_ipMgr;
+    };
+    g_getLocalIpHook = [](const char *, char *, int32_t) {
+        return SOFTBUS_NOT_FIND;
+    };
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_STREQ("", appInfo.myData.addr);
+
+    g_getLocalIpHook = [](const char *remoteIp, char *localIp, int32_t localIpSize) {
+        EXPECT_STREQ("172.16.0.9", remoteIp);
+        return (strcpy_s(localIp, localIpSize, "192.168.3.4") == EOK) ? SOFTBUS_OK : SOFTBUS_ERR;
+    };
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_STREQ("192.168.3.4", appInfo.myData.addr);
+}
+
+/*
+ * @tc.name: FillAppInfoTest007
+ * @tc.desc: FillAppInfo fills flash light info when low latency and htp permission granted.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, FillAppInfoTest007, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    SessionParam param;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo transInfo;
+    (void)memset_s(&transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    LaneConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    attr.dataType = TYPE_MESSAGE;
+    param.attr = &attr;
+    connInfo.type = LANE_HML;
+    connInfo.isLowLatency = true;
+    (void)strcpy_s(connInfo.connInfo.p2p.localIp, IP_LEN, "10.0.0.1");
+    (void)strcpy_s(connInfo.connInfo.p2p.peerIp, IP_LEN, "10.0.0.2");
+
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_FALSE(appInfo.isFlashLight);
+
+    g_checkHtpPermissionHook = [](int32_t) {
+        return true;
+    };
+    g_getMgrHook = []() -> struct WifiDirectManager * {
+        return nullptr;
+    };
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_TRUE(appInfo.isFlashLight);
+
+    g_getMgrHook = []() -> struct WifiDirectManager * {
+        return &g_nullEdcaMgr;
+    };
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_TRUE(appInfo.isFlashLight);
+
+    g_getMgrHook = []() -> struct WifiDirectManager * {
+        return &g_macMgr;
+    };
+    g_getMacHook = [](const char *, char *, size_t, char *, size_t) {
+        return SOFTBUS_NOT_FIND;
+    };
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_TRUE(appInfo.isFlashLight);
+    EXPECT_STREQ("", appInfo.myData.addr);
+
+    g_getMacHook = [](const char *remoteIp, char *localMac, size_t localMacSize,
+        char *remoteMac, size_t remoteMacSize) {
+        EXPECT_STREQ("10.0.0.2", remoteIp);
+        if (strcpy_s(localMac, localMacSize, "aa:bb:cc:dd:ee:ff") != EOK) {
+            return SOFTBUS_ERR;
+        }
+        if (strcpy_s(remoteMac, remoteMacSize, "11:22:33:44:55:66") != EOK) {
+            return SOFTBUS_ERR;
+        }
+        return SOFTBUS_OK;
+    };
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
+    EXPECT_TRUE(appInfo.isFlashLight);
+    EXPECT_STREQ("aa:bb:cc:dd:ee:ff", appInfo.myData.mac);
+    EXPECT_STREQ("11:22:33:44:55:66", appInfo.peerData.mac);
+    EXPECT_STREQ("10.0.0.1", appInfo.myData.addr);
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest101
+ * @tc.desc: TransGetDeviceState returns DEVICE_STATE_INVALID when networkId is NULL.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest101, TestSize.Level1)
+{
+    EXPECT_EQ(DEVICE_STATE_INVALID, TransGetDeviceState(nullptr));
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest102
+ * @tc.desc: TransGetDeviceState returns LOCAL_WIFI_HALF_OFF when wifi is semi activating or semi active.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest102, TestSize.Level1)
+{
+    g_wifiStateHook = []() {
+        return TEST_WIFI_STATE_SEMIACTIVATING;
+    };
+    EXPECT_EQ(DEVICE_STATE_LOCAL_WIFI_HALF_OFF, TransGetDeviceState("testNetId"));
+
+    g_wifiStateHook = []() {
+        return TEST_WIFI_STATE_SEMIACTIVE;
+    };
+    EXPECT_EQ(DEVICE_STATE_LOCAL_WIFI_HALF_OFF, TransGetDeviceState("testNetId"));
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest103
+ * @tc.desc: TransGetDeviceState returns INVALID when getting local net capability fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest103, TestSize.Level1)
+{
+    EXPECT_EQ(DEVICE_STATE_INVALID, TransGetDeviceState("testNetId"));
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest104
+ * @tc.desc: TransGetDeviceState returns INVALID when getting remote net capability fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest104, TestSize.Level1)
+{
+    g_localNumInfoHook = [](uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI;
+        return SOFTBUS_OK;
+    };
+    EXPECT_EQ(DEVICE_STATE_INVALID, TransGetDeviceState("testNetId"));
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest105
+ * @tc.desc: TransGetDeviceState returns LOCAL_BT_HALF_OFF when local only has BLE capability.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest105, TestSize.Level1)
+{
+    g_localNumInfoHook = [](uint32_t *cap) {
+        *cap = TEST_CAP_BIT_BLE;
+        return SOFTBUS_OK;
+    };
+    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI;
+        return SOFTBUS_OK;
+    };
+    EXPECT_EQ(DEVICE_STATE_LOCAL_BT_HALF_OFF, TransGetDeviceState("testNetId"));
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest106
+ * @tc.desc: TransGetDeviceState returns REMOTE_BT_HALF_OFF when remote only has BLE capability.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest106, TestSize.Level1)
+{
+    g_localNumInfoHook = [](uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI;
+        return SOFTBUS_OK;
+    };
+    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
+        *cap = TEST_CAP_BIT_BLE;
+        return SOFTBUS_OK;
+    };
+    EXPECT_EQ(DEVICE_STATE_REMOTE_BT_HALF_OFF, TransGetDeviceState("testNetId"));
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest107
+ * @tc.desc: TransGetDeviceState returns REMOTE_WIFI_HALF_OFF when remote only has WIFI_P2P capability.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest107, TestSize.Level1)
+{
+    g_localNumInfoHook = [](uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI;
+        return SOFTBUS_OK;
+    };
+    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI_P2P;
+        return SOFTBUS_OK;
+    };
+    EXPECT_EQ(DEVICE_STATE_REMOTE_WIFI_HALF_OFF, TransGetDeviceState("testNetId"));
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest108
+ * @tc.desc: TransGetDeviceState returns NOT_CARE when remote has WIFI_P2P with other wifi capability.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest108, TestSize.Level1)
+{
+    g_localNumInfoHook = [](uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI;
+        return SOFTBUS_OK;
+    };
+    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI_P2P | TEST_CAP_BIT_WIFI;
+        return SOFTBUS_OK;
+    };
+    EXPECT_EQ(DEVICE_STATE_NOT_CARE, TransGetDeviceState("testNetId"));
+
+    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI_P2P | TEST_CAP_BIT_WIFI_24G;
+        return SOFTBUS_OK;
+    };
+    EXPECT_EQ(DEVICE_STATE_NOT_CARE, TransGetDeviceState("testNetId"));
+
+    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI_P2P | TEST_CAP_BIT_WIFI_5G;
+        return SOFTBUS_OK;
+    };
+    EXPECT_EQ(DEVICE_STATE_NOT_CARE, TransGetDeviceState("testNetId"));
+
+    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
+        *cap = TEST_CAP_BIT_WIFI;
+        return SOFTBUS_OK;
+    };
+    EXPECT_EQ(DEVICE_STATE_NOT_CARE, TransGetDeviceState("testNetId"));
+}
+
+/*
+ * @tc.name: CheckCollabRelationTest001
+ * @tc.desc: CheckCollabRelation returns SOFTBUS_INVALID_PARAM when appInfo is NULL.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest001, TestSize.Level1)
+{
+    int32_t ret = CheckCollabRelation(nullptr, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: CheckCollabRelationTest002
+ * @tc.desc: CheckCollabRelation returns NOT_NEED_CHECK_RELATION when peer userId is invalid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest002, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.peerData.userId = -1;
+    int32_t ret = CheckCollabRelation(&appInfo, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_TRANS_NOT_NEED_CHECK_RELATION, ret);
+}
+
+/*
+ * @tc.name: CheckCollabRelationTest003
+ * @tc.desc: CheckCollabRelation returns error when TransGetTokenIdBySessionName fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest003, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.peerData.userId = 100;
+    int32_t ret = CheckCollabRelation(&appInfo, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+}
+
+/*
+ * @tc.name: CheckCollabRelationTest004
+ * @tc.desc: CheckCollabRelation returns error when LnnGetLocalStrInfo fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest004, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.peerData.userId = 100;
+    g_getTokenIdHook = [](const char *, uint64_t *tokenId) {
+        *tokenId = 123;
+        return SOFTBUS_OK;
+    };
+    int32_t ret = CheckCollabRelation(&appInfo, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+}
+
+/*
+ * @tc.name: CheckCollabRelationTest005
+ * @tc.desc: CheckCollabRelation returns GET_LOCAL_UID_FAIL when sink userId is invalid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest005, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.peerData.userId = 100;
+    g_getTokenIdHook = [](const char *, uint64_t *tokenId) {
+        *tokenId = 123;
+        return SOFTBUS_OK;
+    };
+    g_localStrInfoHook = [](char *info, uint32_t len) {
+        return (strcpy_s(info, len, "testUdid") == EOK) ? SOFTBUS_OK : SOFTBUS_ERR;
+    };
+    int32_t ret = CheckCollabRelation(&appInfo, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_LOCAL_UID_FAIL, ret);
 }
 } // namespace OHOS

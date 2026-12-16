@@ -965,4 +965,81 @@ HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedTcpDirectServerMult
     EXPECT_EQ(SOFTBUS_OK, ret);
     EXPECT_NE(ret, SOFTBUS_INVALID_PARAM);
 }
+
+/**
+ * @tc.name: TransOnChannelOpenedUdpMultiNegServerTest002
+ * @tc.desc: TransOnChannelOpened with UDP channel type, isMultiNeg enabled and isServer=1,
+ *           covers the branch that skips the client multipath reserve update
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedUdpMultiNegServerTest002, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_UDP;
+    info.channelId = 12;
+    info.sessionId = 12;
+    info.isServer = 1;
+    info.isMultiNeg = true;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedUdpClientConnectTypeBrTest001
+ * @tc.desc: TransOnChannelOpened with UDP client channel and CONNECT_BR connect type, covers the
+ *           branch that skips AddSocketResource when the open result is not SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedUdpClientConnectTypeBrTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_UDP;
+    info.channelId = 13;
+    info.sessionId = 13;
+    info.isServer = 0;
+    info.connectType = CONNECT_BR;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_MEM_ERR, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedAuthServerConnectTypeBrTest001
+ * @tc.desc: TransOnChannelOpened with AUTH server channel and CONNECT_BR connect type, covers the
+ *           branch that skips AddSocketResource when the channel is server side
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedAuthServerConnectTypeBrTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_AUTH;
+    info.channelId = 14;
+    info.sessionId = 14;
+    info.isServer = 1;
+    info.connectType = CONNECT_BR;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransOnChannelOpenedTcpDirectConnectTypeBleTest001
+ * @tc.desc: TransOnChannelOpened with TCP_DIRECT client channel and CONNECT_BLE connect type, covers
+ *           the branch that skips AddSocketResource when tdc open fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedTcpDirectConnectTypeBleTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    info.channelId = 15;
+    info.sessionId = 15;
+    info.isServer = 0;
+    info.connectType = CONNECT_BLE;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
+    EXPECT_NE(ret, SOFTBUS_OK);
+}
 } // namespace OHOS
