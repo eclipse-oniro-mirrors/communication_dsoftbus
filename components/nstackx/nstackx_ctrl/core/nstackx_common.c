@@ -1390,7 +1390,7 @@ static int32_t RegisterDeviceWithType(const NSTACKX_LocalDeviceInfoV2 *localDevi
 {
     if (localDeviceInfo == NULL || localDeviceInfo->name == NULL ||
         localDeviceInfo->deviceId == NULL || localDeviceInfo->version == NULL ||
-        localDeviceInfo->ifNums > NSTACKX_MAX_LOCAL_IFACE_NUM ||
+        localDeviceInfo->ifNums > NSTACKX_MAX_LOCAL_IFACE_NUM || localDeviceInfo->ifNums == 0 ||
         (localDeviceInfo->ifNums != 0 && localDeviceInfo->localIfInfo == NULL) ||
         CheckInterfaceInfo(localDeviceInfo->localIfInfo, localDeviceInfo->ifNums) != NSTACKX_EOK) {
         DFINDER_LOGE(TAG, "invalid args");
