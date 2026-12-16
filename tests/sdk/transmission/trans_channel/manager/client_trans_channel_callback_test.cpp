@@ -909,4 +909,60 @@ HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedMultiNegWithSession
     (void)ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, sessionServerName);
     TransClientDeinit();
 }
+
+/*
+ * @tc.name: TransOnChannelOpenedProxyServerTest001
+ * @tc.desc: TransOnChannelOpened with PROXY channel type and isServer=1 sends opened data to core
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedProxyServerTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_PROXY;
+    info.channelId = 10;
+    info.isServer = 1;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_NE(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: TransOnChannelOpenedTcpDirectServerTest001
+ * @tc.desc: TransOnChannelOpened with TCP_DIRECT channel type and isServer=1 sends opened data to core
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedTcpDirectServerTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    info.channelId = 11;
+    info.isServer = 1;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_NE(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: TransOnChannelOpenedTcpDirectServerMultiNegTest001
+ * @tc.desc: TransOnChannelOpened with TCP_DIRECT channel type, isServer=1 and isMultiNeg enabled
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedTcpDirectServerMultiNegTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    info.channelId = 12;
+    info.isServer = 1;
+    info.isMultiNeg = true;
+    info.linkedChannelId = 12;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_NE(ret, SOFTBUS_INVALID_PARAM);
+}
 } // namespace OHOS

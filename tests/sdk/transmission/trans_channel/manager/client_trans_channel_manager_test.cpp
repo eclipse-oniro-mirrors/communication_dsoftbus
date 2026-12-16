@@ -848,4 +848,89 @@ HWTEST_F(ClientTransChannelManagerTest, ClientTransChannelSendBytesWithSessionTe
     (void)ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, sessionServerName);
     TransClientDeinit();
 }
+
+/*
+ * @tc.name: ClientTransCloseChannelTcpDirectAsyncTest001
+ * @tc.desc: test ClientTransCloseChannel with tcp direct channel type and async=true returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseChannelTcpDirectAsyncTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t socketId = TEST_CHANNEL_ID;
+    int32_t ret = ClientTransCloseChannel(channelId, CHANNEL_TYPE_TCP_DIRECT, socketId, true);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = ClientTransCloseChannel(channelId, CHANNEL_TYPE_TCP_DIRECT, socketId + 1, true);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseChannelProxyAsyncTest001
+ * @tc.desc: test ClientTransCloseChannel with proxy channel type and async=true returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseChannelProxyAsyncTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t socketId = TEST_CHANNEL_ID;
+    int32_t ret = ClientTransCloseChannel(channelId, CHANNEL_TYPE_PROXY, socketId, true);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = ClientTransCloseChannel(channelId, CHANNEL_TYPE_PROXY, socketId + 1, true);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseChannelAuthAsyncTest001
+ * @tc.desc: test ClientTransCloseChannel with auth channel type and async=true returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseChannelAuthAsyncTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t socketId = TEST_CHANNEL_ID;
+    int32_t ret = ClientTransCloseChannel(channelId, CHANNEL_TYPE_AUTH, socketId, true);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = ClientTransCloseChannel(channelId, CHANNEL_TYPE_AUTH, socketId + 1, true);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseChannelInvalidIdAsyncTest001
+ * @tc.desc: test ClientTransCloseChannel with invalid channel id and async=true returns SOFTBUS_INVALID_PARAM
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseChannelInvalidIdAsyncTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransCloseChannel(INVALID_CHANNEL_ID, CHANNEL_TYPE_PROXY, TEST_CHANNEL_ID, true);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientTransCloseChannel(INVALID_CHANNEL_ID, CHANNEL_TYPE_TCP_DIRECT, TEST_CHANNEL_ID, true);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientTransCloseChannel(INVALID_CHANNEL_ID, CHANNEL_TYPE_AUTH, TEST_CHANNEL_ID, true);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: ClientTransCloseChannelInvalidTypeAsyncTest001
+ * @tc.desc: test ClientTransCloseChannel with invalid channel type and async=true returns error
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelManagerTest, ClientTransCloseChannelInvalidTypeAsyncTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransCloseChannel(TEST_CHANNEL_ID, CHANNEL_TYPE_BUTT, TEST_CHANNEL_ID, true);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    ret = ClientTransCloseChannel(TEST_CHANNEL_ID, CHANNEL_TYPE_UNDEFINED, TEST_CHANNEL_ID, true);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+    EXPECT_NE(ret, SOFTBUS_OK);
+}
 } // namespace OHOS
