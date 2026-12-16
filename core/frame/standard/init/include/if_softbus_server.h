@@ -66,6 +66,7 @@ public:
     virtual int32_t RemovePermission(const char *sessionName);
     virtual int32_t PublishLNN(const char *pkgName, const PublishInfo *info);
     virtual int32_t StopPublishLNN(const char *pkgName, int32_t publishId);
+    virtual int32_t SetBleUuidLNN(uint16_t uuid);
     virtual int32_t RefreshLNN(const char *pkgName, const SubscribeInfo *info);
     virtual int32_t StopRefreshLNN(const char *pkgName, int32_t refreshId);
     virtual int32_t ActiveMetaNode(const MetaNodeConfigInfo *info, char *metaNodeId);

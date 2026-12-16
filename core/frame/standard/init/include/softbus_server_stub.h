@@ -116,6 +116,7 @@ private:
     int32_t BasicPermissionVerify(uint32_t code);
     int32_t SysHapPermissionVerify(uint32_t code);
     int32_t PermissionVerify(uint32_t code);
+    int32_t SetBleUuidLNNInner(MessageParcel &data, MessageParcel &reply);
     int32_t CheckPermission(uint32_t code);
     int32_t CheckAccountConstraint(uint32_t code);
 

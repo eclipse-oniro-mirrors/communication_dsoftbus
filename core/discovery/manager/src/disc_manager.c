@@ -2078,3 +2078,13 @@ END:
     displayName[len] = '\0';
     return SOFTBUS_OK;
 }
+
+int32_t DiscSetBleUuid(uint16_t uuid, int32_t pid)
+{
+    return DiscBleSetUuid(uuid, pid);
+}
+
+void DiscReleaseBleUuid(int32_t pid)
+{
+    DiscBleReleaseUuid(pid);
+}

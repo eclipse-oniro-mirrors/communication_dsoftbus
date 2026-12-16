@@ -148,6 +148,7 @@ typedef enum {
     DISC_SERVER_STOP_PUBLISH = 2,
     DISC_SERVER_DISCOVERY = 3,
     DISC_SERVER_STOP_DISCOVERY = 4,
+    DISC_SERVER_SET_BLE_UUID = 5,
 } LnnDiscServerType;
 
 typedef enum {

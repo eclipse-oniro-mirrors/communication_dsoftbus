@@ -110,3 +110,15 @@ DiscoveryBleDispatcherInterface *DiscSoftBusBleInit(DiscInnerCallback *callback)
 void DiscSoftBusBleDeinit(void)
 {
 }
+
+int32_t SetBleUuid(uint16_t uuid, int32_t pid)
+{
+    (void)uuid;
+    (void)pid;
+    return SOFTBUS_NOT_IMPLEMENT;
+}
+
+void ReleaseBleUuid(int32_t pid)
+{
+    (void)pid;
+}

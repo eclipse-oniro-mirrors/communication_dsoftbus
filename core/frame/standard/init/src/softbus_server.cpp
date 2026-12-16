@@ -560,6 +560,11 @@ int32_t SoftBusServer::SetDisplayName(const char *pkgName, const char *nameData,
     return LnnIpcSetDisplayName(pkgName, nameData, len);
 }
 
+int32_t SoftBusServer::SetBleUuidLNN(uint16_t uuid)
+{
+    return LnnIpcSetBleUuidLNN(uuid);
+}
+
 int32_t SoftBusServer::CreateGroupOwner(const char *pkgName, const struct GroupOwnerConfig *config,
     struct GroupOwnerResult *result)
 {

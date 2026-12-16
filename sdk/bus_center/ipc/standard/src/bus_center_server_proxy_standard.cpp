@@ -2045,4 +2045,39 @@ int32_t BusCenterServerProxy::GetPerceptionDeviceList(
     }
     return ReadPerceptionDeviceList(reply, list, count);
 }
+
+int32_t BusCenterServerProxy::SetBleUuidLNN(uint16_t uuid)
+{
+    sptr<IRemoteObject> remote = GetSystemAbility();
+    if (remote == nullptr) {
+        LNN_LOGE(LNN_EVENT, "remote is null");
+        return SOFTBUS_ERR;
+    }
+
+    MessageParcel data;
+    if (!data.WriteInterfaceToken(GetDescriptor())) {
+        LNN_LOGE(LNN_EVENT, "write InterfaceToken failed");
+        return SOFTBUS_IPC_ERR;
+    }
+
+    if (!data.WriteInt32(static_cast<int32_t>(uuid))) {
+        LNN_LOGE(LNN_EVENT, "write uuid failed");
+        return SOFTBUS_IPC_ERR;
+    }
+
+    MessageParcel reply;
+    MessageOption option;
+    int32_t ret = remote->SendRequest(SERVER_SET_BLE_UUID_LNN, data, reply, option);
+    if (ret != ERR_NONE) {
+        LNN_LOGE(LNN_EVENT, "send request failed, ret=%{public}d", ret);
+        return SOFTBUS_ERR;
+    }
+
+    int32_t serverRet = 0;
+    if (!reply.ReadInt32(serverRet)) {
+        LNN_LOGE(LNN_EVENT, "read serverRet failed");
+        return SOFTBUS_IPC_ERR;
+    }
+    return serverRet;
+}
 } // namespace OHOS

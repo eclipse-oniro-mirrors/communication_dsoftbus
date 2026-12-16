@@ -1090,6 +1090,17 @@ int32_t GetAllMetaNodeInfo(const char *pkgName, MetaNodeInfo *infos, int32_t *in
 int32_t ShiftLNNGear(const char *pkgName, const char *callerId, const char *targetNetworkId, const GearMode *mode);
 
 /**
+ * @brief set BLE uuid.
+ *
+ * @param uuid BLE uuid.
+ * @return Returns <b>0</b> if the call is success; returns any other value if it fails.
+ *
+ * @since 1.0
+ * @version 1.0
+ */
+int32_t SetBleUuidLNN(uint16_t uuid);
+
+/**
  * @brief For dm use only. Broadcast notification of device trust relation changes.
  *
  * @param pkgName Indicates the pointer to the caller ID, for example, the package name.

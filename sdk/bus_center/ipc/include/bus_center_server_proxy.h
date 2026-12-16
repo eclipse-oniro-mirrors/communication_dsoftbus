@@ -57,6 +57,7 @@ int32_t ServerIpcDeactiveMetaNode(const char *pkgName, const char *metaNodeId);
 int32_t ServerIpcGetAllMetaNodeInfo(const char *pkgName, MetaNodeInfo *infos, int32_t *infoNum);
 int32_t ServerIpcShiftLNNGear(const char *pkgName, const char *callerId, const char *targetNetworkId,
     const GearMode *mode);
+int32_t ServerIpcSetBleUuidLNN(uint16_t uuid);
 int32_t ServerIpcTriggerRangeForMsdp(const char *pkgName, const RangeConfig *config);
 int32_t ServerIpcStopRangeForMsdp(const char *pkgName, const RangeConfig *config);
 int32_t ServerIpcSyncTrustedRelationShip(const char *pkgName, const char *msg, uint32_t msgLen);

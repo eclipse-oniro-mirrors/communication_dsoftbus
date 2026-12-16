@@ -36,6 +36,8 @@ public:
 
     bool IsInterfaceAvailable(InterfaceInfo::InterfaceType type, bool forShare) const;
 
+    bool RecheckP2pEnable();
+
     void LockInterface(InterfaceInfo::InterfaceType type, const std::string &owner);
     void UnlockInterface(InterfaceInfo::InterfaceType type);
 

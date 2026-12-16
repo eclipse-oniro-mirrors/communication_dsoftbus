@@ -73,6 +73,47 @@ bool InterfaceManager::IsInterfaceAvailable(InterfaceInfo::InterfaceType type, b
     return true;
 }
 
+bool InterfaceManager::RecheckP2pEnable()
+{
+    bool p2pEnable = false;
+    std::string baseMac;
+    ReadInterface(InterfaceInfo::InterfaceType::P2P, [&p2pEnable, &baseMac](const InterfaceInfo &interface) {
+        p2pEnable = interface.IsEnable();
+        baseMac = interface.GetBaseMac();
+        return SOFTBUS_OK;
+    });
+    if (p2pEnable && !baseMac.empty()) {
+        return true;
+    }
+    if (!p2pEnable) {
+        /* P2P may start after softbus init and the state changed event may be missed, so query the real state. */
+        p2pEnable = P2pAdapter::IsWifiP2pEnabled();
+    }
+    if (!p2pEnable) {
+        return false;
+    }
+    /* Keep the same refresh as P2pEntity::UpdateInterfaceManagerWhenStateChanged, otherwise the missed-event
+       scenario still fails to create a link because BaseMac and the LNN P2P mac remain empty. */
+    std::string localMac = P2pAdapter::GetMacAddress();
+    CONN_LOGI(CONN_WIFI_DIRECT, "p2p is enabled after recheck, refresh interface, baseMac is empty=%{public}d",
+        static_cast<int32_t>(localMac.empty()));
+    if (localMac.empty()) {
+        CONN_LOGW(CONN_WIFI_DIRECT, "p2p is enabled but local mac is empty, keep the cached base mac");
+        UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &interface) {
+            interface.SetIsEnable(true);
+            return SOFTBUS_OK;
+        });
+        return true;
+    }
+    UpdateInterface(InterfaceInfo::InterfaceType::P2P, [localMac](InterfaceInfo &interface) {
+        interface.SetIsEnable(true);
+        interface.SetBaseMac(localMac);
+        return SOFTBUS_OK;
+    });
+    WifiDirectUtils::SyncLnnInfoForP2p(WIFI_DIRECT_API_ROLE_NONE, localMac, "");
+    return true;
+}
+
 SOFTBUS_DEFAULT_USED_EXPORT
 void InterfaceManager::LockInterface(InterfaceInfo::InterfaceType type, const std::string &owner)
 {

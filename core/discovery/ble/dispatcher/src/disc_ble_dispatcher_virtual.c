@@ -14,6 +14,7 @@
  */
 
 #include "disc_ble.h"
+#include "softbus_error_code.h"
 #include "stddef.h"
 
 DiscoveryFuncInterface *DiscBleInit(DiscInnerCallback *discInnerCb)
@@ -33,4 +34,16 @@ DiscoveryFuncInterface *DiscBleInitForTest(DiscoveryBleDispatcherInterface *inte
 void DiscBleDeinit(void)
 {
     return;
+}
+
+int32_t DiscBleSetUuid(uint16_t uuid, int32_t pid)
+{
+    (void)uuid;
+    (void)pid;
+    return SOFTBUS_NOT_IMPLEMENT;
+}
+
+void DiscBleReleaseUuid(int32_t pid)
+{
+    (void)pid;
 }

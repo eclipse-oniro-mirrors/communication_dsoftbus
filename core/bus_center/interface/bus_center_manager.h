@@ -31,6 +31,8 @@ int32_t LnnUnPublishService(const char *pkgName, int32_t publishId, bool isInner
 int32_t LnnStartDiscDevice(const char *pkgName, const SubscribeInfo *info, const InnerCallback *cb,
     bool isInnerRequest, int32_t callingPid);
 int32_t LnnStopDiscDevice(const char *pkgName, int32_t subscribeId, bool isInnerRequest, int32_t callingPid);
+int32_t LnnSetBleUuid(uint16_t uuid, int32_t pid);
+void LnnReleaseBleUuid(int32_t pid);
 
 int32_t LnnGetRemoteStrInfo(const char *networkId, InfoKey key, char *info, uint32_t len);
 int32_t LnnGetRemoteStrInfoByIfnameIdx(const char *networkId, InfoKey key, char *info, uint32_t len, int32_t ifIdx);

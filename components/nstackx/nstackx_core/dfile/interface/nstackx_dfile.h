@@ -204,7 +204,12 @@ typedef struct {
     uint16_t rootPathType;
     const char *initFileName;
     char newFileName[NSTACKX_MAX_REMOTE_PATH_LEN];
+    const char *storagePath;
+    int32_t sessionId;
 } DFileRenamePara;
+
+/* Enhanced nstackx variant defines this only after syncing storagePath/sessionId, otherwise rename falls back. */
+#define NSTACKX_DFILE_RENAME_PARA_EXT 1
 
 /* Callback type for rename existing file */
 typedef void (*OnDFileRenameFile)(DFileRenamePara *renamePara);

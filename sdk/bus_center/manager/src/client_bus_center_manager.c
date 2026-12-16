@@ -1419,6 +1419,16 @@ int32_t ShiftLNNGearInner(const char *pkgName, const char *callerId, const char 
     return ServerIpcShiftLNNGear(pkgName, callerId, targetNetworkId, mode);
 }
 
+int32_t SetBleUuidLNNInner(uint16_t uuid)
+{
+    int32_t ret = ServerIpcSetBleUuidLNN(uuid);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "Server ServerIpcSetBleUuidLNN failed, ret=%{public}d", ret);
+        return ret;
+    }
+    return SOFTBUS_OK;
+}
+
 int32_t TriggerRangeForMsdpInner(const char *pkgName, const RangeConfig *config)
 {
     return ServerIpcTriggerRangeForMsdp(pkgName, config);

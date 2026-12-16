@@ -100,11 +100,7 @@ int WifiDirectP2pAdapter::CreateGroup(const struct GroupOwnerConfig *config, str
 {
     CONN_CHECK_AND_RETURN_RET_LOGE(config != nullptr, SOFTBUS_INVALID_PARAM, CONN_WIFI_DIRECT, "config is null");
     CONN_CHECK_AND_RETURN_RET_LOGE(result != nullptr, SOFTBUS_INVALID_PARAM, CONN_WIFI_DIRECT, "result is null");
-    bool p2pEnable = false;
-    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::P2P, [&p2pEnable](const InterfaceInfo &interface) {
-        p2pEnable = interface.IsEnable();
-        return SOFTBUS_OK;
-    });
+    bool p2pEnable = InterfaceManager::GetInstance().RecheckP2pEnable();
     CONN_CHECK_AND_RETURN_RET_LOGE(p2pEnable, SOFTBUS_P2P_NOT_SUPPORT, CONN_WIFI_DIRECT, "p2p is not enable");
 
     auto freq = WifiDirectUtils::ChannelToFrequency(P2pAdapter::GetRecommendChannel());

@@ -609,6 +609,25 @@ static void RenameHook(DFileRenamePara *renamePara)
         TRANS_LOGE(TRANS_SDK, "invalid param renamePara.");
         return;
     }
+
+#if defined(NSTACKX_DFILE_RENAME_PARA_EXT)
+    UdpChannel udpChannel;
+    FileListener fileListener;
+    int32_t sessionId = -1;
+    (void)memset_s(&fileListener, sizeof(FileListener), 0, sizeof(FileListener));
+    if (renamePara->storagePath != NULL &&
+        TransGetUdpChannelByFileId(renamePara->sessionId, &udpChannel) == SOFTBUS_OK &&
+        TransGetFileListener(udpChannel.info.mySessionName, &fileListener) == SOFTBUS_OK &&
+        fileListener.onRenameFile != NULL &&
+        g_udpChannelMgrCb->OnFileGetSessionId(udpChannel.channelId, &sessionId) == SOFTBUS_OK) {
+        int ret = fileListener.onRenameFile(sessionId, renamePara->storagePath,
+            renamePara->initFileName, renamePara->newFileName, NSTACKX_MAX_REMOTE_PATH_LEN);
+        if (ret == SOFTBUS_OK) {
+            TRANS_LOGD(TRANS_FILE, "rename success, new file name is %{public}s", renamePara->newFileName);
+            return;
+        }
+    }
+#endif
     (void)strcpy_s(renamePara->newFileName, NSTACKX_MAX_REMOTE_PATH_LEN, renamePara->initFileName);
     TRANS_LOGD(TRANS_FILE, "default rename hook.");
 }
