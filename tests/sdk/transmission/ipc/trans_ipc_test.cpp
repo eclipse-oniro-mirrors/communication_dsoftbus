@@ -1456,4 +1456,199 @@ HWTEST_F(TransIpcStandardTest, TransServerProxyNodeDataLevelApiTest001, TestSize
     EXPECT_EQ(transServerProxy.RegisterRangeCallbackForMsdp(g_pkgName), SOFTBUS_OK);
     EXPECT_EQ(transServerProxy.UnregisterRangeCallbackForMsdp(g_pkgName), SOFTBUS_OK);
 }
+
+/*
+ * @tc.name: OpenSessionLinkTypeNumZeroTest001
+ * @tc.desc: Verify OpenSession skips the linkType buffer write when attr.linkTypeNum is zero,
+ *           covering the linkTypeNum > 0 false branch of TransWriteSessionAttrs.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, OpenSessionLinkTypeNumZeroTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    SessionParam *param = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    TransInfo *info = reinterpret_cast<TransInfo *>(SoftBusCalloc(sizeof(TransInfo)));
+    ASSERT_TRUE(param != nullptr);
+    ASSERT_TRUE(info != nullptr);
+    SessionAttribute sessionAttribute = {};
+    sessionAttribute.dataType = DATA_TYPE_MESSAGE;
+    // linkTypeNum zero makes TransWriteSessionAttrs skip the WriteBuffer branch.
+    sessionAttribute.linkTypeNum = 0;
+    param->sessionName = g_sessionName;
+    param->peerSessionName = g_peerSessionName;
+    param->peerDeviceId = g_peerDeviceId;
+    param->groupId = g_groupId;
+    param->attr = &sessionAttribute;
+    int32_t ret = transServerProxy.OpenSession(param, info);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+    SoftBusFree(param);
+    SoftBusFree(info);
+}
+
+/*
+ * @tc.name: TransServerProxyClearNoInitTest001
+ * @tc.desc: Verify TransServerProxyClear returns early without crashing when g_serverProxy is nullptr.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyClearNoInitTest001, TestSize.Level1)
+{
+    // Ensure the proxy is not initialized so g_serverProxy is nullptr.
+    TransServerProxyDeInit();
+    // Clear must return early without crashing when no proxy is held.
+    TransServerProxyClear();
+    // Verify a subsequent init still succeeds, proving state was not corrupted.
+    int32_t ret = TransServerProxyInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: TransServerProxyDeInitNoInitTest001
+ * @tc.desc: Verify TransServerProxyDeInit returns early without crashing when g_serverProxy is nullptr.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyDeInitNoInitTest001, TestSize.Level1)
+{
+    // Ensure the proxy is not initialized.
+    TransServerProxyDeInit();
+    // DeInit again must return early without crashing when g_serverProxy is nullptr.
+    TransServerProxyDeInit();
+    // Verify init still works after a redundant deinit.
+    int32_t ret = TransServerProxyInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: TransServerProxyInitTwiceTest001
+ * @tc.desc: Verify a second TransServerProxyInit returns the cached proxy without re-creating it,
+ *           covering the g_serverProxy != nullptr early return branch of GetProxy.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyInitTwiceTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    // A second init returns the cached proxy without re-creating it.
+    ret = TransServerProxyInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    // Verify the cached proxy is functional via a server ipc call.
+    ret = ServerIpcNotifyAuthSuccess(0, CHANNEL_TYPE_AUTH);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcSendMessageNoInitTest001
+ * @tc.desc: Verify ServerIpcSendMessage returns SOFTBUS_NO_INIT when g_serverProxy is nullptr,
+ *           covering the g_serverProxy != nullptr check false branch of the wrapper.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcSendMessageNoInitTest001, TestSize.Level1)
+{
+    // Deinit first so g_serverProxy is nullptr.
+    TransServerProxyDeInit();
+    // g_serverProxy is null, so ServerIpcSendMessage returns NO_INIT without touching ipc.
+    int32_t ret = ServerIpcSendMessage(0, CHANNEL_TYPE_AUTH, nullptr, 0, TRANS_SESSION_BYTES);
+    EXPECT_EQ(ret, SOFTBUS_NO_INIT);
+    // Restore the proxy so later tests can rely on a clean, deinitialized state.
+    ret = TransServerProxyInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: EvaluateQosNullPeerNetworkIdTest001
+ * @tc.desc: Verify TransServerProxy::EvaluateQos reports a failed parcel write when peerNetworkId
+ *           is nullptr, covering the WriteCString failure branch the wrapper pre-check hides.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, EvaluateQosNullPeerNetworkIdTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    QosTV *qos = reinterpret_cast<QosTV *>(SoftBusCalloc(sizeof(QosTV)));
+    ASSERT_TRUE(qos != nullptr);
+    // The class method does not pre-check peerNetworkId; WriteCString(nullptr) fails.
+    int32_t ret = transServerProxy.EvaluateQos(nullptr, DATA_TYPE_MESSAGE, qos, 1);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED);
+    SoftBusFree(qos);
+}
+
+/*
+ * @tc.name: PrivilegeCloseChannelNullPeerNetworkIdTest001
+ * @tc.desc: Verify TransServerProxy::PrivilegeCloseChannel reports a failed parcel write when
+ *           peerNetworkId is nullptr, covering the WriteCString failure branch the wrapper hides.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, PrivilegeCloseChannelNullPeerNetworkIdTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    uint64_t tokenId = 0;
+    int32_t pid = 0;
+    // The class method does not pre-check peerNetworkId; WriteCString(nullptr) fails.
+    int32_t ret = transServerProxy.PrivilegeCloseChannel(tokenId, pid, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED);
+}
+
+/*
+ * @tc.name: ProcessInnerEventNullBufTest001
+ * @tc.desc: Verify TransServerProxy::ProcessInnerEvent reports a failed parcel write when buf
+ *           is nullptr, covering the WriteRawData failure branch the wrapper pre-check hides.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ProcessInnerEventNullBufTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t eventType = EVENT_TYPE_CHANNEL_OPENED;
+    uint8_t *buf = nullptr;
+    uint32_t len = 0;
+    // The class method does not pre-check buf; WriteRawData(nullptr, 0) fails.
+    int32_t ret = transServerProxy.ProcessInnerEvent(eventType, buf, len);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED);
+}
+
+/*
+ * @tc.name: SendBrProxyDataNullDataTest001
+ * @tc.desc: Verify TransServerProxy::SendBrProxyData reports a failed parcel write when data
+ *           is nullptr, covering the WriteRawData failure branch the wrapper does not pre-check.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, SendBrProxyDataNullDataTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t channelId = 0;
+    char *data = nullptr;
+    uint32_t dataLen = 0;
+    // The class method does not pre-check data; WriteRawData(nullptr, 0) fails.
+    int32_t ret = transServerProxy.SendBrProxyData(channelId, data, dataLen);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED);
+}
+
+/*
+ * @tc.name: ServerIpcSendMessageValidDataTest001
+ * @tc.desc: Verify ServerIpcSendMessage reaches the SendRequest failure branch when valid data
+ *           is provided, covering the ret != SOFTBUS_OK branch of SendMessage class method.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcSendMessageValidDataTest001, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    const char *data = "data";
+    uint32_t len = strlen(data);
+    // Valid data lets SendMessage reach the SendRequest failure branch (sync request rejected).
+    ret = ServerIpcSendMessage(0, CHANNEL_TYPE_AUTH, data, len, TRANS_SESSION_BYTES);
+    EXPECT_TRUE(ret == SOFTBUS_ACCESS_TOKEN_DENIED || ret == SOFTBUS_PERMISSION_DENIED);
+    TransServerProxyDeInit();
+}
 }
