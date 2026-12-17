@@ -57,7 +57,6 @@ constexpr int32_t TEST_WIFI_STATE_DEACTIVATING = 3;
 constexpr int32_t TEST_WIFI_STATE_SEMIACTIVATING = 4;
 constexpr int32_t TEST_WIFI_STATE_SEMIACTIVE = 5;
 constexpr uint32_t TEST_CAP_BIT_BLE = (1U << 0);
-constexpr uint32_t TEST_CAP_BIT_BR = (1U << 1);
 constexpr uint32_t TEST_CAP_BIT_WIFI = (1U << 2);
 constexpr uint32_t TEST_CAP_BIT_WIFI_P2P = (1U << 3);
 constexpr uint32_t TEST_CAP_BIT_WIFI_24G = (1U << 4);

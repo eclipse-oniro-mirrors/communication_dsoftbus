@@ -20,6 +20,7 @@
 #include "softbus_common.h"
 #include "softbus_def.h"
 #include "softbus_error_code.h"
+#include "softbus_feature_config.h"
 #include "trans_inner.h"
 #include "trans_inner_test_mock.h"
 
@@ -50,6 +51,7 @@ public:
 
 void TransInnerPart2Test::SetUpTestCase(void)
 {
+    SoftbusConfigInit();
 }
 
 void TransInnerPart2Test::TearDownTestCase(void)

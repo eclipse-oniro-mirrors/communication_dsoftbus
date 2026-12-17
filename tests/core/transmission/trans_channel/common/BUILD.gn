@@ -190,6 +190,7 @@ ohos_unittest("TransInnerTest") {
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/lane_manager/include",
     "$dsoftbus_root_path/core/common/security/permission/include/",
+    "$dsoftbus_root_path/core/common/include",
     "$dsoftbus_root_path/core/transmission/ipc/include",
     "$dsoftbus_root_path/core/transmission/session/include",
     "$dsoftbus_root_path/core/transmission/trans_channel/common/include",

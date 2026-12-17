@@ -44,7 +44,10 @@ public:
 };
 
 void SoftbusClientFrameManagerTest::SetUpTestCase(void)
-{}
+{
+    (void)SoftBusMutexInit(&g_pkgNameLock, NULL);
+    (void)SoftBusMutexInit(&g_isInitedLock, NULL);
+}
 
 void SoftbusClientFrameManagerTest::TearDownTestCase(void)
 {
