@@ -1434,10 +1434,11 @@ static void DumpHeartbeatEnableInfo(void)
     LNN_LOGI(LNN_INIT,
         "HB condition state: bt=%{public}d, screenUnlock=%{public}d, account=%{public}d, trustedRelation=%{public}d, "
         "background=%{public}d, nightMode=%{public}d, OOBEEnd=%{public}d, heartbeatEnable=%{public}d, "
-        "request=%{public}d, init check=%{public}d, deviceRisk=%{public}d, constraint=%{public}d",
+        "request=%{public}d, init check=%{public}d, deviceRisk=%{public}d, constraint=%{public}d, "
+        "deviceLockState=%{public}d",
         isBtOn, isScreenUnlock, isLogIn, g_hbConditionState.hasTrustedRelation, isBackground, isNightMode, isOOBEEnd,
         g_hbConditionState.heartbeatEnable, g_hbConditionState.isRequestDisable, isInitCheckSuc, isDeviceRisk,
-        isConstraint);
+        isConstraint, g_hbConditionState.deviceLockState);
 }
 
 static void PeriodDumpLocalInfo(void *para)

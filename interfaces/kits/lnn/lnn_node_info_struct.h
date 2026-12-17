@@ -93,6 +93,7 @@ typedef enum {
     ACL_CAN_WRITE,
     ACL_CAN_WRITE_RELATED_APP,
     ACL_NOT_WRITE,
+    ACL_NEED_DELAY_CHECK_WITH_CAR,
 } AclWriteState;
 
 typedef struct {

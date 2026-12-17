@@ -1337,6 +1337,29 @@ static void TryFinishAuthSession(AuthFsm *authFsm)
     }
 }
 
+static bool IsCredNegoPeerUserIdConsistent(const AuthSessionInfo *info)
+{
+    if (info->normalizedType == NORMALIZED_SUPPORT || info->isSupportFastAuth) {
+        return true;
+    }
+    if (info->credNegoState == CRED_NEGO_STATE_COMPATIBLE || info->credTypeInfo == NULL) {
+        return true;
+    }
+    if (info->peerUserId == AUTH_INVALID_USER_ID || info->peerUserId <= 0) {
+        return true;
+    }
+    int32_t sinkUserId = 0;
+    if (!GetJsonObjectNumberItem(info->credTypeInfo, SINK_USERID, &sinkUserId)) {
+        return true;
+    }
+    if (sinkUserId != info->peerUserId) {
+        AUTH_LOGI(AUTH_FSM, "cred nego peerUserId inconsistent, sink=%{public}d, peer=%{public}d",
+            sinkUserId, info->peerUserId);
+        return false;
+    }
+    return true;
+}
+
 static void HandleMsgAuthFinish(AuthFsm *authFsm, MessagePara *para)
 {
     AclWriteState aclState = *((AclWriteState *)(para->data));
@@ -1346,6 +1369,9 @@ static void HandleMsgAuthFinish(AuthFsm *authFsm, MessagePara *para)
         "aclState=%{public}d",
         authFsm->authSeq, info->isNodeInfoReceived, info->isCloseAckReceived, aclState);
     info->isAuthFinished = true;
+    if (aclState == ACL_CAN_WRITE && !IsCredNegoPeerUserIdConsistent(info)) {
+        aclState = ACL_NEED_DELAY_CHECK_WITH_CAR;
+    }
     info->nodeInfo.aclState = aclState;
     TryFinishAuthSession(authFsm);
 }

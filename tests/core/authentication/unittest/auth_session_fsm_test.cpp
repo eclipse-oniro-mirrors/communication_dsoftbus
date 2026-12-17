@@ -1853,4 +1853,148 @@ HWTEST_F(AuthSessionFsmTest, AUTH_SESSION_HANDLE_DEVICE_DISCONNECTED_TEST_002, T
     EXPECT_EQ(AuthSessionHandleDeviceDisconnected(wifiConnId, true), SOFTBUS_OK);
 }
 
+/*
+ * @tc.name: HANDLE_MSG_AUTH_FINISH_TEST_001
+ * @tc.desc: Verify HandleMsgAuthFinish keeps aclState when credNego peerUserId is consistent
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionFsmTest, HANDLE_MSG_AUTH_FINISH_TEST_001, TestSize.Level1)
+{
+    AclWriteState aclState = ACL_CAN_WRITE;
+    MessagePara *para = NewMessagePara((uint8_t *)&aclState, sizeof(AclWriteState));
+    ASSERT_TRUE(para != nullptr);
+    AuthFsm authFsm;
+    (void)memset_s(&authFsm, sizeof(AuthFsm), 0, sizeof(AuthFsm));
+    authFsm.info.normalizedType = NORMALIZED_NOT_SUPPORT;
+    authFsm.info.isSupportFastAuth = false;
+    authFsm.info.credNegoState = CRED_NEGO_STATE_FINISH;
+    authFsm.info.peerUserId = TEST_USER_ID;
+    authFsm.info.credTypeInfo = cJSON_CreateObject();
+    ASSERT_TRUE(authFsm.info.credTypeInfo != nullptr);
+    ASSERT_TRUE(cJSON_AddNumberToObject(authFsm.info.credTypeInfo, SINK_USERID, TEST_USER_ID));
+    EXPECT_NO_FATAL_FAILURE(HandleMsgAuthFinish(&authFsm, para));
+    EXPECT_EQ(authFsm.info.nodeInfo.aclState, ACL_CAN_WRITE);
+    EXPECT_EQ(authFsm.info.isAuthFinished, true);
+    cJSON_Delete(authFsm.info.credTypeInfo);
+    FreeMessagePara(para);
+}
+
+/*
+ * @tc.name: HANDLE_MSG_AUTH_FINISH_TEST_002
+ * @tc.desc: Verify HandleMsgAuthFinish forces aclState to ACL_NOT_WRITE when credNego peerUserId is inconsistent
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionFsmTest, HANDLE_MSG_AUTH_FINISH_TEST_002, TestSize.Level1)
+{
+    AclWriteState aclState = ACL_CAN_WRITE;
+    MessagePara *para = NewMessagePara((uint8_t *)&aclState, sizeof(AclWriteState));
+    ASSERT_TRUE(para != nullptr);
+    AuthFsm authFsm;
+    (void)memset_s(&authFsm, sizeof(AuthFsm), 0, sizeof(AuthFsm));
+    authFsm.info.normalizedType = NORMALIZED_NOT_SUPPORT;
+    authFsm.info.isSupportFastAuth = false;
+    authFsm.info.credNegoState = CRED_NEGO_STATE_FINISH;
+    authFsm.info.peerUserId = TEST_USER_ID;
+    authFsm.info.credTypeInfo = cJSON_CreateObject();
+    ASSERT_TRUE(authFsm.info.credTypeInfo != nullptr);
+    ASSERT_TRUE(cJSON_AddNumberToObject(authFsm.info.credTypeInfo, SINK_USERID, TEST_USER_ID + 1));
+    EXPECT_NO_FATAL_FAILURE(HandleMsgAuthFinish(&authFsm, para));
+    EXPECT_EQ(authFsm.info.nodeInfo.aclState, ACL_NEED_DELAY_CHECK_WITH_CAR);
+    cJSON_Delete(authFsm.info.credTypeInfo);
+    FreeMessagePara(para);
+}
+
+/*
+ * @tc.name: HANDLE_MSG_AUTH_FINISH_TEST_003
+ * @tc.desc: Verify HandleMsgAuthFinish skips check for CRED_NEGO_STATE_COMPATIBLE
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionFsmTest, HANDLE_MSG_AUTH_FINISH_TEST_003, TestSize.Level1)
+{
+    AclWriteState aclState = ACL_CAN_WRITE;
+    MessagePara *para = NewMessagePara((uint8_t *)&aclState, sizeof(AclWriteState));
+    ASSERT_TRUE(para != nullptr);
+    AuthFsm authFsm;
+    (void)memset_s(&authFsm, sizeof(AuthFsm), 0, sizeof(AuthFsm));
+    authFsm.info.normalizedType = NORMALIZED_NOT_SUPPORT;
+    authFsm.info.credNegoState = CRED_NEGO_STATE_COMPATIBLE;
+    authFsm.info.peerUserId = TEST_USER_ID;
+    authFsm.info.credTypeInfo = nullptr;
+    EXPECT_NO_FATAL_FAILURE(HandleMsgAuthFinish(&authFsm, para));
+    EXPECT_EQ(authFsm.info.nodeInfo.aclState, ACL_CAN_WRITE);
+    FreeMessagePara(para);
+}
+
+/*
+ * @tc.name: HANDLE_MSG_AUTH_FINISH_TEST_004
+ * @tc.desc: Verify HandleMsgAuthFinish skips check for NORMALIZED_SUPPORT and fastAuth
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionFsmTest, HANDLE_MSG_AUTH_FINISH_TEST_004, TestSize.Level1)
+{
+    AclWriteState aclState = ACL_CAN_WRITE;
+    MessagePara *para = NewMessagePara((uint8_t *)&aclState, sizeof(AclWriteState));
+    ASSERT_TRUE(para != nullptr);
+    AuthFsm authFsm;
+    (void)memset_s(&authFsm, sizeof(AuthFsm), 0, sizeof(AuthFsm));
+    authFsm.info.normalizedType = NORMALIZED_SUPPORT;
+    authFsm.info.isSupportFastAuth = true;
+    authFsm.info.credNegoState = CRED_NEGO_STATE_FINISH;
+    authFsm.info.peerUserId = TEST_USER_ID;
+    authFsm.info.credTypeInfo = cJSON_CreateObject();
+    ASSERT_TRUE(authFsm.info.credTypeInfo != nullptr);
+    ASSERT_TRUE(cJSON_AddNumberToObject(authFsm.info.credTypeInfo, SINK_USERID, TEST_USER_ID + 1));
+    EXPECT_NO_FATAL_FAILURE(HandleMsgAuthFinish(&authFsm, para));
+    EXPECT_EQ(authFsm.info.nodeInfo.aclState, ACL_CAN_WRITE);
+    cJSON_Delete(authFsm.info.credTypeInfo);
+    FreeMessagePara(para);
+}
+
+/*
+ * @tc.name: HANDLE_MSG_AUTH_FINISH_TEST_005
+ * @tc.desc: Verify HandleMsgAuthFinish skips check when peerUserId is invalid or SINK_USERID missing
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionFsmTest, HANDLE_MSG_AUTH_FINISH_TEST_005, TestSize.Level1)
+{
+    AclWriteState aclState = ACL_CAN_WRITE;
+    MessagePara *para = NewMessagePara((uint8_t *)&aclState, sizeof(AclWriteState));
+    ASSERT_TRUE(para != nullptr);
+    AuthFsm authFsm;
+    (void)memset_s(&authFsm, sizeof(AuthFsm), 0, sizeof(AuthFsm));
+    authFsm.info.normalizedType = NORMALIZED_NOT_SUPPORT;
+    authFsm.info.credNegoState = CRED_NEGO_STATE_FINISH;
+    authFsm.info.peerUserId = AUTH_INVALID_USER_ID;
+    authFsm.info.credTypeInfo = cJSON_CreateObject();
+    ASSERT_TRUE(authFsm.info.credTypeInfo != nullptr);
+    ASSERT_TRUE(cJSON_AddNumberToObject(authFsm.info.credTypeInfo, SINK_USERID, TEST_USER_ID));
+    EXPECT_NO_FATAL_FAILURE(HandleMsgAuthFinish(&authFsm, para));
+    EXPECT_EQ(authFsm.info.nodeInfo.aclState, ACL_CAN_WRITE);
+    cJSON_Delete(authFsm.info.credTypeInfo);
+    FreeMessagePara(para);
+
+    MessagePara *para2 = NewMessagePara((uint8_t *)&aclState, sizeof(AclWriteState));
+    ASSERT_TRUE(para2 != nullptr);
+    (void)memset_s(&authFsm, sizeof(AuthFsm), 0, sizeof(AuthFsm));
+    authFsm.info.normalizedType = NORMALIZED_NOT_SUPPORT;
+    authFsm.info.credNegoState = CRED_NEGO_STATE_FINISH;
+    authFsm.info.peerUserId = TEST_USER_ID;
+    authFsm.info.credTypeInfo = cJSON_CreateObject();
+    ASSERT_TRUE(authFsm.info.credTypeInfo != nullptr);
+    EXPECT_NO_FATAL_FAILURE(HandleMsgAuthFinish(&authFsm, para2));
+    EXPECT_EQ(authFsm.info.nodeInfo.aclState, ACL_CAN_WRITE);
+    cJSON_Delete(authFsm.info.credTypeInfo);
+    FreeMessagePara(para2);
+}
+
 } // namespace OHOS

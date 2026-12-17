@@ -87,7 +87,7 @@ HWTEST_F(LnnDistributedUserInfoTest, LNN_INIT_DISTRIBUTED_USER_LEDGER_TEST_001, 
 HWTEST_F(LnnDistributedUserInfoTest, LNN_DEINIT_DISTRIBUTED_USER_LEDGER_TEST_001, TestSize.Level1)
 {
     UserInfo info = {};
-    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     LnnRemoveUserInfoNode(UDID_TEST);
     LnnDeinitDistributedUserLedger();
@@ -107,7 +107,7 @@ HWTEST_F(LnnDistributedUserInfoTest, LNN_DEINIT_DISTRIBUTED_USER_LEDGER_TEST_001
 HWTEST_F(LnnDistributedUserInfoTest, LNN_REMOVE_USER_INFO_NODE_TEST_001, TestSize.Level1)
 {
     UserInfo info = {};
-    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     LnnRemoveUserInfoNode(nullptr);
     LnnRemoveUserInfoNode(UDID_NOT_ONLINE);
@@ -125,11 +125,11 @@ HWTEST_F(LnnDistributedUserInfoTest, LNN_REMOVE_USER_INFO_NODE_TEST_001, TestSiz
 HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_001, TestSize.Level1)
 {
     UserInfo info = {};
-    int32_t ret = LnnUpdateDistributedUserInfo(nullptr, UDID_TEST);
+    int32_t ret = LnnUpdateDistributedUserInfo(nullptr, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = LnnUpdateDistributedUserInfo(&info, nullptr);
+    ret = LnnUpdateDistributedUserInfo(&info, nullptr, false);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
-    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
@@ -144,10 +144,10 @@ HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_002, 
 {
     UserInfo info = {};
     info.updateTimestamp = OLD_TIME_STAMP;
-    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     info.updateTimestamp = STALE_TIME_STAMP;
-    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     UserInfo findInfo = {};
     ret = LnnFindUserByUserIdAndUdid(UDID_TEST, 0, &findInfo);
@@ -166,10 +166,10 @@ HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_003, 
 {
     UserInfo info = {};
     info.updateTimestamp = OLD_TIME_STAMP;
-    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     info.updateTimestamp = NEW_TIME_STAMP;
-    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     UserInfo findInfo = {};
     ret = LnnFindUserByUserIdAndUdid(UDID_TEST, 0, &findInfo);
@@ -187,14 +187,14 @@ HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_003, 
 HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_004, TestSize.Level1)
 {
     UserInfo info = {};
-    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     info.userId = USER_ID_SECOND;
-    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     char longUdid[UDID_BUF_LEN + 8] = { 0 };
     (void)memset_s(longUdid, sizeof(longUdid), 'a', sizeof(longUdid) - 1);
-    ret = LnnUpdateDistributedUserInfo(&info, longUdid);
+    ret = LnnUpdateDistributedUserInfo(&info, longUdid, false);
     EXPECT_EQ(ret, SOFTBUS_STRCPY_ERR);
 }
 
@@ -213,10 +213,82 @@ HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_005, 
     int32_t ret = LnnMapSet(&g_distributedUserMap, UDID_TEST, &nullListInfo,
         sizeof(DistributedUserInfo));
     EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     ret = LnnFindUserByUserIdAndUdid(UDID_TEST, 0, &info);
     EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
+}
+
+/*
+ * @tc.name: LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_006
+ * @tc.desc: Verify cloud sync skips update when user is already online
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_006, TestSize.Level1)
+{
+    UserInfo info = {};
+    info.userId = USER_ID;
+    info.updateTimestamp = OLD_TIME_STAMP;
+    info.isOnline = true;
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    info.updateTimestamp = NEW_TIME_STAMP;
+    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, true);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    UserInfo findInfo = {};
+    ret = LnnFindUserByUserIdAndUdid(UDID_TEST, USER_ID, &findInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(findInfo.updateTimestamp, OLD_TIME_STAMP);
+}
+
+/*
+ * @tc.name: LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_007
+ * @tc.desc: Verify cloud sync updates when user is offline
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_007, TestSize.Level1)
+{
+    UserInfo info = {};
+    info.userId = USER_ID;
+    info.updateTimestamp = OLD_TIME_STAMP;
+    info.isOnline = false;
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    info.updateTimestamp = NEW_TIME_STAMP;
+    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, true);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    UserInfo findInfo = {};
+    ret = LnnFindUserByUserIdAndUdid(UDID_TEST, USER_ID, &findInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(findInfo.updateTimestamp, NEW_TIME_STAMP);
+}
+
+/*
+ * @tc.name: LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_008
+ * @tc.desc: Verify online path updates even when user is already online
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LnnDistributedUserInfoTest, LNN_UPDATE_DISTRIBUTED_USER_INFO_TEST_008, TestSize.Level1)
+{
+    UserInfo info = {};
+    info.userId = USER_ID;
+    info.updateTimestamp = OLD_TIME_STAMP;
+    info.isOnline = true;
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    info.updateTimestamp = NEW_TIME_STAMP;
+    ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    UserInfo findInfo = {};
+    ret = LnnFindUserByUserIdAndUdid(UDID_TEST, USER_ID, &findInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(findInfo.updateTimestamp, NEW_TIME_STAMP);
 }
 
 /*
@@ -249,7 +321,7 @@ HWTEST_F(LnnDistributedUserInfoTest, LNN_FIND_USER_BY_USERID_AND_UDID_TEST_002, 
     UserInfo info = {};
     info.userId = USER_ID;
     info.accountId = ACCOUNT_ID;
-    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST);
+    int32_t ret = LnnUpdateDistributedUserInfo(&info, UDID_TEST, false);
     EXPECT_EQ(ret, SOFTBUS_OK);
     UserInfo findInfo = {};
     ret = LnnFindUserByUserIdAndUdid(UDID_TEST, USER_ID_SECOND, &findInfo);
