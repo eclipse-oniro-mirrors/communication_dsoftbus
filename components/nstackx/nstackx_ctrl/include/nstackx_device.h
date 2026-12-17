@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -137,6 +137,7 @@ typedef struct DeviceInfo {
     /* Capability data */
     uint32_t capabilityBitmapNum;
     uint32_t capabilityBitmap[NSTACKX_MAX_CAPABILITY_NUM];
+    char version[NSTACKX_MAX_HICOM_VERSION];
     uint8_t mode;
     uint8_t discoveryType;
     char deviceHash[DEVICE_HASH_LEN];

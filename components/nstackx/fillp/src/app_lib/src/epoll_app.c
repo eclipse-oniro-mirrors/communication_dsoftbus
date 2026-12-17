@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -398,7 +398,7 @@ static struct EventPoll *EpollMallocEventpoll()
     struct EventPoll *ep = FILLP_NULL_PTR;
     FILLP_INT ret = DympAlloc(g_spunge->eventpollPool, (void **)&ep, FILLP_FALSE);
     if ((ret != ERR_OK) || (ep == FILLP_NULL_PTR)) {
-        FILLP_LOGERR("EpollMallocEventpoll: MP_MALLOC failed. \r\n");
+        FILLP_LOGERR("EpollMallocEventpoll: MP_MALLOC failed.");
         SET_ERRNO(FILLP_ENOMEM);
         return FILLP_NULL_PTR;
     }
@@ -754,7 +754,7 @@ FILLP_INT SpungeEpollFindRemove(FILLP_INT epFd, FILLP_INT fd)
 
     if (epollSock->allocState != SOCK_ALLOC_STATE_EPOLL) {
         (void)SYS_ARCH_RWSEM_RDPOST(&epollSock->sockConnSem);
-        FILLP_LOGWAR("SpungeEpollFindRemove: epoll socket state is incorrect for epoll sock Id=%d , state=%d\r\n",
+        FILLP_LOGWAR("SpungeEpollFindRemove: epoll socket state is incorrect for epoll sock Id=%d , state=%d",
             epFd, epollSock->allocState);
         return ERR_PARAM;
     }
@@ -855,7 +855,10 @@ FILLP_INT SpungeEpollCreate(void)
 
     sock->eventEpoll = ep;
     sock->isListenSock = FILLP_FALSE;
+    sock->isServer = FILLP_FALSE;
     sock->isSockBind = FILLP_FALSE;
+    sock->enableMtp = FILLP_FALSE;
+    sock->enableDetTp = FILLP_FALSE;
 
     (void)SYS_ARCH_ATOMIC_SET(&sock->rcvEvent, 0);
     (void)SYS_ARCH_ATOMIC_SET(&sock->sendEvent, 0);

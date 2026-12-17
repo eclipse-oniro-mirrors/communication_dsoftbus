@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -285,6 +285,10 @@ int32_t SetReservedInfoFromDeviceInfo(NSTACKX_DeviceInfo *deviceList, const Devi
     if (!cJSON_AddStringToObject(item, "hwAccountHashVal", deviceInfo->deviceHash)) {
         goto L_END;
     }
+    const char *ver = (strlen(deviceInfo->version) == 0) ? NSTACKX_DEFAULT_VER : deviceInfo->version;
+    if (!cJSON_AddStringToObject(item, "version", ver)) {
+        goto L_END;
+    }
     if (SetServiceDataFromDeviceInfo(item, deviceInfo) != NSTACKX_EOK) {
         goto L_END;
     }
@@ -309,7 +313,8 @@ L_END:
 int32_t GetNotifyDeviceInfo(NSTACKX_DeviceInfo *notifyDevice, const DeviceInfo *deviceInfo)
 {
     if ((strcpy_s(notifyDevice->deviceId, sizeof(notifyDevice->deviceId), deviceInfo->deviceId) != EOK) ||
-        (strcpy_s(notifyDevice->deviceName, sizeof(notifyDevice->deviceName), deviceInfo->deviceName) != EOK)) {
+        (strcpy_s(notifyDevice->deviceName, sizeof(notifyDevice->deviceName), deviceInfo->deviceName) != EOK) ||
+        (strcpy_s(notifyDevice->version, sizeof(notifyDevice->version), deviceInfo->version) != EOK)) {
         DFINDER_LOGE(TAG, "strcpy_s fails");
         return NSTACKX_EFAILED;
     }
@@ -337,6 +342,7 @@ int32_t GetNotifyDeviceInfo(NSTACKX_DeviceInfo *notifyDevice, const DeviceInfo *
     notifyDevice->deviceType = deviceInfo->deviceType;
     notifyDevice->mode = deviceInfo->mode;
     notifyDevice->businessType = deviceInfo->businessType;
+    notifyDevice->needRspWithBtype0 = IsSeqNoneType(deviceInfo) ? NSTACKX_TRUE : NSTACKX_FALSE;
     return NSTACKX_EOK;
 }
 

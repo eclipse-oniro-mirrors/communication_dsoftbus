@@ -1,4 +1,4 @@
-# Copyright (c) 2021 Huawei Device Co., Ltd.
+# Copyright (c) 2021-2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -11,10 +11,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-DSOFTBUS_ROOT_PATH = "./../../../.."
-import("$DSOFTBUS_ROOT_PATH/dsoftbus.gni")
+import("//foundation/communication/dsoftbus/dsoftbus.gni")
 
-NSTACKX_ROOT = "$DSOFTBUS_ROOT_PATH/components/nstackx"
+if (!dsoftbus_feature_compile_guard) {
+  NSTACKX_ROOT = "//foundation/communication/dsoftbus/components/nstackx"
+}
+
 if (defined(ohos_lite)) {
   import("//build/lite/config/component/lite_component.gni")
   config("dfile_lite_config") {
@@ -23,9 +25,12 @@ if (defined(ohos_lite)) {
       "-fno-lto",
       "-D_GNU_SOURCE",
       "-DNSTACKX_WITH_LITEOS",
+      "-DNSTACKX_DEVICE_L1",
       "-DLWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS",
       "-DLWIP_LITEOS_A_COMPAT",
       "-DMBEDTLS_INCLUDED",
+      "-DENABLE_USER_LOG",
+      "-D_FORTIFY_SOURCE=2",
       "-DDFILE_ENABLE_HIDUMP",
       "-Os",
     ]
@@ -36,58 +41,159 @@ if (defined(ohos_lite)) {
     cflags = [
       "-Wall",
       "-fno-lto",
-      "-DNSTACKX_WITH_LINUX",
+      "-DNSTACKX_DEVICE_L1",
       "-DMBEDTLS_INCLUDED",
       "-DENABLE_USER_LOG",
+      "-D_FORTIFY_SOURCE=2",
       "-Os",
     ]
     cflags_cc = cflags
   }
+
   shared_library("nstackx_dfile.open") {
-    if (ohos_kernel_type == "liteos_a") {
-      configs += [ ":dfile_lite_config" ]
-      include_dirs = [
-        "include",
-        "interface",
-        "$NSTACKX_ROOT/nstackx_congestion/interface/",
-        "$NSTACKX_ROOT/nstackx_core",
-        "$NSTACKX_ROOT/nstackx_util/interface",
-        "$NSTACKX_ROOT/nstackx_util/platform/liteos",
-      ]
-      sources = []
-      deps = []
-      external_deps = []
-      if (dsoftbus_feature_dfile) {
-        sources += [
-          "$NSTACKX_ROOT/nstackx_core/platform/liteos/dfile/sys_dfile.c",
-          "$NSTACKX_ROOT/nstackx_core/platform/liteos/dfile/sys_dfile_session.c",
-          "$NSTACKX_ROOT/nstackx_core/platform/liteos/dfile/sys_file_manager.c",
-          "core/nstackx_dfile.c",
-          "core/nstackx_dfile_config.c",
-          "core/nstackx_dfile_control.c",
-          "core/nstackx_dfile_dfx.c",
-          "core/nstackx_dfile_frame.c",
-          "core/nstackx_dfile_log.c",
-          "core/nstackx_dfile_mp.c",
-          "core/nstackx_dfile_retransmission.c",
-          "core/nstackx_dfile_send.c",
-          "core/nstackx_dfile_session.c",
-          "core/nstackx_dfile_transfer.c",
-          "core/nstackx_file_list.c",
-          "core/nstackx_file_manager.c",
-          "core/nstackx_file_manager_client.c",
+    if (dsoftbus_feature_compile_guard) {
+      install_enable = false
+    } else {
+      if (ohos_kernel_type == "liteos_a") {
+        configs += [ ":dfile_lite_config" ]
+        include_dirs = [
+          "include",
+          "interface",
+          "$NSTACKX_ROOT/nstackx_congestion/interface/",
+          "$NSTACKX_ROOT/nstackx_core",
+          "$NSTACKX_ROOT/nstackx_util/interface",
+          "$NSTACKX_ROOT/nstackx_util/platform/liteos",
         ]
-        deps += [
-          "$NSTACKX_ROOT/nstackx_congestion:nstackx_congestion.open",
-          "$NSTACKX_ROOT/nstackx_util:nstackx_util.open",
+        sources = []
+        deps = []
+        external_deps = []
+        if (dsoftbus_feature_dfile) {
+          sources += [
+            "$NSTACKX_ROOT/nstackx_core/platform/liteos/dfile/sys_dfile.c",
+            "$NSTACKX_ROOT/nstackx_core/platform/liteos/dfile/sys_dfile_session.c",
+            "$NSTACKX_ROOT/nstackx_core/platform/liteos/dfile/sys_file_manager.c",
+            "core/nstackx_dfile.c",
+            "core/nstackx_dfile2.c",
+            "core/nstackx_dfile_1_to_n.c",
+            "core/nstackx_dfile_common.c",
+            "core/nstackx_dfile_config.c",
+            "core/nstackx_dfile_control.c",
+            "core/nstackx_dfile_dfx.c",
+            "core/nstackx_dfile_dfx_manager.c",
+            "core/nstackx_dfile_file_buffer_manager.c",
+            "core/nstackx_dfile_frame.c",
+            "core/nstackx_dfile_inner.c",
+            "core/nstackx_dfile_mtp_recv.c",
+            "core/nstackx_dfile_log.c",
+            "core/nstackx_dfile_mp.c",
+            "core/nstackx_dfile_retransmission.c",
+            "core/nstackx_dfile_retry.c",
+            "core/nstackx_dfile_send.c",
+            "core/nstackx_dfile_session.c",
+            "core/nstackx_dfile_transfer.c",
+            "core/nstackx_file_list.c",
+            "core/nstackx_file_manager.c",
+            "core/nstackx_file_manager_client.c",
+            "core/nstackx_link_seq.c",
+          ]
+          deps += [
+            "$NSTACKX_ROOT/nstackx_congestion:nstackx_congestion.open",
+            "$NSTACKX_ROOT/nstackx_util:nstackx_util.open",
+          ]
+          external_deps += [
+            "bounds_checking_function:libsec_shared",
+            "mbedtls:mbedtls_shared",
+          ]
+        }
+      } else if (ohos_kernel_type == "linux") {
+        configs += [ ":dfile_linux_config" ]
+        include_dirs = [
+          "include",
+          "interface",
+          "$NSTACKX_ROOT/nstackx_congestion/interface/",
+          "$NSTACKX_ROOT/nstackx_core",
+          "$NSTACKX_ROOT/nstackx_util/interface",
+          "$NSTACKX_ROOT/nstackx_util/platform/unix",
         ]
-        external_deps += [
-          "bounds_checking_function:libsec_shared",
-          "mbedtls:mbedtls_shared",
-        ]
+        sources = []
+        deps = []
+        external_deps = []
+        if (dsoftbus_feature_dfile) {
+          sources += [
+            "$NSTACKX_ROOT/nstackx_core/platform/unix/dfile/sys_dfile.c",
+            "$NSTACKX_ROOT/nstackx_core/platform/unix/dfile/sys_dfile_session.c",
+            "$NSTACKX_ROOT/nstackx_core/platform/unix/dfile/sys_file_manager.c",
+            "core/nstackx_dfile.c",
+            "core/nstackx_dfile2.c",
+            "core/nstackx_dfile_1_to_n.c",
+            "core/nstackx_dfile_common.c",
+            "core/nstackx_dfile_config.c",
+            "core/nstackx_dfile_control.c",
+            "core/nstackx_dfile_dfx.c",
+            "core/nstackx_dfile_dfx_manager.c",
+            "core/nstackx_dfile_file_buffer_manager.c",
+            "core/nstackx_dfile_frame.c",
+            "core/nstackx_dfile_inner.c",
+            "core/nstackx_dfile_mtp_recv.c",
+            "core/nstackx_dfile_log.c",
+            "core/nstackx_dfile_mp.c",
+            "core/nstackx_dfile_retransmission.c",
+            "core/nstackx_dfile_retry.c",
+            "core/nstackx_dfile_send.c",
+            "core/nstackx_dfile_session.c",
+            "core/nstackx_dfile_transfer.c",
+            "core/nstackx_file_list.c",
+            "core/nstackx_file_manager.c",
+            "core/nstackx_file_manager_client.c",
+            "core/nstackx_link_seq.c",
+          ]
+          deps += [
+            "$NSTACKX_ROOT/nstackx_congestion:nstackx_congestion.open",
+            "$NSTACKX_ROOT/nstackx_util:nstackx_util.open",
+          ]
+          external_deps += [
+            "bounds_checking_function:libsec_shared",
+            "mbedtls:mbedtls_shared",
+          ]
+        }
       }
-    } else if (ohos_kernel_type == "linux") {
-      configs += [ ":dfile_linux_config" ]
+    }
+  }
+} else {
+  import("//build/ohos.gni")
+
+  config("dsoftbus_nstackx_dfile_interface") {
+    include_dirs = [
+      "$dsoftbus_root_path/components/nstackx/nstackx_core/dfile",
+      "$dsoftbus_root_path/components/nstackx/nstackx_util/interface",
+    ]
+  }
+
+  ohos_shared_library("nstackx_dfile.open") {
+    if (dsoftbus_feature_compile_guard) {
+      install_enable = false
+    } else {
+      sanitize = {
+        ubsan = true
+        integer_overflow = true
+        boundary_sanitize = true
+        cfi = true
+        cfi_cross_dso = true
+        debug = false
+      }
+      branch_protector_ret = "pac_ret"
+
+      cflags = [
+        "-Wall",
+        "-DSSL_AND_CRYPTO_INCLUDED",
+        "-DENABLE_USER_LOG",
+        "-D_FORTIFY_SOURCE=2",
+        "-DOPENSSL_ARM_PLATFORM",
+        "-DDFILE_ADAPT_MTP",
+        "-DBUILD_FOR_OHOS",
+        "-DDFILE_ENABLE_HIDUMP",
+        "-Os",
+      ]
       include_dirs = [
         "include",
         "interface",
@@ -95,9 +201,14 @@ if (defined(ohos_lite)) {
         "$NSTACKX_ROOT/nstackx_core",
         "$NSTACKX_ROOT/nstackx_util/interface",
         "$NSTACKX_ROOT/nstackx_util/platform/unix",
+        "$NSTACKX_ROOT/nstackx_core/mintp/interface",
+        "$NSTACKX_ROOT/nstackx_core/udx/interfaces/inner_apis/include/udx_hdi",
       ]
       sources = []
-      deps = []
+      deps = [
+        "$NSTACKX_ROOT/nstackx_core/udx/pipelines/udx_dss:udx_dss",
+      ]
+
       external_deps = []
       if (dsoftbus_feature_dfile) {
         sources += [
@@ -105,19 +216,35 @@ if (defined(ohos_lite)) {
           "$NSTACKX_ROOT/nstackx_core/platform/unix/dfile/sys_dfile_session.c",
           "$NSTACKX_ROOT/nstackx_core/platform/unix/dfile/sys_file_manager.c",
           "core/nstackx_dfile.c",
+          "core/nstackx_dfile2.c",
+          "core/nstackx_dfile_1_to_n.c",
+          "core/nstackx_dfile_common.c",
           "core/nstackx_dfile_config.c",
           "core/nstackx_dfile_control.c",
           "core/nstackx_dfile_dfx.c",
+          "core/nstackx_dfile_dfx_manager.c",
+          "core/nstackx_dfile_file_buffer_manager.c",
           "core/nstackx_dfile_frame.c",
+          "core/nstackx_dfile_inner.c",
+          "core/nstackx_dfile_mtp_recv.c",
           "core/nstackx_dfile_log.c",
           "core/nstackx_dfile_mp.c",
+          "core/nstackx_dfile_mtp.c",
+          "core/nstackx_dfile_mtp_event.c",
+          "core/nstackx_dfile_mtp_dpa.c",
+          "core/nstackx_dfile_mtp_file.c",
+          "core/nstackx_dfile_mtp_transfer.c",
+          "core/nstackx_dfile_mtp_transfer2.c",
+          "core/nstackx_dfile_mtp_util.c",
           "core/nstackx_dfile_retransmission.c",
+          "core/nstackx_dfile_retry.c",
           "core/nstackx_dfile_send.c",
           "core/nstackx_dfile_session.c",
           "core/nstackx_dfile_transfer.c",
           "core/nstackx_file_list.c",
           "core/nstackx_file_manager.c",
           "core/nstackx_file_manager_client.c",
+          "core/nstackx_link_seq.c",
         ]
         deps += [
           "$NSTACKX_ROOT/nstackx_congestion:nstackx_congestion.open",
@@ -125,79 +252,25 @@ if (defined(ohos_lite)) {
         ]
         external_deps += [
           "bounds_checking_function:libsec_shared",
-          "mbedtls:mbedtls_shared",
+          "c_utils:utils",
+          "openssl:libcrypto_shared",
         ]
+        if (dsoftbus_feature_trans_io_uring && defined(build_seccomp) && build_seccomp) {
+          cflags += [
+            "-DENABLE_IOURING",
+          ]
+          external_deps += [
+            "liburing:liburing",
+            "init:libbegetutil",
+          ]
+        }
+        cflags_cc = cflags
       }
-    }
-  }
-} else {
-  import("//build/ohos.gni")
 
-  ohos_shared_library("nstackx_dfile.open") {
-    sanitize = {
-      ubsan = true
-      integer_overflow = true
-      boundary_sanitize = true
-      cfi = true
-      cfi_cross_dso = true
-      debug = false
+      public_configs = [ ":dsoftbus_nstackx_dfile_interface" ]
+      innerapi_tags = [ "platformsdk_indirect" ]
+      part_name = "dsoftbus"
+      subsystem_name = "communication"
     }
-    branch_protector_ret = "pac_ret"
-
-    cflags = [
-      "-Wall",
-      "-DNSTACKX_WITH_LINUX",
-      "-DDFILE_ENABLE_HIDUMP",
-      "-DENABLE_USER_LOG",
-      "-DSSL_AND_CRYPTO_INCLUDED",
-      "-Os",
-    ]
-    cflags_cc = cflags
-    include_dirs = [
-      "include",
-      "interface",
-      "$NSTACKX_ROOT/nstackx_congestion/interface/",
-      "$NSTACKX_ROOT/nstackx_core",
-      "$NSTACKX_ROOT/nstackx_util/interface",
-      "$NSTACKX_ROOT/nstackx_util/platform/unix",
-    ]
-    sources = []
-    deps = []
-    external_deps = []
-    if (dsoftbus_feature_dfile) {
-      sources += [
-        "$NSTACKX_ROOT/nstackx_core/platform/unix/dfile/sys_dfile.c",
-        "$NSTACKX_ROOT/nstackx_core/platform/unix/dfile/sys_dfile_session.c",
-        "$NSTACKX_ROOT/nstackx_core/platform/unix/dfile/sys_file_manager.c",
-        "core/nstackx_dfile.c",
-        "core/nstackx_dfile_config.c",
-        "core/nstackx_dfile_control.c",
-        "core/nstackx_dfile_dfx.c",
-        "core/nstackx_dfile_frame.c",
-        "core/nstackx_dfile_log.c",
-        "core/nstackx_dfile_mp.c",
-        "core/nstackx_dfile_retransmission.c",
-        "core/nstackx_dfile_send.c",
-        "core/nstackx_dfile_session.c",
-        "core/nstackx_dfile_transfer.c",
-        "core/nstackx_file_list.c",
-        "core/nstackx_file_manager.c",
-        "core/nstackx_file_manager_client.c",
-      ]
-      deps += [
-        "$NSTACKX_ROOT/nstackx_congestion:nstackx_congestion.open",
-        "$NSTACKX_ROOT/nstackx_util:nstackx_util.open",
-      ]
-      external_deps += [
-        "bounds_checking_function:libsec_shared",
-        "openssl:libcrypto_shared",
-      ]
-    }
-    if (is_standard_system) {
-      external_deps += [ "c_utils:utils" ]
-    }
-    innerapi_tags = [ "platformsdk_indirect" ]
-    part_name = "dsoftbus"
-    subsystem_name = "communication"
   }
 }

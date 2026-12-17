@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -30,6 +30,7 @@ static FILLP_INT FtSetCopyPreinitConfigs(IN FILLP_CONST FillpGlobalPreinitExtCon
         return ERR_FAILURE;
     }
 
+    g_resource.enableDefault10gConfigsForEbackupPdt = globalPreinitConfig->enableDefault10GConfigsForEbackupPdt;
     g_resource.pktLossThresHoldMax = globalPreinitConfig->pktLossThresHoldMax;
     g_resource.timingWheelAccuracy = globalPreinitConfig->timingWheelAccuracy;
     g_resource.maximalAckNumLimit = globalPreinitConfig->maximalAckNumLimit;
@@ -47,6 +48,7 @@ static FILLP_INT FtSetCopyPreinitConfigs(IN FILLP_CONST FillpGlobalPreinitExtCon
 
 static void FtGetCopyPreinitConfigs(IN FillpGlobalPreinitExtConfigsSt *globalPreinitConfig)
 {
+    globalPreinitConfig->enableDefault10GConfigsForEbackupPdt = g_resource.enableDefault10gConfigsForEbackupPdt;
     globalPreinitConfig->pktLossThresHoldMax = g_resource.pktLossThresHoldMax;
     globalPreinitConfig->timingWheelAccuracy = g_resource.timingWheelAccuracy;
     globalPreinitConfig->maximalAckNumLimit = g_resource.maximalAckNumLimit;
@@ -58,10 +60,7 @@ static void FtGetCopyPreinitConfigs(IN FillpGlobalPreinitExtConfigsSt *globalPre
     globalPreinitConfig->unsendBoxLoopCheckBurst = g_resource.unsendBoxLoopCheckBurst;
     globalPreinitConfig->instUnsendBoxSize = g_resource.instUnsendBoxSize;
     globalPreinitConfig->nackRetryLen = g_resource.nackRetryLen;
-
-    return;
 }
-
 
 /*******************************************************************
   Function      : FtInitConfigSet
@@ -96,8 +95,9 @@ static FILLP_INT32 FtInitConfigSet(IN FILLP_CONST FillpGlobalConfigsSt *globalRe
     g_resource.common.recvCachePktNumBufferSize = globalResource->common.recvCachePktNumBufferSize;
     g_resource.common.outOfOrderCacheEnable = globalResource->common.outOfOrderCacheFeature;
     g_resource.common.recvCachePktNumBufferTimeout = globalResource->timers.recvCachePktNumBufferTimeout;
-    /* Currently this will not be allowed to configure and is always 1. */
+    /* Currently this value will not be set and is always 1. */
     g_resource.common.maxInstNum = FILLP_DEFAULT_INST_NUM;
+    g_resource.common.maxAssistMsgItemNum = globalResource->common.maxAssistMsgItemNum;
 
     g_resource.flowControl.initialRate = globalResource->flowControl.initialRate;
 #ifdef FILLP_SERVER_SUPPORT
@@ -108,13 +108,13 @@ static FILLP_INT32 FtInitConfigSet(IN FILLP_CONST FillpGlobalConfigsSt *globalRe
 
     g_resource.flowControl.nackRepeatTimes = globalResource->flowControl.nackRepeatTimes;
     g_resource.flowControl.pktLossAllow = globalResource->flowControl.pktLossAllow;
+    g_resource.flowControl.fecEnable = globalResource->flowControl.fecEnable;
     g_resource.flowControl.fcAlg = globalResource->flowControl.fcAlg;
     g_resource.flowControl.maxRatePercentage = globalResource->flowControl.maxRatePercentage;
     g_resource.flowControl.supportFairness = globalResource->flowControl.supportFairness;
 
     return ERR_OK;
 }
-
 
 /*******************************************************************
   Function      : FtInitConfigGet
@@ -146,6 +146,7 @@ static FILLP_INT32 FtInitConfigGet(IO FillpGlobalConfigsSt *globalResource)
     globalResource->flowControl.nackRepeatTimes = g_resource.flowControl.nackRepeatTimes;
     globalResource->flowControl.pktLossAllow = g_resource.flowControl.pktLossAllow;
     globalResource->flowControl.fcAlg = g_resource.flowControl.fcAlg;
+    globalResource->flowControl.fecEnable = g_resource.flowControl.fecEnable;
 
     globalResource->flowControl.initialRate = g_resource.flowControl.initialRate;
     globalResource->flowControl.maxRatePercentage = g_resource.flowControl.maxRatePercentage;
@@ -191,13 +192,17 @@ static FILLP_INT32 FtGetConfigStackHalf1(IN FILLP_UINT32 name, IO void *value)
             *(FILLP_UINT16 *)value = g_resource.flowControl.oppositeSetPercentage;
 #else
             FILLP_LOGERR("Server feature Not enabled :"
-                         "FT_CONF_OPPOSITE_SET_PERCENTAGE is server only option so cannot GET !!!");
+                         "FT_CONF_OPPOSITE_SET_PERCENTAGE is server only option so cant GET !!!");
             return ERR_FEATURE_MACRO_NOT_ENABLED;
 #endif
             break;
 
         case FT_CONF_NACK_REPEAT_TIMES:
             *(FILLP_UINT16 *)value = g_resource.flowControl.nackRepeatTimes;
+            break;
+
+        case FT_CONF_USE_FEC:
+            *(FILLP_BOOL *)value = g_resource.flowControl.fecEnable;
             break;
 
         case FT_CONF_ALG:
@@ -238,7 +243,7 @@ static FILLP_INT32 FtGetConfigStackHalf2(IN FILLP_UINT32 name, IO void *value)
             break;
 #else
             FILLP_LOGERR("Server feature Not enabled :"
-                         "FT_CONF_CORE_MAX_RECV_RATE is server only option so cannot GET !!!");
+                         "FT_CONF_CORE_MAX_RECV_RATE is server only option so cant GET !!!");
             return ERR_FEATURE_MACRO_NOT_ENABLED;
 #endif
 
@@ -260,6 +265,10 @@ static FILLP_INT32 FtGetConfigStackHalf2(IN FILLP_UINT32 name, IO void *value)
 
         case FT_CONF_STACK_CORE_RECV_CACHE:
             *(FILLP_UINT32 *)value = g_resource.common.recvCache;
+            break;
+
+        case FT_CONF_MAX_ASSIST_MSG_ITEM_NUM:
+            *(FILLP_UINT32 *)value = g_resource.common.maxAssistMsgItemNum;
             break;
 
         default:
@@ -343,12 +352,15 @@ static FILLP_INT32 FtSetConfigStackHalf1(
             return FtConfigSetOppositeSetPercentage(value);
 #else
             FILLP_LOGERR("Server feature Not enabled :"
-                         "FT_CONF_OPPOSITE_SET_PERCENTAGE is server only option so cannot SET !!!");
+                         "FT_CONF_OPPOSITE_SET_PERCENTAGE is server only option so cant SET !!!");
             return ERR_FEATURE_MACRO_NOT_ENABLED;
 #endif
 
         case FT_CONF_NACK_REPEAT_TIMES:
             return FtConfigSetNackRepeatTimes(value);
+
+        case FT_CONF_USE_FEC:
+            return FtConfigSetUseFec(value);
 
         case FT_CONF_ALG:
             return FtConfigSetAlg(value);
@@ -383,7 +395,7 @@ static FILLP_INT32 FtSetConfigStackHalf2(
             return FtConfigSetMaxRecvRate(value);
 #else
             FILLP_LOGERR("Server feature Not enabled :"
-                         "FT_CONF_CORE_MAX_RECV_RATE is server only option so cannot SET!!!");
+                         "FT_CONF_CORE_MAX_RECV_RATE is server only option so cant SET!!!");
             return ERR_FEATURE_MACRO_NOT_ENABLED;
 #endif
         case FT_CONF_TIMER_RECV_CACHE_PKT_NUMBUFF: {
@@ -409,6 +421,9 @@ static FILLP_INT32 FtSetConfigStackHalf2(
 
         case FT_CONF_STACK_CORE_RECV_CACHE:
             return FtConfigSetRecvCache(value);
+
+        case FT_CONF_MAX_ASSIST_MSG_ITEM_NUM:
+            return FtConfigSetMaxAssistMsgItemNum(value);
 
         default:
             return -1;

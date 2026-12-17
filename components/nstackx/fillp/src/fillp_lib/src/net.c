@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,15 +16,19 @@
 #include "res.h"
 #include "spunge.h"
 #include "spunge_core.h"
+#ifdef FILLP_SUPPORT_WIFI_RATE
+#include "spunge_wifi.h"
+#endif
 #include "socket_common.h"
 #include "fillp_flow_control.h"
+#include "sysio_mtp.h"
 #include "net.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-static void NetconnFreeOsSocket(struct SockOsSocket *osSock, struct SpungeInstance *curInst)
+void NetconnFreeOsSocket(struct SockOsSocket *osSock, struct SpungeInstance *curInst)
 {
     if ((osSock == FILLP_NULL_PTR) || (curInst == FILLP_NULL_PTR)) {
         /* No need to prin the error log in this case, because the param 'ftSock->osSocket'
@@ -43,7 +47,6 @@ static void NetconnFreeOsSocket(struct SockOsSocket *osSock, struct SpungeInstan
         SpungeFree(osSock, SPUNGE_ALLOC_TYPE_CALLOC);
     }
 }
-
 
 void NetconnSetSock(struct FtSocket *sock, struct FtNetconn *conn)
 {
@@ -89,9 +92,24 @@ void NetconnSetAddrType(struct FtNetconn *conn, FILLP_UINT16 addrType)
     SpungePcbSetAddrType(conn->pcb, addrType);
 }
 
+void NetconnSetSemiReli(struct FtNetconn *conn, FILLP_INT semiReli)
+{
+    SpungePcbSetSemiReli(conn->pcb, semiReli);
+}
+
 void NetconnSetDirectlySend(struct FtNetconn *conn, FILLP_INT directlySend)
 {
     SpungePcbSetDirectlySend(conn->pcb, directlySend);
+}
+
+void NetconnSetMiracastVideoParams(struct FtNetconn *conn, FILLP_CONST FtMiracastVideoParams *viParams)
+{
+    SpungePcbSetMiracastVideoParams(conn->pcb, viParams);
+}
+
+void NetconnSetDifferTransmit(struct FtNetconn *conn, FILLP_BOOL differTransmit)
+{
+    SpungePcbSetDifferTransmit(conn->pcb, differTransmit);
 }
 
 void NetconnSetConnectTimeout(struct FtNetconn *conn, FILLP_LLONG timeoutUs)
@@ -103,6 +121,15 @@ FILLP_BOOL NetconnIsConnectTimeout(struct FtNetconn *conn)
 {
     return conn->connTimeout <= SYS_ARCH_GET_CUR_TIME_LONGLONG();
 }
+
+#ifdef FILLP_SUPPORT_MP
+void NetconnSetDomainType(struct FtNetconn *conn, FILLP_INT domain, FILLP_INT type, FILLP_INT protocol)
+{
+    conn->domain = domain;
+    conn->type = type;
+    conn->protocol = protocol;
+}
+#endif
 
 struct FtNetconn *FillpNetconnAlloc(FILLP_UINT16 domain, struct SpungeInstance *inst)
 {
@@ -140,6 +167,8 @@ struct FtNetconn *FillpNetconnAlloc(FILLP_UINT16 domain, struct SpungeInstance *
     conn->sendBufRunOut = 0;    /* Send buffer has run out */
     conn->flagsReverse = 0;
     conn->calcRttDuringConnect = 0;
+    InitMtpConnect(conn);
+    InitMtpManager(&conn->pcb->fpcb);
 #ifdef FILLP_LINUX
     conn->iovCount = 0;
 #endif
@@ -150,7 +179,7 @@ void FillpNetconnDestroy(struct FtNetconn *conn)
 {
     int i;
     if (conn == FILLP_NULL_PTR) {
-        FILLP_LOGERR("FillpNetconnDestroy: Invalid paramaters passed");
+        FILLP_LOGERR("FillpNetconnDestroy: Invalid paramaters passed.");
         return;
     }
 
@@ -245,17 +274,31 @@ void FillpNetconnSetState(struct FtNetconn *conn, FILLP_UINT8 state)
     FILLP_LOGINF("Set conn state:%u", state);
 
     if (state == CONN_STATE_CONNECTED) {
+#ifdef FILLP_POWER_SAVE
+        FILLP_UINT32 interval;
+        struct FtSocket *sock = (struct FtSocket *)conn->sock;
+        interval = FillpGetKeepAliveSendInterval(sock->resConf.common.keepAliveTime);
+        conn->pcb->fpcb.statistics.pack.packIntervalBackup = conn->pcb->fpcb.packTimerNode.interval;
+        conn->pcb->fpcb.statistics.pack.packInterval = interval;
+        conn->pcb->fpcb.packTimerNode.interval = interval;
+#endif
         FillpEnablePackTimer(&conn->pcb->fpcb);
         FillpEnableFcTimer(&conn->pcb->fpcb);
-
-        FillpEnableKeepAliveTimer(&conn->pcb->fpcb);
-        conn->pcb->fpcb.statistics.keepAlive.lastRecvTime = conn->pcb->fpcb.pcbInst->curTime;
+#ifdef FILLP_SUPPORT_WIFI_RATE
+        SpungeSendRateUpdate(conn->pcb, conn->pcb->fpcb.pcbInst);
+#endif
 
         if (g_resource.common.outOfOrderCacheEnable &&
             (g_appResource.common.enableNackDelay == FILLP_FALSE)) {
             conn->pcb->fpcb.dataBurstTimerNode.interval =
                 (FILLP_UINT32)(g_resource.common.recvCachePktNumBufferTimeout * FILLP_ONE_SECOND);
             FillpEnableDataBurstTimer(&conn->pcb->fpcb);
+        }
+
+        if (g_appResource.common.isSendHistoryNack &&
+            ((conn->pcb->fpcb.characters & FILLP_SUPPORT_PACK_WITH_HRBB) == 0)) {
+            conn->pcb->fpcb.historyNackTimerNode.interval = conn->pcb->fpcb.statistics.nack.nackInterval;
+            FillpEnableHistoryNackTimer(&conn->pcb->fpcb);
         }
 
         SpungeTokenBucketAddFpcb(&conn->pcb->fpcb);
@@ -266,6 +309,19 @@ void FillpNetconnSetState(struct FtNetconn *conn, FILLP_UINT8 state)
             SpungeTokenBucketDelFpcb(&conn->pcb->fpcb);
         }
     }
+}
+
+FILLP_BOOL NetconnContainsOsSock(FILLP_CONST struct FtNetconn *conn,
+    FILLP_CONST struct SockOsSocket *osSock)
+{
+    FILLP_UINT32 i;
+    for (i = 0; i < MAX_SPUNGEINSTANCE_NUM; i++) {
+        if (conn->osSocket[i] == osSock) {
+            return FILLP_TRUE;
+        }
+    }
+
+    return FILLP_FALSE;
 }
 
 #ifdef __cplusplus

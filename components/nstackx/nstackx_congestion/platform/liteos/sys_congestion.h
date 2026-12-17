@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -20,5 +20,6 @@
 #include "nstackx_congestion.h"
 
 int32_t GetWifiInfo(const char *devName, WifiStationInfo *wifiStationInfo);
+int32_t GetEthInfo(const char *devName, EthInfo *info);
 
 #endif // SYS_CONGESTION_H
