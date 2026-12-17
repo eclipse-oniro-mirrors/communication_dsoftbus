@@ -148,4 +148,43 @@ HWTEST_F(TransInnerPart2Test, ClientTransInnerProxyFirstSliceProcessTest002, Tes
     InnerListDeinit();
 }
 
+/*
+ * @tc.name: TransInnerAddDataBufNodeTest004
+ * @tc.desc: tcp_direct channel type inserts node successfully and duplicated channelId also succeeds
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerPart2Test, TransInnerAddDataBufNodeTest004, TestSize.Level1)
+{
+    InnerListInit();
+    int32_t ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ClientTransInnerDataBufDeinit();
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransInnerAddDataBufNodeTest005
+ * @tc.desc: non tcp_direct channel types return ok without inserting, and batch inserts all succeed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerPart2Test, TransInnerAddDataBufNodeTest005, TestSize.Level1)
+{
+    InnerListInit();
+    int32_t ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_AUTH);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_UDP);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    const int32_t insertCount = 5;
+    for (int32_t i = 0; i < insertCount; i++) {
+        ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID + i, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT);
+        EXPECT_EQ(SOFTBUS_OK, ret);
+    }
+    ClientTransInnerDataBufDeinit();
+    InnerListDeinit();
+}
+
 }

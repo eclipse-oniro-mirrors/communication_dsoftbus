@@ -19,11 +19,7 @@
 #include "softbus_client_frame_manager.h"
 #include "softbus_error_code.h"
 
-#define protected public
-#define private public
 #include "softbus_client_frame_manager.c"
-#undef private
-#undef protected
 
 using namespace std;
 using namespace testing::ext;

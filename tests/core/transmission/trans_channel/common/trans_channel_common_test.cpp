@@ -1337,7 +1337,36 @@ HWTEST_F(TransChannelCommonTest, FillAppInfoTest007, TestSize.Level1)
     (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
     FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
     EXPECT_TRUE(appInfo.isFlashLight);
+}
 
+/*
+ * @tc.name: FillAppInfoTest008
+ * @tc.desc: FillAppInfo fills mac addr info when low latency and htp permission granted.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, FillAppInfoTest008, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    SessionParam param;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo transInfo;
+    (void)memset_s(&transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    LaneConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    attr.dataType = TYPE_MESSAGE;
+    param.attr = &attr;
+    connInfo.type = LANE_HML;
+    connInfo.isLowLatency = true;
+    (void)strcpy_s(connInfo.connInfo.p2p.localIp, IP_LEN, "10.0.0.1");
+    (void)strcpy_s(connInfo.connInfo.p2p.peerIp, IP_LEN, "10.0.0.2");
+
+    g_checkHtpPermissionHook = [](int32_t) {
+        return true;
+    };
     g_getMgrHook = []() -> struct WifiDirectManager * {
         return &g_macMgr;
     };
@@ -1352,12 +1381,8 @@ HWTEST_F(TransChannelCommonTest, FillAppInfoTest007, TestSize.Level1)
     g_getMacHook = [](const char *remoteIp, char *localMac, size_t localMacSize,
         char *remoteMac, size_t remoteMacSize) {
         EXPECT_STREQ("10.0.0.2", remoteIp);
-        if (strcpy_s(localMac, localMacSize, "aa:bb:cc:dd:ee:ff") != EOK) {
-            return SOFTBUS_ERR;
-        }
-        if (strcpy_s(remoteMac, remoteMacSize, "11:22:33:44:55:66") != EOK) {
-            return SOFTBUS_ERR;
-        }
+        (void)strcpy_s(localMac, localMacSize, "aa:bb:cc:dd:ee:ff");
+        (void)strcpy_s(remoteMac, remoteMacSize, "11:22:33:44:55:66");
         return SOFTBUS_OK;
     };
     (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
