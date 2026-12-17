@@ -790,6 +790,14 @@ HWTEST_F(WifiDirectUtilsTest, ConvertPassiveErrorCodeTest, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_CONN_P2P_GO_NO_EXIST, WifiDirectUtils::ConvertPassiveErrorCode(code));
     code = SOFTBUS_CONN_NEARBY_CONTROL_CHANNEL_CONNECT_FAILED;
     EXPECT_EQ(SOFTBUS_CONN_NEARBY_CONTROL_CHANNEL_CONNECT_FAILED, WifiDirectUtils::ConvertPassiveErrorCode(code));
+    code = SOFTBUS_CONN_ACTIVE_TYPE_HWDL_AP_CONFLICT;
+    EXPECT_EQ(SOFTBUS_CONN_PASSIVE_TYPE_HWDL_AP_CONFLICT, WifiDirectUtils::ConvertPassiveErrorCode(code));
+    code = SOFTBUS_CONN_ACTIVE_TYPE_HWDL_P2P_CONFLICT;
+    EXPECT_EQ(SOFTBUS_CONN_PASSIVE_TYPE_HWDL_P2P_CONFLICT, WifiDirectUtils::ConvertPassiveErrorCode(code));
+    code = SOFTBUS_CONN_ACTIVE_TYPE_HWDL_HML_CONFLICT;
+    EXPECT_EQ(SOFTBUS_CONN_PASSIVE_TYPE_HWDL_HML_CONFLICT, WifiDirectUtils::ConvertPassiveErrorCode(code));
+    code = SOFTBUS_CONN_ACTIVE_TYPE_HWDL_STA_55_CONFLICT;
+    EXPECT_EQ(SOFTBUS_CONN_PASSIVE_TYPE_HWDL_STA_55_CONFLICT, WifiDirectUtils::ConvertPassiveErrorCode(code));
 }
 
 /*
@@ -2327,7 +2335,13 @@ HWTEST_F(WifiDirectUtilsTest, ConvertPassiveErrorCodeBoundaryTest, TestSize.Leve
     code = SOFTBUS_CONN_PASSIVE_TYPE_STA_P2P_HML_CHIP_CONFLICT;
     EXPECT_EQ(code + 1, WifiDirectUtils::ConvertPassiveErrorCode(code));
 
-    code = SOFTBUS_CONN_PASSIVE_TYPE_STA_P2P_HML_CHIP_CONFLICT + 1;
+    code = SOFTBUS_CONN_ACTIVE_TYPE_HWDL_AP_CONFLICT;
+    EXPECT_EQ(code + 1, WifiDirectUtils::ConvertPassiveErrorCode(code));
+
+    code = SOFTBUS_CONN_PASSIVE_TYPE_HWDL_STA_55_CONFLICT;
+    EXPECT_EQ(code + 1, WifiDirectUtils::ConvertPassiveErrorCode(code));
+
+    code = SOFTBUS_CONN_PASSIVE_TYPE_HWDL_STA_55_CONFLICT + 1;
     EXPECT_EQ(code, WifiDirectUtils::ConvertPassiveErrorCode(code));
 
     code = 0;
