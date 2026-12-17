@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -39,9 +39,11 @@ struct EventPoll {
     /** don't signal the same semaphore twice: set to 1 when signalled */
     SysArchAtomic semSignalled;
 
+    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check */
 #ifdef FILLP_64BIT_ALIGN
     FILLP_UINT8 padd[4];
 #endif
+    /* [[VPPTECH-108][2016-05-03]] Added End: 64 Bit Padding Re-Check */
 };
 
 /*
@@ -87,7 +89,6 @@ static __inline struct EpItem *EpitemEntrySockWaitNode(struct HlistNode *node)
 void EpSocketReady(struct EventPoll *scb, struct EpItem *epiItem);
 void EpDelRdlnode(struct EventPoll *ep, struct EpItem *epi);
 void EpollUpdateEpEvent(struct EpItem *epi);
-
 
 #ifdef __cplusplus
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "spunge_stack.h"
 #include "epoll_app.h"
 #include "spunge_app.h"
 #include "res.h"
@@ -20,11 +21,30 @@
 #include "spunge_message.h"
 #include "socket_common.h"
 #include "fillp_common.h"
-#include "spunge_stack.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+FILLP_INT SpungeGetLocalAddrOfOsSock(FILLP_CONST struct SockOsSocket *osSock, struct sockaddr_in6 *localAddr)
+{
+    int ret;
+    socklen_t len;
+
+    if (!OS_SOCK_OPS_FUNC_VALID(osSock, getSockName)) {
+        return -1;
+    }
+
+    len = (socklen_t)sizeof(struct sockaddr_in6);
+    ret = osSock->ioSock->ops->getSockName(osSock->ioSock, localAddr, &len);
+    if (ret < 0) {
+        FILLP_LOGERR("get sockname failed, errno: %d", FT_OS_GET_ERRNO);
+        return ret;
+    }
+
+    FILLP_LOGDBG("getsockname success");
+    return 0;
+}
 
 struct SockOsSocket *SpungeAllocSystemSocket(FILLP_INT domain, FILLP_INT type, FILLP_INT protocol)
 {
@@ -33,12 +53,15 @@ struct SockOsSocket *SpungeAllocSystemSocket(FILLP_INT domain, FILLP_INT type, F
 
     osSock = (struct SockOsSocket *)SpungeAlloc(1, sizeof(struct SockOsSocket), SPUNGE_ALLOC_TYPE_CALLOC);
     if (osSock == FILLP_NULL_PTR) {
-        FILLP_LOGERR("Failed to allocate memory for os socket \r\n");
+        FILLP_LOGERR("Failed to allocate memory for os socket");
         return FILLP_NULL_PTR;
     }
 
     osSock->reference = 0;
     osSock->addrType = domain;
+#ifdef FILLP_SUPPORT_MP
+    osSock->portBindable = FILLP_TRUE;
+#endif
 
     osSock->ioSock = SysIoSocketFactory(domain, type, protocol);
     if (osSock->ioSock == FILLP_NULL_PTR) {
@@ -97,6 +120,18 @@ static void SpungeEpollFreeResource(struct FtSocket *sock)
 
     sock->associatedEpollInstanceIdx = 0;
 
+    sock->skEvtCb = FILLP_NULL_PTR;
+
+#ifdef FILLP_SUPPORT_CQE
+    FillpSockCqeDisable(sock->skCqe);
+    sock->skCqe = FILLP_NULL_PTR;
+#endif
+
+#ifdef FILLP_SUPPORT_BW_DET
+    FillpBwDetDisable(sock->skBwDet);
+    sock->skBwDet = FILLP_NULL_PTR;
+#endif
+
     (void)SYS_ARCH_ATOMIC_SET(&sock->rcvEvent, 0);
     (void)SYS_ARCH_ATOMIC_SET(&sock->sendEvent, 0);
     (void)SYS_ARCH_ATOMIC_SET(&sock->sendEventCount, 0);
@@ -120,7 +155,6 @@ void SpungeFreeAcceptBox(struct FtSocket *sock)
 
     FillpQueueDestroy(sock->acceptBox);
     sock->acceptBox = FILLP_NULL_PTR;
-    return;
 }
 
 void SpungeIncFreeCntPostEagain(struct FtSocket *sock)
@@ -133,7 +167,7 @@ void SpungeIncFreeCntPostEagain(struct FtSocket *sock)
     ret = SpungePostMsg(SPUNGE_GET_CUR_INSTANCE(), (void *)sock, MSG_TYPE_FREE_SOCK_EAGAIN, FILLP_FALSE);
     if (ret != ERR_OK) {
         FILLP_LOGERR("FAILED TO POST -- MSG_TYPE_FREE_SOCK_EAGAIN--- to CORE."
-            "Socket leak can happen : Sock ID: %d\r\n", sock->index);
+            "Socket leak can happen : Sock ID: %d", sock->index);
     }
 }
 
@@ -147,6 +181,7 @@ static void RecursiveRbTree(struct RbNode *node)
 
     if (node == FILLP_NULL_PTR) {
         FILLP_LOGERR("RecursiveRbTree: Inavild parameters passed.");
+
         return;
     }
 
@@ -234,21 +269,6 @@ void SpungEpollClose(struct FtSocket *sock)
     (void)FillpQueuePush(g_spunge->sockTable->freeQueqe, (void *)&sock, FILLP_FALSE, 1);
 }
 
-static void SpungeCloseCBSocket(struct FtSocket *sock)
-{
-    if ((FILLP_SOCKETCLOSE_CBK != FILLP_NULL_PTR) && (sock->isListenSock == FILLP_FALSE) &&
-        (sock->netconn != FILLP_NULL_PTR) && (sock->netconn->pcb != FILLP_NULL_PTR) &&
-        (sock->netconn->state == CONN_STATE_CLOSED)) {
-        SysIoUdpSock *udpSock = FILLP_NULL_PTR;
-        struct SockOsSocket *osSock = NETCONN_GET_OSSOCK(sock->netconn, sock->inst->instIndex);
-        if (osSock != FILLP_NULL_PTR) {
-            udpSock = (SysIoUdpSock *)osSock->ioSock;
-            FILLP_SOCKETCLOSE_CBK(udpSock->udpSock, (struct sockaddr *)&sock->netconn->pcb->localAddr,
-                (struct sockaddr *)&sock->netconn->pcb->remoteAddr);
-        }
-    }
-}
-
 void SpungeFreeSock(struct FtSocket *sock)
 {
     if ((sock == FILLP_NULL_PTR) || (sock->allocState == SOCK_ALLOC_STATE_FREE)) {
@@ -272,7 +292,6 @@ void SpungeFreeSock(struct FtSocket *sock)
     }
 
     FILLP_LOGINF("spunge_free_start, fillp_sock_id:%d", sock->index);
-    SpungeCloseCBSocket(sock);
     SpungeEpollFreeResource(sock);
 
     if (sock->netconn != FILLP_NULL_PTR) {
@@ -288,6 +307,12 @@ void SpungeFreeSock(struct FtSocket *sock)
         SpungeFreeAcceptBox(sock);
     }
 
+    /* Support Connection maxRate for Oceanstor [BEGIN] */
+    if (g_resource.flowControl.supportFairness == FILLP_FAIRNESS_TYPE_CONN_SET_VAL) {
+        FillpCalConnRatePercent();
+    }
+
+    /* Support Connection maxRate for Oceanstor [END] */
     sock->flags = 0;
     sock->traceFlag = 0;
     if (sock->isListenSock == FILLP_TRUE) {
@@ -314,7 +339,7 @@ void SpungeShutdownSock(void *argSock, FILLP_INT how)
     }
 
     connState = NETCONN_GET_STATE(netconn);
-    FILLP_LOGINF("Shutdown,fillp_sock_id:%d,connState:%d", sock->index, connState);
+    FILLP_LOGINF("Shutdown,fillp_sock_id:%d,connState:%d,how:%d", sock->index, connState, how);
 
     if (((how == SPUNGE_SHUT_RD) || (how == SPUNGE_SHUT_RDWR)) && !netconn->shutdownRdSet) {
         netconn->shutdownRdSet = 1;
@@ -330,10 +355,11 @@ void SpungeShutdownSock(void *argSock, FILLP_INT how)
     if (((how == SPUNGE_SHUT_WR) || (how == SPUNGE_SHUT_RDWR)) && !netconn->shutdownWrSet) {
         netconn->shutdownWrSet = 1;
         (void)SYS_ARCH_SEM_POST(&SOCK_GET_SENDSEM(sock));
+        FillpFrameForcePostSem(&netconn->pcb->fpcb.frameHandle);
     }
 }
 
-FILLP_BOOL SpungeConnCheckUnsendBoxEmpty(struct FtNetconn *conn)
+int SpungeConnCheckUnsendBoxEmpty(struct FtNetconn *conn)
 {
     FILLP_ULLONG con;
     FILLP_ULLONG prod;
@@ -354,7 +380,7 @@ FILLP_BOOL SpungeConnCheckUnsendBoxEmpty(struct FtNetconn *conn)
     con = unsendBox->ring.cons.head + 1;
     prod = unsendBox->ring.prod.tail;
 
-    while ((prod >= con) && ((FILLP_LLONG)(prod - con)) >= 0) {
+    while (prod >= con) {
         data = unsendBox->ring.ringCache[con % unsendBox->ring.size];
         con++;
 
@@ -372,10 +398,10 @@ FILLP_BOOL SpungeConnCheckUnsendBoxEmpty(struct FtNetconn *conn)
     return FILLP_TRUE;
 }
 
-static int SpungeDestroyNoWait(struct FillpPcb *pcb, struct FtSocket *sock, struct FtNetconn *conn)
+int SpungeDestroyNoWait(FILLP_CONST struct FillpPcb *pcb, FILLP_CONST struct FtSocket *sock, struct FtNetconn *conn)
 {
 #if FILLP_DEFAULT_DESTROY_STACK_WITHOUT_WAIT_SOCKET_CLOSE
-    /* for miracast, ignore the unSend unAck and unRecv packets, skip the disconnection flow,
+    /* for miracast, ignore the unSend unAck and unRecv packets, skip the connection close flow,
         because app will call FtClose once wifi disconnect, stack can't free socket until
         10s keep alive timeout. That would lead FtDestroy block a long time. */
     if (pcb->pcbInst->waitTobeCoreKilled == FILLP_TRUE) {
@@ -411,7 +437,8 @@ void SpungeCheckDisconn(void *argConn)
     }
 
     if (connState == CONN_STATE_CONNECTED) {
-        /* Check all unsend box */
+        /* Check all unsend box, which is global box.
+           The item in the global unsend box can be freed only after it is dispatched to the pcb send list */
         if (!SpungeConnCheckUnsendBoxEmpty(conn)) {
             goto TIMER_REPEAT;
         }
@@ -440,8 +467,9 @@ void SpungeCheckDisconn(void *argConn)
         return;
     }
 
-    if (pcb->isFinAckReceived != FILLP_TRUE) {
+    if (pcb->isFinSent != FILLP_TRUE) {
         FillpSendFin(pcb);
+        FillpEnableRtoTimer(pcb); // enable rto for fin ack
     }
 
 TIMER_REPEAT:
@@ -496,7 +524,88 @@ void SpungeSendConnectMsg(void *argConn)
         FILLP_LOGINF("send conn req fail for sockId:%d", sock->index);
     }
 }
+static void FillpCalTotalRate(struct SpungeInstance *inst, FILLP_UINT32 *totalRate, FILLP_UINT32 *totalRecvRate)
+{
+    struct HlistNode *pcbNode = HLIST_FIRST(&inst->pcbList.list);
+    struct SpungePcb *pcb = FILLP_NULL_PTR;
+    while (pcbNode != FILLP_NULL_PTR) {
+        pcb = SpungePcbListNodeEntry(pcbNode);
+        pcbNode = pcbNode->next;
+        struct FtNetconn *conn = (struct FtNetconn *)pcb->conn;
+        struct FtSocket *sock = (struct FtSocket *)conn->sock;
 
+        FILLP_UINT8 connState = NETCONN_GET_STATE(conn);
+        /* Listening socket need not be considered for calculation purpose */
+        if (connState == CONN_STATE_LISTENING) {
+            continue;
+        }
+
+        if (pcb->fpcb.statistics.pack.periodSendRate != 0) {
+            *totalRate += sock->resConf.flowControl.maxRate;
+        }
+
+        if (pcb->fpcb.statistics.pack.periodRecvRate != 0) {
+            *totalRecvRate += sock->resConf.flowControl.maxRecvRate;
+        }
+    }
+}
+/* Support Connection maxRate for Oceanstor [BEGIN] */
+void FillpCalConnRatePercent(void)
+{
+    FILLP_UINT32 totalConnMaxRate = 0;
+    FILLP_UINT32 totalConnMaxRecvRate = 0;
+    struct SpungeInstance *inst = SPUNGE_GET_CUR_INSTANCE();
+
+    FillpCalTotalRate(inst, &totalConnMaxRate, &totalConnMaxRecvRate);
+    struct HlistNode *pcbNode = HLIST_FIRST(&inst->pcbList.list);
+    while (pcbNode != FILLP_NULL_PTR) {
+        struct SpungePcb *pcb = SpungePcbListNodeEntry(pcbNode);
+        pcbNode = pcbNode->next;
+
+        if (pcb->conn == FILLP_NULL_PTR) {
+            FILLP_LOGERR("pcb->conn is NULL");
+            return;
+        }
+        struct FtNetconn *conn = (struct FtNetconn *)pcb->conn;
+        if (conn->sock == FILLP_NULL_PTR) {
+            FILLP_LOGERR("conn->sock is NULL");
+            return;
+        }
+
+        struct FtSocket *sock = (struct FtSocket *)conn->sock;
+        FILLP_UINT8 connState = NETCONN_GET_STATE(conn);
+        /* Listening socket need not be considered for calculation purpose */
+        if (connState == CONN_STATE_LISTENING) {
+            continue;
+        }
+
+        /* Begin: Calculation for server sending rate */
+        if (totalConnMaxRate) {
+            pcb->fpcb.send.flowControl.sendPercentage
+                = (double)(((double)sock->resConf.flowControl.maxRate) / totalConnMaxRate);
+            pcb->fpcb.send.flowControl.sendRateLimit
+                = (FILLP_UINT32)(pcb->fpcb.send.flowControl.sendPercentage * g_resource.flowControl.maxRate);
+
+            if (pcb->fpcb.send.flowControl.sendRateLimit >
+                (sock->resConf.flowControl.maxRate * FILLP_FC_MAX_RATE_LIMIT_VAL)) {
+                pcb->fpcb.send.flowControl.sendRateLimit =
+                    (sock->resConf.flowControl.maxRate * FILLP_FC_MAX_RATE_LIMIT_VAL);
+            }
+        }
+
+        /* Begin: Calculation for client sending rate */
+        if (totalConnMaxRecvRate) {
+            double recvPercentage = (double)(((double)sock->resConf.flowControl.maxRecvRate) / totalConnMaxRecvRate);
+            FILLP_UINT32 recvRateLimit = (FILLP_UINT32)(recvPercentage * g_resource.flowControl.maxRecvRate);
+            if (recvRateLimit > (sock->resConf.flowControl.maxRecvRate * FILLP_FC_MAX_RATE_LIMIT_VAL)) {
+                recvRateLimit = (sock->resConf.flowControl.maxRecvRate * FILLP_FC_MAX_RATE_LIMIT_VAL);
+            }
+            pcb->fpcb.recv.oppositeSetRate = recvRateLimit;
+        }
+    }
+}
+
+/* Support Connection maxRate for Oceanstor [END] */
 void SpinstAddToPcbList(struct SpungeInstance *inst, struct HlistNode *node)
 {
     HlistAddTail(&inst->pcbList.list, node);
@@ -510,11 +619,6 @@ void SpinstDeleteFromPcbList(struct SpungeInstance *inst, struct HlistNode *node
 FillpQueue *SpungeAllocUnsendBox(struct SpungeInstance *inst)
 {
     return inst->unsendBox[0];
-}
-
-void SpungeFreeUnsendBox(struct FillpPcb *pcb)
-{
-    FILLP_UNUSED_PARA(pcb);
 }
 
 /* This function is called when the connection is sure closed
@@ -548,6 +652,10 @@ void SpungeConnClosed(struct FtNetconn *conn)
 
     if (conn->closeSet) {
         /* Try to release the recv box data */
+        /*  Crash issue due to hlist corruption fixed: SpinstLoopRecv->SpungeDoRecvCycle->
+            FillpDoInput->FillpDoInputPktType->FillpFinInput->SpungeConnClosed
+            we should not call SpungeFreeSock() directly here, it must be posted in the flow.
+        */
         if (SpungePostMsg(SPUNGE_GET_CUR_INSTANCE(), (void *)((struct FtSocket *)conn->sock),
             MSG_TYPE_FREE_SOCK_EAGAIN, FILLP_FALSE) != ERR_OK) {
             FILLP_LOGERR("FAILED TO POST -- MSG_TYPE_FREE_SOCK_EAGAIN--- to CORE"
@@ -564,7 +672,7 @@ void SpungeConnConnectSuccess(void *argSock)
     }
 
     sock->errEvent = 0;
-    SpungeEpollEventCallback(sock, SPUNGE_EPOLLOUT, 1);
+    SpungeEpollEventCallback(sock, (FILLP_INT)SPUNGE_EPOLLOUT, 1);
 }
 
 void SpungeConnConnectFail(void *argSock)
