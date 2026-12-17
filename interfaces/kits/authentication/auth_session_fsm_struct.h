@@ -128,7 +128,6 @@ typedef struct {
     uint8_t credNegoState;
     cJSON *externalUserIds;
     cJSON *externalAccountInfo;
-int32_t userId;
 } AuthSessionInfo;
 
 typedef struct {

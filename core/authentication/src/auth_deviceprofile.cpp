@@ -1722,7 +1722,7 @@ static void SelectAllAclCollectDevices(
 #endif
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static int32_t g_selectAllAclFillResultByUser(std::vector<std::pair<std::string, int32_t>> &deviceList,
+static int32_t SelectAllAclFillResultByUser(std::vector<std::pair<std::string, int32_t>> &deviceList,
     TrustedInfo **trustedInfoArray, uint32_t *num)
 {
     if (deviceList.empty()) {
@@ -1743,7 +1743,7 @@ static int32_t g_selectAllAclFillResultByUser(std::vector<std::pair<std::string,
     return SOFTBUS_OK;
 }
 #else
-static int32_t g_selectAllAclFillResult(std::unordered_set<std::string> &deviceSet,
+static int32_t SelectAllAclFillResult(std::unordered_set<std::string> &deviceSet,
     TrustedInfo **trustedInfoArray, uint32_t *num)
 {
     if (deviceSet.empty()) {
@@ -1785,12 +1785,12 @@ int32_t SelectAllAcl(TrustedInfo **trustedInfoArray, uint32_t *num)
     std::vector<std::pair<std::string, int32_t>> deviceList;
     SelectAllAclCollectByUser(aclProfiles, userIds, userIdsLen, deviceList);
     SoftBusFree(userIds);
-    return g_selectAllAclFillResultByUser(deviceList, trustedInfoArray, num);
+    return SelectAllAclFillResultByUser(deviceList, trustedInfoArray, num);
 #else
     std::unordered_set<std::string> deviceSet;
     SelectAllAclCollectDevices(aclProfiles, userIds, userIdsLen, deviceSet);
     SoftBusFree(userIds);
-    return g_selectAllAclFillResult(deviceSet, trustedInfoArray, num);
+    return SelectAllAclFillResult(deviceSet, trustedInfoArray, num);
 #endif
 }
 

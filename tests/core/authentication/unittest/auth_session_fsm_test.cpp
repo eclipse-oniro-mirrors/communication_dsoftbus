@@ -1376,7 +1376,7 @@ HWTEST_F(AuthSessionFsmTest, AUTH_SESSION_GET_USER_ID_TEST_001, TestSize.Level1)
 
     // no peerUserId
     authFsm.info.credTypeInfo = nullptr;
-    authFsm.info.userId = 0;
+    authFsm.info.peerUserId = 0;
     userId = AuthSessionGetUserId(AUTH_SEQ);
     EXPECT_EQ(userId, 0);
 

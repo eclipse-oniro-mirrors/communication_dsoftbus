@@ -216,8 +216,9 @@ int32_t TransNegotiateSessionKey(const AuthConnInfo *authConnInfo, int32_t chann
     int32_t ret = AuthCheckSessionKeyValidByConnInfo(peerNetworkId, authConnInfo);
     if (ret == SOFTBUS_AUTH_SESSION_KEY_INVALID || ret == SOFTBUS_AUTH_SESSION_KEY_TOO_OLD) {
         uint32_t authRequestId = AuthGenRequestId();
+        bool isFastAuth = true;
         __attribute__((unused)) AuthConnVerifyParam connParam = {
-            .module = AUTH_MODULE_TRANS, .isFastAuth = true,
+            .module = AUTH_MODULE_TRANS, .isFastAuth = isFastAuth,
             .peerUserId = AUTH_INVALID_USER_ID, .localUserId = AUTH_INVALID_USER_ID
         };
         if (ret == SOFTBUS_AUTH_SESSION_KEY_TOO_OLD) {

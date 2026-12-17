@@ -651,8 +651,8 @@ static int32_t VerifyDevice(AuthRequest *request)
     return SOFTBUS_OK;
 }
 
-static int32_t StartConnVerifyDevice(uint32_t requestId, const AuthConnInfo *connInfo, const AuthConnCallback *connCb,
-    const AuthConnVerifyParam *param)
+static int32_t StartConnVerifyDevice(uint32_t requestId, const AuthConnInfo *connInfo,
+    const AuthConnCallback *connCb, const AuthConnVerifyParam *param)
 {
     if (connInfo == NULL || connCb == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -667,6 +667,8 @@ static int32_t StartConnVerifyDevice(uint32_t requestId, const AuthConnInfo *con
     request.authId = AUTH_INVALID_ID;
     request.type = REQUEST_TYPE_VERIFY;
     request.isFastAuth = param->isFastAuth;
+    request.peerUserId = param->peerUserId;
+    request.localUserId = param->localUserId;
     return VerifyDevice(&request);
 }
 

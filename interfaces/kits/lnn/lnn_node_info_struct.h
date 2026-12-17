@@ -234,7 +234,6 @@ typedef struct {
     unsigned char sparkCheck[SPARK_CHECK_LENGTH];
     int32_t localUserId;
     uint64_t displayId;
-int32_t peerUserId;
 } NodeInfo;
 
 typedef struct {

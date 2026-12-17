@@ -161,6 +161,11 @@ public:
     virtual int32_t GetFd(uint64_t connId) = 0;
     virtual void LnnClearAuthExchangeUdidPacked(const char *networkId) = 0;
     virtual uint64_t GenConnId(int32_t connType, int32_t id) = 0;
+    virtual int32_t LnnConvertDlId(const char *srcId, IdCategory srcType, IdCategory dstType,
+        char *dstId, uint32_t len) = 0;
+    virtual void AuthRemoveDeviceKeyByUdidPacked(const char *udidOrHash) = 0;
+    virtual int32_t AuthSessionProcessAuthDataByconnId(uint64_t connId, int64_t authSeq,
+        const uint8_t *data, uint32_t len) = 0;
 };
 class AuthManagerInterfaceMock : public AuthManagerInterface {
 public:
@@ -269,6 +274,9 @@ public:
     MOCK_METHOD1(GetFd, int32_t (uint64_t));
     MOCK_METHOD1(LnnClearAuthExchangeUdidPacked, void (const char *));
     MOCK_METHOD2(GenConnId, uint64_t (int32_t, int32_t));
+    MOCK_METHOD5(LnnConvertDlId, int32_t (const char *, IdCategory, IdCategory, char *, uint32_t));
+    MOCK_METHOD1(AuthRemoveDeviceKeyByUdidPacked, void (const char *));
+    MOCK_METHOD4(AuthSessionProcessAuthDataByconnId, int32_t (uint64_t, int64_t, const uint8_t *, uint32_t));
 };
 } // namespace OHOS
 #endif // AUTH_MANAGER_DEPS_MOCK_H

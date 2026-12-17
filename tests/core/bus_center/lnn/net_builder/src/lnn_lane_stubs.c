@@ -15,7 +15,6 @@
 
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_connection_addr_utils.h"
-#include "lnn_file_utils.h"
 #include "softbus_error_code.h"
 #include "softbus_bus_center.h"
 #include "lnn_lane_link.h"
@@ -36,14 +35,6 @@ int32_t LnnSetUserOfflineByUdid(const char *udid, int32_t localUserId, int32_t p
     (void)udid;
     (void)localUserId;
     (void)peerUserId;
-    return SOFTBUS_NOT_IMPLEMENT;
-}
-
-int32_t LnnGetFullStoragePath(LnnFileId id, char *path, uint32_t len)
-{
-    (void)id;
-    (void)path;
-    (void)len;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
