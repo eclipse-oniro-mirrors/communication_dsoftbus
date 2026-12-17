@@ -1,4 +1,4 @@
-# Copyright (c) 2021 Huawei Device Co., Ltd.
+# Copyright (c) 2021-2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -11,13 +11,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-DSOFTBUS_ROOT_PATH = "./../../.."
-import("$DSOFTBUS_ROOT_PATH/dsoftbus.gni")
+import("//foundation/communication/dsoftbus/dsoftbus.gni")
 
-if (!dsoftbus_feature_compile_guard) {
-  NSTACKX_ROOT = "$DSOFTBUS_ROOT_PATH/components/nstackx"
-  cflags = [ "-DENABLE_USER_LOG" ]
-}
+NSTACKX_ROOT = "//foundation/communication/dsoftbus/components/nstackx"
+
 if (defined(ohos_lite)) {
   import("//build/lite/config/component/lite_component.gni")
   if (ohos_kernel_type == "liteos_a" || ohos_kernel_type == "liteos_m") {
@@ -35,9 +32,10 @@ if (defined(ohos_lite)) {
       ]
     }
   }
+
   if (ohos_kernel_type == "liteos_m") {
     static_library("nstackx_util.open") {
-      cflags += [
+      cflags = [
         "-D_GNU_SOURCE",
         "-DNSTACKX_WITH_LITEOS",
         "-DLWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS",
@@ -75,7 +73,6 @@ if (defined(ohos_lite)) {
         "platform/liteos/sys_timer.c",
         "platform/liteos/sys_util.c",
       ]
-
       public_configs = [ ":nstackx_util_header" ]
     }
   } else {
@@ -84,14 +81,16 @@ if (defined(ohos_lite)) {
         install_enable = false
       } else {
         if (ohos_kernel_type == "liteos_a") {
-          cflags += [
+          cflags = [
             "-Wall",
             "-D_GNU_SOURCE",
             "-DNSTACKX_WITH_LITEOS",
+            "-DNSTACKX_DEVICE_L1",
             "-DLWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS",
             "-DLWIP_LITEOS_A_COMPAT",
             "-DMBEDTLS_INCLUDED",
             "-DENABLE_USER_LOG",
+            "-D_FORTIFY_SOURCE=2",
           ]
           cflags_cc = cflags
           include_dirs = [
@@ -99,18 +98,17 @@ if (defined(ohos_lite)) {
             "interface",
             "platform/liteos",
             "$NSTACKX_ROOT/nstackx_core/",
-            "$hilog_lite_include_path",
-            "$utils_lite_include_path",
           ]
           sources = [
             "core/nstackx_dev.c",
             "core/nstackx_event.c",
-            "core/nstackx_getopt.c",
             "core/nstackx_log.c",
             "core/nstackx_mbedtls.c",
             "core/nstackx_socket.c",
             "core/nstackx_timer.c",
             "core/nstackx_util.c",
+            "core/rbtree.c",
+            "core/nstackx_getopt.c",
             "platform/liteos/sys_dev.c",
             "platform/liteos/sys_epoll.c",
             "platform/liteos/sys_event.c",
@@ -118,18 +116,20 @@ if (defined(ohos_lite)) {
             "platform/liteos/sys_socket.c",
             "platform/liteos/sys_timer.c",
             "platform/liteos/sys_util.c",
+            "platform/liteos/sys_poll.c",
           ]
-          deps = [ "$hilog_lite_deps_path" ]
+          deps = []
           external_deps = [
             "bounds_checking_function:libsec_shared",
             "mbedtls:mbedtls_shared",
           ]
         } else if (ohos_kernel_type == "linux") {
-          cflags += [
+          cflags = [
             "-Wall",
-            "-DNSTACKX_WITH_LINUX",
+            "-DNSTACKX_DEVICE_L1",
             "-DMBEDTLS_INCLUDED",
             "-DENABLE_USER_LOG",
+            "-D_FORTIFY_SOURCE=2",
           ]
           cflags_cc = cflags
           include_dirs = [
@@ -137,18 +137,17 @@ if (defined(ohos_lite)) {
             "interface",
             "platform/unix",
             "$NSTACKX_ROOT/nstackx_core/",
-            "$hilog_lite_include_path",
-            "$utils_lite_include_path",
           ]
           sources = [
             "core/nstackx_dev.c",
             "core/nstackx_event.c",
-            "core/nstackx_getopt.c",
             "core/nstackx_log.c",
             "core/nstackx_mbedtls.c",
             "core/nstackx_socket.c",
             "core/nstackx_timer.c",
             "core/nstackx_util.c",
+            "core/rbtree.c",
+            "core/nstackx_getopt.c",
             "platform/unix/sys_dev.c",
             "platform/unix/sys_epoll.c",
             "platform/unix/sys_event.c",
@@ -156,15 +155,16 @@ if (defined(ohos_lite)) {
             "platform/unix/sys_socket.c",
             "platform/unix/sys_timer.c",
             "platform/unix/sys_util.c",
+            "platform/unix/sys_poll.c",
           ]
-          deps = [ "$hilog_lite_deps_path" ]
+          deps = []
           external_deps = [
             "bounds_checking_function:libsec_shared",
             "mbedtls:mbedtls_shared",
           ]
         }
-        public_configs = [ ":nstackx_util_header" ]
       }
+      public_configs = [ ":nstackx_util_header" ]
     }
   }
 } else {
@@ -191,18 +191,14 @@ if (defined(ohos_lite)) {
       }
       branch_protector_ret = "pac_ret"
 
-      cflags += [
-        "-DNSTACKX_WITH_LINUX",
+      cflags = [
+        "-Wall",
+        "-DSSL_AND_CRYPTO_INCLUDED",
+        "-DNSTACKX_DEVICE_L2",
         "-DENABLE_USER_LOG",
+        "-D_FORTIFY_SOURCE=2",
         "-DNSTACKX_WITH_LINUX_STANDARD",
       ]
-      if (defined(board_toolchain_type)) {
-        if (board_toolchain_type != "iccarm") {
-          cflags += [ "-Wall" ]
-        }
-      } else {
-        cflags += [ "-Wall" ]
-      }
       cflags_cc = cflags
       include_dirs = [
         "include",
@@ -213,11 +209,13 @@ if (defined(ohos_lite)) {
       sources = [
         "core/nstackx_dev.c",
         "core/nstackx_event.c",
-        "core/nstackx_getopt.c",
         "core/nstackx_log.c",
+        "core/nstackx_openssl.c",
         "core/nstackx_socket.c",
         "core/nstackx_timer.c",
         "core/nstackx_util.c",
+        "core/rbtree.c",
+        "core/nstackx_getopt.c",
         "platform/unix/sys_dev.c",
         "platform/unix/sys_epoll.c",
         "platform/unix/sys_event.c",
@@ -225,29 +223,16 @@ if (defined(ohos_lite)) {
         "platform/unix/sys_socket.c",
         "platform/unix/sys_timer.c",
         "platform/unix/sys_util.c",
+        "platform/unix/sys_poll.c",
       ]
 
       external_deps = [
         "bounds_checking_function:libsec_shared",
-        "hilog:libhilog",
+        "c_utils:utils",
+        "openssl:libcrypto_shared",
+        "openssl:libssl_shared",
       ]
-      if (is_standard_system) {
-        cflags += [ "-DSSL_AND_CRYPTO_INCLUDED" ]
-        sources += [ "core/nstackx_openssl.c" ]
-        if (defined(global_parts_info.thirdparty_openhitls)) {
-          cflags += [ "-DNSTACKX_WITH_OPENHITLS" ]
-          external_deps += [
-            "c_utils:utils",
-            "openhitls:openhitls_bsl",
-            "openhitls:openhitls_crypto",
-          ]
-        } else {
-          external_deps += [
-            "c_utils:utils",
-            "openssl:libcrypto_shared",
-          ]
-        }
-      }
+
       public_configs = [ ":nstackx_util_header" ]
       innerapi_tags = [ "platformsdk_indirect" ]
       part_name = "dsoftbus"
