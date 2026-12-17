@@ -1042,4 +1042,25 @@ HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedTcpDirectConnectTyp
     EXPECT_EQ(SOFTBUS_LOCK_ERR, ret);
     EXPECT_NE(ret, SOFTBUS_OK);
 }
+
+/**
+ * @tc.name: TransOnChannelOpenedTcpDirectServerMultiNegTest001
+ * @tc.desc: TransOnChannelOpened with TCP_DIRECT server channel and isMultiNeg enabled, covers the
+ *           branch that skips the multipath reserve update when the linked channel has no session,
+ *           then sends the opened result with access info to core as a server channel
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransChannelCallbackTest, TransOnChannelOpenedTcpDirectServerMultiNegTest001, TestSize.Level1)
+{
+    ChannelInfo info = { 0 };
+    info.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    info.channelId = 16;
+    info.linkedChannelId = 16;
+    info.sessionId = 16;
+    info.isServer = 1;
+    info.isMultiNeg = true;
+    int32_t ret = TransOnChannelOpened(g_sessionName, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
 } // namespace OHOS

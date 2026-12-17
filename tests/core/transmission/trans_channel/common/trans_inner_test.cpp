@@ -2839,4 +2839,65 @@ HWTEST_F(TransInnerTest, DirectChannelOnConnectEventTest001, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_OK, DirectChannelOnConnectEvent(UNUSE_BUTT, TRANS_TEST_FD, &clientAddr));
 }
 
+/*
+ * @tc.name: TransInnerAddDataBufNodeTest004
+ * @tc.desc: tcp_direct channel type inserts node with expected fields and duplicated channelId accumulates
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransInnerAddDataBufNodeTest004, TestSize.Level1)
+{
+    InnerListInit();
+    int32_t ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(1u, g_innerChannelDataBufList->cnt);
+    DataBuf *item = NULL;
+    DataBuf *found = NULL;
+    LIST_FOR_EACH_ENTRY(item, &(g_innerChannelDataBufList->list), DataBuf, node) {
+        if (item->channelId == TRANS_TEST_CHANNEL_ID && item->fd == TRANS_TEST_FD) {
+            found = item;
+            break;
+        }
+    }
+    ASSERT_TRUE(found != NULL);
+    EXPECT_EQ(TRANS_TEST_CHANNEL_ID, found->channelId);
+    EXPECT_EQ(TRANS_TEST_FD, found->fd);
+    EXPECT_EQ(MAX_DATA_BUF, static_cast<int32_t>(found->size));
+    EXPECT_EQ(found->data, found->w);
+    ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(2u, g_innerChannelDataBufList->cnt);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(1u, g_innerChannelDataBufList->cnt);
+    TransSrvDelInnerDataBufNode(TRANS_TEST_CHANNEL_ID);
+    EXPECT_EQ(0u, g_innerChannelDataBufList->cnt);
+    InnerListDeinit();
+}
+
+/*
+ * @tc.name: TransInnerAddDataBufNodeTest005
+ * @tc.desc: non tcp_direct channel types insert nothing while list is initialized, and all inserted nodes
+ *           are destroyed by TransSrvDestroyDataBuf
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, TransInnerAddDataBufNodeTest005, TestSize.Level1)
+{
+    InnerListInit();
+    int32_t ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_AUTH);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID, TRANS_TEST_FD, CHANNEL_TYPE_UDP);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(0u, g_innerChannelDataBufList->cnt);
+    const int32_t insertCount = 5;
+    for (int32_t i = 0; i < insertCount; i++) {
+        ret = TransInnerAddDataBufNode(TRANS_TEST_CHANNEL_ID + i, TRANS_TEST_FD, CHANNEL_TYPE_TCP_DIRECT);
+        EXPECT_EQ(SOFTBUS_OK, ret);
+    }
+    EXPECT_EQ(static_cast<uint32_t>(insertCount), g_innerChannelDataBufList->cnt);
+    TransSrvDestroyDataBuf();
+    EXPECT_EQ(0u, g_innerChannelDataBufList->cnt);
+    InnerListDeinit();
+}
+
 }

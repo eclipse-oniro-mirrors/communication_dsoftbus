@@ -74,6 +74,28 @@ static int32_t InvokeAuthGenUkFailed(const AuthACLInfo *acl, uint32_t requestId,
     return SOFTBUS_OK;
 }
 
+static int32_t InvokeAuthGenUkSuccessAbnormal(
+    const AuthACLInfo *acl, uint32_t requestId, const AuthGenUkCallback *genCb)
+{
+    (void)acl;
+    if (genCb != nullptr && genCb->onGenSuccess != nullptr) {
+        genCb->onGenSuccess(requestId, -1);
+        genCb->onGenSuccess(UINT32_MAX, 0);
+    }
+    return SOFTBUS_OK;
+}
+
+static int32_t InvokeAuthGenUkFailedAbnormal(
+    const AuthACLInfo *acl, uint32_t requestId, const AuthGenUkCallback *genCb)
+{
+    (void)acl;
+    if (genCb != nullptr && genCb->onGenFailed != nullptr) {
+        genCb->onGenFailed(requestId, SOFTBUS_OK);
+        genCb->onGenFailed(UINT32_MAX, -1);
+    }
+    return SOFTBUS_OK;
+}
+
 /*
  * @tc.name: TransUkRequestMgrInitTest001
  * @tc.desc: TransUkRequestMgrInit returns OK on first init and supports reinit after deinit.
@@ -1070,5 +1092,85 @@ HWTEST_F(TransUkManagerTest, TransUkRequestMgrRepeatedInitTest001, TestSize.Leve
     TransUkRequestMgrDeinit();
     ret = TransUkRequestAddItem(100, 1, 1);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+}
+
+/*
+ * @tc.name: DecryptAndAddSinkSessionKeyTest012
+ * @tc.desc: Triggers the static OnGenUkSuccess callback with abnormal ukId and requestId via mocked
+ *          AuthGenUkIdByAclInfo, callback must not crash and the uk request list must stay intact.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, DecryptAndAddSinkSessionKeyTest012, TestSize.Level1)
+{
+    int32_t ret = TransUkRequestMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransUkRequestAddItem(1, 1, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.channelCapability = 0xF;
+    NiceMock<TransUkManagerTestInterfaceMock> TransUkManagerMock;
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthFindUkIdByAclInfo).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(TransUkManagerMock, AuthGenUkIdByAclInfo).WillOnce(Invoke(InvokeAuthGenUkSuccessAbnormal));
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_NE(json, nullptr);
+    bool result = AddStringToJsonObject(json, "SESSION_KEY", const_cast<char *>("TestData"));
+    EXPECT_TRUE(result);
+    ret = DecryptAndAddSinkSessionKey(json, &appInfo);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+    cJSON_Delete(json);
+    UkRequestNode ukRequest;
+    (void)memset_s(&ukRequest, sizeof(UkRequestNode), 0, sizeof(UkRequestNode));
+    ret = TransUkRequestGetRequestInfoByRequestId(1, &ukRequest);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(1, ukRequest.channelId);
+    EXPECT_EQ(1, ukRequest.channelType);
+    TransUkRequestDeleteItem(1);
+    TransUkRequestMgrDeinit();
+}
+
+/*
+ * @tc.name: DecryptAndAddSinkSessionKeyTest013
+ * @tc.desc: Triggers the static OnGenUkFailed callback with abnormal reason and requestId via mocked
+ *          AuthGenUkIdByAclInfo, callback must not crash and the uk request list must stay intact.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, DecryptAndAddSinkSessionKeyTest013, TestSize.Level1)
+{
+    int32_t ret = TransUkRequestMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransUkRequestAddItem(2, 2, 2);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.channelCapability = 0xF;
+    NiceMock<TransUkManagerTestInterfaceMock> TransUkManagerMock;
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthFindUkIdByAclInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, SoftBusBase64Decode).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthDecryptByUkId).WillRepeatedly(Return(SOFTBUS_DECRYPT_ERR));
+    EXPECT_CALL(TransUkManagerMock, AuthGenUkIdByAclInfo).WillOnce(Invoke(InvokeAuthGenUkFailedAbnormal));
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_NE(json, nullptr);
+    bool result = AddStringToJsonObject(json, "SESSION_KEY", const_cast<char *>("TestData"));
+    EXPECT_TRUE(result);
+    ret = DecryptAndAddSinkSessionKey(json, &appInfo);
+    EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
+    cJSON_Delete(json);
+    UkRequestNode ukRequest;
+    (void)memset_s(&ukRequest, sizeof(UkRequestNode), 0, sizeof(UkRequestNode));
+    ret = TransUkRequestGetRequestInfoByRequestId(2, &ukRequest);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(2, ukRequest.channelId);
+    EXPECT_EQ(2, ukRequest.channelType);
+    TransUkRequestDeleteItem(2);
+    TransUkRequestMgrDeinit();
 }
 } // namespace OHOS
