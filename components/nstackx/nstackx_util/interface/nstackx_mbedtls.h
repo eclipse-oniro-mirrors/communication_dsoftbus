@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,7 +16,6 @@
 #ifndef NSTACKX_MBEDTLS_H
 #define NSTACKX_MBEDTLS_H
 
-#ifdef MBEDTLS_INCLUDED
 #include "nstackx_common_header.h"
 
 #include "mbedtls/gcm.h"
@@ -24,6 +23,7 @@
 #include "mbedtls/entropy.h"
 #include "mbedtls/chachapoly.h"
 #include "mbedtls/version.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -52,19 +52,23 @@ typedef struct {
     MBEDTLS_CTX *ctx;
 } CryptPara;
 
+typedef struct {
+    const uint8_t *buf;
+    uint32_t len;
+} AesVec;
+
 NSTACKX_EXPORT uint32_t AesGcmEncrypt(const uint8_t *inBuff, uint32_t inLen, CryptPara *cryptPara,
     uint8_t *outBuff, uint32_t outLen);
 NSTACKX_EXPORT uint32_t AesGcmDecrypt(uint8_t *inBuff, uint32_t inLen, CryptPara *cryptPara,
     uint8_t *outBuff, uint32_t outLen);
 NSTACKX_EXPORT int32_t GetRandBytes(uint8_t *buf, uint32_t len);
 NSTACKX_EXPORT uint8_t IsCryptoIncluded(void);
-NSTACKX_EXPORT uint8_t QueryCipherSupportByName(char *name);
+NSTACKX_EXPORT uint32_t AesGcmEncryptVec(AesVec *vec, uint32_t vecNum, CryptPara *cryptPara,
+    uint8_t *outBuf, uint32_t outLen);
 NSTACKX_EXPORT MBEDTLS_CTX ClearCryptCtx(MBEDTLS_CTX *ctx);
 NSTACKX_EXPORT MBEDTLS_CTX *CreateCryptCtx(void);
+NSTACKX_EXPORT uint8_t QueryCipherSupportByName(char *name);
 NSTACKX_EXPORT uint8_t IsSupportHardwareAesNi(void);
-
-#endif
-
 #ifdef __cplusplus
 }
 #endif

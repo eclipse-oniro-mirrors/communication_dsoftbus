@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,13 +16,11 @@
 #ifndef NSTACKX_WIFI_STAT_LINUX_H
 #define NSTACKX_WIFI_STAT_LINUX_H
 
-#include <asm/types.h>
+#include <unistd.h>
+#include <linux/nl80211.h>
+#include <sys/socket.h>
 #include <net/if.h>
 #include <netlink/msg.h>
-#include <sys/socket.h>
-#include <unistd.h>
-
-#include <linux/nl80211.h>
 
 #include "nstackx_congestion.h"
 
@@ -40,23 +38,23 @@
 
 #define WIFI_NEGO_RATE_ACCURACY 10
 
-typedef struct _NLDevInfo {
+typedef struct {
     struct nl_sock *nl_sock;
     uint32_t if_index;
     int32_t nl80211_id;
-}NLDevInfo;
+} NLDevInfo;
 
-typedef struct _CallbackResult {
+typedef struct {
     unsigned char mac[ETH_ALEN];
     WifiStationInfo wifiStationInfo;
-}CallbackResult;
+} CallbackResult;
 
-typedef struct _HandleParam {
+typedef struct {
     char *mac;
-}HandleParam;
+} HandleParam;
 typedef int32_t (*handler)(struct nl_msg *msg, HandleParam *handleParam);
 
-typedef struct _Nl80211MsgSet {
+typedef struct {
     NLDevInfo nlDevInfo;
     uint8_t cmd;
     int32_t flags;
@@ -64,7 +62,7 @@ typedef struct _Nl80211MsgSet {
     HandleParam handleParam;
     nl_recvmsg_msg_cb_t func;
     CallbackResult cbRes;
-}Nl80211MsgSet;
+} Nl80211MsgSet;
 
 int32_t GetWifiInfoFromLinux(const char *devName, WifiStationInfo *wifiStationInfo);
 #endif

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -119,7 +119,7 @@ static FILLP_INT FillpBitmapFormat(FILLP_CHAR *buf, size_t len, FILLP_UINT32 bit
 
 static FILLP_INT FillpExtParaCharacterFormat(FILLP_CONST struct FtNetconn *conn, FILLP_CHAR *buf, size_t len)
 {
-    FILLP_INT ret = snprintf_s(buf, len, len - 1, "    characters: 0x%08X", conn->peerCharacters);
+    FILLP_INT ret = snprintf_s(buf, len, len - 1, "    characters: 0x%08x", conn->peerCharacters);
     if (ret < 0) {
         FILLP_LOGERR("snprintf_s failed");
         return ret;
@@ -159,6 +159,13 @@ static FILLP_INT FillpExtParaFcAlgFormat(FILLP_CONST struct FtNetconn *conn, FIL
     return (FILLP_INT)formatLen;
 }
 
+#ifdef FILLP_SUPPORT_MP
+static FILLP_INT FillpExtParaMpCapabilityFormat(FILLP_CONST struct FtNetconn *conn, FILLP_CHAR *buf, size_t len)
+{
+    return snprintf_s(buf, len, len - 1, "    MP capability: length: %hhu, content: ****", conn->extParaMpCapLen);
+}
+#endif
+
 static FILLP_INT (*g_extParaFormatter[FILLP_PKT_EXT_BUTT])(
     FILLP_CONST struct FtNetconn *conn, FILLP_CHAR *buf, size_t len) = {
     FILLP_NULL_PTR,
@@ -166,6 +173,11 @@ static FILLP_INT (*g_extParaFormatter[FILLP_PKT_EXT_BUTT])(
     FillpExtParaPktSizeFormat,
     FillpExtParaCharacterFormat,
     FillpExtParaFcAlgFormat,
+#ifdef FILLP_SUPPORT_MP
+    FillpExtParaMpCapabilityFormat
+#else
+    FILLP_NULL_PTR,
+#endif
 };
 
 static FILLP_INT FillpExtParaFormat(FILLP_CONST FILLP_UCHAR *extPara, FILLP_INT extParaLen, FILLP_CHAR *buf, size_t len)
@@ -190,7 +202,7 @@ static FILLP_INT FillpExtParaFormat(FILLP_CONST FILLP_UCHAR *extPara, FILLP_INT 
             return -1;
         }
 
-        formatLen += ret;
+        formatLen += (FILLP_UINT32)ret;
     }
 
     return (FILLP_INT)formatLen;
@@ -326,3 +338,4 @@ void FillpConnFinLog(FILLP_INT sockIndex, FILLP_CONST struct FillpPktFin *fin, F
     FILLP_MGT_MSG_PRINT(sockIndex, &hdr, direction, "flags: %s", tmpBuf);
 }
 #endif
+

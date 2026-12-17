@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,22 +16,13 @@
 #ifndef SOCKET_APP_H
 #define SOCKET_APP_H
 
+#include "fillpinc.h"
 #include "sockets.h"
 #include "socket_common.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-#define IPV6_ADDR_IS_NULL(addr) \
-    (((addr)->sin6_addr.s6_addr[0] == 0) && ((addr)->sin6_addr.s6_addr[1] == 0) && \
-    ((addr)->sin6_addr.s6_addr[2] == 0) && ((addr)->sin6_addr.s6_addr[3] == 0) && \
-    ((addr)->sin6_addr.s6_addr[4] == 0) && ((addr)->sin6_addr.s6_addr[5] == 0) && \
-    ((addr)->sin6_addr.s6_addr[6] == 0) && ((addr)->sin6_addr.s6_addr[7] == 0) && \
-    ((addr)->sin6_addr.s6_addr[8] == 0) && ((addr)->sin6_addr.s6_addr[9] == 0) && \
-    ((addr)->sin6_addr.s6_addr[10] == 0) && ((addr)->sin6_addr.s6_addr[11] == 0) && \
-    ((addr)->sin6_addr.s6_addr[12] == 0) && ((addr)->sin6_addr.s6_addr[13] == 0) && \
-    ((addr)->sin6_addr.s6_addr[14] == 0) && ((addr)->sin6_addr.s6_addr[15] == 0))
 
 FILLP_INT SockSocket(FILLP_INT domain, FILLP_INT type, FILLP_INT protocol);
 FillpErrorType SockConnect(FILLP_INT sockIndex, FILLP_CONST struct sockaddr *name, socklen_t nameLen);
@@ -41,6 +32,8 @@ FILLP_INT SockRecv(FILLP_INT fd, void *mem, FILLP_SIZE_T len, FILLP_INT flags);
 FILLP_INT SockSend(FILLP_INT sockIndex, FILLP_CONST void *data, FILLP_SIZE_T size, FILLP_INT flags);
 FILLP_INT SockSendFrame(FILLP_INT sockIndex, FILLP_CONST void *data, FILLP_SIZE_T size, FILLP_INT flags,
     FILLP_CONST struct FrameInfo *frame);
+FILLP_INT SockSendFrameExt(FILLP_INT sockIndex, FILLP_CONST void *data, FILLP_SIZE_T size, FILLP_INT flags,
+        FILLP_CONST struct FtFrameInfoExt *frame);
 
 FillpErrorType SockReadv(FILLP_INT sockIndex, const struct iovec *iov, FILLP_INT iovCount);
 FillpErrorType SockWritev(FILLP_INT sockIndex, const struct iovec *iov, FILLP_INT iovCount);
@@ -52,7 +45,6 @@ FillpErrorType SockAccept(FILLP_INT fd, struct sockaddr *addr, socklen_t *addrLe
 FillpErrorType SockClose(FILLP_INT sockIndex);
 FillpErrorType SockShutdown(FILLP_INT sockIndex, FILLP_INT how);
 
-
 #ifdef FILLP_LINUX
 FILLP_INT SockFcntl(FILLP_INT fd, FILLP_INT cmd, FILLP_INT val);
 #endif
@@ -62,8 +54,6 @@ FILLP_INT SockIoctlsocket(FILLP_INT fd, FILLP_SLONG cmd, FILLP_CONST FILLP_INT *
 FILLP_INT SockGetsockname(FILLP_INT sockIndex, struct sockaddr *name, socklen_t *nameLen);
 
 FILLP_INT SockGetpeername(FILLP_INT sockIndex, struct sockaddr *name, socklen_t *nameLen);
-
-FILLP_INT SockGetSockEvt(FILLP_INT fd);
 
 #ifdef FILLP_WIN32
 #ifndef MSGHDR_IOVEC_DEFINED
@@ -90,6 +80,10 @@ struct msghdr {
 #endif
 #endif /* FILLP_WIN32 */
 
+FILLP_INT SockRegistEvtCb(int s, FillpEvtCbkFunc cb);
+FILLP_INT SockUnregistEvtCb(int s, FillpEvtCbkFunc cb);
+FILLP_INT SockRegistMainOnlyEvtCb(int s, FillpEvtCbkFunc cb);
+FILLP_INT SockUnregistMainOnlyEvtCb(int s, FillpEvtCbkFunc cb);
 FILLP_INT SockEventInfoGet(int s, FtEventCbkInfo *info);
 
 #define SOCK_DESTROY_CONN(lock, conn, sock, err) \

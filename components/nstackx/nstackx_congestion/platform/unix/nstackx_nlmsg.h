@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,19 +15,14 @@
 
 #ifndef NSTACKX_NLMSG_H
 #define NSTACKX_NLMSG_H
+
+#include <stdint.h>
+
+#include <netinet/in.h>
 #include <linux/rtnetlink.h>
 #include <linux/gen_stats.h>
 #include <linux/pkt_sched.h>
 
-#include <asm/types.h>
-#include <sys/socket.h>
-#include <net/if.h>
-#include <unistd.h>
-
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
-#include <stdio.h>
 #include <securec.h>
 
 #define MAX_NETLINK_BUFFER_LEN 32768
@@ -49,7 +44,7 @@ static inline int32_t NlMin(int32_t a, int32_t b)
     return (a < b) ? a : b;
 }
 
-int32_t NetlinkSocketInit();
+int32_t NetlinkSocketInit(void);
 int32_t SendNetlinkRequest(int32_t nlSockFd, int32_t ifIndex, uint16_t type);
 int32_t RecvNetlinkResponse(int32_t nlSockFd, struct NlmsgCallback *nlcb);
 void RecvNetlinkParseAttr(struct rtattr *rta, int32_t len, struct rtattr *tb[], int32_t max);

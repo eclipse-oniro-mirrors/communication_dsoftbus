@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -14,18 +14,18 @@
  */
 
 #include "nstackx_dev.h"
+#include "nstackx_util.h"
 #include "nstackx_error.h"
 #include "nstackx_log.h"
 #include "securec.h"
 
 #define TAG "nStackXDev"
 
-int32_t GetConnectionTypeByDev(const uint32_t sourceIp, uint16_t *connectType);
-
-static int32_t GetConnectionTypeByIP(const uint32_t sourceIp, const uint32_t destinationIp, uint16_t *connectType)
+static int32_t GetConnectionTypeByIP(const uint32_t sourceIp, const uint32_t destinationIp, ConnectType *connectType)
 {
     if (sourceIp == htonl(SOFTAP_ADDR_KEY) || destinationIp == htonl(SOFTAP_ADDR_KEY) ||
-        sourceIp == htonl(P2P_ADDR_KEY) || destinationIp == htonl(P2P_ADDR_KEY)) {
+        sourceIp == htonl(P2P_ADDR_KEY) || destinationIp == htonl(P2P_ADDR_KEY) ||
+        sourceIp == htonl(P2P_ADDR_KEY_ONE) || destinationIp == htonl(P2P_ADDR_KEY_ONE)) {
         *connectType = CONNECT_TYPE_P2P;
         LOGI(TAG, "connType is P2P(%u)", *connectType);
         return NSTACKX_EOK;
@@ -33,7 +33,7 @@ static int32_t GetConnectionTypeByIP(const uint32_t sourceIp, const uint32_t des
     return NSTACKX_EFAILED;
 }
 
-int32_t GetConnectionType(const uint32_t sourceIp, const uint32_t destinationIp, uint16_t *connectType)
+int32_t GetConnectionType(const uint32_t sourceIp, const uint32_t destinationIp, ConnectType *connectType)
 {
     if (GetConnectionTypeByIP(sourceIp, destinationIp, connectType) == NSTACKX_EOK) {
         return NSTACKX_EOK;
@@ -41,11 +41,11 @@ int32_t GetConnectionType(const uint32_t sourceIp, const uint32_t destinationIp,
     return GetConnectionTypeByDev(sourceIp, connectType);
 }
 
-uint8_t DFileGetDeviceBits(void)
+int32_t GetConnectionTypeIp6(const struct sockaddr_in6 *addr6, ConnectType *connectType)
 {
-    if (TYPE_BITS_NUM(char *) == DEVICE_32_BITS) {
-        return DEVICE_32_BITS;
+    int32_t ret = GetConnectionTypeByIfIndex(addr6->sin6_scope_id, connectType);
+    if (ret != NSTACKX_EOK) {
+        *connectType = CONNECT_TYPE_NONE;
     }
-
-    return DEVICE_64_BITS;
+    return NSTACKX_EOK;
 }
