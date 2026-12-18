@@ -94,14 +94,14 @@ void offConnect(int32_t socket, EventCallbackOpt callback)
     ThrowNotSupport();
 }
 
-void onBytes(int32_t socket, EventCallbackView callback)
+void onReceiveBytes(int32_t socket, EventCallbackView callback)
 {
     (void)socket;
     (void)callback;
     ThrowNotSupport();
 }
 
-void offBytes(int32_t socket, EventCallbackOpt callback)
+void offReceiveBytes(int32_t socket, EventCallbackOpt callback)
 {
     (void)socket;
     (void)callback;
@@ -133,7 +133,7 @@ TH_EXPORT_CPP_API_sendBytes(OHOS::Softbus::sendBytes);
 TH_EXPORT_CPP_API_close(OHOS::Softbus::close);
 TH_EXPORT_CPP_API_onConnect(OHOS::Softbus::onConnect);
 TH_EXPORT_CPP_API_offConnect(OHOS::Softbus::offConnect);
-TH_EXPORT_CPP_API_onBytes(OHOS::Softbus::onBytes);
-TH_EXPORT_CPP_API_offBytes(OHOS::Softbus::offBytes);
+TH_EXPORT_CPP_API_onReceiveBytes(OHOS::Softbus::onReceiveBytes);
+TH_EXPORT_CPP_API_offReceiveBytes(OHOS::Softbus::offReceiveBytes);
 TH_EXPORT_CPP_API_onClose(OHOS::Softbus::onClose);
 TH_EXPORT_CPP_API_offClose(OHOS::Softbus::offClose);

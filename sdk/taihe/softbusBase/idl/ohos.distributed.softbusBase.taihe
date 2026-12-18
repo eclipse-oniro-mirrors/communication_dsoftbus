@@ -79,9 +79,9 @@ function onConnect(socket: i32, callback: (info: EventCallbackInfo) => void): vo
 
 function offConnect(socket: i32, callback: Optional<(info: EventCallbackInfo) => void>): void;
 
-function onBytes(socket: i32, callback: (info: EventCallbackInfo) => void): void;
+function onReceiveBytes(socket: i32, callback: (info: EventCallbackInfo) => void): void;
 
-function offBytes(socket: i32, callback: Optional<(info: EventCallbackInfo) => void>): void;
+function offReceiveBytes(socket: i32, callback: Optional<(info: EventCallbackInfo) => void>): void;
 
 function onClose(socket: i32, callback: (info: EventCallbackInfo) => void): void;
 

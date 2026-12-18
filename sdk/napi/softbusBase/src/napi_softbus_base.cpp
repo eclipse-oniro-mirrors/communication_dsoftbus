@@ -123,7 +123,7 @@ public:
     static void OnBind(int32_t socketId, PeerSocketInfo info);
     static void OnClose(int32_t socketId, ShutdownReason reason);
 
-    /* offConnect/offBytes/offClose: target == nullptr removes every registration of that
+    /* offConnect/offReceiveBytes/offClose: target == nullptr removes every registration of that
        (socket, event); otherwise only the matching callback. */
     void UnregisterEventCallback(int32_t socketId, CallbackEventType type, napi_value target);
 
@@ -1798,10 +1798,10 @@ static void ExportSocketFunctions(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("sendBytes", NapiSendBytes),
         DECLARE_NAPI_FUNCTION("close", NapiClose),
         DECLARE_NAPI_FUNCTION("onConnect", NapiOnConnect),
-        DECLARE_NAPI_FUNCTION("onBytes", NapiOnBytes),
+        DECLARE_NAPI_FUNCTION("onReceiveBytes", NapiOnBytes),
         DECLARE_NAPI_FUNCTION("onClose", NapiOnClose),
         DECLARE_NAPI_FUNCTION("offConnect", NapiOffConnect),
-        DECLARE_NAPI_FUNCTION("offBytes", NapiOffBytes),
+        DECLARE_NAPI_FUNCTION("offReceiveBytes", NapiOffBytes),
         DECLARE_NAPI_FUNCTION("offClose", NapiOffClose),
     };
     napi_status status = napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);

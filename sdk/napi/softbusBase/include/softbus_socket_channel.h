@@ -159,7 +159,7 @@ public:
        callbacks carry that new fd while the app registered its callbacks on the one it created.
        Keying the table by socketId would therefore never match on the server side and would
        silently drop every event. socketId is still kept on each registration so that
-       offConnect/offBytes/offClose and close can remove exactly the callbacks of one socket. */
+       offConnect/offReceiveBytes/offClose and close can remove exactly the callbacks of one socket. */
     std::vector<ListenerPtr> Snapshot(CallbackEventType type)
     {
         std::vector<ListenerPtr> snapshot;

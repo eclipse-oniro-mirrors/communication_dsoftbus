@@ -95,10 +95,10 @@ static napi_value Init(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("connect", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("close", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("onConnect", ThrowNotSupport),
-        DECLARE_NAPI_FUNCTION("onBytes", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("onReceiveBytes", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("onClose", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("offConnect", ThrowNotSupport),
-        DECLARE_NAPI_FUNCTION("offBytes", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("offReceiveBytes", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("offClose", ThrowNotSupport),
     };
     (void)napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
