@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#ifdef MBEDTLS_INCLUDED
 #include "nstackx_mbedtls.h"
 #include "nstackx_error.h"
 #include "nstackx_log.h"
@@ -30,7 +31,7 @@ MBEDTLS_CTX *CreateCryptCtx(void)
     return &g_mbedtlsCtrDrbg;
 }
 
-MBEDTLS_CTX ClearCryptCtx(MBEDTLS_CTX *ctx)
+void ClearCryptCtx(MBEDTLS_CTX *ctx)
 {
     (void)ctx;
     return;
@@ -89,6 +90,12 @@ int32_t GetRandBytes(uint8_t *buf, uint32_t len)
 static uint32_t MbedAesGcmEncrypt(const CryptPara *cryptPara, const uint8_t *inBuf,
     uint32_t inLen, uint8_t *outBuf, uint32_t outLen)
 {
+    if ((cryptPara == NULL) || (inBuf == NULL) || (inLen == 0) || outBuf == NULL ||
+        (outLen < inLen + GCM_ADDED_LEN)) {
+        LOGE(TAG, "Encrypt invalid para");
+        return 0;
+    }
+
     int ret;
     unsigned char tagBuf[GCM_TAG_LENGTH] = {0};
     mbedtls_gcm_context aesContext;
@@ -158,9 +165,7 @@ static uint32_t MbedChaChaEncrypt(const CryptPara *cryptPara, const uint8_t *inB
 uint32_t AesGcmEncrypt(const uint8_t *inBuf, uint32_t inLen, CryptPara *cryptPara, uint8_t *outBuf,
                        uint32_t outLen)
 {
-    if ((cryptPara == NULL) || (inBuf == NULL) || (inLen == 0) || (outBuf == NULL) ||
-        (outLen < inLen + GCM_ADDED_LEN)) {
-        LOGE(TAG, "Encrypt invalid para");
+    if (outLen <= GCM_ADDED_LEN || cryptPara == NULL || outBuf == NULL) {
         return 0;
     }
     cryptPara->ivLen = GCM_IV_LENGTH;
@@ -175,41 +180,15 @@ uint32_t AesGcmEncrypt(const uint8_t *inBuf, uint32_t inLen, CryptPara *cryptPar
     return MbedAesGcmEncrypt(cryptPara, inBuf, inLen, outBuf, outLen);
 }
 
-uint32_t AesGcmEncryptVec(AesVec *vec, uint32_t vecNum, CryptPara *cryptPara, uint8_t *outBuf,
-    uint32_t outLen)
-{
-    uint32_t inLen, i, retLen;
-
-    inLen = 0;
-    for (i = 0; i < vecNum; i++) {
-        inLen += vec[i].len;
-    }
-
-    uint8_t *inBuf = (uint8_t *)calloc(1, inLen);
-    if (inBuf == NULL) {
-        LOGE(TAG, "calloc fail");
-        return 0;
-    }
-
-    retLen = 0;
-    for (i = 0; i < vecNum; i++) {
-        if (memcpy_s(inBuf + retLen, vec[i].len, vec[i].buf, vec[i].len) != 0) {
-            LOGE(TAG, "memcpy fail");
-            free(inBuf);
-            return 0;
-        }
-        retLen += vec[i].len;
-    }
-
-    retLen = AesGcmEncrypt(inBuf, inLen, cryptPara, outBuf, outLen);
-    free(inBuf);
-    return retLen;
-}
-
 static uint32_t MbedAesGcmDecrypt(const CryptPara *cryptPara, uint8_t *inBuf, uint32_t inLen,
                                   uint8_t *outBuf, uint32_t outLen)
 {
-    (void)outLen;
+    if ((cryptPara == NULL) || (inBuf == NULL) || (inLen <= GCM_ADDED_LEN) || outBuf == NULL ||
+        (outLen < inLen - GCM_ADDED_LEN)) {
+        LOGE(TAG, "Decrypt invalid para");
+        return 0;
+    }
+
     mbedtls_gcm_context aesContext;
     mbedtls_gcm_init(&aesContext);
     int ret = mbedtls_gcm_setkey(&aesContext, MBEDTLS_CIPHER_ID_AES, cryptPara->key,
@@ -220,7 +199,7 @@ static uint32_t MbedAesGcmDecrypt(const CryptPara *cryptPara, uint8_t *inBuf, ui
         return 0;
     }
 
-    uint32_t actualPlainLen = inLen - GCM_ADDED_LEN;
+    int actualPlainLen = inLen - GCM_ADDED_LEN;
     ret = mbedtls_gcm_auth_decrypt(&aesContext, inLen - GCM_ADDED_LEN, cryptPara->iv, GCM_IV_LENGTH,
         cryptPara->aad, cryptPara->aadLen, inBuf + actualPlainLen, GCM_TAG_LENGTH, inBuf, outBuf);
     if (ret != 0) {
@@ -261,14 +240,12 @@ static uint32_t MbedChaChaDecrypt(const CryptPara *cryptPara, uint8_t *inBuf, ui
 uint32_t AesGcmDecrypt(uint8_t *inBuf, uint32_t inLen, CryptPara *cryptPara, uint8_t *outBuf,
                        uint32_t outLen)
 {
-    if ((cryptPara == NULL) || (inBuf == NULL) || (inLen <= GCM_ADDED_LEN) || (outBuf == NULL) ||
-        (outLen < inLen - GCM_ADDED_LEN)) {
-        LOGE(TAG, "Decrypt invalid para");
+    if (inLen <= GCM_ADDED_LEN || outLen < inLen - GCM_ADDED_LEN || cryptPara == NULL ||
+        inBuf == NULL || outBuf == NULL) {
         return 0;
     }
     cryptPara->ivLen = GCM_IV_LENGTH;
     if (memcpy_s(cryptPara->iv, cryptPara->ivLen, inBuf + (inLen - GCM_IV_LENGTH), GCM_IV_LENGTH) != EOK) {
-        LOGE(TAG, "memcpy_s failed");
         return 0;
     }
 
@@ -294,10 +271,10 @@ uint8_t QueryCipherSupportByName(char *name)
     return NSTACKX_FALSE;
 }
 
-/* check CPU is support AES-NI hardware optimize */
+/* check CPU supports AES-NI hardware optimize */
 uint8_t IsSupportHardwareAesNi(void)
 {
     LOGI(TAG, "no support AES-NI");
     return NSTACKX_FALSE;
 }
-
+#endif // MBEDTLS_INCLUDED

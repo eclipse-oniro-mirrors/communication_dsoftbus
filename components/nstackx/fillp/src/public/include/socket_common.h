@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,8 +15,6 @@
 
 #ifndef SOCKET_COMMON_H
 #define SOCKET_COMMON_H
-
-#include "sockets.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,7 +43,7 @@ extern struct GlobalAppResource g_appResource;
 
 void InitGlobalAppResourceDefault(void);
 void SockFreeSocket(struct FtSocket *sock);
-struct FtSocket *GetFreeSockFromQueue(void);
+struct FtSocket *SockAllocSocket(void);
 struct FtSocket *SockGetSocket(FILLP_INT sockIndex);
 FILLP_BOOL SockCanSendData(FILLP_CONST struct FtSocket *sock);
 FILLP_BOOL SockCanRecvData(struct FtSocket *sock);

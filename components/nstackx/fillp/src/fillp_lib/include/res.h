@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -34,6 +34,7 @@ struct GlobalUdpRes {
     FILLP_UINT8 padd;
 };
 
+
 struct GlobalCommon {
     FILLP_UINT32 recvCachePktNumBufferSize;
     FILLP_UINT16 recvCachePktNumBufferTimeout;
@@ -46,32 +47,27 @@ struct GlobalCommon {
     FILLP_UINT8 reserve;
     FILLP_UINT32 sendCache; /* size of send cache */
     FILLP_UINT32 recvCache; /* size of recv cache  */
-    FILLP_UINT32 maxAssistMsgItemNum;
     FILLP_UINT32 padd;
 };
 
 struct GlobalFlowControl {
-    /* Implementing Fair Bandwidth sharing among sockets [BEGIN] */
     FILLP_UINT32 maxRate;
     FILLP_UINT32 maxRecvRate;
-    /* Implementing Fair Bandwidth sharing among sockets [END] */
     FILLP_UINT32 initialRate;
     FILLP_UINT16 oppositeSetPercentage; /* Only for Server */
     FILLP_UINT16 maxRatePercentage;
     FILLP_UINT16 nackRepeatTimes;
     FILLP_UINT16 pktLossAllow;
-    FILLP_BOOL fecEnable;
     FILLP_UINT8 fcAlg;
     FILLP_UINT8 supportFairness;
-    FILLP_UINT32 maxRedundancyNumber;
     FILLP_UINT32 limitRate;
 };
+
 
 struct GlobalResource {
     struct GlobalUdpRes udp;
     struct GlobalCommon common;
     struct GlobalFlowControl flowControl;
-    FILLP_UINT8 enableDefault10gConfigsForEbackupPdt;
     FILLP_UINT8 pktLossThresHoldMax;
     FILLP_UINT16 timingWheelAccuracy;
     FILLP_UINT32 maximalAckNumLimit;

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -20,12 +20,13 @@
 
 #include "nstackx_error.h"
 #include "nstackx_log.h"
+#include "nstackx_timer.h"
 #include "nstackx_util.h"
 
 #define TAG "nStackXCongestion"
 #define NETLINK_REQUEST_IOV_NUM 2
 
-int32_t NetlinkSocketInit(void)
+int32_t NetlinkSocketInit()
 {
     int32_t nlSockFd = socket(PF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
     if (nlSockFd < 0) {
@@ -133,14 +134,14 @@ int32_t RecvNetlinkResponse(int32_t nlSockFd, struct NlmsgCallback *nlcb)
     };
 
     int32_t recvLen;
-    char buf[MAX_NETLINK_BUFFER_LEN] = { 0 };
+    char buf[MAX_NETLINK_BUFFER_LEN] = {0};
     iovRecv.iov_base = buf;
     iovRecv.iov_len = MAX_NETLINK_BUFFER_LEN;
 
     while (1) {
         recvLen = (int32_t)recvmsg(nlSockFd, &msg, 0);
         if (recvLen <= 0) {
-            LOGE(TAG, "2 recvlen %d netlink receive error %d", recvLen, errno);
+            LOGE(TAG, "2 recvlen %d netlink receive error %s (%d)", recvLen, strerror(errno), errno);
             return NSTACKX_EFAILED;
         }
 

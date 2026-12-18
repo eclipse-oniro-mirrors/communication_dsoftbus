@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -12,12 +12,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "nstackx_event.h"
-#include "nstackx_epoll.h"
-#include "nstackx_error.h"
 #include "nstackx_log.h"
+#include "nstackx_error.h"
 #include "nstackx_util.h"
+#include "nstackx_epoll.h"
 #include "securec.h"
 
 #define TAG "nStackXEvent"
@@ -75,14 +74,13 @@ int32_t PostEvent(const List *eventNodeChain, EpollDesc epollfd, EventHandle han
         LOGE(TAG, "Cannot find event node for %d", epollfd->recvFd);
         return NSTACKX_EFAILED;
     }
-
 #ifdef NSTACKX_WITH_LITEOS_M
     ret = (int32_t)sendto(node->pipeFd[PIPE_IN], &event, sizeof(event), 0, NULL, 0);
 #else
     ret = (int32_t)write(node->pipeFd[PIPE_IN], &event, sizeof(event));
 #endif
     if (ret != (int32_t)sizeof(event)) {
-        LOGE(TAG, "failed to write to pipe fd %d errno: %d", node->pipeFd[PIPE_IN], errno);
+        LOGE(TAG, "failed to write to pipe: %d", errno);
         return NSTACKX_EFAILED;
     }
 

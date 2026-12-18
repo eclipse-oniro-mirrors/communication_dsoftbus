@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,14 +17,12 @@
 #define FILLP_INPUT_H
 
 #include "fillp_pcb.h"
-#include "mp_adapter.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-void FillpDoInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *buf, struct SpungeInstance *inst,
-    FILLP_CONST struct SpungeSubFlow *subFlow);
+void FillpDoInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *buf, struct SpungeInstance *inst);
 
 #ifdef __cplusplus
 }

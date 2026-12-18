@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,24 +13,19 @@
  * limitations under the License.
  */
 
+#include "securec.h"
 #include "nstackx_epoll.h"
-
-#include <arpa/inet.h>
-
+#include "nstackx_log.h"
 #include "nstackx_error.h"
 #include "nstackx_list.h"
-#include "nstackx_log.h"
 #include "nstackx_socket.h"
 #include "nstackx_timer.h"
-#include "securec.h"
 
 #define TAG "nStackXEpoll"
 
-#define BYTE_BITS_NUM 8
-#define TYPE_BITS_NUM(_type) (sizeof(_type) * BYTE_BITS_NUM)
 #ifndef LWIP_LITEOS_A_COMPAT
 #define IS_INVALID_SOCKET_DESC(fd) \
-    (((fd) < (LWIP_SOCKET_OFFSET)) || ((fd) >= (LWIP_CONFIG_NUM_SOCKETS + LWIP_SOCKET_OFFSET)))
+    (((fd) < LWIP_SOCKET_OFFSET) || ((fd) >= (LWIP_CONFIG_NUM_SOCKETS + LWIP_SOCKET_OFFSET)))
 #define EVENT_PTR_IDX(fd) ((fd) - (LWIP_SOCKET_OFFSET))
 #else
 #define IS_INVALID_SOCKET_DESC(fd) ((fd) < 0)
@@ -85,7 +80,7 @@ static void EpollFdEventAdd(EpollSet *epollSetPtr, uint32_t events, EpollTask *t
 static void EpollFdEventDel(EpollSet *epollSetPtr, uint32_t events, EpollTask *task);
 static void EpollFdEventMod(EpollSet *epollSetPtr, uint32_t events, EpollTask *task);
 
-static int32_t CtlEpollDesc(const EpollTask *task, int op, uint32_t events)
+static int32_t CtlEpollDesc(EpollTask *task, int op, uint32_t events)
 {
     struct EpollEvent event;
 #ifdef NSTACKX_DEBUG
@@ -98,7 +93,7 @@ static int32_t CtlEpollDesc(const EpollTask *task, int op, uint32_t events)
         return NSTACKX_EINVAL;
     }
 
-    event.op = (uint32_t)op;
+    event.op = op;
     event.events = events;
     event.ptr = (void *)task;
 #ifdef NSTACKX_DEBUG
@@ -134,9 +129,9 @@ static int32_t CtlEpollDescSync(EpollTask *task, EpollEventCtrlFunc func, uint32
     return NSTACKX_EOK;
 }
 
-int32_t RunEpollTask(const void *task, uint32_t events)
+int32_t RunEpollTask(void *task, uint32_t events)
 {
-    return CtlEpollDesc((const EpollTask *)task, EPOLL_CTL_RUN, events);
+    return CtlEpollDesc((EpollTask *)task, EPOLL_CTL_RUN, events);
 }
 
 int32_t RefreshEpollTask(EpollTask *task, uint32_t events)
@@ -267,13 +262,13 @@ static EpollTask *EpollSetFindTaskByFd(const EpollSet *epollSetPtr, int32_t fd)
 static int32_t ConnectPeerFd(int32_t localFd, int32_t peerFd)
 {
     struct sockaddr_in addr = {0};
-    socklen_t addrLen = sizeof(addr);
+    socklen_t addr_len = sizeof(addr);
 
-    if (getsockname(peerFd, (struct sockaddr *)&addr, &addrLen) != 0) {
+    if (getsockname(peerFd, (struct sockaddr *)&addr, &addr_len) != 0) {
         LOGE(TAG, "getsockname failed: %d", errno);
         return NSTACKX_EFAILED;
     }
-    if (connect(localFd, (struct sockaddr *)&addr, addrLen) != 0) {
+    if (connect(localFd, (struct sockaddr *)&addr, addr_len) != 0) {
         LOGE(TAG, "connect failed: %d", errno);
         return NSTACKX_EFAILED;
     }
@@ -286,13 +281,13 @@ static int32_t GetLoopbackFd(int32_t peerFd)
     int32_t fd;
     struct sockaddr_in addr = {0};
     struct sockaddr *sockaddr = NULL;
-    socklen_t addrLen;
+    socklen_t addr_len;
 
     addr.sin_family = AF_INET;
     addr.sin_port = 0;
     addr.sin_addr.s_addr = inet_addr("127.0.0.1");
     sockaddr = (struct sockaddr *)&addr;
-    addrLen = sizeof(addr);
+    addr_len = sizeof(addr);
 
     fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (fd < 0) {
@@ -306,7 +301,7 @@ static int32_t GetLoopbackFd(int32_t peerFd)
         return -1;
     }
 
-    if (bind(fd, sockaddr, addrLen) != 0) {
+    if (bind(fd, sockaddr, addr_len) != 0) {
         LOGE(TAG, "bind failed: %d", errno);
         close(fd);
         return -1;
@@ -386,8 +381,10 @@ static int32_t EpollEventRecordAdd(EpollSet *epollSetPtr)
 #ifdef LWIP_LITEOS_A_COMPAT
     struct EpollEventPtr *ptr = (struct EpollEventPtr *)malloc(sizeof(struct EpollEventPtr));
     if (ptr == NULL) {
+        if (pthread_mutex_unlock(&g_epollEventPtrMutex) != 0) {
+            LOGE(TAG, "pthread mutex unlock error");
+        }
         LOGE(TAG, "EpollEventPtr alloc failed");
-        (void)pthread_mutex_unlock(&g_epollEventPtrMutex);
         return NSTACKX_ENOMEM;
     }
     (void)memset_s(ptr, sizeof(struct EpollEventPtr), 0, sizeof(struct EpollEventPtr));
@@ -461,23 +458,23 @@ static int32_t RearZeroBitNum(unsigned long x)
 
     /* through binarySearch */
     while (bitNum > 1) {
-        if ((x << ((uint32_t)bitMov)) == 0) {
+        if ((x << bitMov) == 0) {
             n = n + bitNum;
-            x = x >> ((uint32_t)bitNum);
+            x = x >> bitNum;
         }
-        bitNum = (int)(((uint32_t)bitNum) >> 1);
+        bitNum = bitNum >> 1;
         bitMov += bitNum;
     }
 
-    n = n - (int32_t)(x & 1);
+    n = n - (x & 1);
     return n;
 }
 
 static int32_t PreZeroBitNum(unsigned long x)
 {
     int n = 1;
-    uint32_t bitMov = TYPE_BITS_NUM(x) >> 1;
-    uint32_t bitNum = bitMov;
+    int bitMov = TYPE_BITS_NUM(x) >> 1;
+    int bitNum = bitMov;
 
     /* through binarySearch */
     while (bitNum > 1) {
@@ -489,7 +486,7 @@ static int32_t PreZeroBitNum(unsigned long x)
         bitMov += bitNum;
     }
 
-    n = n - (int)(x >> (TYPE_BITS_NUM(x) - 1));
+    n = n - (x >> (TYPE_BITS_NUM(x) - 1));
     return n;
 }
 
@@ -515,7 +512,7 @@ static void EpollTaskEventHandle(uint32_t events, EpollTask *task)
     }
 }
 
-static int32_t EpollFdEventTaskAdd(const EpollSet *epollSetPtr, EpollTask *task)
+static int32_t EpollFdEventTaskAdd(EpollSet *epollSetPtr, EpollTask *task)
 {
     int32_t ret = NSTACKX_EOK;
     if (pthread_mutex_lock(&g_epollEventPtrMutex) != 0) {
@@ -594,12 +591,12 @@ static void EpollSetMaxFdUpdate(EpollSet *epollSetPtr)
         int32_t bitIdx = PreZeroBitNum(bits);
 #ifdef __LITEOS__
 #ifdef FDSETSAFESET
-        fd = (int32_t)(i * BYTE_BITS_NUM + (TYPE_BITS_NUM(unsigned long) - 1 - bitIdx) + LWIP_SOCKET_OFFSET);
+        fd = i * BYTE_BITS_NUM + (TYPE_BITS_NUM(unsigned long) - 1 - bitIdx) + LWIP_SOCKET_OFFSET;
 #else
-        fd = (int32_t)(i * NFDBITS + (TYPE_BITS_NUM(unsigned long) - 1 - bitIdx));
+        fd = i * NFDBITS + (TYPE_BITS_NUM(unsigned long) - 1 - bitIdx);
 #endif
 #else
-        fd = (int32_t)(i * __NFDBITS + (TYPE_BITS_NUM(unsigned long) - 1 - bitIdx));
+        fd = i * __NFDBITS + (TYPE_BITS_NUM(unsigned long) - 1 - bitIdx);
 #endif
         epollSetPtr->maxfd = fd;
         break;
@@ -681,13 +678,13 @@ static void EpollFdEventMod(EpollSet *epollSetPtr, uint32_t events, EpollTask *t
     return;
 }
 
-static void EpollFdEventRun(const EpollSet *epollSetPtr, uint32_t events, EpollTask *task)
+static void EpollFdEventRun(EpollSet *epollSetPtr, uint32_t events, EpollTask *task)
 {
     (void)epollSetPtr;
     EpollTaskEventHandle(events, task);
 }
 
-static void EpollFdEventOpHandle(const EpollSet *epollSetPtr, uint32_t op, uint32_t events, EpollTask *task)
+static void EpollFdEventOpHandle(EpollSet *epollSetPtr, int op, uint32_t events, EpollTask *task)
 {
     switch (op) {
         case EPOLL_CTL_ADD:
@@ -703,7 +700,7 @@ static void EpollFdEventOpHandle(const EpollSet *epollSetPtr, uint32_t op, uint3
     }
 }
 
-static void EpollFdEventHandle(const EpollSet *epollSetPtr, const fd_set *readfds)
+static void EpollFdEventHandle(EpollSet *epollSetPtr, fd_set *readfds)
 {
     int32_t ret;
     EpollTask *task = NULL;
@@ -713,7 +710,7 @@ static void EpollFdEventHandle(const EpollSet *epollSetPtr, const fd_set *readfd
     }
 
     while (NSTACKX_TRUE) {
-        ret = recvfrom(epollSetPtr->epollfd.recvFd, (void *)&event, (int32_t)sizeof(event), 0, NULL, NULL);
+        ret = recvfrom(epollSetPtr->epollfd.recvFd, (void *)&event, sizeof(event), 0, NULL, NULL);
         if (ret < (int32_t)(sizeof(event))) {
             break;
         }
@@ -728,8 +725,7 @@ static void EpollFdEventHandle(const EpollSet *epollSetPtr, const fd_set *readfd
     }
 }
 
-static void EpollEventHandle(const EpollSet *epollSetPtr, const fd_set *readfds,
-                             const fd_set *writefds, const fd_set *exceptfds, int32_t fd)
+static void EpollEventHandle(EpollSet *epollSetPtr, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, int32_t fd)
 {
     uint32_t events = 0;
     EpollTask *task = NULL;
@@ -780,23 +776,22 @@ static void EpollSetFdHandle(EpollSet *epollSetPtr, void *param, int32_t fd)
     }
 }
 
-static void EpollSetTraverse(EpollSet *epollSetPtr, const EpollTraverseFunc func, void *param)
+static void EpollSetTraverse(EpollSet *epollSetPtr, EpollTraverseFunc func, void *param)
 {
-    int32_t i, fd;
-
 #ifdef __LITEOS__
 #ifdef FDSETSAFESET
-    for (i = 0; i <= (epollSetPtr->maxfd - LWIP_SOCKET_OFFSET) / BYTE_BITS_NUM; i++) {
+    for (int32_t i = 0; i <= (epollSetPtr->maxfd - LWIP_SOCKET_OFFSET) / BYTE_BITS_NUM; i++) {
         uint8_t bits = epollSetPtr->exceptfds.fd_bits[i];
 #else
-    for (i = LWIP_SOCKET_OFFSET / NFDBITS; i <= epollSetPtr->maxfd / NFDBITS; i++) {
+    for (int32_t i = LWIP_SOCKET_OFFSET / NFDBITS; i <= epollSetPtr->maxfd / NFDBITS; i++) {
         unsigned long bits = epollSetPtr->exceptfds.fds_bits[i];
 #endif
 #else
-    for (i = LWIP_SOCKET_OFFSET / __NFDBITS; i <= epollSetPtr->maxfd / __NFDBITS; i++) {
+    for (int32_t i = LWIP_SOCKET_OFFSET / __NFDBITS; i <= epollSetPtr->maxfd / __NFDBITS; i++) {
         unsigned long bits = (unsigned long)(__FDS_BITS(&(epollSetPtr->exceptfds))[i]);
 #endif
         while (bits != 0) {
+            int32_t fd;
             int32_t bitIdx = RearZeroBitNum(bits);
 #ifdef __LITEOS__
 #ifdef FDSETSAFESET
@@ -833,9 +828,11 @@ int32_t EpollLoop(EpollDesc epollfd, int32_t timeout)
     }
 
     epollSetPtr = container_of(epollfd, EpollSet, epollfd);
-    (void)memcpy_s(&readfds, sizeof(fd_set), &epollSetPtr->readfds, sizeof(fd_set));
-    (void)memcpy_s(&writefds, sizeof(fd_set), &epollSetPtr->writefds, sizeof(fd_set));
-    (void)memcpy_s(&exceptfds, sizeof(fd_set), &epollSetPtr->exceptfds, sizeof(fd_set));
+    if (memcpy_s(&readfds, sizeof(fd_set), &epollSetPtr->readfds, sizeof(fd_set)) != EOK ||
+        memcpy_s(&writefds, sizeof(fd_set), &epollSetPtr->writefds, sizeof(fd_set)) != EOK ||
+        memcpy_s(&exceptfds, sizeof(fd_set), &epollSetPtr->exceptfds, sizeof(fd_set)) != EOK) {
+        return NSTACKX_EFAILED;
+    }
 
     ret = select(epollSetPtr->maxfd + 1, &readfds, &writefds, &exceptfds, tvp);
     if (ret < 0) {
@@ -854,7 +851,7 @@ int32_t EpollLoop(EpollDesc epollfd, int32_t timeout)
 }
 
 #ifndef LWIP_LITEOS_A_COMPAT
-static void EpollSetClearHandle(const EpollSet *epollSetPtr, void *param, int32_t fd)
+static void EpollSetClearHandle(EpollSet *epollSetPtr, void *param, int32_t fd)
 {
     EpollSet *setPtr = g_epollEventPtrArray[EVENT_PTR_IDX(fd)].epollSetPtr;
     (void)param;

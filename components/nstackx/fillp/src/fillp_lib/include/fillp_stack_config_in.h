@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,7 +17,6 @@
 #define FILLP_STACK_CONFIG_IN_H
 
 #include "res.h"
-#include "spunge.h"
 #include "spunge_stack.h"
 
 #ifdef __cplusplus
@@ -30,12 +29,10 @@ FILLP_INT32 FtConfigSetOutOfOrderCacheFeature(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetCpuCoreUse(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetMaxSockNum(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetMaxConnectionNum(IN FILLP_CONST void *value);
-FILLP_INT32 FtConfigSetMaxAssistMsgItemNum(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetFullCpu(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetFullCpuUseThresholdRate(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetOppositeSetPercentage(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetNackRepeatTimes(IN FILLP_CONST void *value);
-FILLP_INT32 FtConfigSetUseFec(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetAlg(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetPktLossAllow(IN FILLP_CONST void *value);
 FILLP_INT32 FtConfigSetInitialRate(IN FILLP_CONST void *value);

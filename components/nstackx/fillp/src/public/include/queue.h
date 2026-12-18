@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,20 +17,16 @@
 #define FILLP_QUEUE_H
 
 #include "lf_ring.h"
-#include "log.h"
 #include "spunge_mem.h"
-#include "fillp_function.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef struct InnerfillpQueue {
     FILLP_INT allocType;
-    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check */
 #ifdef FILLP_64BIT_ALIGN
     FILLP_UINT8 padd[4];
 #endif
-    /* [[VPPTECH-108][2016-05-03]] Added End: 64 Bit Padding Re-Check */
     size_t size;
     struct FillpLfRing ring;
 } FillpQueue;
@@ -98,9 +94,10 @@ static __inline void FillpQueueInit(FillpQueue *q, char *name, size_t size, FILL
 
 static __inline FillpQueue *FillpQueueCreate(char *name, size_t size, FILLP_INT allocType)
 {
-    FillpQueue *q = (FillpQueue *)SpungeAlloc(1, FillpQueueCalMemSize(size), allocType);
+    FillpQueue *q;
+    q = (FillpQueue *)SpungeAlloc(1, FillpQueueCalMemSize(size), allocType);
     if (q == FILLP_NULL_PTR) {
-        FILLP_LOGERR("Failed to allocate the memory for queue");
+        FILLP_LOGERR("Failed to allocate the memory for queue \r\n");
         return FILLP_NULL_PTR;
     }
 

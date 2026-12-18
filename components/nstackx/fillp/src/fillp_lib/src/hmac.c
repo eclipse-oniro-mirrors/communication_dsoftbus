@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,11 +13,11 @@
  * limitations under the License.
  */
 
-#include "hmac.h"
 #include "log.h"
 #include "utils.h"
 #include "fillp_function.h"
 #include "spunge.h"
+#include "hmac.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -50,6 +50,7 @@ static void FillpCleanSedata(void *ptr, size_t len, struct SpungeInstance *pcbIn
     FILLP_UINT8 *pptr = ptr;
     size_t loop = len;
     size_t ctr = pcbInst->cleanseDataCtr;
+
     while (loop > 0) {
         *(pptr++) = (FILLP_UINT8)ctr;
         ctr += (CSE_DATA_ONE_PAR + ((size_t)(uintptr_t)pptr & 0xF));
@@ -122,6 +123,7 @@ void FillpHmacSha256Init(OUT FillpHmacSha256 ctx[1], IN FILLP_UINT8 *key, FILLP_
     FillpCleanSedata((void *)keyOpad, sizeof(keyOpad), pcbInst);
 }
 
+
 void FillpHmacSha256Update(IO FillpHmacSha256 ctx[1], FILLP_CONST FILLP_UINT8 *data, FILLP_UINT32 dlen)
 {
     FillpHmacSha256Ctx *tempCtx = (FillpHmacSha256Ctx *)ctx;
@@ -162,6 +164,7 @@ void FillpHmacSha256Final(IO FillpHmacSha256 ctx[1],
     FillpSha256Upd(tempCtx->hashko, digest, size);
     FillpSha256Fin(tempCtx->hashko, digest, size);
 }
+
 
 #ifdef __cplusplus
 }

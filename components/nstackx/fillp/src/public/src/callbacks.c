@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -34,7 +34,9 @@
 #include <string.h>
 #include "semaphore.h"
 #include <pthread.h>
+#ifndef FILLP_MAC
 #include <sys/prctl.h>
+#endif
 #include <sched.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -76,6 +78,7 @@
 #include "securec.h"
 #include "securectype.h"
 
+
 #ifdef DLL_SUPPORT
 #ifdef DLL_IMPLEMENT
 #define DLL_API __declspec(dllexport)
@@ -89,6 +92,7 @@
 
 #define FILLP_STDCALL __stdcall
 
+
 #ifndef _WINDOWS
 #ifdef _WIN32
 #define _WINDOWS
@@ -101,10 +105,8 @@
 #endif
 #endif
 
-#endif
 
-#include "fillp_poll.h"
-#include "spunge.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -113,6 +115,13 @@ extern "C" {
 #ifdef FILLP_WIN32
 LARGE_INTEGER g_fillpBasePerformanceFrequency;
 #endif
+
+#ifdef FILLP_MAC
+mach_port_t g_fillpMacSelf;
+clock_serv_t g_sclock;
+static mach_timebase_info_data_t g_macTimeBaseInfo;
+#endif
+
 
 #ifdef FILLP_LINUX
 #if defined(FILLP_LW_LITEOS)
@@ -211,6 +220,20 @@ static FILLP_INT FillpSysAdptArchAtomicSet(SysArchAtomic *target, IN FILLP_INT v
 
 #endif
 
+
+/*******************************************************************************
+    Adption     : FillpMemCalloc
+
+    Description : Adp Adption if user has not registered the callback for malloc
+
+    Input         :
+                    nitems                   : Partition number
+                    size: Requested size to be allocated
+
+    Output       :None
+
+    Return       : FILLP_NULL_PTR
+ *******************************************************************************/
 void *FillpMemCalloc(IN FILLP_UINT32 nitems, IN FILLP_UINT32 size)
 {
     void *ptr;
@@ -227,6 +250,18 @@ void *FillpMemAlloc(IN FILLP_UINT32 size)
     return ptr;
 }
 
+/*******************************************************************************
+    Adption     : FillpMemFree
+
+    Description : Adp Adption if user has not registered the callback for free
+
+    Input         :
+                    addr                   : Base address of memory to be freed
+
+    Output       :None
+
+    Return       : FILLP_FAILURE
+ *******************************************************************************/
 void FillpMemFree(IN void *addr)
 {
     if (addr != FILLP_NULL_PTR) {
@@ -243,6 +278,18 @@ void *FillpMemChr(IN FILLP_CONST void *s, IN FILLP_INT c, IN FILLP_SIZE_T n)
     return (memchr(s, c, n));
 }
 
+/*******************************************************************************
+    Adption     : FillpStrLen
+
+    Description : Adp function if user has not registered the callback for strlen
+
+    Input         :
+                    pSrc                    : String
+
+    Output       :None
+
+    Return       : FILLP_NULL_PTR
+ *******************************************************************************/
 FILLP_UINT32 FillpStrLen(IN FILLP_CHAR *str)
 {
     if (str == FILLP_NULL_PTR) {
@@ -251,13 +298,18 @@ FILLP_UINT32 FillpStrLen(IN FILLP_CHAR *str)
     return (FILLP_UINT32)strlen(str);
 }
 
-typedef struct {
-    PollManager *poll;
-    FILLP_UINT32 ref;
-} PollAdapt;
 
-static PollAdapt g_pollAdapt = { FILLP_NULL_PTR, 0 };
+/*******************************************************************************
+    Function     : FillpAdpSelect
 
+    Description : Adp function if user has not registered the callback for select
+
+    Input         :
+
+    Output       :
+
+    Return       :
+ *******************************************************************************/
 FILLP_INT FillpSelect(
     IN FILLP_INT maxFd, /* fd value to be selected */
     IN void *rdFds, /* fd for read */
@@ -265,93 +317,61 @@ FILLP_INT FillpSelect(
     IO void *exceptFds, /* fd for errors */
     IN void *timeout) /* max time for select to wait */
 {
-    FILLP_UNUSED_PARA(maxFd);
-    FILLP_UNUSED_PARA(rdFds);
-    FILLP_UNUSED_PARA(wrFds);
-    FILLP_UNUSED_PARA(exceptFds);
-    struct timeval *tv = (struct timeval *)timeout;
-    FILLP_INT32 ms = (FILLP_INT32)(tv->tv_sec * FILLP_CONST_1K + tv->tv_usec / FILLP_CONST_1K);
-    return FillpPoll(g_pollAdapt.poll, ms);
+#if defined(FILLP_LW_LITEOS)
+    return lwip_select(maxFd, rdFds, wrFds, exceptFds, timeout);
+#else
+    return select(maxFd, rdFds, wrFds, exceptFds, timeout);
+#endif
 }
+
 
 void FillpFuncFdClr(
     IN FILLP_UINT sockFd, /* socket fd */
     IN FT_FD_SET clrFdSet)
 {
-    FILLP_UNUSED_PARA(clrFdSet);
-    FillpLeavePoll(g_pollAdapt.poll, (FILLP_INT)sockFd);
+    FD_CLR((int)sockFd, (fd_set *)clrFdSet);
 }
 
 void FillpFuncFdSet(
     IN FILLP_UINT sockFd, /* socket fd */
     IN FT_FD_SET setFd)
 {
-    FILLP_UNUSED_PARA(setFd);
-    FillpJoinPoll(g_pollAdapt.poll, (FILLP_INT)sockFd, NSTACK_POLLIN);
+    FD_SET((int)sockFd, (fd_set *)setFd);
 }
 
 FILLP_INT FillpFuncFdIsSet(
     IN FILLP_INT sockFd, /* socket fd */
     IN FT_FD_SET isSetFd)
 {
-    FILLP_UNUSED_PARA(isSetFd);
-    return FillpCanRead(g_pollAdapt.poll, sockFd);
-}
-
-void FillpFuncWriteFdSet(
-    IN FILLP_UINT sockFd)
-{
-    FillpJoinPoll(g_pollAdapt.poll, (FILLP_INT)sockFd, NSTACK_POLLOUT);
-}
-
-FILLP_BOOL FillpFuncFdCanWrite(
-    IN FILLP_INT sockFd)
-{
-    return FillpCanWrite(g_pollAdapt.poll, sockFd);
-}
-
-FILLP_BOOL FillpFuncFdHasError(
-    IN FILLP_INT sockFd, /* socket fd */
-    IN FT_FD_SET isSetFd)
-{
-    FILLP_UNUSED_PARA(sockFd);
-    FILLP_UNUSED_PARA(isSetFd);
-    return FillpPollGetError(g_pollAdapt.poll);
+    return FD_ISSET(sockFd, (fd_set *)isSetFd);
 }
 
 FT_FD_SET FillpFuncCreateFdSet(void)
 {
-    if (g_pollAdapt.poll) {
-        g_pollAdapt.ref++;
-        return g_pollAdapt.poll;
-    }
-
-    /* double for mp */
-    g_pollAdapt.poll = FillpCreatePoll(g_spunge->resConf.maxSockNum * 2);
-    if (g_pollAdapt.poll != FILLP_NULL_PTR) {
-        g_pollAdapt.ref = 1;
-    }
-    return g_pollAdapt.poll;
+    return FillpMemCalloc(sizeof(fd_set), 1);
 }
 
 void FillpFuncDestroyFdSet(IN FT_FD_SET destroyFdSet)
 {
-    FILLP_UNUSED_PARA(destroyFdSet);
-    if ((--g_pollAdapt.ref) > 0) {
-        return;
-    }
-
-    FillpDestroyPoll(g_pollAdapt.poll);
-    g_pollAdapt.poll = FILLP_NULL_PTR;
+    FillpMemFree(destroyFdSet);
 }
 
 FILLP_INT32 FillpFuncCopyFdSet(IO FT_FD_SET dstFdSet, IN FT_FD_SET srcFdSet)
 {
-    FILLP_UNUSED_PARA(dstFdSet);
-    FILLP_UNUSED_PARA(srcFdSet);
-    return FILLP_OK;
+    if ((dstFdSet == FILLP_NULL_PTR) || (srcFdSet == FILLP_NULL_PTR)) {
+        return -1;
+    }
+
+    return memcpy_s(dstFdSet, sizeof(fd_set), srcFdSet, sizeof(fd_set));
 }
 
+
+/*******************************************************************************
+    Function     : FillpRand
+
+    Description : Adp function if user has not registered the callback for rand
+
+ *******************************************************************************/
 FILLP_UINT32 FillpRand(IN void)
 {
     return (FILLP_UINT32)rand();
@@ -375,8 +395,15 @@ static unsigned int FILLP_STDCALL FillpThreadFun(void *param)
     return 0;
 }
 
+
 #endif
 
+/*******************************************************************************
+    Function     : FillpCreateThread
+
+    Description : Adp function if user has not registered the callback for create thread
+
+ *******************************************************************************/
 FILLP_INT FillpCreateThread(IN void *param, IO void *threadId)
 {
 #ifdef FILLP_LINUX
@@ -390,7 +417,29 @@ FILLP_INT FillpCreateThread(IN void *param, IO void *threadId)
 #endif
 }
 
-#ifdef FILLP_LINUX
+
+/*******************************************************************************
+    Function     : FillpSysArchInit
+
+    Description : Adp function if user has not registered the callback for  initializing the
+                       use of the Winsock DLL by a process
+
+ *******************************************************************************/
+
+#if defined(FILLP_LINUX) && defined(FILLP_MAC)
+
+#define FillpSysArchGetCurTime(time) (*(time) = mach_absolute_time())
+
+FILLP_LLONG FillpSysArchTimeToLonglong(FILLP_CONST FillpSysArchTime *time)
+{
+    if (g_macTimeBaseInfo.denom == 0) {
+        return 0;
+    }
+    FILLP_LLONG l_time = (((*time) * g_macTimeBaseInfo.numer) / (g_macTimeBaseInfo.denom * FILLP_CONST_1K));
+    return l_time;
+}
+
+#elif defined(FILLP_LINUX)
 
 #define FillpSysArchGetCurTime(time) (void)clock_gettime(CLOCK_MONOTONIC, time)
 
@@ -399,6 +448,7 @@ FILLP_LLONG FillpSysArchTimeToLonglong(FILLP_CONST FillpSysArchTime *ptime)
     FILLP_LLONG l_time = ((FILLP_LLONG)ptime->tv_sec) * FILLP_CONST_1M + (ptime->tv_nsec / FILLP_CONST_1K);
     return l_time;
 }
+
 
 #elif defined(FILLP_WIN32)
 
@@ -424,6 +474,7 @@ FILLP_LLONG FillpSysArchTimeToLonglong(FILLP_CONST FillpSysArchTime *timeValue)
 }
 
 #endif
+
 
 FILLP_LLONG FillpSysAdaptArchGetCurTimeLonglong()
 {
@@ -451,41 +502,82 @@ FILLP_INT FillpSysArchInit(IN void)
 #endif
 }
 
+/*******************************************************************************
+    Function     : FillpAdpSysArcGetCurTime
+
+    Description : Adp function if user has not registered the callback for getting system current time
+ *******************************************************************************/
 FILLP_LLONG FillpSysArchGetCurTimeLonglong(IN void)
 {
     return FillpSysAdaptArchGetCurTimeLonglong();
 }
 
+
+/*******************************************************************************
+    Function     : FillpSysArchAtomicInc
+
+    Description : Adp function if user has not registered the callback for increment the value
+ *******************************************************************************/
 FILLP_INT FillpSysArchAtomicInc(IO SysArchAtomic *var, FILLP_INT val)
 {
     return FillpSysAdptArchAtomicInc(var, val);
 }
 
+/*******************************************************************************
+    Function     : FillpSysArchAtomicIncAndTest
+
+    Description : Adp function if user has not registered the callback for increment and test the value
+ *******************************************************************************/
 FILLP_BOOL FillpSysArchAtomicIncAndTest(IO SysArchAtomic *var)
 {
     return FillpSysAdptArchAtomicIncAndTest(var);
 }
 
+/*******************************************************************************
+    Function     : FillpSysArchAtomicDec
+
+    Description : Adp function if user has not registered the callback for decrement the value
+ *******************************************************************************/
 FILLP_INT FillpSysArchAtomicDec(IO SysArchAtomic *var, FILLP_INT val)
 {
     return FillpSysAdptArchAtomicDec(var, val);
 }
 
+/*******************************************************************************
+    Function     : FillpSysArchAtomicDecAndTest
+
+    Description : Adp function if user has not registered the callback for decrement and test the value
+ *******************************************************************************/
 FILLP_BOOL FillpSysArchAtomicDecAndTest(IO SysArchAtomic *var)
 {
     return FillpSysAdptArchAtomicDecAndTest(var);
 }
 
+/*******************************************************************************
+    Function     : FillpSysArchAtomicDec
+
+    Description : Adp function if user has not registered the callback for read the value
+ *******************************************************************************/
 FILLP_INT FillpSysArchAtomicRead(IO SysArchAtomic *var)
 {
     return FillpSysAdptArchAtomicRead(var);
 }
 
+/*******************************************************************************
+    Function     : FillpSysArchAtomicSet
+
+    Description : Adp function if user has not registered the callback for automatic exchange the value
+ *******************************************************************************/
 FILLP_INT FillpSysArchAtomicSet(IN SysArchAtomic *var, FILLP_INT newValue)
 {
     return FillpSysAdptArchAtomicSet(var, newValue);
 }
 
+/*******************************************************************************
+    Function     : FillpSysArchCompAndWwap
+
+    Description : Adp function if user has not registered the callback for compare and swap a value
+ *******************************************************************************/
 FILLP_INT FillpSysArchCompAndWwap(
     IO volatile FILLP_ULONG *sem,
     IN volatile FILLP_ULONG oldValue,
@@ -499,24 +591,11 @@ FILLP_INT FillpSysArchCompAndWwap(
 #endif
 }
 
-FILLP_INT FillpSysArchCompAndWwapUptr(
-    IO volatile FILLP_UPTR *sem,
-    IN volatile FILLP_UPTR oldValue,
-    IN volatile FILLP_UPTR exchange)
-{
-#ifdef FILLP_LINUX
-    return (FILLP_INT)__sync_bool_compare_and_swap(sem, (FILLP_LLONG)(FILLP_ULLONG)oldValue,
-        (FILLP_LLONG)(FILLP_ULLONG)exchange);
-#else /* for Windows */
-#ifdef _WIN64
-    return ((InterlockedCompareExchange64((LONG64 volatile *)sem, (LONG64)exchange, (LONG64)oldValue)) ==
-            (LONG64)oldValue);
-#else
-    return ((InterlockedCompareExchange((LONG volatile *)sem, (LONG)exchange, (LONG)oldValue)) == (LONG)oldValue);
-#endif /* _WIN64 */
-#endif /* FILLP_LINUX */
-}
+/*******************************************************************************
+    Function     : FillpSysSleepMs
 
+    Description : Adp function if user has not registered the callback for sleep
+ *******************************************************************************/
 #ifdef FILLP_LINUX
 /* use nanosleep as usleep is Obsolete by CC */
 #define FILLP_ADP_SLEEP_MS(_ms) do  { \
@@ -550,6 +629,12 @@ FILLP_INT FillpSysSleepUs(IN FILLP_UINT timeValue) /* In micro seconds */
 #endif
 }
 
+
+/*******************************************************************************
+    Function     : FillpAdpRtePause
+
+    Description : Adp function if user has not registered the callback for pause
+ *******************************************************************************/
 void FillpAdpRtePause(void)
 {
 #ifdef FILLP_LINUX
@@ -559,11 +644,6 @@ void FillpAdpRtePause(void)
 
 #ifdef FILLP_LINUX
 
-#if defined(FILLP_LEGACY_SEM)
-#define FILLP_ADAPT_SYS_ARCH_SEM_INIT(sem, value, ret) do { \
-    (ret) = sem_init((sem), 0, (unsigned int)(value)); \
-} while (0)
-#else
 #define FILLP_ADAPT_SYS_ARCH_SEM_COND_INIT(sem, value) do { \
     pthread_condattr_t attr; \
     (void)pthread_condattr_init(&attr); \
@@ -581,32 +661,44 @@ void FillpAdpRtePause(void)
         (ret) = ERR_NULLPTR; \
     } \
 } while (0)
-#endif
 
 #else
 
-#define FILLP_ADAPT_SYS_ARCH_SEM_INIT(sem, value, ret) do {                       \
-    HANDLE tempSem = CreateSemaphore(FILLP_NULL_PTR, (FILLP_SLONG)(value),        \
-        0xffffff, FILLP_NULL_PTR);                                                \
-    if (tempSem == FILLP_NULL_PTR) {                                              \
-        (ret) = ERR_NULLPTR;                                                      \
-    } else {                                                                      \
-        *(sem) = tempSem;                                                         \
-        (ret) = FILLP_OK;                                                         \
-    }                                                                             \
-} while (0)
+#define FILLP_ADAPT_SYS_ARCH_SEM_INIT(sem, value, ret) do {                           \
+        HANDLE tempSem = CreateSemaphore(FILLP_NULL_PTR, (FILLP_SLONG)(value),        \
+            0xffffff, FILLP_NULL_PTR);                                                \
+        if (tempSem == FILLP_NULL_PTR) {                                              \
+            (ret) = ERR_NULLPTR;                                                      \
+        } else {                                                                      \
+            *(sem) = tempSem;                                                         \
+            (ret) = FILLP_OK;                                                         \
+        }                                                                             \
+    } while (0)
 
 #endif
 
+/*******************************************************************************
+    Function     : FillpArchInitSem
+
+    Description : Adp function if user has not registered the callback for semaphore init
+ *******************************************************************************/
 FILLP_INT FillpArchInitSem(IO SYS_ARCH_SEM *sem, IN FILLP_ULONG value)
 {
+#ifndef FILLP_MAC
     FILLP_INT ret;
     FILLP_ADAPT_SYS_ARCH_SEM_INIT(sem, value, ret);
     return ret;
+#endif
+
+#ifdef FILLP_MAC
+    kern_return_t ret;
+    ret = semaphore_create(g_fillpMacSelf, sem, SYNC_POLICY_FIFO, value);
+
+    return ret;
+#endif
 }
 
 #ifdef FILLP_LINUX
-#if defined(FILLP_LEGACY_SEM)
 #define FILLP_ADAPT_SYS_ARCH_SEM_TRYWAIT(sem) sem_trywait(sem)
 
 #define FILLP_ADAPT_SYS_ARCH_SEM_WAIT(sem) sem_wait(sem)
@@ -614,7 +706,6 @@ FILLP_INT FillpArchInitSem(IO SYS_ARCH_SEM *sem, IN FILLP_ULONG value)
 #define FILLP_ADAPT_SYS_ARCH_SEM_POST(sem) sem_post(sem)
 
 #define FILLP_ADAPT_SYS_ARCH_SEM_DESTROY(sem) sem_destroy(sem)
-#endif
 
 #if defined(FILLP_LW_LITEOS)
 staic FillpErrorType FillpAdaptSysArchRwsemInit(SYS_ARCH_RW_SEM *sem)
@@ -712,6 +803,7 @@ static FillpErrorType FillpAdaptSysArchRwsemDestroy(SYS_ARCH_RW_SEM *sem)
 
 #define FILLP_ADAPT_SYS_ARCH_SEM_DESTROY(sem)   CloseHandle(*(sem))
 
+
 #define SYS_ARCH_RWSEM_RD_LOCK_STEP 0x2
 #define SYS_ARCH_RWSEM_WR_LOCK_FLAG 0x01
 
@@ -737,6 +829,7 @@ static FillpErrorType FillpAdaptSysArchRwsemTryrdwait(SYS_ARCH_RW_SEM *sem)
     } while (!CAS(&sem->sem, oldValue, nextValue));
     return ERR_OK;
 }
+
 
 static FillpErrorType FillpAdaptSysArchRwsemTrywrwait(SYS_ARCH_RW_SEM *sem)
 {
@@ -791,13 +884,15 @@ static FillpErrorType FillpAdaptSysArchRwsemDestroy(SYS_ARCH_RW_SEM *sem)
 
 #endif /* FILLP_LINUX */
 
+/*******************************************************************************
+    Function     : FillpSemTryWait
+
+    Description : Adp function if user has not registered the callback for semaphore try wait
+ *******************************************************************************/
 FILLP_INT FillpSemTryWait(IN SYS_ARCH_SEM *sem)
 {
+#ifndef FILLP_MAC
 #ifdef FILLP_LINUX
-
-#if defined(FILLP_LEGACY_SEM)
-    return (FILLP_INT)FILLP_ADAPT_SYS_ARCH_SEM_TRYWAIT(sem);
-#else
     FILLP_INT ret;
 
     if (pthread_mutex_trylock(&sem->mutex) != 0) {
@@ -811,19 +906,38 @@ FILLP_INT FillpSemTryWait(IN SYS_ARCH_SEM *sem)
     }
     (void)pthread_mutex_unlock(&sem->mutex);
     return ret;
-#endif
-
 #else
     return (FILLP_INT)FILLP_ADAPT_SYS_ARCH_SEM_TRYWAIT(sem);
 #endif
+#else
+    /* sem try wait is not implemented in MAC, so simulate it using sem timeout
+         Below timeout value is arrive by doing the throughput test in 2 mthods:
+         a) Test by registering normal semaphore_wait
+         b) Test by registering semaphore_timedwait with timeout value
+    */
+    mach_timespec_t mts;
+    FILLP_SLONG timeout = 1;
+    mts.tv_sec = 0;
+    mts.tv_nsec = 0;
+    clock_get_time(g_sclock, &mts);
+
+    mts.tv_sec += timeout / FILLP_CONST_1K;
+    mts.tv_nsec += (timeout % FILLP_CONST_1K) * FILLP_CONST_1M;
+
+    return semaphore_timedwait(*sem, mts);
+
+#endif
 }
 
+/*******************************************************************************
+    Function     : FillpSemWait
+
+    Description : Adp function if user has not registered the callback for semaphore wait
+ *******************************************************************************/
 FILLP_INT FillpSemWait(IN SYS_ARCH_SEM *sem)
 {
+#ifndef FILLP_MAC
 #ifdef FILLP_LINUX
-#if defined(FILLP_LEGACY_SEM)
-    return (FILLP_INT)FILLP_ADAPT_SYS_ARCH_SEM_WAIT(sem);
-#else
     if (pthread_mutex_lock(&sem->mutex) != 0) {
         return -1;
     }
@@ -836,18 +950,26 @@ FILLP_INT FillpSemWait(IN SYS_ARCH_SEM *sem)
     sem->counter--;
     (void)pthread_mutex_unlock(&sem->mutex);
     return 0;
-#endif
 #else
     return (FILLP_INT)FILLP_ADAPT_SYS_ARCH_SEM_WAIT(sem);
 #endif
+#else
+    kern_return_t ret;
+    ret = semaphore_wait(*sem);
+    return ret;
+#endif
 }
 
+
+/*******************************************************************************
+    Function     : FillpSemPost
+
+    Description : Adp function if user has not registered the callback for semaphore post
+ *******************************************************************************/
 FILLP_INT FillpSemPost(IN SYS_ARCH_SEM *sem)
 {
+#ifndef FILLP_MAC
 #ifdef FILLP_LINUX
-#if defined(FILLP_LEGACY_SEM)
-    return FILLP_ADAPT_SYS_ARCH_SEM_POST(sem);
-#else
     if (pthread_mutex_lock(&sem->mutex) != 0) {
         return -1;
     }
@@ -855,18 +977,25 @@ FILLP_INT FillpSemPost(IN SYS_ARCH_SEM *sem)
     (void)pthread_cond_signal(&sem->cond);
     (void)pthread_mutex_unlock(&sem->mutex);
     return 0;
-#endif
 #else
     return (FILLP_ADAPT_SYS_ARCH_SEM_POST(sem) == 0);
 #endif
+#else
+    kern_return_t ret;
+    ret = semaphore_signal(*sem);
+    return ret;
+#endif
 }
 
+/*******************************************************************************
+    Function     : FillpSemDestroy
+
+    Description : Adp function if user has not registered the callback for semaphore destroy
+ *******************************************************************************/
 FILLP_INT FillpSemDestroy(IN SYS_ARCH_SEM *sem)
 {
+#ifndef FILLP_MAC
 #ifdef FILLP_LINUX
-#if defined(FILLP_LEGACY_SEM)
-    return FILLP_ADAPT_SYS_ARCH_SEM_DESTROY(sem);
-#else
     FILLP_INT ret = pthread_mutex_lock(&(sem->mutex));
     if (ret != 0) {
         return -1;
@@ -882,9 +1011,13 @@ FILLP_INT FillpSemDestroy(IN SYS_ARCH_SEM *sem)
         ret = -1;
     }
     return ret;
-#endif
 #else
     return FILLP_ADAPT_SYS_ARCH_SEM_DESTROY(sem);
+#endif
+#else
+    kern_return_t ret;
+    ret = semaphore_destroy(g_fillpMacSelf, *sem);
+    return ret;
 #endif
 }
 
@@ -892,6 +1025,7 @@ static FILLP_INT FillpArchInitRwSem(IO SYS_ARCH_RW_SEM *sem)
 {
     return FillpAdaptSysArchRwsemInit(sem);
 }
+
 
 FILLP_INT FillpRwSemTryRdWait(IN SYS_ARCH_RW_SEM *sem)
 {
@@ -903,21 +1037,42 @@ FILLP_INT FillpRwSemTryWrWait(IN SYS_ARCH_RW_SEM *sem)
     return FillpAdaptSysArchRwsemTrywrwait(sem);
 }
 
+/*******************************************************************************
+    Function     : FillpRwSemDestroy
+
+    Description : Adp function if user has not registered the callback for semaphore destroy
+ *******************************************************************************/
 FILLP_INT FillpRwSemDestroy(IN SYS_ARCH_RW_SEM *sem)
 {
     return FillpAdaptSysArchRwsemDestroy(sem);
 }
 
+/*******************************************************************************
+    Function     : FillpRwSemWrPost
+
+    Description : Adp function if user has not registered the callback for semaphore post
+ *******************************************************************************/
 FILLP_INT FillpRwSemWrPost(IN SYS_ARCH_RW_SEM *sem)
 {
     return FillpAdaptSysArchRwsemWrPost(sem);
 }
 
+/*******************************************************************************
+    Function     : FillpRwSemRdPost
+
+    Description : Adp function if user has not registered the callback for semaphore post
+ *******************************************************************************/
 FILLP_INT FillpRwSemRdPost(IN SYS_ARCH_RW_SEM *sem)
 {
     return FillpAdaptSysArchRwsemRdPost(sem);
 }
 
+
+/*******************************************************************************
+    Function     : FillpFuncCreateSocket
+
+    Description : Adp function if user has not registered the Create socket callback
+ *******************************************************************************/
 FILLP_INT32  FillpFuncCreateSocket(
     IN FILLP_INT32 domain,   /* the address family */
     IN FILLP_INT32 type,     /* new socket */
@@ -926,6 +1081,11 @@ FILLP_INT32  FillpFuncCreateSocket(
     return (FILLP_INT32)socket((int)domain, (int)type, (int)protocol);
 }
 
+/*******************************************************************************
+    Function     : FillpFuncBindSocket
+
+    Description : Adp function if user has not registered the Bind socket callback function
+ *******************************************************************************/
 FILLP_INT32 FillpFuncBindSocket(
     IN FILLP_INT32 sockFd, /* socket fd */
     IN FILLP_CONST void *myAddr, /* bind addr */
@@ -950,9 +1110,10 @@ FILLP_INT32 FillpFuncGetSockName(
 #ifdef FILLP_WIN32
     return getsockname(sockFd, (struct sockaddr *)myAddr, (int *)addrLen);
 #else
-    return getsockname(sockFd, (struct sockaddr *)myAddr, (unsigned int *)addrLen);
+    return getsockname(sockFd, (struct sockaddr *)myAddr, (socklen_t *)addrLen);
 #endif
 }
+
 
 FILLP_INT FillpFuncIoCtlSocket(FILLP_INT fd, FILLP_INT type, FILLP_ULONG *parg)
 {
@@ -963,6 +1124,7 @@ FILLP_INT FillpFuncIoCtlSocket(FILLP_INT fd, FILLP_INT type, FILLP_ULONG *parg)
 
 #endif
 }
+
 
 FILLP_INT FillpFuncFcntl(
     IN FILLP_INT fd,  /* connection fd */
@@ -993,10 +1155,16 @@ FILLP_INT FillpFuncGetSockOpt(IN FILLP_INT sockFd, IN FILLP_INT level, IN FILLP_
 #ifdef FILLP_WIN32
     return getsockopt(sockFd, level, optName, (char *)optVal, (int *)optLen);
 #else
-    return getsockopt(sockFd, level, optName, optVal, (unsigned int *)optLen);
+    return getsockopt(sockFd, level, optName, optVal, (socklen_t *)optLen);
 #endif
 }
 
+
+/*******************************************************************************
+    Function     : FillpFuncCloseSocket
+
+    Description : Adp function if user has not registered the close socket callback function
+ *******************************************************************************/
 FILLP_INT32 FillpFuncCloseSocket(IN FILLP_INT32 sockFd)
 {
 #ifdef FILLP_LINUX
@@ -1010,6 +1178,11 @@ FILLP_INT32 FillpFuncCloseSocket(IN FILLP_INT32 sockFd)
 #endif
 }
 
+/*******************************************************************************
+    Function     : FillpFuncSendTo
+
+    Description : Adp function if user has not registered the sendto callback function
+ *******************************************************************************/
 FILLP_INT FillpFuncSendTo(IN FILLP_INT sockFd, IN const void *buf, IN FILLP_SIZE_T len, IN FILLP_INT flags,
     IN const void *to, IN FILLP_SIZE_T toLen)
 {
@@ -1020,6 +1193,10 @@ FILLP_INT FillpFuncSendTo(IN FILLP_INT sockFd, IN const void *buf, IN FILLP_SIZE
 #endif
 }
 
+/*******************************************************************************
+    Function     : FillpFuncRecvFrom
+    Description  : Adp function if user has not registered the receive from callback function
+ *******************************************************************************/
 FILLP_INT FillpFuncRecvFrom(IN FILLP_INT sockFd, OUT void *buf, IN FILLP_SIZE_T len, IN FILLP_INT flags,
     OUT void *from, IO FILLP_SIZE_T *fromLen)
 {
@@ -1030,7 +1207,7 @@ FILLP_INT FillpFuncRecvFrom(IN FILLP_INT sockFd, OUT void *buf, IN FILLP_SIZE_T 
     return (FILLP_INT)recvfrom(sockFd, buf, len, flags, (struct sockaddr *)from, (int *)fromLen);
 #endif
 #else
-    return (FILLP_INT)recvfrom(sockFd, buf, len, flags, from, (unsigned int *)fromLen);
+    return (FILLP_INT)recvfrom(sockFd, buf, len, flags, from, (socklen_t *)fromLen);
 #endif
 }
 
@@ -1046,7 +1223,17 @@ FILLP_INT FillpFuncSend(
 #ifdef FILLP_LINUX
 FILLP_INT FillpAdaptSysArchSemClose(SYS_ARCH_SEM *sem)
 {
+#ifndef FILLP_MAC
     return FillpSemDestroy(sem);
+#endif
+
+    /* Once inited with semaphore_create() in callback sysArchSemInit, it will be destroyed
+        semaphore_destroy() in sysArchSemDestroy. here is no semaphore_close() in MAC
+    */
+#ifdef FILLP_MAC
+    FILLP_UNUSED_PARA(sem);
+    return FILLP_SUCCESS;
+#endif
 }
 
 #else
@@ -1064,36 +1251,12 @@ FILLP_INT FillpSysArchSemClose(SYS_ARCH_SEM *sem)
     return FillpAdaptSysArchSemClose(sem);
 }
 
-#if defined(FILLP_LINUX)
-#if defined(FILLP_LEGACY_SEM)
+#ifdef FILLP_LINUX
 static FILLP_INT FillpAdaptSysArchSemWaitTimeout(SYS_ARCH_SEM *sem, FILLP_SLONG timeout)
 {
+#ifndef FILLP_MAC
     FILLP_LLONG start;
     FILLP_LLONG end;
-
-    start = FillpSysArchGetCurTimeLonglong();
-    int ret;
-    while (1) {
-        ret = sem_trywait(sem);
-        if (ret == 0) {
-            return ret;
-        }
-
-        end = FillpSysArchGetCurTimeLonglong();
-        if ((end - start) / FILLP_CONST_1K >= timeout) {
-            return -1;
-        }
-
-        /* currently used only for epoll_wait and unit is in milliseconds, so sleep for minimum 1 milliseconds */
-        (void)FillpSysSleepUs(FILLP_CONST_1K);
-    }
-}
-#else
-static FILLP_INT FillpAdaptSysArchSemWaitTimeout(SYS_ARCH_SEM *sem, FILLP_SLONG timeout)
-{
-    FILLP_LLONG start;
-    FILLP_LLONG end;
-
     FillpSysArchTime timeValue;
 
     (void)clock_gettime(CLOCK_MONOTONIC, &timeValue);
@@ -1114,12 +1277,25 @@ static FILLP_INT FillpAdaptSysArchSemWaitTimeout(SYS_ARCH_SEM *sem, FILLP_SLONG 
     sem->counter--;
     (void)pthread_mutex_unlock(&sem->mutex);
     return 0;
-}
-#endif
+
 #endif
 
-#ifndef FILLP_LINUX
-static FILLP_INT FillpAdaptSysArchSemWaitTimeout(SYS_ARCH_SEM *sem, FILLP_SLONG timeout)
+#ifdef FILLP_MAC
+    mach_timespec_t mts;
+    mts.tv_sec = 0;
+    mts.tv_nsec = 0;
+    clock_get_time(g_sclock, &mts);
+
+    mts.tv_sec += timeout / FILLP_CONST_1K;
+    mts.tv_nsec += (timeout % FILLP_CONST_1K) * FILLP_CONST_1M;
+
+    return semaphore_timedwait(*sem, mts);
+#endif
+}
+
+#else
+
+FILLP_INT FillpAdaptSysArchSemWaitTimeout(SYS_ARCH_SEM *sem, FILLP_SLONG timeout)
 {
     DWORD ret = WaitForSingleObject(*sem, timeout);
     if (ret == WAIT_TIMEOUT) {
@@ -1128,6 +1304,12 @@ static FILLP_INT FillpAdaptSysArchSemWaitTimeout(SYS_ARCH_SEM *sem, FILLP_SLONG 
         return ERR_COMM;
     }
 }
+
+FILLP_INT FillpAdaptSysArchSemTryWait(SYS_ARCH_SEM *sem, FILLP_SLONG timeout)
+{
+    return WaitForSingleObject(*sem, timeout);
+}
+
 #endif
 
 /* callback for sys_arch_named_sem_wait_timeout */
@@ -1149,7 +1331,14 @@ static FILLP_INT FillpSysArchSchedYield(void)
 #endif
 }
 
-#if defined(FILLP_WIN32)
+#if defined(FILLP_MAC)
+void FillpSysOsInit(IN void)
+{
+    g_fillpMacSelf = mach_task_self();
+    host_get_clock_service(g_fillpMacSelf, SYSTEM_CLOCK, &g_sclock);
+    (void)mach_timebase_info(&g_macTimeBaseInfo);
+}
+#elif defined(FILLP_WIN32)
 void FillpSysOsInit(IN void)
 {
     FillpSysArchInitTime();
@@ -1158,10 +1347,17 @@ void FillpSysOsInit(IN void)
 #define FillpSysOsInit()
 #endif
 
+#if defined(FILLP_MAC)
+void FillpSysOsDeinit(IN void)
+{
+    mach_port_deallocate(g_fillpMacSelf, g_sclock);
+}
+#else
 void FillpSysOsDeinit(IN void)
 {
     return;
 }
+#endif
 
 static void FillpRegBasicFun(void)
 {
@@ -1205,6 +1401,17 @@ static void FillpRegBasicFun(void)
     g_fillpOsSemLibFun.sysArchSchedYield = FillpSysArchSchedYield;
 }
 
+/*******************************************************************************
+    Function     : FillpRegAdpLibSysFunc
+
+    Des            : Adaptor function
+    Input         : None
+
+
+    Output       :None
+
+    Return       :None
+ *******************************************************************************/
 void FillpRegLibSysFunc(IN void)
 {
     FillpSysOsInit();
@@ -1231,6 +1438,9 @@ void FillpRegLibSysFunc(IN void)
     g_fillpOsSocketLibFun.fillpFuncCreateFdSet = FillpFuncCreateFdSet;
     g_fillpOsSocketLibFun.fillpFuncDestroyFdSet = FillpFuncDestroyFdSet;
     g_fillpOsSocketLibFun.fillpFuncCopyFdSet = FillpFuncCopyFdSet;
+
+    /* Other function registration Start */
+    g_fillpAppCbkFun.fillpSockCloseCbkFunc = FILLP_NULL_PTR;
 }
 
 #ifdef __cplusplus

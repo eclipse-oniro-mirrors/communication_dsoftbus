@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,27 +23,13 @@
 extern "C" {
 #endif
 
-typedef struct {
-    uint8_t socketIndex;
-    uint32_t tid;
-    uint32_t index;
-} SendParas;
-
-typedef struct {
-    struct sockaddr_in *srcAddr;
-    const socklen_t *addrLen;
-    uint8_t index;
-} TcpRecvParas;
-
-int32_t SendOutboundFrame(DFileSession *session, QueueNode **preQueueNode, uint8_t socketIndex);
+int32_t SendOutboundFrame(DFileSession *session, QueueNode **preQueueNode);
 int32_t SendDataFrame(DFileSession *session, List *unsent, uint32_t threadIdx, uint8_t socketIndex);
-void DestroyIovList(const List *head, DFileSession *s, uint32_t tid);
-int32_t TcpSocketRecv(DFileSession *session, uint8_t *buffer, size_t length, TcpRecvParas *para);
+void DestroyIovList(List *head, DFileSession *s, uint32_t tid);
+int32_t TcpSocketRecv(DFileSession *session, uint8_t *buffer, size_t length, struct sockaddr_in *srcAddr,
+    const socklen_t *addrLen);
 int32_t SocketRecvForTcp(DFileSession *session, uint8_t *buffer, struct sockaddr_in *srcAddr,
-    const socklen_t *addrLen, uint8_t index);
-void DFileSendCalculateRate(DFileSession *session, PeerInfo *peerInfo);
-int32_t DFileSessionSendFrame(DFileSession *session, QueueNode **preQueueNode, List *unsent,
-    struct timespec *before, uint8_t socketIndex);
+    const socklen_t *addrLen);
 
 #ifdef __cplusplus
 }

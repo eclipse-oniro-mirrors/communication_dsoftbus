@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -24,17 +24,6 @@ extern "C" {
 
 static void FillpTimingWheelAddTimerInner(struct FillpTimingWheel *ftWheel, FILLP_LLONG expireTime,
     struct FillpTimingWheelTimerNode *timerNode);
-
-#ifdef FILLP_POWER_SAVING_LINUX
-static void FillpTimingWheelArmTimer(struct FillpTimingWheel *ftWheel, FILLP_LLONG expireTime)
-{
-    if (expireTime - ftWheel->curTime < FILLP_TIMER_ALLOWED_MISTIMING) {
-        expireTime = ftWheel->curTime + FILLP_TIMER_ALLOWED_MISTIMING;
-    }
-
-    ftWheel->nextExpireTime = expireTime;
-}
-#endif
 
 static void FillpTimingWheelRunPending(struct FillpTimingWheel *wheel, struct FillpTimingWheelTimerNode *timerNode)
 {
@@ -208,11 +197,6 @@ void FillpTimingWheelInit(struct FillpTimingWheel *ftWheel, FILLP_LLONG accuracy
     FillpInitTimingWheelTimeHand(&ftWheel->hourHand,
         (FILLP_INT)(accuracy * FILLP_TIMING_WHEEL_SLOT_NUM * FILLP_TIMING_WHEEL_SLOT_NUM));
     ftWheel->tickTime = 0;
-
-#ifdef FILLP_POWER_SAVING_LINUX
-    // clock id should as the same as clock_gettime
-    ftWheel->nextExpireTime = 0;
-#endif
 }
 
 static void FillpTimingWheelAddTimerInner(struct FillpTimingWheel *ftWheel, FILLP_LLONG expireTime,
@@ -259,16 +243,6 @@ static void FillpTimingWheelAddTimerInner(struct FillpTimingWheel *ftWheel, FILL
     }
 
     timerNode->wheel = ftWheel;
-#ifdef FILLP_POWER_SAVING_LINUX
-    // No need to rearm the timer when next fire time is closer than expire_time or less 1ms futurer than expire_time
-    if (ftWheel->nextExpireTime > ftWheel->curTime &&
-        (ftWheel->nextExpireTime <= expireTime ||
-        ftWheel->nextExpireTime - expireTime < FILLP_TIMER_ALLOWED_MISTIMING)) {
-        return;
-    }
-
-    FillpTimingWheelArmTimer(ftWheel, expireTime);
-#endif
 }
 
 void FillpTimingWheelAddTimer(struct FillpTimingWheel *ftWheel, FILLP_LLONG expireTime,
@@ -307,6 +281,7 @@ void FillpTimingWheelDelTimer(struct FillpTimingWheel *ftWheel, struct FillpTimi
     }
 
     timerNode->wheel = FILLP_NULL_PTR;
+    return;
 }
 
 void FillpTimingWheelLoopCheck(struct FillpTimingWheel *ftWheel, FILLP_LLONG curTime)
@@ -342,57 +317,6 @@ void FillpTimingWheelLoopCheck(struct FillpTimingWheel *ftWheel, FILLP_LLONG cur
     ftWheel->inCbContext = FILLP_FALSE;
 }
 
-#ifdef FILLP_POWER_SAVING_LINUX
-static FILLP_LLONG FillpTimingWheelGetNextExpire(
-    FILLP_CONST struct FillpTimingWheel *ftWheel, FILLP_CONST struct FillpTimingWheelHand *hand)
-{
-    struct HlistNode *node = FILLP_NULL_PTR;
-    FILLP_LLONG minExpireTime = FILLP_MAX_LLONG_VALUE;
-    FILLP_LLONG nodeExpireTime;
-    struct FillpTimingWheelTimerNode *timerNode = FILLP_NULL_PTR;
-    int index;
-
-    for (index = 0; index < FILLP_TIMING_WHEEL_SLOT_NUM; index++) {
-        node = HLIST_FIRST(&hand->slotList[index]);
-        while (node != FILLP_NULL_PTR) {
-            if (hand == &ftWheel->secHand) {
-                timerNode = FillpTimingWheelSecNodeEntry(node);
-            } else if (hand == &ftWheel->minHand) {
-                timerNode = FillpTimingWheelMinNodeEntry(node);
-            } else {
-                timerNode = FillpTimingWheelHourNodeEntry(node);
-            }
-            nodeExpireTime = timerNode->expireTime;
-            if (nodeExpireTime < minExpireTime &&
-                minExpireTime - nodeExpireTime > FILLP_TIMER_ALLOWED_MISTIMING) {
-                minExpireTime = nodeExpireTime;
-            }
-            node = node->next;
-        }
-    }
-    return minExpireTime;
-}
-
-/* Make sure this function is invoked after fillp_timing_wheel_loop_check, because the curTime and
- * cur_tick is updated in fillp_timing_wheel_loop_check */
-void FillpTimingWheelSetNextTimer(struct FillpTimingWheel *ftWheel)
-{
-    FILLP_LLONG curTime = ftWheel->curTime;
-    // A timer is already armed and its expire time is very close
-    if (ftWheel->nextExpireTime > curTime && ftWheel->nextExpireTime - curTime <= FILLP_TIMER_ALLOWED_MISTIMING) {
-        return;
-    }
-
-    FILLP_LLONG minExpireTimeSec = FillpTimingWheelGetNextExpire(ftWheel, &ftWheel->secHand);
-    FILLP_LLONG minExpireTimeMin = FillpTimingWheelGetNextExpire(ftWheel, &ftWheel->minHand);
-    FILLP_LLONG minExpireTimeHour = FillpTimingWheelGetNextExpire(ftWheel, &ftWheel->hourHand);
-    FILLP_LLONG minExpireTime = UTILS_MIN(minExpireTimeSec, minExpireTimeMin);
-    minExpireTime = UTILS_MIN(minExpireTime, minExpireTimeHour);
-    if (minExpireTime != FILLP_MAX_LLONG_VALUE) {
-        FillpTimingWheelArmTimer(ftWheel, minExpireTime);
-    }
-}
-#endif
 #ifdef __cplusplus
 }
 #endif

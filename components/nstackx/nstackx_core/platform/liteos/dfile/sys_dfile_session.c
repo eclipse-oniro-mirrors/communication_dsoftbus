@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,8 +22,7 @@ int32_t WaitSocketEvent(const DFileSession *session, SocketDesc fd, uint32_t tim
     uint8_t *canRead, uint8_t *canWrite)
 {
     int32_t nfds = fd + 1;
-    fd_set writeFds;
-    fd_set readFds;
+    fd_set writeFds, readFds;
     struct timeval tv;
 
     if (fd >= FD_SETSIZE) {
@@ -69,7 +68,7 @@ int32_t WaitSocketEvent(const DFileSession *session, SocketDesc fd, uint32_t tim
         return NSTACKX_EFAILED;
     }
 
-    if (ret) {
+    if (ret != 0) {
         if (FD_ISSET(fd, &readFds) && (canRead != NULL)) {
             *canRead = NSTACKX_TRUE;
         }

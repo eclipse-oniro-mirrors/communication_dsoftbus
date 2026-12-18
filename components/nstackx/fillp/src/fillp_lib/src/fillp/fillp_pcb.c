@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,13 +23,6 @@
 #include "fillp_output.h"
 #include "res.h"
 #include "fillp_common.h"
-#if defined(FILLP_SUPPORT_QDISC) || defined(FILLP_SUPPORT_WIFI_RATE)
-#include "nstackx_congestion.h"
-#endif
-
-#ifdef FILLP_SUPPORT_MP
-#include "mp_adapter.h"
-#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -37,7 +30,8 @@ extern "C" {
 
 #define FILLP_PCB_GET_CONN(pcb) (struct FtNetconn *)((struct SpungePcb *)((pcb)->spcb))->conn
 #define FILLP_UNRECV_THRESHOLD 2
-static inline FILLP_INT FillpSkiplistCmp(void *t1, void *t2)
+
+IGNORE_OVERFLOW static inline FILLP_INT FillpSkiplistCmp(void *t1, void *t2)
 {
     struct FillpPcbItem *value1 = (struct FillpPcbItem *)t1;
     struct FillpPcbItem *value2 = (struct FillpPcbItem *)t2;
@@ -49,7 +43,7 @@ static inline FILLP_INT FillpSkiplistCmp(void *t1, void *t2)
     return ((FILLP_INT32)(value1->seqNum - value2->seqNum)) > 0;
 }
 
-static inline FILLP_INT FillpSkiplistRecvcmp(void *t1, void *t2)
+IGNORE_OVERFLOW static inline FILLP_INT FillpSkiplistRecvcmp(void *t1, void *t2)
 {
     struct FillpPcbItem *value1 = (struct FillpPcbItem *)t1;
     struct FillpPcbItem *value2 = (struct FillpPcbItem *)t2;
@@ -71,6 +65,7 @@ static FILLP_INT FillpInitSendpcbUnackList(struct FillpSendPcb *pcb)
         (struct Hlist *)SpungeAlloc(pcb->unackList.size, sizeof(struct Hlist), SPUNGE_ALLOC_TYPE_CALLOC);
     if (pcb->unackList.hashMap == FILLP_NULL_PTR) {
         FILLP_LOGERR("Failed to allocate memory for hash map");
+
         SkiplistDestroy(&pcb->unrecvList);
         return ERR_NOBUFS;
     }
@@ -105,7 +100,7 @@ static FILLP_INT FillpInitSendpcbPktSeqMap(struct FillpPcb *fpcb, struct FillpSe
     pcb->pktSeqMap.hashMap =
         (struct Hlist *)SpungeAlloc(pcb->pktSeqMap.size, sizeof(struct Hlist), SPUNGE_ALLOC_TYPE_CALLOC);
     if (pcb->pktSeqMap.hashMap == FILLP_NULL_PTR) {
-        FILLP_LOGERR("Failed to allocate memory for hash map");
+        FILLP_LOGERR("Failed to allocate memory for hash map \r\n");
 
         SpungeFree(pcb->unackList.hashMap, SPUNGE_ALLOC_TYPE_CALLOC);
         pcb->unackList.hashMap = FILLP_NULL_PTR;
@@ -141,8 +136,6 @@ static FILLP_INT InitSendPcbSimplePar(struct FillpPcb *fpcb)
         FILLP_LOGERR("FillpInitSendpcb:fpcb->mpSendSize is zero");
         return ERR_NOBUFS;
     }
-
-    FillpSemiReliInit(&pcb->semiReli, &fpcb->miracastVideoInfo);
 
     ret = SkiplistInit(&pcb->unrecvList, FillpSkiplistCmp);
     if (ret != ERR_OK) {
@@ -215,11 +208,7 @@ static FILLP_INT InitSimplePcbPar(struct FillpSendPcb *pcb, struct FillpPcb *fpc
     pcb->packMoveToUnrecvThreshold = FILLP_UNRECV_THRESHOLD;
     pcb->packSameAckNum = 0;
     pcb->lastPackAckSeq = 0;
-    pcb->retransmitRto = 0;
-#ifdef FILLP_POWER_SAVE
-    pcb->retramistCnt = 0;
-#endif
-    pcb->fecRedunRate = 0;
+    pcb->retramistRto = 0;
     pcb->preItem = FILLP_NULL_PTR;
     pcb->nackPktStartNum = pcb->pktStartNum;
     pcb->nackPktEndNum = pcb->pktStartNum;
@@ -227,7 +216,6 @@ static FILLP_INT InitSimplePcbPar(struct FillpSendPcb *pcb, struct FillpPcb *fpc
     pcb->lastSendTs = fpcb->pcbInst->curTime;
     pcb->unrecvRedunListBytes = 0;
 
-    pcb->differTransmitPcbAdded = FILLP_FALSE;
     return ERR_OK;
 }
 
@@ -311,7 +299,7 @@ static FillpQueue *FillpInitRecvPcbBox(struct FillpPcb *fpcb, struct FillpRecvPc
     int initSize = (fpcb->fcAlg == FILLP_SUPPORT_ALG_MSG) ? FILLP_MSG_DYMM_INIT_RECV_SIZE : FILLP_DYMM_INIT_RECV_SIZE;
     pcb->itemPool = FillpCreateBufItemPool((int)fpcb->mpRecvSize, initSize, (int)fpcb->pktSize);
     if (pcb->itemPool == FILLP_NULL_PTR) {
-        FILLP_LOGERR("FillpInitRecvpcb:FillpCreateBufItemPool fails");
+        FILLP_LOGERR("FillpInitRecvpcb:FillpCreateBufItemPool fails \r\n");
         SkiplistDestroy(&pcb->recvBoxPlaceInOrder);
         return FILLP_NULL_PTR;
     }
@@ -344,7 +332,6 @@ FILLP_INT FillpInitRecvpcb(struct FillpPcb *fpcb)
     notice, it not need free when pcb remove
     */
     HLIST_INIT(&(pcb->nackList));
-    HLIST_INIT(&(pcb->rbbList));
 
     if (SkiplistInit(&pcb->recvList, FillpSkiplistCmp)) {
         FILLP_LOGERR("SkiplistInit failsn");
@@ -368,10 +355,6 @@ FILLP_INT FillpInitRecvpcb(struct FillpPcb *fpcb)
 
     pcb->isRecvingData = 0;
     pcb->recvBytes = 0;
-#ifdef FILLP_POWER_SAVE
-    pcb->lastAppLimitedPack.lastSeq = 0;
-    pcb->lastAppLimitedPack.count = 0;
-#endif
     return ERR_OK;
 NORES:
     SkiplistDestroy(&pcb->recvList);
@@ -446,7 +429,7 @@ static void FillpInitStastics(struct FillpPcb *fpcb)
         pcb->nackHistory.historyMinLostPktGap[i] = 0;
     }
 
-    pcb->appFcStastics.periodTimePassed = 0;
+    pcb->appFcStastics.periodTimePassed = fpcb->pcbInst->curTime;
     pcb->appFcStastics.pktNum = 0;
     pcb->appFcStastics.periodRecvBits = 0;
     pcb->appFcStastics.periodRecvPkts = 0;
@@ -520,14 +503,6 @@ static void FillpPcbRemoveRecv(struct FillpPcb *fpcb)
 
     HLIST_INIT(&(pcb->nackList));
 
-    node = HLIST_FIRST(&(pcb->rbbList));
-    while (node != FILLP_NULL_PTR) {
-        struct FillpBubbleNode *rbbNode = FillpBubbleNodeEntry(node);
-        node = node->next;
-        SpungeFree(rbbNode, SPUNGE_ALLOC_TYPE_CALLOC);
-    }
-    HLIST_INIT(&(pcb->rbbList));
-
     (void)SYS_ARCH_SEM_DESTROY(&pcb->recvSem);
 }
 
@@ -550,7 +525,6 @@ void FillpPcbSendFc(struct FillpPcb *fpcb)
 void FillpPcbSend(struct FillpPcb *fpcb, struct FillpPcbItem *item[], FILLP_UINT32 itemCnt)
 {
     FILLP_UINT32 i;
-    FILLP_INT frameType;
 
     if (SYS_ARCH_SEM_WAIT(&fpcb->pcbInst->threadSem)) {
         FILLP_LOGWAR("sem wait failed");
@@ -561,19 +535,10 @@ void FillpPcbSend(struct FillpPcb *fpcb, struct FillpPcbItem *item[], FILLP_UINT
 
     for (i = 0; i < itemCnt; i++) {
         HlistAddTail(&fpcb->send.unSendList, &item[i]->unsendNode);
-        frameType = FillpFrameAddItem(&fpcb->frameHandle, item[i]);
-        FillpSemiReliable(&fpcb->send.semiReli, &fpcb->frameHandle, item[i], frameType);
-#ifdef FILLP_SUPPORT_MP
-        FillpMpStartRttDetection(fpcb, frameType);
-#endif
+        (void)FillpFrameAddItem(&fpcb->frameHandle, item[i]);
     }
 
-    if (fpcb->send.differTransmit) {
-        (void)FillpDifferentiatedTransmit(fpcb);
-        FillpEnableSendTimer(fpcb);
-    } else {
-        FillpPcbSendFc(fpcb);
-    }
+    FillpPcbSendFc(fpcb);
 
     if (SYS_ARCH_SEM_POST(&fpcb->pcbInst->threadSem)) {
         FILLP_LOGWAR("sem post failed");
@@ -600,7 +565,6 @@ static void FillpPcbFreeSendItemArray(struct FillpPcb *fpcb)
         item = FillpPcbUnsendNodeEntry(node);
         node = node->next;
         HlistDelete(&pcb->unSendList, &item->unsendNode);
-        FillpFrameDelItem(&fpcb->frameHandle, item);
         FillpFreeBufItem(item);
     }
 
@@ -644,6 +608,7 @@ static void FillpPcbRemoveSend(struct FillpPcb *fpcb)
     SkiplistDestroy(&pcb->redunList);
     SkiplistDestroy(&pcb->itemWaitTokenLists);
     pcb->itemPool = FILLP_NULL_PTR;
+    SpungeFreeUnsendBox(fpcb);
 
     if (pcb->retryNackQueue != FILLP_NULL_PTR) {
         FILLP_UINT32 i;
@@ -657,6 +622,7 @@ static void FillpPcbRemoveSend(struct FillpPcb *fpcb)
         pcb->retryNackQueue = FILLP_NULL_PTR;
     }
 
+    pcb->retryNackQueue = FILLP_NULL_PTR;
     pcb->retryIndex = 0;
 #ifdef SOCK_SEND_SEM
     SYS_ARCH_SEM_DESTROY(&pcb->sendSem);
@@ -667,25 +633,12 @@ void FillpPcbRemoveTimers(struct FillpPcb *fpcb)
 {
     /* Remove if any send/pack timer is running on this socket */
     FillpDisableFinCheckTimer(fpcb);
-    FillpDisableFrameTimer(fpcb);
     FillpDisableSendTimer(fpcb);
     FillpDisablePackTimer(fpcb);
     FillpDisableFcTimer(fpcb);
     FillpDisableKeepAliveTimer(fpcb);
     FillpDisableDelayNackTimer(fpcb);
     FillpDisableDataBurstTimer(fpcb);
-    FillpDisableHistoryNackTimer(fpcb);
-#ifdef FILLP_SUPPORT_CQE
-    FillpDisableJitterDetTimer(fpcb);
-#endif
-
-#ifdef FILLP_SUPPORT_BW_DET
-    FillpDisableBwDetTimer(fpcb);
-#endif
-
-#ifdef FILLP_POWER_SAVE
-    FillpDisableRtoTimer(fpcb);
-#endif
 }
 
 static void FillpInitPcbTimeNode(struct FillpPcb *pcb)
@@ -704,10 +657,6 @@ static void FillpInitPcbTimeNode(struct FillpPcb *pcb)
     pcb->sendTimerNode.cbNode.cb = FillpSendTimerCb;
     pcb->sendTimerNode.cbNode.arg = (void *)pcb;
 
-    FILLP_TIMING_WHEEL_INIT_NODE(&pcb->frameTimerNode);
-    pcb->frameTimerNode.cbNode.cb = FillpFrameTimerCb;
-    pcb->frameTimerNode.cbNode.arg = (void *)pcb;
-
     FILLP_TIMING_WHEEL_INIT_NODE(&pcb->keepAliveTimerNode);
     pcb->keepAliveTimerNode.cbNode.cb = FillpFcCycle;
     pcb->keepAliveTimerNode.cbNode.arg = (void *)pcb;
@@ -722,73 +671,10 @@ static void FillpInitPcbTimeNode(struct FillpPcb *pcb)
     pcb->dataBurstTimerNode.cbNode.cb = SpungePushRecvdDataToStack;
     pcb->dataBurstTimerNode.cbNode.arg = (void *)pcb;
 
-    FILLP_TIMING_WHEEL_INIT_NODE(&pcb->historyNackTimerNode);
-    pcb->historyNackTimerNode.cbNode.cb = FillpHistoryNackTimer;
-    pcb->historyNackTimerNode.cbNode.arg = (void *)pcb;
-
     FILLP_TIMING_WHEEL_INIT_NODE(&pcb->finCheckTimer);
     pcb->finCheckTimer.cbNode.arg = (void *)FILLP_PCB_GET_CONN(pcb);
     pcb->finCheckTimer.cbNode.cb = SpungeCheckDisconn;
     pcb->finCheckTimer.interval = FILLP_WR_DATA_CHECK_INTERVAL;
-
-    FILLP_TIMING_WHEEL_INIT_NODE(&pcb->rtoTimerNode);
-    pcb->rtoTimerNode.cbNode.arg = (void *)pcb;
-    pcb->rtoTimerNode.cbNode.cb = FillpRtoTimerCb;
-
-    FILLP_TIMING_WHEEL_INIT_NODE(&pcb->mtpConnectTimerNode);
-    pcb->mtpConnectTimerNode.cbNode.arg = (void *)pcb;
-    pcb->mtpConnectTimerNode.cbNode.cb = MtpConnectTimeoutCb;
-}
-
-#ifdef FILLP_SUPPORT_MP
-FILLP_INT FillpInitPcbMp(struct FillpPcb *pcb)
-{
-    struct FtNetconn *conn = FILLP_PCB_GET_CONN(pcb);
-    struct FtSocket *sock = FILLP_GET_SOCKET(pcb);
-    pcb->mpPcb = FILLP_NULL_PTR;
-    if (conn->mpCap.enable == FILLP_TRUE && sock->enableMpSetting == FILLP_TRUE) {
-        FILLP_INT ret = FillpMpAptInit(pcb, &conn->mpCap);
-        if (ret != 0) {
-            FILLP_LOGERR("mp start failed");
-            return ERR_NORES;
-        }
-        FILLP_LOGINF("Fillp start MP.");
-    } else {
-        FILLP_LOGINF("peer do not support the mp");
-    }
-
-#ifdef FILLP_OPT_FRAME_TX_REAL_TIME_SUPPORT
-    FillpFrameSetTxRealTimeSwitch(&pcb->frameHandle, FillpMpGetFrameTxRealTimeSwitch());
-#endif
-
-    return ERR_OK;
-}
-#endif
-
-static void FillpInitPcbBwDet(struct FillpPcb *pcb)
-{
-#ifdef FILLP_SUPPORT_BW_DET
-    FILLP_TIMING_WHEEL_INIT_NODE(&pcb->bwDetTimerNode);
-    pcb->bwDetTimerNode.cbNode.cb = FillpBwDetTimerCb;
-    pcb->bwDetTimerNode.cbNode.arg = (void *)pcb;
-    pcb->bwDetTimerNode.interval = FILLP_BW_DET_INTERVAL;
-    pcb->bwDetTimerFlag = 0;
-#else
-    FILLP_UNUSED_PARA(pcb);
-#endif
-}
-
-static void FillpInitPcbJitterDet(struct FillpPcb *pcb)
-{
-#ifdef FILLP_SUPPORT_CQE
-    FILLP_TIMING_WHEEL_INIT_NODE(&pcb->jitterDetTimerNode);
-    pcb->jitterDetTimerNode.cbNode.cb = FillpJitterDetTimerCb;
-    pcb->jitterDetTimerNode.cbNode.arg = (void *)pcb;
-    pcb->jitterDetTimerNode.interval = FILLP_JITTER_DET_INTERVAL;
-    pcb->jitterTimerFlag = 0;
-#else
-    FILLP_UNUSED_PARA(pcb);
-#endif
 }
 
 FILLP_INT FillpInitPcb(struct FillpPcb *pcb, FILLP_INT mpSendSize, FILLP_INT mpRecvSize)
@@ -799,24 +685,12 @@ FILLP_INT FillpInitPcb(struct FillpPcb *pcb, FILLP_INT mpSendSize, FILLP_INT mpR
     pcb->connReqInputTimestamp = 0;
     pcb->dataNullTimestamp = 0;
     pcb->clientCookiePreserveTime = 0;
-    pcb->packRecvTimestamp = 0;
 
     FillpInitPcbTimeNode(pcb);
-#ifdef FILLP_POWER_SAVE
-    pcb->packState = FILLP_PACK_STATE_KEEP_ALIVE;
-#else
     pcb->packState = FILLP_PACK_STATE_NORMAL;
-#endif
     pcb->adhocPackReplied = FILLP_FALSE;
 
-    FillpInitPcbBwDet(pcb);
-
-    FillpInitPcbJitterDet(pcb);
-
-    if (FillpFrameInit(pcb) != ERR_OK) {
-        FILLP_LOGERR("Failed to init the frameHandle");
-        return ERR_NORES;
-    }
+    FillpFrameInit(&pcb->frameHandle);
 
     HLIST_INIT_NODE(&pcb->sendNode);
     if (FillpInitRecvpcb(pcb) != ERR_OK) {
@@ -838,7 +712,6 @@ FILLP_INT FillpInitPcb(struct FillpPcb *pcb, FILLP_INT mpSendSize, FILLP_INT mpR
     }
 
     FillpInitStastics(pcb);
-    pcb->isFinSent = FILLP_FALSE;
     pcb->isFinAckReceived = FILLP_FALSE;
     pcb->resInited = FILLP_TRUE;
     return ERR_OK;
@@ -855,13 +728,6 @@ void FillpRemovePcb(struct FillpPcb *pcb)
     FillpPcbRemoveTimers(pcb);
     FillpFcDeinit(pcb);
 
-#ifdef FILLP_SUPPORT_MP
-    (void)FillpMpAptDeinit(pcb->mpPcb);
-#endif
-
-    FillpFrameDeinit(&pcb->frameHandle);
-
-    pcb->isFinSent = FILLP_FALSE;
     pcb->isFinAckReceived = FILLP_FALSE;
     pcb->resInited = FILLP_FALSE;
 }
