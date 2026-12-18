@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -27,7 +27,6 @@
 #include "nstackx_dfile_config.h"
 #include "nstackx_timer.h"
 #include "nstackx_dev.h"
-#include "nstackx_link_seq.h"
 
 #define DFILE_SHOW_RECEIVE_TIME 1
 #define NSTACKX_RETRY_HISTORY_DATA_ARRAY_SIZE   6
@@ -54,7 +53,6 @@ typedef enum {
     DFILE_TRANS_FILE_HEADER_CONFIRM_TIMEOUT, /* Wait for HEADER CONFIRM frame timeout */
     DFILE_TRANS_FILE_DATA_ACK_TIMEOUT, /* Heart beat (DATA ACK frame) timeout */
     DFILE_TRANS_TRANSFER_DONE_TIMEOUT, /* Wait for TRANSFER DONE frame timeout */
-    DFILE_TRANS_MULTICAST_ACK_TIMEOUT, /* Wait for multicast negotiate ack timeout */
     /* For receiver */
     DFILE_TRANS_FILE_HEADER_TIMEOUT, /* Receive HEADER frame timeout (partially received) */
     DFILE_TRANS_FILE_DATA_TIMEOUT, /* Receive file data timeout (partially received) */
@@ -64,9 +62,6 @@ typedef enum {
     DFILE_TRANS_FILE_RECEIVE_TASK_ERROR, /* Receive task error */
     DFILE_TRANS_FILE_WRITE_FAIL, /* Write file list fail */
     DFILE_TRANS_FILE_RENAME_FAIL, /* Rename file fail */
-    DFILE_TRANS_FILE_EXIST, /* File exist */
-    DFILE_TRANS_FILE_RECV_EDQUOT, /* File recv edquot */
-    DFILE_TRANS_FILE_SIZE_ERROR, /* File size error */
 } DFileTransErrorCode;
 
 typedef enum {
@@ -74,19 +69,10 @@ typedef enum {
     STATE_SEND_FILE_HEADER_ONGOING,
     STATE_WAIT_FOR_FILE_HEADER_CONFIRM,
     STATE_SEND_FILE_DATA_ONGOING,
-    STATE_SEND_RST_FRAME,
     STATE_WAIT_FOR_FILE_TRANSFER_DONE_FRAME,
-#ifdef DFILE_ADAPT_MTP
-    STATE_WAIT_FOR_DPA_FINISH,
-#endif
     STATE_SEND_FILE_TRANSFER_DONE_ACK,
     STATE_SEND_FILE_DONE,
     STATE_SEND_FILE_FAIL,
-#ifdef DFILE_ADAPT_MTP
-    STATE_SEND_MULTICAST_NEGOTIATE_FRAME_ONGOING,
-    STATE_WAIT_FOR_MULTICAST_NEGOTIATE_FRAME_ACK,
-    STATE_MTP_SEND_FILE,
-#endif
 } DFileSendState;
 
 typedef enum {
@@ -99,18 +85,7 @@ typedef enum {
     STATE_WAIT_FOR_FILE_TRANSFER_DONE_ACK,
     STATE_RECEIVE_FILE_DONE,
     STATE_RECEIVE_FILE_FAIL,
-#ifdef DFILE_ADAPT_MTP
-    STATE_MTP_RECV_FILE,
-    STATE_MTP_WAIT_RECV_FILE_DONE,
-#endif
 } DFileReceiveState;
-
-typedef enum {
-    DFILE_INIT_STAT = 0, // init stat & when backpress over io, enter init stat, sendrate fast increase
-    DFILE_DETECT_STAT, // when loss packets in decrease trend, into detect stat, sendrate step increase
-    DFILE_STABLE_STAT, // when sendrate > 1.2 recvrate, enter stable stat, sendrate decrease to 1.2 * recvrate
-    DFILE_LOSS_STAT, // when loss packets, enter loss stat, sendrate decrease to recvrate
-} DFileAlgcStat; // dfile congestion algorithm stat
 
 struct DFileTrans;
 /* Reuse DFileMsg for ease use */
@@ -121,18 +96,10 @@ typedef void (*DFileTransMsgReceiver)(struct DFileTrans *dFileTrans, DFileTransM
 
 typedef struct {
     uint16_t lastRetranFileId;
-    uint32_t lastRetranFileSequence;
-    uint32_t sameRetraLostBlocks;
     uint8_t lastRetranLevel;
+    uint32_t sameRetraLostBlocks;
+    uint32_t lastRetranFileSequence;
 } RetranFileRecord;
-
-typedef struct {
-    // 0有线 1无线
-    DFileLinkType linkType;
-    uint64_t bytesTransferred;
-    struct timespec startTime;
-    bool inited;
-} RecodeByTranferred;
 
 typedef struct DFileTrans {
     List list;
@@ -141,23 +108,22 @@ typedef struct DFileTrans {
     DFileSendState sendState;
     DFileReceiveState recvState;
     /* members for sending file */
-    int32_t lastSentHeaderFileId;
     uint8_t headerRetryCnt;
     uint8_t lostAckCnt;
     uint8_t fileTransferReqReceived; /* Flag: Receive File Transfer REQ frame */
     uint8_t fileTransferDoneReceived; /* Flag: Receive File Transfer Done frame */
+    int32_t lastSentHeaderFileId;
     uint8_t *remainDataFrame;
-
     /* members for receiving file */
+    struct timespec retryAllPacketTs;
+    struct timespec heartBeatTs;
     uint16_t lastAckedHeaderFileId;
     uint16_t lastFileDataRecvFileId;
     uint32_t lastFileDataSequence;
     uint16_t prefileId;
-    uint32_t preSequence;
     uint16_t haveRetransFilefileId;
+    uint32_t preSequence;
     uint32_t haveRetransFilepreSequence;
-    struct timespec retryAllPacketTs;
-    struct timespec heartBeatTs;
     uint8_t headerAckRetryCnt;
     uint8_t idleTimeoutCnt;
     uint8_t allFileNameReceived;
@@ -165,6 +131,7 @@ typedef struct DFileTrans {
     uint8_t allFileDataReceived;
     uint8_t fileTransferDoneAcked;
     uint8_t transferDoneRetryCnt;
+    uint8_t recvPacketFlag;
     uint8_t retransFileFlag;
     /* members for data lost and retry */
     List retryList;
@@ -174,85 +141,54 @@ typedef struct DFileTrans {
     uint32_t allRetrySendCount;
     uint32_t shouldSendAck;
     uint32_t shouldSendAckDividor;
-#if DFILE_SHOW_RECEIVE_TIME
-    struct timespec startTs;
-#endif
 
-    uint64_t totalDataFrameCnt;
-    uint64_t receivedDataFrameCnt;
-    uint64_t adjustAckIntervalLimit;
     uint32_t ackInterval;
     uint32_t transRetryCount;
     uint32_t notInsertCount;
+#if DFILE_SHOW_RECEIVE_TIME
+    struct timespec startTs;
+#endif
+    uint64_t totalDataFrameCnt;
+    uint64_t receivedDataFrameCnt;
+    uint64_t adjustAckIntervalLimit;
+    uint8_t fileManagerTaskStarted;
+    uint8_t isRecvSucMsgNotified;
+    uint8_t isAckSend;
+    uint8_t recvLastFramePrint;
+    uint8_t adjustAckIntervalLimitPrint;
+    uint8_t adjustToLastFrameAckInterval;
+    uint8_t sendRetransFileCount;
+    uint8_t ioWriteFinishFlag;
 
-    ConnectType connType;
+    uint16_t connType;
+    uint16_t mtu;
     DFileTransConfig config;
     DFileTransErrorCode errorCode;
-    struct timespec ts;
     uint32_t timeout;
-    uint8_t fileManagerTaskStarted;
-    uint8_t sendBuffer[NSTACKX_UDP_MAX_FRAME_SIZE];
-    uint8_t encodeBuffer[NSTACKX_UDP_MAX_FRAME_SIZE];
+    struct timespec ts;
+    uint8_t sendBuffer[NSTACKX_MAX_FRAME_SIZE];
     size_t sendBufferLength;
-    uint16_t mtu;
     FileList *fileList;
     FileManager *fileManager;
     DFileTransWriteHandle writeHandle;
     DFileTransMsgReceiver msgReceiver;
     void *context;
     DFileSession *session;
-    uint8_t isRecvSucMsgNotified;
+
     uint64_t bytesTransferredLastRecord; /* just usefully for receiver */
     uint64_t bytesTransferred; /* just usefully for receiver */
     uint64_t totalBytes;  /* just usefully for receiver */
-    uint8_t isAckSend;
-    uint8_t recvLastFramePrint;
-    uint8_t adjustAckIntervalLimitPrint;
     uint64_t recvBlockListFullTimes;
-    uint64_t innerBlockListEmptyTimes;
-    uint8_t adjustToLastFrameAckInterval;
     OnDFileRenameFile onRenameFile;
     uint32_t recvCount;
-    uint8_t sendRetransFileCount;
-    uint8_t ioWriteFinishFlag;
-    uint8_t ioWriteStart;
-    uint8_t closeMpSingleModeWhenFinish;
-    void *oriPeerInfo;
-    uint32_t retryAllListTimeNR; // time waited that receive all list
-    uint32_t retryCountPerAckNoRate; // record retry count per ack
-    atomic_t refCnt;
-#ifdef DFILE_ADAPT_MTP
-    uint8_t mtpRecvDoneFlag;
-    uint8_t multicastNegotiateRetryCnt;
-#endif
-#ifdef NSTACKX_WITH_LITEOS
-    uint32_t showcount;
-#endif
-    uint64_t lastBytesTransferred;
-    uint64_t mcastPeriodTime;
-    struct timespec lastRecordTime;
-    Timer *notifyProgressTimer;
-    DFileTransMsg transMsg;
-    bool transferDone;
-    bool isTotalBytesUpdated;
-    uint32_t emptyFileNum;
-    List resetList;
-    sem_t mcastRetransSem;
-    sem_t mcastRetransAckSem;
-    bool startProcess;
-    bool allFileEmpty;
-#ifdef DFILE_ADAPT_MTP
-    struct timespec transStartTs;
-    uint64_t startCpu;
-    bool dpaNotifyMainLoopDone; // use in main loop, mainloop notify send succ upper need dpa use all file done
-#endif
+    uint32_t backPressureBypassCnt;
 } DFileTrans;
 
 typedef struct {
     uint8_t isSender;
     uint16_t transId;
-    FileManager *fileManager;
     ConnectType connType;
+    FileManager *fileManager;
     DFileTransWriteHandle writeHandle;
     DFileTransMsgReceiver msgReceiver;
     void *context;
@@ -267,24 +203,21 @@ typedef enum SettingState {
 
 typedef struct PeerInfo {
     List list;
-    union {
-        struct sockaddr_in dstAddr;
-        struct sockaddr_in6 dstAddr6;
-    };
+    struct sockaddr_in dstAddr;
     char localInterfaceName[IFNAMSIZ];
+    DFileSession *session;
+    Timer *settingTimer;
+    struct PeerInfo *brotherPeer;
+    uint64_t overRun;
     uint16_t localMtu;
     uint16_t mtu;
     uint16_t mtuInuse;
     uint16_t dataFrameSize;
-    ConnectType connType;
-    volatile SettingState state;
-    DFileSession *session;
-    Timer *settingTimer;
+    uint16_t connType;
     uint8_t settingTimeoutCnt;
     uint8_t socketIndex;
     int32_t remoteSessionId;
-    int64_t overRun;
-    struct PeerInfo *brotherPeer;
+    SettingState state;
 
     /* congestion control info */
     WifiStationInfo rxWifiStationInfo; /* save the bitrate of the server endian to calculate the sendrate */
@@ -300,17 +233,17 @@ typedef struct PeerInfo {
     FlowCtrlInfo flowCtrlInfo; /* flow control info */
 
     struct timespec startTime;
-    atomic_t sendCount;
+    uint32_t sendCount;
     uint32_t sendCountRateMB;
-    uint64_t totalSendCount;
     uint16_t sendRate;
     uint16_t maxSendRate;
     uint32_t sendFrameRate;
-    atomic_t intervalSendCount;
+    uint32_t intervalSendCount;
     int32_t amendSendRate;
     uint8_t decreaseStatus;
-
-    atomic_t eAgainCount;
+    uint8_t gotWifiRate;
+    uint16_t sendAckNum;
+    uint32_t eAgainCount;
     struct timespec measureBefore;
     struct timespec ackDropTimer;
     uint32_t maxRetryCountPerSec;
@@ -327,51 +260,23 @@ typedef struct PeerInfo {
     uint16_t locationHistoryData;
     uint16_t ackInterval;
     uint32_t rateStateInterval;
-    uint16_t sendAckNum;
     uint32_t remoteDFileVersion;
-#ifndef NSTACKX_WITH_LITEOS
-    uint8_t gotWifiRate;
-#endif
+    uint32_t linkSequence;
     uint32_t lastMaxSeq;
-    uint16_t lastTimes;
-    uint16_t beyondRangeTimes;
+    uint32_t lastTimes;
     uint32_t duplicateCount;
-    struct timespec timeStamp;
-    LinkStructBase *priv;
     uint32_t currentTransCount;
-    atomic_t noPendingDataTimes;
-    uint32_t sleepTimes;
-    uint32_t peerFrameSize;
-    struct timespec periodStartTime; /* the start time of 5ms send period */
-    DFileAlgcStat dFileAlgcStat;
-    uint8_t overIoFlag;
-    uint32_t recvBufByte; // record recv buf size
-#ifdef DFILE_ADAPT_MTP
-    uint8_t isSupportMtp;
-    uint8_t mtpPort;
-    uint8_t createMtpServerSuccess;
-    uint16_t dpaPort;
-#endif
-    bool isValid;
-    DFileLinkType linkType;
 } PeerInfo;
 
 static inline void ClearPeerinfoStats(PeerInfo *peerInfo)
 {
-    NSTACKX_ATOM_SET(&(peerInfo->sendCount), 0);
+    peerInfo->sendCount = 0;
     peerInfo->qdiscMinLeft = 0;
     peerInfo->qdiscMaxLeft = 0;
     peerInfo->qdiscAveLeft = 0;
     peerInfo->qdiscSearchNum = 0;
-    peerInfo->sleepTimes = 0;
-    NSTACKX_ATOM_SET(&(peerInfo->noPendingDataTimes), 0);
 }
 
-void EncodeFileTransferDoneZS(DFileTrans *trans, uint8_t *buffer, size_t length,
-    uint16_t *fileIdList, uint32_t fileIdNum);
-int32_t DecodeFileTransferDoneZS(DFileTrans *trans, FileTransferDoneFrameZS *frame);
-int32_t DecodeFileTransferDoneFrame(const DFileTrans *dFileTrans, FileList *fileList,
-    FileTransferDoneFrame *transferDoneFrame);
 int32_t DFileTransSendFiles(DFileTrans *trans, FileListInfo *fileListInfo);
 int32_t DFileTransAddExtraInfo(DFileTrans *trans, uint16_t pathType, uint8_t noticeFileNameType, char *userData);
 int32_t HandleDFileFrame(DFileTrans *dFileTrans, DFileFrame *dFileFrame);
@@ -380,39 +285,15 @@ int64_t DFileTransGetTimeout(DFileTrans *dFileTrans);
 int32_t DFileTransSetMtu(DFileTrans *dFileTrans, uint16_t mtu);
 
 DFileTrans *DFileTransCreate(const DFileTransPara *para);
-void DFileTransDestroy(DFileTrans *dFileTrans, uint8_t isForce);
+void DFileTransDestroy(DFileTrans *dFileTrans);
+void DFileTransDestroyInner(DFileTrans *dFileTrans);
 uint64_t DFileTransGetTotalBytes(const DFileTrans *dFileTrans);
 void FileManagerReceiverMsgHandler(uint16_t fileId, FileManagerMsgType msgType, FileManagerMsg *msg,
                                    DFileTrans *dFileTrans);
 void FileManagerSenderMsgHandler(uint16_t fileId, FileManagerMsgType msgType, FileManagerMsg *msg,
                                  DFileTrans *dFileTrans);
-int32_t SendFrame(DFileTrans *dFileTrans, struct iovec *iov, PeerInfo *peerInfo,
-                  DFileSendState *nextSend, DFileReceiveState *nextRecv);
-int32_t SendFilesInner(int32_t sessionId, const char *files[], const char *remotePath[],
-    uint32_t fileNum, const char *userData);
+int32_t SendFrame(DFileTrans *dFileTrans, uint8_t *frame, size_t frameLength, DFileSendState *nextSend,
+                  DFileReceiveState *nextRecv);
 void ReviewSuccessMsg(const DFileTrans *dFileTrans, DFileTransMsgType *msgType,
     DFileTransMsg *msg, char *files[]);
-uint8_t HaveRetryRequests(DFileTrans *dFileTrans);
-void CallRenameFile(FileListTask *fileListTask, DFileRenamePara *renamePara);
-int32_t RenameOneFileIfExisting(DFileSession *session, char *fileName, bool *isFileNeedRename,
-    FileListTask *fileListTask, DFileRenamePara *renamePara);
-void RenameOneFileNotifyError(DFileSession *dFileSession, uint16_t transId, DFileTransMsgType msgType,
-    DFileTransErrorCode errorCode);
-void NotifyTransMsg(DFileTrans *dFileTrans, DFileTransMsgType msgType);
-void NotifyIncompleteRecvFiles(const DFileSession *session, DFileMsgType msgType, const DFileMsg *msg);
-void NotifyRecvFilesState(const DFileSession *arg, DFileMsgType msgType, const DFileMsg *msg);
-void NotifySendFilesState(const DFileSession *arg, DFileMsgType msgType, const DFileMsg *msg);
-void DFileNotifyTransProgressHandle(void *arg);
-void DFileNotifyPathNumberChange(DFileSession *session, DFileChangeType changeType, DFileLinkType linkType);
-int GetEncryptedFrame(DFileTrans *dFileTrans, uint8_t *encodeBuff);
-int GetEncryptedFrameWithoutTrans(uint8_t *encodeBuff, uint8_t *outBuff, size_t *len, DFileSession *session);
-int32_t DecodeFileHeaderFrame(DFileTrans *trans, FileList *fileList, FileHeaderFrame *headerFrame);
-int32_t DecodeFileHeaderFrameV2(DFileTrans *trans, FileList *fileList, FileHeaderFrame *headerFrame);
-void SendFileIdSuccFrameHandle(void *arg);
-void DpaSendFileIdSuccFrameHandle(void *arg);
-#if !defined(BUILD_FOR_WINDOWS) && !defined(NSTACKX_WITH_LITEOS)
-int32_t NSendFileUnix(BlockFrame *block, int tofd, int fromfd, int64_t offset, size_t count);
-int32_t SendFileIdSuccFrame(DFileTrans *trans, uint16_t fileId);
-void DFileCopyTransMsg(struct DFileTrans *dFileTrans, DFileTransMsg *oldMsg);
-#endif
 #endif /* NSTACKX_DFILE_TRANSFER_H */

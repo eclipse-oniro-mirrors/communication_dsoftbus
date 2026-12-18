@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -41,6 +41,18 @@ static FILLP_INT SkiplistRandomLevel(struct SkipList *list)
     return k;
 }
 
+/*******************************************************************************
+    Function    : SkiplistInit
+
+    Description : This function will be invoked to init the SkipList.
+
+    Input       : list - SkipList to be initialised
+                  cmp - SkipList compare function
+
+    Output      : None
+
+    Return      : If success, returns ERR_OK. Otherwise, returns Error code.
+*******************************************************************************/
 FILLP_INT SkiplistInit(struct SkipList *list, funcSkiplistCompair cmp)
 {
     int i;
@@ -67,6 +79,17 @@ FILLP_INT SkiplistInit(struct SkipList *list, funcSkiplistCompair cmp)
     return ERR_OK;
 }
 
+/*******************************************************************************
+    Function    : SkiplistDestroy
+
+    Description : This function will be invoked to destroy the SkipList.
+
+    Input       : list - SkipList to be destroyed
+
+    Output      : None
+
+    Return      : None
+*******************************************************************************/
 void SkiplistDestroy(struct SkipList *list)
 {
     list->head = FILLP_NULL_PTR;
@@ -77,6 +100,17 @@ void SkiplistDestroy(struct SkipList *list)
     (void)memset_s(list->tnode, sizeof(list->tnode), 0, sizeof(list->tnode));
 }
 
+/*******************************************************************************
+    Function    : SkipListPopValue
+
+    Description : This function will be invoked to pop a value from SkipList.
+
+    Input       : list - SkipList pointer
+
+    Output      : None
+
+    Return      : None
+*******************************************************************************/
 void *SkipListPopValue(struct SkipList *list)
 {
     struct SkipListNode *head = FILLP_NULL_PTR;
@@ -109,6 +143,17 @@ void *SkipListPopValue(struct SkipList *list)
     return head->item;
 }
 
+/*******************************************************************************
+    Function    : SkipListPopTail
+
+    Description : This function will be invoked to pop tail value from SkipList.
+
+    Input       : list - SkipList pointer
+
+    Output      : None
+
+    Return      : None
+*******************************************************************************/
 void *SkipListPopTail(struct SkipList *list)
 {
     struct SkipListNode *tail = FILLP_NULL_PTR;
@@ -228,6 +273,22 @@ static void SkipListInsertAtHead(struct SkipList *list, struct SkipListNode *nod
     }
 }
 
+/*******************************************************************************
+    Function    : SkipListInsert
+
+    Description : This function will be invoked to insert a node to SkipList.
+
+    Input       : list - SkipList pointer
+                  item - value of the SkipList node
+                  node - SkipList node to be inserted to SkipList
+                  err_if_conflict - Flag to decide whether to give error if any
+                  conflicts between item of node to be inserted and existing
+                  node
+
+    Output      : None
+
+    Return      : ERR_OK, if success. Error codes on failures.
+*******************************************************************************/
 FILLP_INT SkipListInsert(struct SkipList *list, void *item, struct SkipListNode *node, FILLP_BOOL errIfConflict)
 {
     FILLP_INT index;
@@ -236,7 +297,7 @@ FILLP_INT SkipListInsert(struct SkipList *list, void *item, struct SkipListNode 
     FILLP_INT i = 0;
 
     if ((list == FILLP_NULL_PTR) || (item == FILLP_NULL_PTR)) {
-        FILLP_LOGWAR("SkipListInsert; Invalid parameters passed");
+        FILLP_LOGWAR("SkipListInsert; Invalid parameters passed \r\n");
         return ERR_PARAM;
     }
 

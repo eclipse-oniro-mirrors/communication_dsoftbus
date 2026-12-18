@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -1125,6 +1125,29 @@ static void NSTACKX_PostEventBlockHander(void *argument)
     }
     arg->arg = NULL;
     free(arg);
+}
+
+static int32_t SemTimedWait(sem_t *sem, struct timespec expire)
+{
+    struct timespec timeout;
+
+    if (clock_gettime(CLOCK_REALTIME, &timeout) != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "clock_gettime fail");
+        return NSTACKX_EFAILED;
+    }
+
+    timeout.tv_sec += expire.tv_sec;
+    timeout.tv_nsec += expire.tv_nsec;
+    if (timeout.tv_nsec >= NSEC_TICKS_PER_SEC) {
+        timeout.tv_sec += 1;
+        timeout.tv_nsec -= NSEC_TICKS_PER_SEC;
+    }
+    int ret = sem_timedwait(sem, &timeout);
+    if (ret != 0) {
+        return NSTACKX_EFAILED;
+    }
+
+    return NSTACKX_EOK;
 }
 
 static int32_t NSTACKX_BlockEvtWaitFinish(struct PostEvtBlockArgs *arg, struct NSTACKX_Sem *sem)

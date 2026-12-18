@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,8 +15,6 @@
 
 #ifndef FILLP_UTILS_H
 #define FILLP_UTILS_H
-#include <time.h>
-#include "fillp_os.h"
 #include "opt.h"
 #include "fillp_function.h"
 #include "log.h"
@@ -39,27 +37,12 @@ extern "C" {
 
 #define FILLP_UTILS_MS2US(ms) ((ms) * 1000)
 #define FILLP_UTILS_US2MS(us) ((us) / 1000)
-#define FILLP_UTILS_NS2US(ns) ((ns) / 1000)
 #define FILLP_UTILS_US2S(us) ((us) / 1000000)
 #define FILLP_UTILS_S2US(s)  ((s) * 1000000)
 
 #define FILLP_UTILS_KBPS2BPS(kbps) ((kbps) * 1000)
 #define FILLP_UTILS_BPS2KBPS(bps)  ((bps) / 1000)
 #define FILLP_UTILS_BIT2BYTE(bit)  ((bit) >> 3)
-
-#define IPV6_ADDR_IS_NULL(addr) \
-    (((addr)->sin6_addr.s6_addr[0] == 0) && ((addr)->sin6_addr.s6_addr[1] == 0) && \
-    ((addr)->sin6_addr.s6_addr[2] == 0) && ((addr)->sin6_addr.s6_addr[3] == 0) && \
-    ((addr)->sin6_addr.s6_addr[4] == 0) && ((addr)->sin6_addr.s6_addr[5] == 0) && \
-    ((addr)->sin6_addr.s6_addr[6] == 0) && ((addr)->sin6_addr.s6_addr[7] == 0) && \
-    ((addr)->sin6_addr.s6_addr[8] == 0) && ((addr)->sin6_addr.s6_addr[9] == 0) && \
-    ((addr)->sin6_addr.s6_addr[10] == 0) && ((addr)->sin6_addr.s6_addr[11] == 0) && \
-    ((addr)->sin6_addr.s6_addr[12] == 0) && ((addr)->sin6_addr.s6_addr[13] == 0) && \
-    ((addr)->sin6_addr.s6_addr[14] == 0) && ((addr)->sin6_addr.s6_addr[15] == 0))
-
-#define UTILS_ADDR_IS_ANY(addr) \
-    (((addr)->sa_family == AF_INET6 && IPV6_ADDR_IS_NULL((struct sockaddr_in6 *)(addr))) || \
-    ((addr)->sa_family == AF_INET && ((struct sockaddr_in *)(addr))->sin_addr.s_addr == 0))
 
 #define UTILS_GET_ADDRPORT(addr) ((struct sockaddr_in*) (addr))->sin_port
 #define IPV6_ADDR_LEN 16

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,7 +16,6 @@
 #ifndef FILLP_OS_H
 #define FILLP_OS_H
 
-#include "fillptypes.h"
 #include "fillpcallbacks.h"
 
 #ifdef __cplusplus
@@ -40,6 +39,7 @@ extern "C" {
     ((((x) >> 56) & 0x00000000000000FF) | (((x) >> 40) & 0x000000000000FF00) | (((x) >> 24) & 0x0000000000FF0000) |  \
         (((x) >> 8) & 0x00000000FF000000) | (((x) << 8) & 0x000000FF00000000) | (((x) << 24) & 0x0000FF0000000000) | \
         (((x) << 40) & 0x00FF000000000000) | (((x) << 56) & 0xFF00000000000000))
+
 
 #define FILLP_HTONL(x) FILLP_NTOHL(x)
 #define FILLP_HTONS(x) FILLP_NTOHS(x)
@@ -84,6 +84,7 @@ typedef struct FillpLmGlobalStruct {
 extern FillpSysLibBasicCallbackFuncSt g_fillpOsBasicLibFun;
 extern FillpSysLibSemCallbackFuncSt g_fillpOsSemLibFun;
 extern FillpSysLibSockCallbackFuncSt g_fillpOsSocketLibFun;
+extern FillpAppCallbackFunc g_fillpAppCbkFun;
 extern FillpLmGlobal g_fillpLmGlobal;
 
 #ifdef __cplusplus
