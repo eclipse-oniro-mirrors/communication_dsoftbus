@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,6 +16,7 @@
 #ifndef FILLP_OPT_H
 #define FILLP_OPT_H
 
+#include "fillptypes.h"
 #include "constant.h"
 #include "pdt_fc.h"
 
@@ -30,12 +31,15 @@ extern "C" {
 
 struct NetBuf {
     FILLP_INT len; // (data length+option)
+    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check */
     FILLP_UINT8 padd[4];
+    /* [[VPPTECH-108][2016-05-03]] Added End: 64 Bit Padding Re-Check */
     struct sockaddr_in6 addr;
+    /* [VPPTECH-369][start] */
     struct FtSocket *ftSock;
     FILLP_CHAR *p;
+    /* [VPPTECH-369][end] */
 };
-
 
 #define FILLP_MAX_STACK_RATE (10 * 1000 * 1000)      /* 10 Gbps */
 #define FILLP_MAX_STACK_RECV_RATE (10 * 1000 * 1000) /* 10 Gbps */
@@ -58,6 +62,7 @@ struct NetBuf {
 
 #define FILLP_MIN_NACK_INTERVAL 20000
 
+/* Note: This number needs to be larger for leibiniz */
 /* max server allow send cache */
 #define FILLP_DEFAULT_APP_MAX_SERVER_ALLOW_SEND_CACHE FILLP_MAX_SERVER_ALLOW_SEND_RECV_CACHE
 /* max server allow recv catche */

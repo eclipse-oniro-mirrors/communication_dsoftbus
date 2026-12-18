@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,6 +15,7 @@
 
 #include "sockets.h"
 #include "spunge.h"
+#include "callbacks.h"
 #include "socket_common.h"
 
 #ifdef __cplusplus
@@ -55,6 +56,7 @@ void EpollEventCallback(struct FtSocket *sock, FILLP_UINT32 upEvent)
     struct HlistNode *epNode = FILLP_NULL_PTR;
 
     if (HLIST_EMPTY(&sock->epTaskList)) {
+        FILLP_LOGERR("epTaskList empty Error");
         return;
     }
 
@@ -104,8 +106,10 @@ struct GlobalAppResource g_appResource = {
         FILLP_DEFAULT_APP_CONNECT_TIMEOUT,             /* common.connectTimeout */
         0,                                             /* common.reserv */
         FILLP_DEFAULT_CONNECT_RETRY_TIMER_INTERVAL,    /* common.connRetryTimeout */
+        FILLP_DEFAULT_FEC_REDUNDANCY_LEVEL,            /* common.fecRedundancyLevel */
         FILLP_DELAY_NACK_ENABLE,                       /* common.enableNackDelay */
         FILLP_DEFAULT_ENLARGE_PACK_INTERVAL,           /* common.enlargePackIntervalFlag */
+        FILLP_DEFAULT_SEND_HISTORY_NACK,               /* common.isSendHistoryNack */
         FILLP_DEFAULT_DAT_OPT_TIMESTAMP_ENABLE,        /* common.enableDateOptTimestamp */
         {
             0,
@@ -113,6 +117,7 @@ struct GlobalAppResource g_appResource = {
             0
         },                                             /* common.pad[] */
         FILLP_DEFAULT_NACK_DELAY_TIME,                 /* common.nackDelayTimeout */
+        FILLP_DEFAULT_REDUNDANCY_CHECK_TIME,           /* common.redundancyCheckTime */
         FILLP_APP_FC_STASTICS_INTERVAL                 /* common.fcStasticsInterval */
     },
     {
@@ -123,6 +128,7 @@ struct GlobalAppResource g_appResource = {
         FILLP_DEFAULT_APP_PKT_SIZE,                    /* flowControl.pktSize */
         FILLP_DEFAULT_APP_SLOW_START,                  /* flowControl.slowStart */
         FILLP_DEFAULT_CONST_RATE_ENABLE,               /* flowControl.constRateEnbale */
+        FILLP_DEFAULT_APP_DIFFER_TRANSMIT,             /* flowControl.differTransmit */
         {0}
     }
 };
@@ -143,7 +149,10 @@ void InitGlobalAppResourceDefault(void)
     g_appResource.common.enableNackDelay = FILLP_DELAY_NACK_ENABLE;
 
     g_appResource.common.nackDelayTimeout = FILLP_DEFAULT_NACK_DELAY_TIME;
+    g_appResource.common.redundancyCheckTime = FILLP_DEFAULT_REDUNDANCY_CHECK_TIME;
     g_appResource.common.enlargePackIntervalFlag = FILLP_DEFAULT_ENLARGE_PACK_INTERVAL;
+    g_appResource.common.isSendHistoryNack = FILLP_DEFAULT_SEND_HISTORY_NACK;
+    g_appResource.common.fecRedundancyLevel = FILLP_DEFAULT_FEC_REDUNDANCY_LEVEL;
     g_appResource.common.enableDateOptTimestamp = FILLP_DEFAULT_DAT_OPT_TIMESTAMP_ENABLE;
     g_appResource.common.fcStasticsInterval = FILLP_APP_FC_STASTICS_INTERVAL;
 
@@ -155,6 +164,7 @@ void InitGlobalAppResourceDefault(void)
     g_appResource.flowControl.pktSize = FILLP_DEFAULT_APP_PKT_SIZE;
     g_appResource.flowControl.packInterval = FILLP_DEFAULT_APP_PACK_INTERVAL;
     g_appResource.flowControl.slowStart = FILLP_DEFAULT_APP_SLOW_START;
+    g_appResource.flowControl.differTransmit = FILLP_DEFAULT_APP_DIFFER_TRANSMIT;
 }
 
 /* Free socket */
@@ -168,17 +178,15 @@ void SockFreeSocket(struct FtSocket *sock)
     (void)FillpQueuePush(g_spunge->sockTable->freeQueqe, (void *)&sock, FILLP_FALSE, 1);
 }
 
-static int SpungeInitSocket(struct FtSocketTable *table, int tableIndex)
+static int InitSockIndexAndSem(struct FtSocketTable *table, int tableIndex)
 {
-    struct FtSocket *sock;
-    FillpErrorType ret;
-    sock = table->sockPool[tableIndex];
+    struct FtSocket *sock = table->sockPool[tableIndex];
     sock->index = tableIndex;
     sock->allocState = SOCK_ALLOC_STATE_FREE;
     sock->inst = SPUNGE_GET_CUR_INSTANCE();
 
     /* initialize all locks here */
-    ret = SYS_ARCH_RWSEM_INIT(&sock->sockConnSem);
+    FillpErrorType ret = SYS_ARCH_RWSEM_INIT(&sock->sockConnSem);
     if (ret != ERR_OK) { /* SFT */
         FILLP_LOGERR("sock_create_conn_sem returns null, ptr socket id:%d", sock->index);
         return ret;
@@ -186,38 +194,55 @@ static int SpungeInitSocket(struct FtSocketTable *table, int tableIndex)
 
     ret = SYS_ARCH_SEM_INIT(&sock->connBlockSem, 0);
     if (ret != ERR_OK) { /* SFT */
-        (void)SYS_ARCH_RWSEM_DESTROY(&sock->sockConnSem);
-        return ret;
+        goto CLEANUP_SOCKCONNSEM;
+    }
+
+    ret = SYS_ARCH_SEM_INIT(&sock->connmintpBlockSem, 0);
+    if (ret != ERR_OK) { /* SFT */
+        goto CLEANUP_SOCKMINTPCONNSEM;
     }
 
     ret = SYS_ARCH_SEM_INIT(&sock->sockCloseProtect, 0);
     if (ret != ERR_OK) {
-        (void)SYS_ARCH_RWSEM_DESTROY(&sock->sockConnSem);
-        (void)SYS_ARCH_SEM_DESTROY(&sock->connBlockSem);
-        return ret;
+        goto CLEANUP_CONNBLOCKSEM;
     }
     ret = SYS_ARCH_SEM_INIT(&sock->epollTaskListLock, 1);
     if (ret != FILLP_OK) {
-        (void)SYS_ARCH_RWSEM_DESTROY(&sock->sockConnSem);
-        (void)SYS_ARCH_SEM_DESTROY(&sock->connBlockSem);
-        (void)SYS_ARCH_SEM_DESTROY(&sock->sockCloseProtect);
-        return ret;
+        goto CLEANUP_SOCKCLOSEPROTECT;
+    }
+
+    ret = SYS_ARCH_SEM_INIT(&sock->sockSendMutex, 1);
+    if (ret != FILLP_OK) {
+        goto CLEANUP_EPOLLTASKLISTLOCK;
     }
 
     /* TAINTED_ANALYSIS TOOL: NULL_RETURNS */
     if (FillpQueuePush(table->freeQueqe, (void *)&sock, FILLP_TRUE, 1)) {
         FILLP_LOGERR("FillpQueuePush return error sock->index=%d", sock->index);
-        (void)SYS_ARCH_RWSEM_DESTROY(&sock->sockConnSem);
-        (void)SYS_ARCH_SEM_DESTROY(&sock->connBlockSem);
-        (void)SYS_ARCH_SEM_DESTROY(&sock->sockCloseProtect);
-        (void)SYS_ARCH_SEM_DESTROY(&sock->epollTaskListLock);
-        return FILLP_FAILURE;
+        ret = FILLP_FAILURE;
+        goto CLEANUP_SOCKSENDMUTEX;
     }
 
     return ERR_OK;
+
+CLEANUP_SOCKSENDMUTEX:
+    (void)SYS_ARCH_SEM_DESTROY(&sock->sockSendMutex);
+CLEANUP_EPOLLTASKLISTLOCK:
+    (void)SYS_ARCH_SEM_DESTROY(&sock->epollTaskListLock);
+CLEANUP_SOCKCLOSEPROTECT:
+    (void)SYS_ARCH_SEM_DESTROY(&sock->sockCloseProtect);
+CLEANUP_SOCKMINTPCONNSEM:
+    (void)SYS_ARCH_SEM_DESTROY(&sock->connmintpBlockSem);
+CLEANUP_CONNBLOCKSEM:
+    (void)SYS_ARCH_SEM_DESTROY(&sock->connBlockSem);
+CLEANUP_SOCKCONNSEM:
+    (void)SYS_ARCH_RWSEM_DESTROY(&sock->sockConnSem);
+    return ret;
 }
 
-static int SpungeAllocFtSock(struct FtSocketTable *table)
+#define CAS_UPTR(sem, oldValue, newValue) FillpSysArchCompAndWwapUptr((sem), (oldValue), (newValue))
+
+static int CreateNewSock(struct FtSocketTable *table)
 {
     struct FtSocket *sock = FILLP_NULL_PTR;
     int tableIndex;
@@ -237,15 +262,15 @@ static int SpungeAllocFtSock(struct FtSocketTable *table)
             return FILLP_FAILURE;
         }
 
-        if (CAS((volatile FILLP_ULONG *)&table->sockPool[tableIndex], (volatile FILLP_ULONG)FILLP_NULL_PTR,
-            (volatile FILLP_ULONG)sock) == 0) {
+        if (CAS_UPTR((volatile FILLP_UPTR *)&table->sockPool[tableIndex], (volatile FILLP_UPTR)FILLP_NULL_PTR,
+            (volatile FILLP_UPTR)sock) == 0) {
             FILLP_USLEEP(1);
         } else {
             break;
         }
     }
 
-    if (SpungeInitSocket(table, tableIndex) != ERR_OK) {
+    if (InitSockIndexAndSem(table, tableIndex) != ERR_OK) {
         table->sockPool[tableIndex] = FILLP_NULL_PTR;
         SpungeFree(sock, SPUNGE_ALLOC_TYPE_CALLOC);
         return FILLP_FAILURE;
@@ -255,7 +280,7 @@ static int SpungeAllocFtSock(struct FtSocketTable *table)
     return FILLP_OK;
 }
 
-struct FtSocket *SockAllocSocket(void)
+struct FtSocket *GetFreeSockFromQueue(void)
 {
     struct FtSocket *sock = FILLP_NULL_PTR;
     FILLP_INT ret;
@@ -265,7 +290,7 @@ struct FtSocket *SockAllocSocket(void)
         if (ret <= 0) {
             FILLP_LOGDBG("sockets not available from the sockTable->freeQueqe");
 
-            if (SpungeAllocFtSock(g_spunge->sockTable) != FILLP_OK) {
+            if (CreateNewSock(g_spunge->sockTable) != FILLP_OK) {
                 return FILLP_NULL_PTR;
             }
         }
@@ -280,7 +305,6 @@ struct FtSocket *SockGetSocket(FILLP_INT sockIndex)
 
     if ((g_spunge == FILLP_NULL_PTR) || (!g_spunge->hasInited) || (g_spunge->sockTable == FILLP_NULL_PTR)) {
         FILLP_LOGERR("FILLP Not yet Initialized");
-
         return FILLP_NULL_PTR;
     }
 

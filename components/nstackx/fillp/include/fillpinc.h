@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,10 +15,15 @@
 
 #ifndef FILLP_INC_H
 #define FILLP_INC_H
+#include "fillptypes.h"
 #include "fillpcallbacks.h"
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+#ifndef socklen_t
+#define socklen_t FILLP_UINT32
 #endif
 
 #pragma pack(push, 8)
@@ -58,7 +63,6 @@ struct TraceInfo {
 
 extern struct TraceInfo g_traceInfo;
 
-
 /**
  * @ingroup FillPSocketInterfaces
  * @brief Sends a message on a socket. This function is the same as the send function of the TCP socket.
@@ -70,7 +74,7 @@ extern struct TraceInfo g_traceInfo;
  * @param[in] data      Indicates a data pointer.
  * @param[in] size      Indicates the size of the message.
  * @param[in] flag      Indicates the status.
- * @return On success, returns 0
+ * @return On success, returns number of bytes sent
  * On failure, returns -1. You can retrieve the last error number of the socket by calling the FtGetErrno() API.
  */
 extern FILLP_INT DLL_API FtSend(FILLP_INT fd, FILLP_CONST void *data, size_t size, FILLP_INT flag);
@@ -87,11 +91,29 @@ extern FILLP_INT DLL_API FtSend(FILLP_INT fd, FILLP_CONST void *data, size_t siz
  * @param[in] size      Indicates the size of the message.
  * @param[in] flag      Indicates the status.
  * @param[in] frame     Indicates frame information (including the frame type I or P, etc.) of the video frame.
- * @return On success, returns 0
+ * @return On success, returns number of bytes sent
  * On failure, returns -1. You can retrieve the last error number of the socket by calling the FtGetErrno() API.
  */
 extern FILLP_INT DLL_API FtSendFrame(FILLP_INT fd, FILLP_CONST void *data, size_t size, FILLP_INT flag,
     FILLP_CONST struct FrameInfo *frame);
+
+/**
+ * @ingroup FillPSocketInterfaces
+ * @brief Sends a video frame on a socket. This function is same with FtSendFrame except the argument 'frame'
+ * If the socket is set as NON-Block, and if the non-block error happens, the the API returns -1 and the
+ * error number is set as ERR_EAGAIN. You can retrieve the last error number of the socket by calling the
+ * FtGetErrno() API.
+ *
+ * @param[in] fd        Indicates the socket created by FtSocket.
+ * @param[in] data      Indicates a data pointer.
+ * @param[in] size      Indicates the size of the message.
+ * @param[in] flag      Indicates the status.
+ * @param[in] frame     Indicates more frame information (including the frame type I or P, etc.) of the video frame.
+ * @return On success, returns number of bytes sent
+ * On failure, returns -1. You can retrieve the last error number of the socket by calling the FtGetErrno() API.
+ */
+extern FILLP_INT DLL_API FtSendFrameExt(FILLP_INT fd, FILLP_CONST void *data, size_t size, FILLP_INT flag,
+    FILLP_CONST struct FtFrameInfoExt *frame);
 
 /**
  * @ingroup FillPSocketInterfaces
@@ -111,7 +133,6 @@ extern FILLP_INT DLL_API FtSendFrame(FILLP_INT fd, FILLP_CONST void *data, size_
  */
 extern FILLP_INT DLL_API FtBind(FILLP_INT fd, FILLP_CONST struct sockaddr *name, FILLP_UINT32 nameLen);
 
-
 /**
  * @ingroup FillPSocketInterfaces
  * @brief Creates an endpoint for communication and returns a descriptor. The usage is the same as
@@ -124,7 +145,6 @@ extern FILLP_INT DLL_API FtBind(FILLP_INT fd, FILLP_CONST struct sockaddr *name,
  * On failure, returns -1. You can retrieve the last error number of the socket by calling the FtGetErrno() API.
  */
 extern FILLP_INT DLL_API FtSocket(IN FILLP_INT domain, IN FILLP_INT type, IN FILLP_INT protocol);
-
 
 /**
  * @ingroup FillPSocketInterfaces
@@ -140,7 +160,6 @@ extern FILLP_INT DLL_API FtSocket(IN FILLP_INT domain, IN FILLP_INT type, IN FIL
  * On failure, returns -1. You can retrieve the last error number of the socket by calling the FtGetErrno() API.
  */
 extern FILLP_INT DLL_API FtConnect(FILLP_INT fd, FILLP_CONST FILLP_SOCKADDR *name, socklen_t nameLen);
-
 
 /**
  * @ingroup FillPSocketInterfaces
@@ -212,7 +231,6 @@ extern FILLP_INT DLL_API FtReadv(FILLP_INT fd, const struct iovec *iov, FILLP_IN
  */
 extern FILLP_INT DLL_API FtClose(FILLP_INT fd);
 
-
 /**
  * @ingroup FillPSocketInterfaces
  * @brief Indicates graceful closure of socket.
@@ -227,11 +245,10 @@ extern FILLP_INT DLL_API FtClose(FILLP_INT fd);
  * socket resources, call the FtClose API.
  * If the product uses fillp_epoll, after calling FtShutDown the product has to wait till it receives
  * the SPUNGE_EPOLLERR event in FtEpollWait call, and then call the FtClose() API.
- * If the product does not use fillp_epoll (for example, product which use blocking socket),
+ * If the product does not use fillp_epoll (for example, Oceanstore product which use blocking socket),
  * then after calling FtShutDown, product can call FtClose(), say after 3 seconds.
  */
 extern FILLP_INT DLL_API FtShutDown(FILLP_INT fd, FILLP_INT how);
-
 
 /**
  * @ingroup FillPSocketInterfaces
@@ -249,7 +266,6 @@ extern FILLP_INT DLL_API FtShutDown(FILLP_INT fd, FILLP_INT how);
  */
 extern FILLP_INT DLL_API FtAccept(FILLP_INT fd, struct sockaddr *addr, socklen_t *addrLen);
 
-
 /**
  * @ingroup FillPSocketInterfaces
  * @brief Listens for connections on a socket. This function is the as same as the listen function of the TCP socket.
@@ -263,12 +279,11 @@ extern FILLP_INT DLL_API FtAccept(FILLP_INT fd, struct sockaddr *addr, socklen_t
  */
 extern FILLP_INT DLL_API FtListen(FILLP_INT fd, FILLP_INT backLog);
 
-
 /**
  * @ingroup FillPEpollInterfaces
  * @brief This API is used to open an epoll file descriptor.
  *
- * @return On success, returns 0
+ * @return On success, return a file descriptor.
  * On failure, returns -1. You can retrieve the last error number of the socket by calling the FtGetErrno() API.
  * The following table provides information about the errors set by this API.
  * <table>
@@ -286,12 +301,11 @@ extern FILLP_INT DLL_API FtEpollCreate(void);
  * @ingroup FillPEpollInterfaces
  * @brief  This API is used to open an epoll file descriptor.
  *
- * @return On success, returns 0
+ * @return On success, return a file descriptor.
  * On failure, returns -1. You can retrieve the last error number of the socket by calling the FtGetErrno() API.
  *
  */
 extern FILLP_INT DLL_API FtEpollCreateLinux(FILLP_INT epNum);
-
 
 /**
  * @ingroup FillPEpollInterfaces
@@ -307,7 +321,6 @@ extern FILLP_INT DLL_API FtEpollCreateLinux(FILLP_INT epNum);
  */
 extern FILLP_INT DLL_API FtEpollCtl(FILLP_INT epFd, FILLP_INT op, FILLP_INT fd,
     FILLP_CONST struct SpungeEpollEvent *event);
-
 
 /**
  * @ingroup FillPEpollInterfaces
@@ -332,7 +345,6 @@ extern FILLP_INT DLL_API FtEpollCtl(FILLP_INT epFd, FILLP_INT op, FILLP_INT fd,
 extern FILLP_INT DLL_API FtEpollWait(FILLP_INT epFd, struct SpungeEpollEvent *events,
     FILLP_INT maxEvents, FILLP_INT timeout);
 
-
 /**
  * @ingroup FillP_Control_Interfaces
  * @brief This function is used to manipulate the file descriptor.
@@ -346,7 +358,6 @@ extern FILLP_INT DLL_API FtEpollWait(FILLP_INT epFd, struct SpungeEpollEvent *ev
  * This API must be used only in the Linux platform.
  */
 extern FILLP_INT DLL_API FtFcntl(FILLP_INT fd, FILLP_INT cmd, FILLP_INT val);
-
 
 /**
  * @ingroup FillP_Control_Interfaces
@@ -362,7 +373,6 @@ extern FILLP_INT DLL_API FtFcntl(FILLP_INT fd, FILLP_INT cmd, FILLP_INT val);
  * This API must be used only in the Linux platform.
  */
 extern FILLP_INT DLL_API FtIoctl(FILLP_INT fd, FILLP_ULONG cmd, FILLP_CONST FILLP_INT *val);
-
 
 /**
  * @ingroup FillP_Control_Interfaces
@@ -396,7 +406,7 @@ typedef struct FillpTraceDescriptStruct {
 #define FILLP_TRACE_DESC_INIT(dir) \
     { \
         (dir), \
-        {0}, \
+        { 0 }, \
     }
 
 /**
@@ -409,7 +419,6 @@ typedef enum FillpTraceDirectEnum {
     FILLP_TRACE_DIRECT_END       /* Indicates FillP trace end. */
 } FillpTraceDirectEn;
 
-
 /**
  * TRCE/ INTERFACE DEFINITION This enum represents type of FillP trace.
  */
@@ -420,7 +429,6 @@ typedef enum FillpTraceTypeEnum {
     FILLP_TRACE_DIRECT_USER_NETWORK_ENABLE, /* Enables FillP to send or receive packets. */
     FILLP_TRACE_END                         /* Indicates the FillP/VTP trace type enum end.  */
 } FillpTraceTypeEn;
-
 
 /**
  * @ingroup FillPTraceInterfaces
@@ -440,7 +448,6 @@ typedef enum FillpTraceTypeEnum {
 extern FILLP_INT32 DLL_API FtStartTrace(IN FILLP_UINT8 traceObjType, IN FILLP_INT traceObj,
     IN FILLP_CONST void *traceHandle);
 
-
 /**
  * @ingroup FillPTraceInterfaces
  * @brief  This function is called by the FillP adapter to stop the trace for a particular socket.
@@ -454,7 +461,6 @@ extern FILLP_INT32 DLL_API FtStartTrace(IN FILLP_UINT8 traceObjType, IN FILLP_IN
  */
 extern FILLP_INT32 DLL_API FtStopTrace(IN FILLP_UINT8 traceObjType, IN FILLP_INT traceObj);
 
-
 /**
  * @ingroup FillPTraceInterfaces
  * @brief Registers the callback function for FillP message trace and FillP command trace.
@@ -465,7 +471,6 @@ extern FILLP_INT32 DLL_API FtStopTrace(IN FILLP_UINT8 traceObjType, IN FILLP_INT
  * On failure :Error codes
  */
 extern FILLP_INT32 DLL_API FtRegTraceCallbackFn(IN FILLP_CONST FillpTraceSend traceFuncCallback);
-
 
 /**
  * Indicates the enumeration for the debug commands.
@@ -490,7 +495,6 @@ typedef enum FillpDebugCmdEnum {
     FILLP_DBGCMD_BUTT
 } FillpDebugCmdEn;
 
-
 /**
  * @ingroup FillP_Debug
  * @brief FillP uses this function to control the debug command options. You can call this API and set the debug level.
@@ -501,7 +505,6 @@ typedef enum FillpDebugCmdEnum {
  * void. No errors are set.
  */
 extern void DLL_API FillpDebugControl(IN FILLP_UINT8 command, IN FILLP_CONST void *content);
-
 
 /**
  * @ingroup fillp_stack_api
@@ -515,7 +518,6 @@ extern void DLL_API FillpDebugControl(IN FILLP_UINT8 command, IN FILLP_CONST voi
  * Failure: error code
  */
 extern FILLP_INT32 DLL_API FillpRegLMCallbackFn(IN FILLP_CONST FillpLmCallbackFunc *lmFuncCallback);
-
 
 /**
  * @ingroup fillp_stack_api
@@ -581,7 +583,6 @@ extern FILLP_INT DLL_API FtGetSockOpt(FILLP_INT fd, FILLP_INT level, FILLP_INT o
  */
 extern FILLP_INT DLL_API FtSetSockOpt(FILLP_INT fd, FILLP_INT level, FILLP_INT optName,
     FILLP_CONST void *optValue, socklen_t optLen);
-
 
 /* Indicates configuration of the enumerator members. */
 #define FT_CONFIG_BASE_ENUM    1
@@ -714,7 +715,7 @@ typedef enum FillpConfigAppListEnum {
     FT_CONF_TIMER_RECV_CACHE_PKT_NUMBUFF, /* Indicates about the receive packet cache buffer number */
     FT_CONF_ALG, /* Indicates about the flow control algorithm to be selected */
     FT_CONF_INIT_STACK_EXT, /* Indicates about the configs which needs to be set for achieveing 3.2Gbps */
-    FT_CONF_BFULL_CPU_USE_THRESHOLD_RATE, /* Indicates about the full cpu rate(Kbps) */
+    FT_CONF_BFULL_CPU_USE_THRESHOLD_RATE, /* Applicable to eBackup PDT, Indicates about the full cpu rate(Kbps) */
     FT_CONF_STACK_CORE_LIMIT_RATE, /* Indicates about the overall rate limit on the sending channel */
     FT_CONF_STACK_CORE_SEND_CACHE, /* Indicates the FillP stack send cache. */
     FT_CONF_STACK_CORE_RECV_CACHE, /* Indicates the FillP stack receive cache. */
@@ -723,26 +724,26 @@ typedef enum FillpConfigAppListEnum {
 } FtConfigItemList;
 
 typedef struct FillpAppFcStasticsStruct {
-    /* Indicates the period trans delay, uint:ms */
+    /* Indicates the period trans delay, unit:ms */
     FILLP_UINT32 periodRtt;
     /* Indicates the period pkt loss rate on recv side, precision xx% lost rate is 1%, then 1 will returned */
     FILLP_UINT32 periodRecvPktLoss;
-    /* Indicates the period recv rate, uint:kbps */
+    /* Indicates the period recv rate, unit:kbps */
     FILLP_UINT32 periodRecvRate;
     /* Indicates the period pkt loss rate on recv side, precision xx.xx%, lost rate is 1.10%, then 110 will returned */
     FILLP_UINT32 periodRecvPktLossHighPrecision;
     /* Indicates the period pkt loss rate on send side, precision xx.xx%, lost rate is 1.10%, then 110 will returned */
     FILLP_UINT32 periodSendPktLossHighPrecision;
-    /* Indicates the period recv rate, uint:bps */
+    /* Indicates the period recv rate, unit:bps */
     FILLP_ULLONG periodRecvRateBps;
-    /* Indicates the period send rate, uint:bps */
+    /* Indicates the period send rate, unit:bps */
     FILLP_ULLONG periodSendRateBps;
-    /* Indicates the period send rate, uint:ms */
+    /* Indicates period recv jitter, unit:ms */
     FILLP_LLONG jitter;
 } FillpAppFcStasticsSt;
 
 /**
- * Here provide one common lib to eBackup for both 200Mbps and 3.2Gbps requirement.
+ * VPP will provide one common lib to eBackup for both 200Mbps and 3.2Gbps requirement.
  * Application can use this lib for both the requirements by following below method:
  * 1) For eBackup (200Mbps) case, no change in Application code
  * 2) For eBackup_perf (3.2Gbps) case, in Application code, before FtInit(), need to set below
@@ -780,7 +781,6 @@ typedef struct FillpGlobalPreinitExtConfigsStruct {
     FILLP_UINT16 reserved;
     void *para; /* For future extension purpose */
 } FillpGlobalPreinitExtConfigsSt;
-
 
 /**
  * Represents the UDP resource data structure.
@@ -825,7 +825,6 @@ typedef struct FillpCommonStruct {
     FILLP_UINT32 maxAssistMsgItemNum;
 } FillpCommonSt;
 
-
 /**
  * Provides the values for flow control.
  */
@@ -837,8 +836,10 @@ typedef struct FillpFlowControlStruct {
     /* Indicates the rate with which FillP needs to start the data during the slow start. The default value is 2 Mbps.
      * Range: non-zero to maxRate - 1 */
     FILLP_UINT32 initialRate;
+    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check */
     /* Indicates the opposite set percentage. */
     FILLP_UINT16 oppositeSetPercentage;
+    /* [[VPPTECH-108][2016-05-03]] Added End: 64 Bit Padding Re-Check */
     /* Indicates the maximum rate percentage. */
     FILLP_UINT16 maxRatePercentage;
     /* Indicates the number of NACK packets to send from the system to avoid congestion and NACK Failure rate. If it
@@ -862,7 +863,6 @@ typedef struct FillpFlowControlStruct {
 #endif
 } FillpFlowControlSt;
 
-
 /**
  * Provides the data structure for the FillP timer.
  */
@@ -874,7 +874,6 @@ typedef struct FillpTimerStruct {
     FILLP_UINT32 reserve;
 #endif
 } FillpTimer;
-
 
 /**
  * Provides the global configurations.
@@ -891,8 +890,8 @@ typedef struct FillpGlobalConfigsStruct {
  */
 typedef struct FillpAppUdpResourceStruct {
     /* Indicates the number of packets sent at each send cycle. The TX burst value must be tuned properly for getting
-     * high end performance. \n Minimum Value: greater than 0 \n Maximum Value:  0x7fff \n Default Value: \n
-     * 4096 (Miracast PDT)  */
+     * high end performance. \n Minimum Value: greater than 0 \n Maximum Value:  0x7fff \n Default Value: \n 1024
+     * (Leibniz PDT) \n 4096 (CloudEC PDT) \n 4096 (Miracast PDT)  */
     FILLP_UINT16 txBurst;
     /* This padding is not required, but since this structure is member of another structure, padding to 4 bytes. */
     FILLP_UINT8 padd[2];
@@ -900,7 +899,6 @@ typedef struct FillpAppUdpResourceStruct {
     FILLP_UINT32 reserve;
 #endif
 } FillpAppUdpResourceSt;
-
 
 /**
  * Provides the values for the FillpAppCommonStruct data structure.
@@ -913,10 +911,12 @@ typedef struct FillpAppCommonStruct {
      * Maximum Value:  No upper limit Default Value: 1638400 */
     FILLP_UINT32 maxServerAllowRecvCache;
     /* Indicates the cache pool size reserved to send data for each connection. Minimum Value: greater than 0
-     * Maximum Value: Less than or equal to 0x15D860 Default Value: 8192 (Miracast PDT)   */
+     * Maximum Value: Less than or equal to 1431648 Default Value: (10 * 81920) (Leibniz PDT) 1024
+     * (CloudEC PDT) 8192 (Miracast PDT)   */
     FILLP_UINT32 sendCache;
     /* Indicates the cache pool size reserved for received data for each connection. Minimum Value: greater than 0
-     * Maximum Value: Less than or equal to 0x15D860 Default Value: 8192 (Miracast PDT)   */
+     * Maximum Value: Less than or equal to 1431648 Default Value: (10 * 81920) (Leibniz PDT) \n 1024
+     * (CloudEC PDT) 8192 (Miracast PDT)   */
     FILLP_UINT32 recvCache;
     /* Indicates the size of the send buffer. Minimum Value: greater than or equal to 1500 Maximum Value:
      * No maximum value Default Value: (16 * 1024 * 1024) */
@@ -925,10 +925,11 @@ typedef struct FillpAppCommonStruct {
      * No maximum value Default Value: (16 * 1024 * 1024) */
     FILLP_UINT32 recvBufSize;
     /* Indicates the retry count for the  keep alive signal. Values: FILLP_TRUE or FILLP_FALSE Default Value:
-     * FILLP_FALSE (Miracast PDT) */
+     * FILLP_FALSE (Leibniz PDT) FILLP_TRUE (CloudEC PDT) FILLP_FALSE (Miracast PDT) */
     FILLP_BOOL enableNackDelay;
     /* Indicates the the increase the pack interval when there is no data transmission. Values: Any value. Greater
-     * than 0 means that the feature is enabled Default Value: FILLP_TRUE (Miracast PDT) */
+     * than 0 means that the feature is enabled Default Value: FILLP_FALSE (Leibniz PDT) FILLP_TRUE
+     * (CloudEC PDT) FILLP_TRUE (Miracast PDT) */
     FILLP_BOOL enlargePackIntervalFlag;
     FILLP_UINT16 paddShort;
     FILLP_UINT32 paddUint32;
@@ -937,7 +938,6 @@ typedef struct FillpAppCommonStruct {
     FILLP_LLONG nackDelayTimeout;
 } FillpAppCommonSt;
 
-
 /**
  * Provides the values for flow control.
  */
@@ -945,12 +945,13 @@ typedef struct FillpAppFlowControlStruct {
     /* Indicates the  maximum send rate, in Mbps, the connection in this stack can reach. If set on a particular
      * socket ID, then it is applicable for that socket ID, otherwise it will be set as default value for all the
      * sockets which will be created later. Minimum Value: greater than 0 Maximum Value: Less than
-     * (10 * 1000 * 1000) Default Value: (20 * 1000) (Miracast PDT) */
+     * (10 * 1000 * 1000) Default Value: (6000000) (Leibniz PDT) (1 * 1000) (CloudEC PDT)
+     * (20 * 1000) (Miracast PDT) */
     FILLP_UINT32 maxRate;
     /* Maximum rate to be used for receiving the traffic If set on a particular socket ID, then it is applicable for
      * that socket ID, otherwise it will be set as default value for all the sockets which will be created later
-     * Minimum Value: greater than 0 Maximum Value: Less than (10 * 1000 * 1000) Default Value:
-     * (20 * 1000) (Miracast PDT) */
+     * Minimum Value: greater than 0 Maximum Value: Less than (10 * 1000 * 1000) Default Value: (6000000)
+     * (Leibniz PDT) (1 * 1000) (CloudEC PDT) (20 * 1000) (Miracast PDT) */
     FILLP_UINT32 maxRecvRate;
     /* Indicates the opposite set rate. Minimum Value: less than (10 * 1000 * 1000) Maximum Value: Less than
      * maxRate Default Value: 0 */
@@ -959,7 +960,8 @@ typedef struct FillpAppFlowControlStruct {
      * sendPktNum and send interval value are also changed. Minimum Value: 0 Maximum Value: Less than or equal
      * to (FILLP_FRAME_MTU - FILLP_HLEN) Default Value: 1300  */
     FILLP_UINT16 pktSize;
-    /* Indicates the slow start. Values: FILLP_TRUE and FILLP_FALSE Default Value: FILLP_FALSE (Miracast PDT) */
+    /* Indicates the slow start. Values: FILLP_TRUE and FILLP_FALSE Default Value: FILLP_TRUE (Leibniz PDT)
+     * FILLP_TRUE (CloudEC PDT) FILLP_FALSE (Miracast PDT) */
     FILLP_BOOL slowStart;
     /* Enables constant rate. Values: FILLP_TRUE and FILLP_FALSE Default Value: FILLP_FALSE */
     FILLP_BOOL constRateEnbale;
@@ -967,11 +969,11 @@ typedef struct FillpAppFlowControlStruct {
     FILLP_BOOL differTransmit;
 } FillpAppFlowControlSt;
 
-
 /**
  * Provides the app timer values.
  */
 typedef struct FillpAppTimerStruct {
+    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check */
     /* Indicates the keep alive time, after which the connection will be disconnected if no messages are exchanged.
      * Minimum Value: Greater than or equal to 100 ms Maximum Value: Less than or equal to (3600 * 1000) ms
      * Default Value: (10*1000) */
@@ -1035,21 +1037,6 @@ extern FILLP_INT32 DLL_API FillpApiRegLibSysFunc(IN FILLP_CONST FillpSysLibCallb
 
 /**
  * @ingroup fillp_stack_api
- * @brief  Registers the APP functions to be used by the FillP stack. The function pointers of all APP functions
- * defined by this API are passed FillpAppCallbackFunc to FILLP stack to be registered and used during
- * the run time of the stack. This api can only invoked after FillpApiRegLibSysFunc.
- * fillpSockCloseCbkFunc callback pointers are optional and default value is NULL.
- *
- * @param[in] appCbkFunc       Pointer to APP callback function structure FillpAppCallbackFunc.
- * @return
- * 0 : Upon successful
- * -1 : Upon failure
- * The following table provides information about the errors set by this API.
- */
-extern FILLP_INT32 DLL_API FillpApiRegAppCallbackFunc(IN FILLP_CONST FillpAppCallbackFunc *appCbkFunc);
-
-/**
- * @ingroup fillp_stack_api
  * @brief  This API is used to initialize the VTP/FillP stack.
  * @note Two threads cannot call FtInit() simultaneously. Also FtInit() cannot be called multiple time once it is
  * successful. It is suggested that products use this API only once by a single thread to initialize VTP/FIllP stack.
@@ -1095,9 +1082,11 @@ typedef enum FillpStatsTypeEnum {
  * Provides the FillP packet statistics.
  */
 struct FillpPackStastics {
+    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check */
     FILLP_LLONG packTimePassed; /* Indicates the packet time passed. */
     FILLP_LLONG packSendTime; /* Indicates the packet send time. */
     FILLP_LLONG packRttDetectTime; /* Indicates the packet rtt detect time. */
+    /* [[VPPTECH-108][2016-05-03]] Added End: 64 Bit Padding Re-Check */
     FILLP_ULLONG periodRecvBits; /* Indicates the packet receive bits. */
     FILLP_UINT32 packInterval; /* Indicates the packet time interval. */
     FILLP_UINT32 lastPackRecvRate; /* Indicates the packet receive rate. */
@@ -1109,9 +1098,12 @@ struct FillpPackStastics {
     FILLP_UINT32 periodRecvedOnes; /* Indicates the received packets. */
     FILLP_UINT32 periodDroped; /* Indicates the dropped packets. */
 
+    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check
+    Implementing Fair Bandwidth sharing among sockets [BEGIN] */
     FILLP_UINT32 periodSendRate; /* Indicates the packet send rate. */
     FILLP_UINT32 periodAckByPackRate; /* Indicates the ack by packet rate. */
 
+    /* Implementing Fair Bandwidth sharing among sockets [END] */
     FILLP_UINT32 packIntervalBackup; /* Records the packInterval as a backup. */
     FILLP_UINT16 periodRecvPktLoss; /* Indicates the packet receive loss. */
     FILLP_BOOL peerRtt; /* Indicates the peer value. */
@@ -1264,7 +1256,6 @@ struct FillpStatisticsPcb {
  */
 extern FILLP_INT DLL_API FtFillpStatsGet(IN FILLP_INT fd, OUT struct FillpStatisticsPcb *outStats);
 
-
 /**
  * @ingroup fillp_stastics_api
  * @brief    This function is called by the FillP adapter to  to show the statistics information.
@@ -1276,7 +1267,6 @@ extern FILLP_INT DLL_API FtFillpStatsGet(IN FILLP_INT fd, OUT struct FillpStatis
  * The following table provides information about the errors set by this API.
  */
 extern FILLP_INT DLL_API FtFillpStatShow(IN FILLP_UINT32 fillpStatsType, IN FILLP_INT fd);
-
 
 /**
  * @ingroup FillPSocketInterfaces
@@ -1305,7 +1295,6 @@ extern FILLP_INT DLL_API FtGetErrno(void);
  * The following table provides information about the errors set by this API.
  */
 extern FILLP_ULLONG DLL_API FtGetRtt(FILLP_INT fd);
-
 
 /**
  * @ingroup fillp_stack_api
@@ -1356,7 +1345,6 @@ extern FILLP_INT32 DLL_API FtConfigGet(IN FILLP_UINT32 name, IO void *value, IN 
 extern FILLP_INT32 DLL_API FtConfigSet(IN FILLP_UINT32 name, IN FILLP_CONST void *value,
     IN FILLP_CONST void *param);
 
-
 struct FillpCurrentSendCacheInf {
     FILLP_UINT32 currentSendCacheSize; /* Indicates the total allocated size of send cache. */
     FILLP_UINT32 currentDataSizeInCache; /* Indicates the size of the pending data to be sent. */
@@ -1385,6 +1373,30 @@ FILLP_INT DLL_API FtApiRegEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc 
  * On Failure : returns -1
  */
 FILLP_INT DLL_API FtApiUnregEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc evtCbkFunc);
+
+/**
+ * @ingroup fillpevt
+ * @brief  Register the callback function for the events that can only be reported by the main thread.
+ *
+ * @param[in] fd          Indicates a socket created by the FtSocket API.
+ * @param[in] evtCbkFunc  Pointer to event callback function FillpEvtCbkFunc.
+ * @return
+ * On Success : returns 0
+ * On Failure : returns -1
+ */
+FILLP_INT DLL_API FtApiRegMainOnlyEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc evtCbkFunc);
+
+/**
+ * @ingroup fillpevt
+ * @brief  unregister the callback function for the events that can only be reported by the main thread.
+ *
+ * @param[in] fd          Indicates a socket created by the FtSocket API.
+ * @param[in] evtCbkFunc  Pointer to event callback function FillpEvtCbkFunc.
+ * @return
+ * On Success : returns 0
+ * On Failure : returns -1
+ */
+FILLP_INT DLL_API FtApiUnregMainOnlyEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc evtCbkFunc);
 
 /**
  * @ingroup fillpevt

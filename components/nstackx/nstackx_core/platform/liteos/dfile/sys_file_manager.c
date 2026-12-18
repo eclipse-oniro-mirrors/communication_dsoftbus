@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -20,7 +20,11 @@
 
 void FileSync(const FileInfo *fileInfo)
 {
-    if (fileInfo == NULL || fileInfo->fd == NSTACKX_INVALID_FD) {
+    if (fileInfo == NULL) {
+        return;
+    }
+    if (fileInfo->fd == NSTACKX_INVALID_FD) {
+        LOGE(TAG, "invalid fd");
         return;
     }
     if (fsync(fileInfo->fd) != 0) {

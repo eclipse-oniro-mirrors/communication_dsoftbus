@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,6 +17,7 @@
 #define NSTACKX_LIST_H
 
 #include <stdio.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -70,14 +71,29 @@ static inline List *ListGetFront(List *head)
     return head->next;
 }
 
+static inline List *ListGetTail(List *head)
+{
+    return head->prev;
+}
+
 static inline List *ListPopFront(List *head)
 {
-    List *element = NULL;
     if (head == NULL || ListIsEmpty(head)) {
         return NULL;
     }
 
-    element = head->next;
+    List *element = head->next;
+    ListRemoveNode(element);
+    return element;
+}
+
+static inline List *ListPopTail(List *head)
+{
+    if (head == NULL || ListIsEmpty(head)) {
+        return NULL;
+    }
+
+    List *element = head->prev;
     ListRemoveNode(element);
     return element;
 }
@@ -99,6 +115,29 @@ static inline void ListMove(List *from, List *to)
     to->prev = last;
     first->prev = to;
     last->next = to;
+    ListInitHead(from);
+}
+
+static inline void ListAppendAll(List *from, List *to)
+{
+    struct List *from_first;
+    struct List *from_last;
+    struct List *to_last;
+
+    if (ListIsEmpty(from)) {
+        return;
+    }
+
+    from_first = from->next;
+    from_last  = from->prev;
+    to_last    = to->prev;
+
+    /* 拼接: to_last <-> from_first ... from_last <-> to */
+    to_last->next   = from_first;
+    from_first->prev = to_last;
+    from_last->next = to;
+    to->prev         = from_last;
+
     ListInitHead(from);
 }
 
