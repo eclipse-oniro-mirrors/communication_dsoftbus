@@ -99,10 +99,7 @@ ohos_shared_library("br_proxy_adapter") {
   }
 
   cflags = ["-fvisibility=hidden"]
-  ldflags = [
-    "-Wl,--exclude-libs,ALL",
-    "-Wl,-s",
-  ]
+  ldflags = [ "-Wl,--exclude-libs,ALL" ]
   version_script = "libbr_proxy_adapter_map"
 
   include_dirs = [
