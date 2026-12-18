@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,18 +16,18 @@
 #ifndef FILLP_SYS_IO_H
 #define FILLP_SYS_IO_H
 
-#include "fillptypes.h"
 #include "hlist.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+
 typedef struct InnerSysIoOps {
     int (*doSocket)(void *argSock);
     int (*send)(void *arg, FILLP_CONST char *buf, FILLP_SIZE_T size, FILLP_SOCKADDR *dest, FILLP_UINT16 destAddrLen);
     void *(*recv)(void *arg, FILLP_CONST void *buf, void *databuf);
-    void *(*fetchPacket)(void *sock, void *buf, void *count, void **subflow);
+    void *(*fetchPacket)(void *sock, void *buf, void *count);
     int (*select)(void *arg, FILLP_INT timeoutUs);
     void *(*createSocket)(FILLP_INT domain, FILLP_INT type, FILLP_INT protocol);
     int (*destroySysIoSocket)(void *arg);
@@ -46,20 +46,19 @@ typedef struct InnerSysIoOps {
     void (*connected)(void *argSock, void *argOsSock);
     int (*getsockopt)(void *argSock, FILLP_INT level, FILLP_INT optName, void *optVal, FILLP_INT *optLen);
     int (*setsockopt)(void *argSock, FILLP_INT level, FILLP_INT optName, FILLP_CONST void *optVal, socklen_t optLen);
-    FILLP_BOOL (*getFdErrorEvent)(void *argSock);
-    void (*handleFdErrorEvent)(void *argSock);
 } SysIoOps;
+
 
 typedef struct Innersysiosock {
     SysIoOps *ops;
 } SysIoSock;
+
 
 typedef struct InnersysioUdpSock {
     SysIoSock sysIoSock;
     int udpSock;
     int addrType;
     FILLP_BOOL connected;
-    FILLP_BOOL fdErrorEvent;
     struct SpungePcbhashbucket *pcbHash; /* spunge_pcb will be added when do connect or do accept */
 } SysIoUdpSock;
 
@@ -77,19 +76,7 @@ SysIoSock *SysIoSocketFactory(FILLP_INT domain, FILLP_INT type, FILLP_INT protoc
 
 int SysioSelect(FILLP_INT timeoutUs);
 int SysioIsSockReadable(void *arg);
-FILLP_BOOL SysioGetFdErrorEvent(void *arg);
-void SysioHandleFdErrorEvent(void *arg);
 
-#ifdef FILLP_WIN32
-void WinQosHdlDeinit(void);
-FILLP_INT WinQosAdd(struct FtNetconn *conn);
-void WinQosRemove(struct FtNetconn *conn);
-FILLP_INT WinQosCheckAndAdd(FILLP_INT level, FILLP_INT optName, FILLP_CONST void *optVal,
-    socklen_t optLen, struct FtNetconn *conn);
-FILLP_INT WinQosCheckAndGet(FILLP_INT level, FILLP_INT optName, void *optVal,
-    FILLP_INT *optLen, const struct FtNetconn *conn);
-void NetconnSetWinQos(struct FtNetconn *newConn, const struct FtNetconn *conn);
-#endif
 
 #ifdef __cplusplus
 }

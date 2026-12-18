@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,22 +13,14 @@
  * limitations under the License.
  */
 
-
 #include "nstackx_wifi_stat_hook.h"
 
-#include <arpa/inet.h>
-#include <ctype.h>
 #include <securec.h>
+#include <unistd.h>
 
-#include <linux/socket.h>
 
+#include "nstackx_congestion.h"
 #include "nstackx_error.h"
-#include "nstackx_log.h"
-#include "nstackx_timer.h"
-#include "nstackx_util.h"
-
-
-#define TAG "nStackXCongestion"
 
 static GetWifiInfoHook g_getWifiInfoHook = NULL;
 
@@ -47,7 +39,6 @@ int32_t GetWifiInfoFromHook(const char *devName, WifiStationInfo *wifiStationInf
 
 int32_t CongestionInitGetWifiHook(GetWifiInfoHook getWifiInfoHook)
 {
-    LOGI(TAG, "CongestionInitFromUnix callback ok");
     g_getWifiInfoHook = getWifiInfoHook;
     return NSTACKX_EOK;
 }

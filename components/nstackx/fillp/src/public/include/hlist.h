@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -33,6 +33,7 @@ struct Hlist {
     FILLP_UINT8 padd[4];
 #endif
 };
+
 
 #define HLIST_INIT(ptr) do {                 \
     (ptr)->head.next = FILLP_NULL_PTR;       \
@@ -85,11 +86,13 @@ static __inline void HlistAddAfter(struct Hlist *list, struct HlistNode *prev, s
 static __inline void HlistAddTail(struct Hlist *list, struct HlistNode *node)
 {
     HlistAddAfter(list, HLIST_PREV(&list->head), node);
+    return;
 }
 
 static __inline void HlistAddHead(struct Hlist *list, struct HlistNode *node)
 {
     HlistAddAfter(list, &list->head, node);
+    return;
 }
 
 void HlistDelete(struct Hlist *list, struct HlistNode *n)
@@ -129,6 +132,7 @@ static __inline struct HlistNode *HlistPopHead(struct Hlist *list)
     }
     return ret;
 }
+
 
 #ifdef __cplusplus
 }

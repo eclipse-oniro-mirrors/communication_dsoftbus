@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (c) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -26,7 +26,6 @@
 #include "nstackx_getopt.h"
 #include "nstackx_util.h"
 #include "nstackx_error.h"
-#include "fillp_common.h"
 
 #define FILLP_DFX_PKT_EVT_DROP_THRESHOLD 1000
 static struct Hlist g_fillpDfxPktPraseFailList = {
@@ -271,9 +270,7 @@ static void FillpDfxEvtNotify(const FillpDfxEvtArgs *args, FillpDfxEvt evt)
     if (msg.paramArray == FILLP_NULL_PTR) {
         return;
     }
-    FILLP_LLONG cbkStartTime = SYS_ARCH_GET_CUR_TIME_LONGLONG();
     g_fillpDfxEvtCb(g_fillpDfxSoftObj, &msg);
-    FILLP_REG_CB_BLOCK_TIME_CHECK(cbkStartTime, "fillp dfx event");
     free(msg.paramArray);
 }
 
@@ -471,7 +468,6 @@ static FILLP_INT32 DoShowSockConfigRes(FILLP_INT sockIndex, FILLP_CONST struct G
     FILLP_DUMP_MSG_ADD_CHECK(data, *len, "              max recv rate: %u Kbps"CRLF, fc->maxRecvRate);
     FILLP_DUMP_MSG_ADD_CHECK(data, *len, "              packet size: %hu"CRLF, fc->pktSize);
     FILLP_DUMP_MSG_ADD_CHECK(data, *len, "              slow start: %hhu"CRLF, fc->slowStart);
-    FILLP_DUMP_MSG_ADD_CHECK(data, *len, "              differentiated transmission: %hhu"CRLF, fc->differTransmit);
     FILLP_DUMP_MSG_ADD_CHECK(data, *len, "Timer config: connection timeout: %u(s)"CRLF, common->connectTimeout);
     FILLP_DUMP_MSG_ADD_CHECK(data, *len, "              retry timeout: %hu(s)"CRLF, common->connRetryTimeout);
     FILLP_DUMP_MSG_ADD_CHECK(data, *len, "              disconnect retry timeout: %u(s)"CRLF,

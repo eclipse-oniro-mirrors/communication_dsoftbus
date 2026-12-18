@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,10 +21,6 @@
 #include "callbacks.h"
 #include "epoll_app.h"
 #include "fillp_dfx.h"
-#ifdef FILLP_SUPPORT_MP
-#include "mp_adapter.h"
-#endif
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -63,7 +59,10 @@ struct TraceInfo g_traceInfo = {
 *          nameLen: length of the SockAddr structure
 * @return : success: ERR_OK  fail: error code
 */
-FILLP_INT DLL_API FtBind(FILLP_INT fd, FILLP_CONST struct sockaddr *name, FILLP_UINT32 nameLen)
+FILLP_INT DLL_API FtBind(
+    FILLP_INT fd,
+    FILLP_CONST struct sockaddr *name,
+    FILLP_UINT32 nameLen)
 {
     return SockBind(fd, name, nameLen);
 }
@@ -74,7 +73,10 @@ FILLP_INT DLL_API FtBind(FILLP_INT fd, FILLP_CONST struct sockaddr *name, FILLP_
 * @param : NA
 * @return : success: ERR_OK  fail: error code
 */
-FILLP_INT DLL_API FtSocket(IN FILLP_INT domain, IN FILLP_INT type, IN FILLP_INT protocol)
+FILLP_INT  DLL_API  FtSocket(
+    IN FILLP_INT domain,
+    IN FILLP_INT type,
+    IN FILLP_INT protocol)
 {
     return SockSocket(domain, type, protocol);
 }
@@ -86,7 +88,10 @@ FILLP_INT DLL_API FtSocket(IN FILLP_INT domain, IN FILLP_INT type, IN FILLP_INT 
 *          nameLen: length of the SockAddr structure
 * @return : success: ERR_OK  fail: error code
 */
-FILLP_INT DLL_API FtConnect(FILLP_INT fd, FILLP_CONST FILLP_SOCKADDR *name, socklen_t nameLen)
+FILLP_INT DLL_API  FtConnect(
+    FILLP_INT fd,
+    FILLP_CONST FILLP_SOCKADDR *name,
+    socklen_t nameLen)
 {
 #ifdef FILLP_SUPPORT_SERVER_ONLY
     FILLP_LOGERR("FILLP_SUPPORT_SERVER_ONLY Macro is enabled. i.e. Client Functionality "
@@ -153,18 +158,6 @@ FILLP_INT DLL_API FtSendFrame(FILLP_INT fd, FILLP_CONST void *data, size_t size,
     }
 
     return SockSendFrame(fd, data, size, flag, frame);
-}
-
-FILLP_INT DLL_API FtSendFrameExt(FILLP_INT fd, FILLP_CONST void *data, size_t size, FILLP_INT flag,
-    FILLP_CONST struct FtFrameInfoExt *frame)
-{
-    if (frame != FILLP_NULL_PTR) {
-        FILLP_LOGDTL("get frame, type: %d, size: %u, seq: %d, sub seq: %d, level: %d, bitmap: 0x%x,"
-            "Extra data cnt :%u ", frame->base.frameType, (FILLP_UINT32)size, frame->base.seqNum,
-            frame->base.subSeqNum, frame->base.level, frame->base.bitMap, frame->cnt);
-    }
-
-    return SockSendFrameExt(fd, data, size, flag, frame);
 }
 
 #if defined(FILLP_LINUX) && defined(FILLP_MMSG_SUPPORT)
@@ -267,8 +260,8 @@ FILLP_INT DLL_API FtListen(FILLP_INT fd, FILLP_INT backLog)
   Function      : FtEpollCreate
   Description   : This API is used to open an epoll file descriptor.
 
-  Return        : File descriptor : On success.
-                  Error code : On failure.
+  Return        : Index to the list of FtSocket : On success.
+                      Error code : On failure.
 ********************************************************************/
 FILLP_INT DLL_API FtEpollCreate(void)
 {
@@ -278,8 +271,8 @@ FILLP_INT DLL_API FtEpollCreate(void)
 /*******************************************************************
   Function      : FtEpollCreate
   Description   : This API is used to open an epoll file descriptor.
-  Return        : File descriptor : On success.
-                  Error code : On failure.
+  Return        : Index to the list of FtSocket : On success.
+                      Error code : On failure.
 ********************************************************************/
 FILLP_INT DLL_API FtEpollCreateLinux(FILLP_INT epNum)
 {
@@ -297,7 +290,7 @@ FILLP_INT DLL_API FtEpollCreateLinux(FILLP_INT epNum)
   Description   : This API indicates control interface for epoll file descriptor.
 
   Return        : FILLP_OK on success.
-                  Error code on failure.
+                      Error code on failure.
 ********************************************************************/
 FILLP_INT DLL_API FtEpollCtl(FILLP_INT epFd, FILLP_INT op, FILLP_INT fd, FILLP_CONST struct SpungeEpollEvent *event)
 {
@@ -317,7 +310,18 @@ FILLP_INT DLL_API FtEpollWait(FILLP_INT epFd, struct SpungeEpollEvent *events, F
 ********************************************************************/
 FILLP_INT DLL_API FtFcntl(FILLP_INT fd, FILLP_INT cmd, FILLP_INT val)
 {
+#ifdef FILLP_LINUX
     return SockFcntl(fd, cmd, val);
+#else
+    FILLP_LOGERR("FILLP_LINUX Macro is not enabled. i.e. fcntl Functionality "
+                 "not supported in OS other than Linux. but still invoked , index : %d", fd);
+
+    FILLP_UNUSED_PARA(fd);
+    FILLP_UNUSED_PARA(cmd);
+    FILLP_UNUSED_PARA(val);
+    SET_ERRNO(FILLP_EOPNOTSUPP);
+    return -1;
+#endif
 }
 
 /*******************************************************************
@@ -328,7 +332,17 @@ FILLP_INT DLL_API FtFcntl(FILLP_INT fd, FILLP_INT cmd, FILLP_INT val)
 ********************************************************************/
 FILLP_INT DLL_API FtIoctl(FILLP_INT fd, FILLP_ULONG cmd, FILLP_CONST FILLP_INT *val)
 {
+#ifdef FILLP_LINUX
     return SockIoctlsocket(fd, (FILLP_SLONG)cmd, val);
+#else
+    FILLP_LOGERR("FILLP_LINUX Macro is not enabled. i.e. fcntl Functionality "
+                 "not supported in OS other than Linux. but still invoked , index : %d", fd);
+    FILLP_UNUSED_PARA(cmd);
+    FILLP_UNUSED_PARA(fd);
+    FILLP_UNUSED_PARA(val);
+    SET_ERRNO(FILLP_EOPNOTSUPP);
+    return -1;
+#endif
 }
 
 FILLP_INT32 FtInnerStartTrace(
@@ -609,6 +623,8 @@ static void FillpDebugCmdHelp(void)
     FILLP_HELPBUTT("FILLP_DBGCMD_SHOW_SOCKET_CONFIG_RESOURCE(%d) - Show all the Socket level configuration parametrs"
                    " of FillP STACK (socket index 0xFFFF will display config common to all sockets)",
                    FILLP_DBGCMD_SHOW_SOCKET_CONFIG_RESOURCE);
+
+    return;
 }
 
 /*******************************************************************************
@@ -636,8 +652,6 @@ static void FillpDebugCmdGlobalConfigRes(void)
 
     FILLP_SHOWDATABUTT("FillP max Instance number is  = %u", g_resource.common.maxInstNum);
 
-    FILLP_SHOWDATABUTT("FillP max assist msg number is  = %u", g_resource.common.maxAssistMsgItemNum);
-
     FILLP_SHOWDATABUTT("FillP max receive cache packet number buffer size is"
                        "(FT_CONF_RECV_CACHE_PKT_NUM_BUFF_SIZE) = %u",
                        g_resource.common.recvCachePktNumBufferSize);
@@ -660,8 +674,6 @@ static void FillpDebugCmdGlobalConfigRes(void)
     FILLP_SHOWDATABUTT("FillP Flow control : Packet loss allowed(FT_CONF_PACKET_LOSS_ALLOWED) = %u",
                        g_resource.flowControl.pktLossAllow);
 
-    FILLP_SHOWDATABUTT("FillP Flow control : Use Redundancy (FT_CONF_USE_FEC) = %u", g_resource.flowControl.fecEnable);
-
     FILLP_SHOWDATABUTT("FillP Flow control : Support Rate Detection(FILLP_STACK_SUPPORT_RATE_DETECTIVE)"
                       " = NOT supported");
 
@@ -682,6 +694,8 @@ static void FillpDebugCmdGlobalConfigRes(void)
                        g_resource.common.recvCachePktNumBufferTimeout);
 
     FILLP_SHOWDATABUTT("------- END OF FillP GLOBAL (STACK) level configuration parameters -------");
+
+    return;
 }
 
 /*******************************************************************************
@@ -714,9 +728,6 @@ void FillpDebugCmdSetPrintLevel(FILLP_CONST void  *content)
         return;
     }
     g_fillpLmGlobal.debugLevel = temp;
-#ifdef FILLP_SUPPORT_MP
-    FillpMpSetLogLevel(temp);
-#endif
 }
 
 /*******************************************************************************
@@ -768,7 +779,6 @@ void FillpDebugSocketConfigRes(FILLP_CONST struct GlobalAppResource *resource)
     FILLP_SHOWDATABUTT("FillP Flow control : Use Const Stack Send rate (FT_CONF_CONST_RATE) = %u",
                        resource->flowControl.constRateEnbale);
 
-    /* Support Connection maxRate for Oceanstor */
     FILLP_SHOWDATABUTT("FillP Flow control : maxRate(FT_CONF_MAX_RATE) = %u Kbps",
                        resource->flowControl.maxRate);
 
@@ -778,9 +788,6 @@ void FillpDebugSocketConfigRes(FILLP_CONST struct GlobalAppResource *resource)
     FILLP_SHOWDATABUTT("FillP Flow control : packet size (FT_CONF_PACKET_SIZE) = %u", resource->flowControl.pktSize);
 
     FILLP_SHOWDATABUTT("FillP Flow control : Slow start (FT_CONF_SLOW_START) = %u", resource->flowControl.slowStart);
-
-    FILLP_SHOWDATABUTT("FillP Flow control : Differentiated transmission (FT_CONF_APP_DIFFER_TRANSMIT) = %u",
-                       (FILLP_UINT32)resource->flowControl.differTransmit);
 
     FILLP_SHOWDATABUTT("Timer Config : Connection Timer (FT_CONF_TIMER_CONNECT) = %u", resource->common.connectTimeout);
 
@@ -809,7 +816,7 @@ void FillpDebugSocketConfigRes(FILLP_CONST struct GlobalAppResource *resource)
 
     Return      : None
 *******************************************************************************/
-void FillpDebugCmdSocketConfigRes(FILLP_CONST void *content)
+void FillpDebugCmdSocketConfigRes(FILLP_CONST void  *content)
 {
     struct GlobalAppResource *resource = FILLP_NULL_PTR;
     struct FtSocket *sock = FILLP_NULL_PTR;
@@ -862,6 +869,8 @@ void FillpDebugCmdSocketConfigRes(FILLP_CONST void *content)
         FILLP_SHOWDATABUTT("------- FOLLOWING ARE FillP Config Resource Common At FILLP level-------");
         FillpDebugSocketConfigRes(resource);
     }
+
+    return;
 }
 
 /*******************************************************************************
@@ -887,9 +896,9 @@ static void FillpDebugCmdShowInitRes(void)
 
     FILLP_SHOWDATABUTT("FillP max Instance number is = %u", g_resource.common.maxInstNum);
 
-    FILLP_SHOWDATABUTT("FillP max assist msg number is  = %u", g_resource.common.maxAssistMsgItemNum);
-
     FILLP_SHOWDATABUTT("------- End OF FillP Init Resource Data -------");
+
+    return;
 }
 /*******************************************************************************
     Function    : FillpDebugControl
@@ -914,28 +923,44 @@ void FillpDebugControl(
         case FILLP_DBGCMD_HELP:
             FillpDebugCmdHelp();
             break;
+
         case FILLP_DBGCMD_SHOW_GLOBAL_CONFIG_RESOURCE:
             FillpDebugCmdGlobalConfigRes();
             break;
+
         case FILLP_DBGCMD_SHOW_SOCKET_CONFIG_RESOURCE:
+
             FillpDebugCmdSocketConfigRes(pContent);
+
             break;
         case FILLP_DBGCMD_SET_PRINT_LEVEL:
+
             FillpDebugCmdSetPrintLevel(pContent);
             break;
+
         case FILLP_DBGCMD_SHOW_PRINT_LEVEL:
+
             FILLP_SHOWLEVELBUTT("Current dbg level : %u", g_fillpLmGlobal.debugLevel);
             break;
+
         case FILLP_DBGCMD_SHOW_INIT_RESOURCE: /* Show all the INIT configuration of STACK */
+
             FillpDebugCmdShowInitRes();
             break;
+
         case FILLP_DBGCMD_SHOW_SOCKET_INFO: /* SHOW all the information about the FILLP socket/connection */
+
             FILLP_SHOWDATABUTT("Operation Not Supported ");
+
             break;
+
         default:
+
             FILLP_LOGERR("Unknown dbg command (%u) received", ucCommand);
             break;
     }
+
+    return;
 }
 
 /*******************************************************************************
@@ -963,9 +988,6 @@ FILLP_INT32 FillpRegLMCallbackFn(IN FILLP_CONST FillpLmCallbackFunc *lmFuncCallb
     }
 
     g_fillpLmGlobal.lmCallbackFn.debugCallbackFunc = lmFuncCallback->debugCallbackFunc;
-#ifdef FILLP_SUPPORT_MP
-    FillpMpSetLogCallback(lmFuncCallback);
-#endif
 
     return ERR_OK;
 }
@@ -1052,7 +1074,7 @@ FILLP_INT DLL_API FtSetSockOpt(
   Function      : FtIoctlSocket
   Description   : This function controls the I/O mode of a socket.
   Return        : FILLP_OK on success.
-                  Error code on failure.
+                      Error code on failure.
 ********************************************************************/
 FILLP_INT DLL_API FtIoctlSocket(FILLP_INT fd, FILLP_SLONG cmd, FILLP_CONST FILLP_INT *val)
 {
@@ -1069,6 +1091,7 @@ FILLP_INT DLL_API FtIoctlSocket(FILLP_INT fd, FILLP_SLONG cmd, FILLP_CONST FILLP
 #endif
 }
 
+
 /*******************************************************************************
     Function    : FtFillpStatsGet
 
@@ -1078,6 +1101,7 @@ FILLP_INT DLL_API FtIoctlSocket(FILLP_INT fd, FILLP_SLONG cmd, FILLP_CONST FILLP
     Input       : fd - socket index for which stats need to be provided
                   OutStats - fillp_statistics_pc, to which statistics will be copied.
                   user has to provide and free the buffer.
+    Output      : pucStatsData - stats Data
 
     Return      : FILLP_SUCCESS - In success case
                   Other error code in case of failure
@@ -1160,6 +1184,8 @@ void FtFillpStatPackStat(FILLP_CONST struct FillpStatisticsPcb *pcb)
     FILLP_SHOWDATABUTT("packRttDetectTime: %lld", pcb->pack.packRttDetectTime);
 
     FILLP_SHOWDATABUTT("FillpPackStastics End's");
+
+    return;
 }
 
 /*******************************************************************************
@@ -1180,6 +1206,8 @@ void FtFillpStatKeepAlive(FILLP_CONST struct FillpStatisticsPcb *pcb)
     FILLP_SHOWDATABUTT("lastDataRecvTime: %lld", pcb->keepAlive.lastDataRecvTime);
     FILLP_SHOWDATABUTT("lastSendTime: %lld", pcb->keepAlive.lastSendTime);
     FILLP_SHOWDATABUTT("FillpKeepAliveStastics End's");
+
+    return;
 }
 
 /*******************************************************************************
@@ -1230,6 +1258,8 @@ void FtFillpStatDebugStat(FILLP_CONST struct FillpStatisticsPcb *pcb)
     FILLP_SHOWDATABUTT("packIntervalSendBytes: %u ", pcb->debugPcb.packIntervalSendBytes);
     FILLP_SHOWDATABUTT("packIntervalSendPkt: %u ", pcb->debugPcb.packIntervalSendPkt);
     FILLP_SHOWDATABUTT("FillpStatatisticsDebugPcb End's ");
+
+    return;
 }
 
 /*******************************************************************************
@@ -1252,6 +1282,8 @@ void FtFillpStatTraffic(FILLP_CONST struct FillpStatisticsPcb *pcb)
     FILLP_SHOWDATABUTT("Retry Send Ones : %u ", pcb->traffic.totalRetryed);
     FILLP_SHOWDATABUTT("Out-of-order Ones : %u", pcb->traffic.totalOutOfOrder);
     FILLP_SHOWDATABUTT("Recv Lost : %u", pcb->traffic.totalRecvLost);
+
+    return;
 }
 
 /*******************************************************************************
@@ -1259,9 +1291,9 @@ void FtFillpStatTraffic(FILLP_CONST struct FillpStatisticsPcb *pcb)
 
     Description : This function is called by the fillp Adapter to show the
                   statistics info.
-    Input       : fillpStatsType - Statistics type as defined in
+    Input       : ulStatsType - Statistics type as defined in
                 Different Statistics will be defined based on the Product requirements
-                pcb - socket pcb
+                sockFd - Socket Index
     Output      : None
 *******************************************************************************/
 void FtFillpInnerStatShow(
@@ -1283,6 +1315,8 @@ void FtFillpInnerStatShow(
     if ((fillpStatsType == FILLP_STATS_DIRECT_TRAFFIC) || (fillpStatsType == FILLP_STATS_DIRECT_ALL)) {
         FtFillpStatTraffic(pcb);
     }
+
+    return;
 }
 
 /*******************************************************************************
@@ -1290,7 +1324,7 @@ void FtFillpInnerStatShow(
 
     Description : This function is called by the fillp Adapter to show the
                   statistics info.
-    Input       : fillpStatsType - Statistics type as defined in
+    Input       : ulFillpStatsType - Statistics type as defined in
                 Different Statistics will be defined based on the Product requirements
                 fd - Socket Index
     Output      : None
@@ -1319,7 +1353,7 @@ FILLP_INT FtFillpStatShow(
 
     if ((sock->allocState == SOCK_ALLOC_STATE_FREE) ||
         (sock->netconn == FILLP_NULL_PTR) ||
-        ((struct FtNetconn *)sock->netconn)->pcb == FILLP_NULL_PTR) {
+        (((struct FtNetconn *)sock->netconn)->pcb) == FILLP_NULL_PTR) {
         FILLP_LOGERR("ERR_NULLPTR FtSocket sockFd = %d", fd);
         SET_ERRNO(FILLP_EBADF);
         (void)SYS_ARCH_RWSEM_RDPOST(&sock->sockConnSem);
@@ -1459,6 +1493,18 @@ FILLP_INT32 FillpApiRegLibSysFunc(
     return FILLP_SUCCESS;
 }
 
+FILLP_INT32 FillpApiRegAppCallbackFunc(IN FILLP_CONST FillpAppCallbackFunc *appCbkFunc)
+{
+    if (FILLP_INVALID_PTR(appCbkFunc)) {
+        SET_ERRNO(FILLP_EINVAL);
+        return -1;
+    }
+
+    g_fillpAppCbkFun.fillpSockCloseCbkFunc = appCbkFunc->fillpSockCloseCbkFunc;
+
+    return FILLP_SUCCESS;
+}
+
 FILLP_CHAR_PTR DLL_API FtGetVersion(void)
 {
     return (FILLP_VERSION);
@@ -1504,7 +1550,11 @@ FILLP_ULLONG DLL_API FtGetStackTime(FILLP_INT instInx)
 *******************************************************************************/
 FILLP_INT DLL_API FtApiRegEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc evtCbkFunc)
 {
-    return SockRegistEvtCb(fd, evtCbkFunc);
+    FILLP_UNUSED_PARA(fd);
+    FILLP_UNUSED_PARA(evtCbkFunc);
+    FILLP_LOGERR("regist evt callback not support yet");
+    SET_ERRNO(FILLP_EOPNOTSUPP);
+    return -1;
 }
 
 /*******************************************************************************
@@ -1523,45 +1573,11 @@ FILLP_INT DLL_API FtApiRegEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc 
 *******************************************************************************/
 FILLP_INT DLL_API FtApiUnregEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc evtCbkFunc)
 {
-    return SockUnregistEvtCb(fd, evtCbkFunc);
-}
-
-/*******************************************************************************
-    Function    : FtApiRegMainOnlyEventCallbackFunc
-
-    Description : Register the callback function for the events that can only be reported by the main thread.
-
-    Input       : fd          -  Indicates a socket created by the FtSocket API.
-                  evtCbkFunc  -  Pointer to event callback function FillpEvtCbkFunc.
-
-    Output      : None.
-
-    Return      :
-                  0 : Success
-                 -1 : Failure
-*******************************************************************************/
-FILLP_INT DLL_API FtApiRegMainOnlyEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc evtCbkFunc)
-{
-    return SockRegistMainOnlyEvtCb(fd, evtCbkFunc);
-}
-
-/*******************************************************************************
-    Function    : FtApiUnregMainOnlyEventCallbackFunc
-
-    Description : unregister the callback function for the events that can only be reported by the main thread.
-
-    Input       : fd          -  Indicates a socket created by the FtSocket API.
-                  evtCbkFunc  -  Pointer to event callback function FillpEvtCbkFunc.
-
-    Output      : None.
-
-    Return      :
-                  0 : Success
-                 -1 : Failure
-*******************************************************************************/
-FILLP_INT DLL_API FtApiUnregMainOnlyEventCallbackFunc(IN FILLP_INT fd, IN FillpEvtCbkFunc evtCbkFunc)
-{
-    return SockUnregistMainOnlyEvtCb(fd, evtCbkFunc);
+    FILLP_UNUSED_PARA(fd);
+    FILLP_UNUSED_PARA(evtCbkFunc);
+    FILLP_LOGERR("unregist evt callback not support yet");
+    SET_ERRNO(FILLP_EOPNOTSUPP);
+    return -1;
 }
 
 /*******************************************************************************

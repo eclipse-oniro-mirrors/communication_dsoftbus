@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -19,17 +19,10 @@
 #include "nstackx_common_header.h"
 
 #ifdef SSL_AND_CRYPTO_INCLUDED
-#include <openssl/aes.h>
-#include <openssl/evp.h>
-#include <openssl/rand.h>
-#endif // SSL_AND_CRYPTO_INCLUDED
-
-#ifdef BUILD_WITH_UNITRANS
 #include <openssl/ssl.h>
 #include <openssl/aes.h>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
-#include <openssl/base.h>
 #endif // SSL_AND_CRYPTO_INCLUDED
 
 #ifdef __cplusplus
@@ -47,9 +40,7 @@ extern "C" {
 #define CHACHA20_POLY1305_NAME "chacha20-poly1305"
 
 #ifndef SSL_AND_CRYPTO_INCLUDED
-#ifndef BUILD_WITH_UNITRANS
 typedef void EVP_CIPHER_CTX;
-#endif
 #undef GCM_TAG_LENGTH
 #define GCM_TAG_LENGTH 0
 #undef GCM_ADDED_LEN

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -32,15 +32,6 @@
 #include "spunge_message.h"
 #include "fillp_output.h"
 #include "fillp_input.h"
-#include "sysio_mtp.h"
-#ifdef FILLP_SUPPORT_WIFI_RATE
-#include "spunge_wifi.h"
-#endif
-
-#ifdef FILLP_ASSIST_THREAD
-#include "spunge_assist_msg_box.h"
-#include "spunge_assist_thread.h"
-#endif
 #include "fillp_dfx.h"
 
 #ifdef __cplusplus
@@ -55,12 +46,12 @@ SYS_ARCH_SEM g_resDeinitSem;
 
 void SpungeFreeInstanceResource(struct SpungeInstance *inst);
 
+
 void SpungeDoRecvCycle(struct SockOsSocket *osSock, struct SpungeInstance *inst)
 {
     FILLP_UINT32 i;
     struct NetBuf buf;
     struct SpungePcb *spcb = FILLP_NULL_PTR;
-    struct SpungeSubFlow *subFlow = FILLP_NULL_PTR;
 
     if (!OS_SOCK_OPS_FUNC_VALID(osSock, fetchPacket)) {
         return;
@@ -69,9 +60,9 @@ void SpungeDoRecvCycle(struct SockOsSocket *osSock, struct SpungeInstance *inst)
     (void)memset_s(&buf, sizeof(buf), 0, sizeof(buf));
     buf.p = inst->tmpBuf[0];
     for (i = 0; i < g_resource.udp.rxBurst; i++) {
-        spcb = osSock->ioSock->ops->fetchPacket((void *)osSock, (void *)&buf, 0, (void **)&subFlow);
+        spcb = osSock->ioSock->ops->fetchPacket((void *)osSock, (void *)&buf, 0);
         if (spcb != FILLP_NULL_PTR) {
-            FillpDoInput(&spcb->fpcb, &buf, inst, subFlow);
+            FillpDoInput(&spcb->fpcb, &buf, inst);
             continue;
         } else {
             break;
@@ -102,7 +93,7 @@ static FILLP_UINT32 SpungeCalExpectedBytes(FILLP_UINT32 *sendPktNum, struct Spun
         pcb->fpcb.statistics.traffic.packExpSendBytes += bytesExpected;
     }
     *sendPktNum = pktNum;
-    FILLP_LOGDBG("before_send_cycle fillp_sock_id:%d unRecvNum:%u, unAck:%u",
+    FILLP_LOGDBG("before_send_cycle fillp_sock_id:%d unRecvNum:%u, unAck:%u\r\n",
         sock->index, pcb->fpcb.send.unrecvList.nodeNum, pcb->fpcb.send.unackList.count);
     return bytesExpected;
 }
@@ -139,9 +130,6 @@ void SpungeDoSendCycle(struct SpungePcb *pcb, struct SpungeInstance *inst, FILLP
         return;
     }
 
-#ifdef FILLP_SUPPORT_WIFI_RATE
-    SpungeSendRateUpdate(pcb, inst);
-#endif
     flowControl->sendTime = inst->curTime;
     bytesExpected = SpungeCalExpectedBytes(&sendPktNum, pcb, sock, flowControl, detaTime);
 
@@ -161,7 +149,7 @@ void SpungeDoSendCycle(struct SpungePcb *pcb, struct SpungeInstance *inst, FILLP
         pcb->fpcb.send.flowControl.remainBytes = bytesExpected;
     }
 
-    FILLP_LOGDBG("after_send_cycle: fillp_sock_id:%d expected bytes:%u sentBytes:%u remain:%u",
+    FILLP_LOGDBG("after_send_cycle: fillp_sock_id:%d expected bytes:%u sentBytes:%u remain:%u \r\n",
         sock->index, sendBytes, tmpBytes, pcb->fpcb.send.flowControl.remainBytes);
 
     if ((pcb->fpcb.send.flowControl.remainBytes) || (!HLIST_EMPTY(&pcb->fpcb.send.unSendList)) ||
@@ -170,6 +158,8 @@ void SpungeDoSendCycle(struct SpungePcb *pcb, struct SpungeInstance *inst, FILLP
     } else {
         FillpDisableSendTimer(&pcb->fpcb);
     }
+
+    return;
 }
 
 static void SpungeDestroySockTableSocket(struct FtSocketTable *table, int tableIndex)
@@ -184,10 +174,8 @@ static void SpungeDestroySockTableSocket(struct FtSocketTable *table, int tableI
     if (sock == FILLP_NULL_PTR) {
         return;
     }
-    (void)SYS_ARCH_SEM_DESTROY(&sock->sockSendMutex);
     (void)SYS_ARCH_RWSEM_DESTROY(&sock->sockConnSem);
     (void)SYS_ARCH_SEM_DESTROY(&sock->connBlockSem);
-    (void)SYS_ARCH_SEM_DESTROY(&sock->connmintpBlockSem);
     (void)SYS_ARCH_SEM_DESTROY(&sock->sockCloseProtect);
     (void)SYS_ARCH_SEM_DESTROY(&sock->epollTaskListLock);
     SpungeFree(sock, SPUNGE_ALLOC_TYPE_CALLOC);
@@ -201,7 +189,7 @@ struct FtSocketTable *SpungeCreateSockTable(FILLP_UINT maxSock)
     struct FtSocketTable *table;
     table = (struct FtSocketTable *)SpungeAlloc(1, sizeof(struct FtSocketTable), SPUNGE_ALLOC_TYPE_CALLOC);
     if (table == FILLP_NULL_PTR) {
-        FILLP_LOGERR("Failed to allocate memory for socket table");
+        FILLP_LOGERR("Failed to allocate memory for socket table \r\n");
         return FILLP_NULL_PTR;
     }
 
@@ -245,6 +233,7 @@ ERR_FAIL:
 
     return FILLP_NULL_PTR;
 }
+
 
 /* SFT */
 void SpungeDestroySockTable(struct FtSocketTable *table)
@@ -346,7 +335,7 @@ static FILLP_INT SpungeInstSendInit(struct SpungeInstance *inst)
 static void SpungeInstTimerInit(struct SpungeInstance *inst)
 {
     inst->curTime = SYS_ARCH_GET_CUR_TIME_LONGLONG();
-    /* Implementing Fair Bandwidth sharing among sockets [BEGIN] */
+
     (void)memset_s(&inst->macInfo, sizeof(FillpMacInfo), 0, sizeof(FillpMacInfo));
     FillpMacTimerExpire(&inst->macInfo, inst->curTime);
 
@@ -357,31 +346,9 @@ static void SpungeInstTimerInit(struct SpungeInstance *inst)
     SpungeInitTokenBucket(inst);
 }
 
-static void SpungeInstMintpInit(struct SpungeInstance *inst)
-{
-    inst->mintpConn = FILLP_NULL_PTR;
-    inst->mintpPcb = FILLP_NULL_PTR;
-}
-
 static FILLP_INT SpungeThreadInit(struct SpungeInstance *inst)
 {
-#if defined(FILLP_ASSIST_THREAD) || defined(FILLP_SUPPORT_WIFI_RATE)
-    FILLP_INT err;
-#endif
     FILLP_THREAD threadId;
-
-#ifdef FILLP_ASSIST_THREAD
-    err = SpungeInstAssistMsgBoxInit(inst);
-    if (err != ERR_OK) {
-        return err;
-    }
-
-    err = SpungeAssistThreadInit(inst);
-    if (err != ERR_OK) {
-        FILLP_LOGERR("start assist thread fail.");
-        return err;
-    }
-#endif
 
     inst->mainThreadParam.func = SpungeInstanceMainThread;
     inst->mainThreadParam.param = inst;
@@ -393,75 +360,6 @@ static FILLP_INT SpungeThreadInit(struct SpungeInstance *inst)
 
     return ERR_OK;
 }
-
-#ifdef FILLP_POWER_SAVING_LINUX
-void SpungeNotifyThread(FILLP_CONST struct SpungeInstance *inst)
-{
-    if (inst->efd != -1) {
-        uint64_t addVal = 1;
-        FILLP_INT ret;
-        /* The return value is ignored, EINVAL won't be happened because we can make sure
-         * the size of add_val no less than 8 byte, EAGAIN is fine and if this happens the
-         * couter is too large which indicate the main thread is not working for a long time */
-        ret = (FILLP_INT)write(inst->efd, &addVal, sizeof(uint64_t));
-        if (ret < 0) {
-            FILLP_LOGERR("post msg write event fail ret:%d", ret);
-        }
-    }
-}
-
-#ifdef NSTACKX_WITH_LITEOS
-#define FILLP_LO_ADDR 0x7f000001
-static int SpungeCreateEventFd(void)
-{
-    int efd = FILLP_SOCKET(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, 0);
-    if (efd == -1) {
-        FILLP_LOGERR("create fd failed!!!");
-        return -1;
-    }
-
-    struct sockaddr_in addr;
-    (void)memset_s(&addr, sizeof(addr), 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(FILLP_LO_ADDR);
-    if (FILLP_BIND(efd, (struct sockaddr *)&addr, sizeof(addr)) == -1) {
-        FILLP_LOGERR("bind to lo failed!!!");
-        goto FAILED;
-    }
-
-    socklen_t addrlen = sizeof(addr);
-    if (FILLP_GETSOCKNAME(efd, (struct sockaddr *)&addr, &addrlen) == -1) {
-        FILLP_LOGERR("get sock name failed!!!");
-        goto FAILED;
-    }
-
-    if (FILLP_CONNECT(efd, (struct sockaddr *)&addr, sizeof(addr)) == -1) {
-        FILLP_LOGERR("connect failed!!!");
-        goto FAILED;
-    }
-
-    return efd;
-
-FAILED:
-    (void)FILLP_CLOSE(efd);
-    return -1;
-}
-#endif /* NSTACKX_WITH_LITEOS */
-
-static FILLP_INT SpungeInstEventFdInit(struct SpungeInstance *inst)
-{
-#ifdef NSTACKX_WITH_LITEOS
-    inst->efd = SpungeCreateEventFd();
-#else
-    inst->efd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-#endif /* NSTACKX_WITH_LITEOS */
-    if (inst->efd == -1) {
-        FILLP_LOGERR("inst->fd cannot be created");
-        return ERR_NO_SYS_SOCK;
-    }
-    return ERR_OK;
-}
-#endif /* FILLP_POWER_SAVING_LINUX */
 
 FILLP_INT SpungeInstInit(struct SpungeInstance *inst)
 {
@@ -477,17 +375,6 @@ FILLP_INT SpungeInstInit(struct SpungeInstance *inst)
         return ERR_OK;
     }
 
-#ifdef FILLP_ASSIST_THREAD
-    HLIST_INIT(&inst->mainOnlyEvtHandlerList);
-#endif
-
-#ifdef FILLP_POWER_SAVING_LINUX
-    err = SpungeInstEventFdInit(inst);
-    if (err != ERR_OK) {
-        goto FAIL;
-    }
-#endif /* FILLP_POWER_SAVING_LINUX */
-
     err = SpungeInstMsgBoxInit(inst);
     if (err != ERR_OK) {
         goto FAIL;
@@ -502,16 +389,8 @@ FILLP_INT SpungeInstInit(struct SpungeInstance *inst)
     }
 
     SpungeInstTimerInit(inst);
-    SpungeInstMintpInit(inst);
 
     inst->cleanseDataCtr = 0;
-
-#ifdef FILLP_SUPPORT_MP
-    err = FillpMpInit(inst);
-    if (err != ERR_OK) {
-        goto FAIL;
-    }
-#endif
 
     err = SpungeThreadInit(inst);
     if (err != ERR_OK) {
@@ -660,10 +539,6 @@ void SpungeFreeInstanceResource(struct SpungeInstance *inst)
         return;
     }
 
-#ifdef FILLP_ASSIST_THREAD
-    SpungeFreeInstAssistMsgBox(inst);
-#endif
-
     if (inst->msgBox != FILLP_NULL_PTR) {
         FillpQueueDestroy(inst->msgBox);
         inst->msgBox = FILLP_NULL_PTR;
@@ -680,20 +555,6 @@ void SpungeFreeInstanceResource(struct SpungeInstance *inst)
 
     SpungeFreeInstSendRecv(inst);
 
-#ifdef FILLP_POWER_SAVING_LINUX
-    if (inst->efd != -1) {
-        (void)close(inst->efd);
-        inst->efd = -1;
-    }
-#endif
-
-#ifdef FILLP_SUPPORT_MP
-    if (inst->mp != FILLP_NULL_PTR) {
-        FillpMpDeinit(inst);
-        inst->mp = FILLP_NULL_PTR;
-    }
-#endif
-
     inst->hasInited = FILLP_FALSE;
 }
 
@@ -708,19 +569,16 @@ static void FtGetSpungeRes(struct SpungeResConf *resConf)
     resConf->maxTimerItemNum  = ((FILLP_UINT)g_resource.common.maxSockNum * FILLP_ITEM_MULT_NUM);
     resConf->maxEpollEventNum = (FILLP_UINT)(g_resource.common.maxSockNum * FILLP_ITEM_MULT_NUM);
     resConf->maxEpollItemNum  = (FILLP_UINT)(g_resource.common.maxSockNum * FILLP_ITEM_MULT_NUM);
-    resConf->maxAssistMsgItemNum = g_resource.common.maxAssistMsgItemNum;
 }
 
 void FtGlobalTimerInit(struct SpungeInstance *inst)
 {
     /* Initialize the Fairness timer */
-#ifndef FILLP_POWER_SAVE
     inst->fairTimerNode.cbNode.cb = SpinstLoopFairnessChecker;
     inst->fairTimerNode.cbNode.arg = (void *)inst;
     inst->fairTimerNode.interval = SPUNGE_WEIGHT_ADJUST_INTERVAL;
     FillpTimingWheelAddTimer(&inst->timingWheel, (SYS_ARCH_GET_CUR_TIME_LONGLONG() + inst->fairTimerNode.interval),
         &inst->fairTimerNode);
-#endif
     /* Initialize the MAC timer */
     inst->macTimerNode.cbNode.cb = SpinstLoopMacTimerChecker;
     inst->macTimerNode.cbNode.arg = (void *)inst;
@@ -840,40 +698,6 @@ static void FtFreeGlobalSpunge(void)
     g_spunge = FILLP_NULL_PTR;
 }
 
-static void InitFor10G(void)
-{
-    g_appResource.udp.txBurst = FILLP_DEFAULT_APP_TX_BURST_10G_EXT;
-    g_appResource.common.recvCache = FILLP_DEFAULT_APP_SEND_CACHE_10G_EXT;
-    g_appResource.common.sendCache = FILLP_DEFAULT_APP_RECV_CACHE_10G_EXT;
-    g_appResource.common.fecRedundancyLevel = FILLP_FEC_REDUNDANCY_LEVEL_LOW;
-    g_appResource.common.redundancyCheckTime = FILLP_DEFAULT_REDUNDANCY_CHECK_TIME_10G_EXT;
-    g_appResource.flowControl.maxRate = FILLP_DEFAULT_MAX_RATE_10G_EXT;
-    g_appResource.flowControl.maxRecvRate = FILLP_DEFAULT_MAX_RATE_10G_EXT;
-    g_appResource.common.enableDateOptTimestamp = FILLP_FALSE;
-
-    g_resource.flowControl.initialRate = FILLP_DEFAULT_INITIAL_RATE_10G_EXT; /* Kbps */
-    g_resource.udp.rxBurst = FILLP_DEFAULT_RX_BURST_10G_EXT;
-    g_resource.flowControl.maxRate = FILLP_DEFAULT_MAX_RATE_10G_EXT;
-    g_resource.flowControl.maxRecvRate = FILLP_DEFAULT_MAX_RATE_10G_EXT;
-    g_resource.common.fullCpuEnable = FILLP_FALSE;
-    if (g_resource.common.maxSockNum < FILLP_DEFAULT_MAX_SOCK_NUM_10G_EXT) {
-        g_resource.common.maxSockNum = FILLP_DEFAULT_MAX_SOCK_NUM_10G_EXT;
-    }
-
-    if (g_resource.common.maxConnNum < FILLP_DEFAULT_MAX_CONNECTION_NUM_10G_EXT) {
-        g_resource.common.maxConnNum = FILLP_DEFAULT_MAX_CONNECTION_NUM_10G_EXT;
-    }
-
-    g_resource.flowControl.nackRepeatTimes = FILLP_DEFAULT_NACK_REPEAT_TIMES_10G_EXT;
-    g_resource.flowControl.fecEnable = FILLP_FALSE;
-    g_resource.flowControl.maxRedundancyNumber = FILLP_DEFAULT_MAX_REDUNDANCY_NUM_10G_EXT;
-
-    g_resource.fcControlMultiNumInitialValue = FILLP_FLOW_CONTROL_MULTI_NUM_INITIAL_VAL_10G_EXT;
-    g_resource.fcMultiAdjustConst = FILLP_FC_MULTI_ADJUST_CONST_10G_EXT;
-    g_resource.fcMultiNumStep = FILLP_FLOW_CONTROL_MULTI_NUM_STEP_10G_EXT;
-    g_resource.fcNightyPercentVal = FILLP_FC_NINTY_PERCENT_VAL_10G_EXT;
-}
-
 static FILLP_INT FtModuleInit(void)
 {
     FILLP_INT err;
@@ -948,10 +772,6 @@ FILLP_INT FtInit(void)
 
     (void)memset_s(g_spunge, sizeof(struct Spunge), FILLP_NULL_NUM, sizeof(struct Spunge));
 
-    if (g_resource.enableDefault10gConfigsForEbackupPdt) {
-        InitFor10G();
-    }
-
     FtGetSpungeRes(&g_spunge->resConf);
 
     err = FtModuleInit();
@@ -975,6 +795,7 @@ ERR_FAIL:
     FILLP_LOGERR("Init fail,clean up");
     return err;
 }
+
 
 /* starts from LSB bit position, cnt starts from 0 */
 #define SPUNGE_SET_BIT(num, pos) ((num) |= (1U << (pos)))
@@ -1049,19 +870,15 @@ static void FtDestroyInner(FILLP_INT block)
     for (i = 0; g_spunge != FILLP_NULL_PTR && i < g_spunge->insNum; i++) {
         (void)SYS_ARCH_SEM_WAIT(&g_spunge->instPool[i].threadSem);
         g_spunge->instPool[i].waitTobeCoreKilled = FILLP_TRUE;
-#ifdef FILLP_POWER_SAVING_LINUX
-        SpungeNotifyThread(&g_spunge->instPool[i]);
-#endif
         (void)SYS_ARCH_SEM_POST(&g_spunge->instPool[i].threadSem);
     }
 
     if ((block) && (SYS_ARCH_SEM_WAIT(&g_resDeinitSem) == 0)) {
         (void)SYS_ARCH_SEM_DESTROY(&g_resDeinitSem);
     }
-#ifdef FILLP_WIN32
-    WinQosHdlDeinit();
-#endif
+
     FILLP_LOGERR("Destroy finished");
+    return;
 }
 
 void FtDestroy(void)
@@ -1108,10 +925,7 @@ static void SpungeLoopCheckUnsendBox(struct SpungeInstance *inst)
     struct FillpPcbItem **item = inst->unsendItem;
     struct FtNetconn *netconn = FILLP_NULL_PTR;
     struct FillpPcb *fpcb = FILLP_NULL_PTR;
-    struct FillpPcb *differTransmitPcb[FILLP_DIFFER_TRANSMIT_PCB_MAX_CNT] = {FILLP_NULL_PTR};
-    FILLP_INT differTransmitPcbCnt = 0;
     FILLP_INT count;
-    FILLP_INT frameType;
 
     count = FillpQueuePop(boxQueue, (void *)item, FILLP_UNSEND_BOX_LOOP_CHECK_BURST);
     if (count <= 0) {
@@ -1127,114 +941,12 @@ static void SpungeLoopCheckUnsendBox(struct SpungeInstance *inst)
 
         fpcb = &(netconn->pcb->fpcb);
         HlistAddTail(&fpcb->send.unSendList, &item[j]->unsendNode);
-        frameType = FillpFrameAddItem(&fpcb->frameHandle, item[j]);
-        FillpSemiReliable(&fpcb->send.semiReli, &fpcb->frameHandle, item[j], frameType);
-#ifdef FILLP_SUPPORT_MP
-        FillpMpStartRttDetection(fpcb, frameType);
-#endif
-
-        if (fpcb->send.differTransmit) { /* try to send immediately */
-            if (!fpcb->send.differTransmitPcbAdded && differTransmitPcbCnt < FILLP_DIFFER_TRANSMIT_PCB_MAX_CNT) {
-                fpcb->send.differTransmitPcbAdded = FILLP_TRUE;
-                differTransmitPcb[differTransmitPcbCnt++] = fpcb;
-            }
-        } else {
-            FillpPcbSendFc(fpcb);
-        }
-    }
-
-    for (j = 0; j < differTransmitPcbCnt; j++) {
-        differTransmitPcb[j]->send.differTransmitPcbAdded = FILLP_FALSE;
-        (void)FillpDifferentiatedTransmit(differTransmitPcb[j]);
-        FillpEnableSendTimer(differTransmitPcb[j]);
+        (void)FillpFrameAddItem(&fpcb->frameHandle, item[j]);
+        FillpPcbSendFc(fpcb);
     }
 }
 
-#ifdef FILLP_POWER_SAVING_LINUX
-static void SpungeFetchEvent(struct SpungeInstance *inst)
-{
-    if (inst->efd != -1 && FILLP_FD_ISSET(inst->efd, g_udpIo.readableSet)) {
-        uint64_t counter;
-        // The value of the counter is meanless to us
-        ssize_t r = read(inst->efd, &counter, sizeof(uint64_t));
-        if (r < 0) {
-            FILLP_LOGDTL("event read fail! ret:%zd, error: %d", r, errno);
-
-#ifdef NSTACKX_WITH_LITEOS
-            /* for liteos-a, if the efd created on lo is broken, should close the efd */
-            if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
-                FILLP_LOGERR("efd on lo is broken, now close it!");
-                FILLP_FD_CLR(inst->efd, g_udpIo.readSet);
-                (void)FILLP_CLOSE(inst->efd);
-                inst->efd = -1;
-            }
-#endif
-        }
-    }
-}
-
-static FILLP_BOOL SpungeDelay(struct SpungeInstance *inst, FILLP_LLONG curTime, FILLP_BOOL *eventRefreshed)
-{
-    // In Power Save mode, we don't depend on timeout in select to drive the timers to run
-    FillpTimingWheelSetNextTimer(&inst->timingWheel);
-    FILLP_LLONG minSendInterval = inst->timingWheel.nextExpireTime - curTime;
-    if (minSendInterval <= 0) {
-        return FILLP_TRUE;
-    }
-
-#ifdef FILLP_SUPPORT_MP
-    FILLP_LLONG expire = FillpMpGetExpireInterval(inst);
-    if (expire == 0) {
-        return FILLP_TRUE;
-    }
-
-    if (expire > 0) {
-        minSendInterval = UTILS_MIN(expire, minSendInterval);
-    }
-#endif
-
-    if (minSendInterval < FILLP_MINIMUM_SELECT_TIME) {
-        minSendInterval = FILLP_MINIMUM_SELECT_TIME;
-    }
-
-    /*
-     * add the upper limit for liteos-a, because the socket can be created in a down lo,
-     * but can NOT used to communicate
-     */
-#ifdef NSTACKX_WITH_LITEOS
-    if (inst->efd == -1) {
-        minSendInterval = UTILS_MIN(minSendInterval, FILLP_NO_EFD_MAXIMUM_SELECT_TIME);
-    } else {
-        minSendInterval = UTILS_MIN(minSendInterval, FILLP_MAXIMUM_SELECT_TIME);
-    }
-#endif
-
-    if (inst->waitTobeCoreKilled && minSendInterval > FILLP_MAX_SELECT_TIME_IN_DESTROYING) {
-        FILLP_LOGINF("sleep time %lldus is too long when destroying, now set to %dus",
-            minSendInterval, FILLP_MAX_SELECT_TIME_IN_DESTROYING);
-        minSendInterval = FILLP_MAX_SELECT_TIME_IN_DESTROYING;
-    }
-
-    if (SYS_ARCH_SEM_POST(&inst->threadSem)) {
-        FILLP_LOGWAR("sem post failed");
-    }
-    int ret = SysioSelect((FILLP_INT)minSendInterval);
-    if (ret > 0) {
-        *eventRefreshed = FILLP_TRUE;
-    }
-    if (SYS_ARCH_SEM_WAIT(&inst->threadSem)) {
-        FILLP_LOGWAR("sem wait failed");
-    }
-    if (ret == 0) {
-        return FILLP_TRUE;
-    }
-
-    SpungeFetchEvent(inst);
-
-    return FILLP_FALSE;
-}
-#else
-static FILLP_BOOL SpungeDelay(struct SpungeInstance *inst, FILLP_LLONG curTime, FILLP_BOOL *eventRefreshed)
+static FILLP_BOOL SpungeDelay(struct SpungeInstance *inst, FILLP_LLONG curTime)
 {
     FILLP_LLONG timePass = curTime - inst->curTime;
 
@@ -1249,9 +961,7 @@ static FILLP_BOOL SpungeDelay(struct SpungeInstance *inst, FILLP_LLONG curTime, 
         FILLP_LOGWAR("sem wait failed");
     }
     if (inst->pcbList.list.size > 0) {
-        if (SysioSelect((FILLP_INT)minSendInterval) > 0) {
-            *eventRefreshed = FILLP_TRUE;
-        }
+        (void)SysioSelect((FILLP_INT)minSendInterval);
     } else {
         FILLP_SLEEP_MS((FILLP_UINT)FILLP_UTILS_US2MS(minSendInterval));
     }
@@ -1260,22 +970,14 @@ static FILLP_BOOL SpungeDelay(struct SpungeInstance *inst, FILLP_LLONG curTime, 
     }
     return FILLP_TRUE;
 }
-#endif
 
-static FILLP_BOOL SpungeMainDelay(struct SpungeInstance *inst, FILLP_BOOL *eventRefreshed)
+static FILLP_BOOL SpungeMainDelay(struct SpungeInstance *inst)
 {
-#ifdef FILLP_POWER_SAVING_LINUX
-    FILLP_BOOL isTimeout = FILLP_FALSE;
-#else
-    FILLP_BOOL isTimeout = FILLP_TRUE; /* for none power save linux, always return true to check the timer */
-#endif
+    FILLP_BOOL isTimeout = FILLP_TRUE;
     FILLP_LLONG curTime = SYS_ARCH_GET_CUR_TIME_LONGLONG();
-    *eventRefreshed = FILLP_FALSE;
 
     if (g_resource.common.fullCpuEnable && (inst->stb.tbFpcbLists.size > 0)) {
-        if (SysioSelect(0) > 0) {
-            *eventRefreshed = FILLP_TRUE;
-        }
+        (void)SysioSelect(0);
         inst->curTime = curTime;
         return isTimeout;
     }
@@ -1284,20 +986,15 @@ static FILLP_BOOL SpungeMainDelay(struct SpungeInstance *inst, FILLP_BOOL *event
         FILLP_LOGERR("System Time has been changed to past value");
         return isTimeout;
     }
-    isTimeout = SpungeDelay(inst, curTime, eventRefreshed);
+    isTimeout = SpungeDelay(inst, curTime);
     curTime = SYS_ARCH_GET_CUR_TIME_LONGLONG();
     if (curTime < inst->curTime) {
-        FILLP_LOGERR("System Time has been changed to past value");
+        FILLP_LOGERR("System Time has been changed to past value\r\n");
         return isTimeout;
     }
 
     inst->curTime = curTime;
     inst->minSendInterval = FILLP_MAX_SEND_INTERVAL;
-#ifdef FILLP_SUPPORT_WIFI_RATE
-    if (*eventRefreshed) {
-        SpungeWifiNetlinkRecv(inst);
-    }
-#endif
     return isTimeout;
 }
 
@@ -1401,9 +1098,10 @@ void FillpServerSendRateAdjustment(struct SpungeInstance *inst, FILLP_UINT32 cal
         the rate limit for every connection to maximum limit */
         *connSendCalLimit = inst->rateControl.send.maxRate;
     }
+
+    /* End of rate adjustment for Data receiving at server side */
 }
 
-/* Implementing Fair Bandwidth sharing among sockets [BEGIN] */
 void FillpCalculateFairness(struct SpungeInstance *inst)
 {
     struct HlistNode *pcbNode = FILLP_NULL_PTR;
@@ -1466,20 +1164,14 @@ void FillpCalculateFairness(struct SpungeInstance *inst)
         pcb->fpcb.send.flowControl.sendRateLimit = pcb->rateControl.send.curMaxRateLimitation;
     }
 }
-/* Implementing Fair Bandwidth sharing among sockets [END] */
 
-FILLP_BOOL FillpKillAllowed(const struct SpungeInstance *inst)
+FILLP_BOOL FillpKillCore(void)
 {
     FILLP_UINT16 i;
-    int instIndex = inst->instIndex;
-    FILLP_LOGDBG("instace index: %d", instIndex);
     for (i = 0; i < SYS_ARCH_ATOMIC_READ(&g_spunge->sockTable->used); i++) {
         struct FtSocket *sock = g_spunge->sockTable->sockPool[i];
-        if (sock == NULL || sock->inst == NULL) {
-            continue;
-        }
-        if ((instIndex == sock->inst->instIndex) && (sock->allocState != SOCK_ALLOC_STATE_FREE)) {
-            FILLP_LOGDBG("close sock: %d, alloc state: %d", sock->index, sock->allocState);
+
+        if ((sock->allocState != SOCK_ALLOC_STATE_FREE)) {
             return FILLP_FALSE;
         }
     }
@@ -1558,12 +1250,6 @@ void SpinstLoopFairnessChecker(void *p)
         (inst->rateControl.connectionNum > 0)) {
         inst->rateControl.lastControlTime = inst->curTime;
         FillpCalculateFairness(inst);
-    }
-
-    if ((g_resource.flowControl.supportFairness == FILLP_FAIRNESS_TYPE_CONN_SET_VAL) &&
-        (inst->rateControl.connectionNum > 1)) {
-        inst->rateControl.lastControlTime = inst->curTime;
-        FillpCalConnRatePercent();
     }
 
     if (!FILLP_TIMING_WHEEL_IS_NODE_ENABLED(&inst->fairTimerNode)) {
@@ -1833,44 +1519,12 @@ void SpungeTokenBucketDelFpcb(struct FillpPcb *fpcb)
 /* Return 1 if still alive , or return 0 */
 static int SpinstLoopCheckAlive(struct SpungeInstance *inst)
 {
-    if (inst->waitTobeCoreKilled && FillpKillAllowed(inst)) {
+    if (inst->waitTobeCoreKilled && FillpKillCore()) {
         inst->waitTobeCoreKilled = FILLP_FALSE;
         return 0;
     }
 
     return 1;
-}
-
-static void SpinstFreeSock(struct FtSocket *sock)
-{
-    FILLP_LOGINF("fillp_sock_id:%d try free sock, conn state: %hhu", sock->index, NETCONN_GET_STATE(sock->netconn));
-    if (NETCONN_GET_STATE(sock->netconn) == CONN_STATE_CONNECTING) {
-        FillpConnConnectionRefused(sock->netconn);
-        return;
-    }
-    SpungeShutdownSock(sock, SPUNGE_SHUT_RDWR);
-    sock->errEvent |= SPUNGE_EPOLLERR;
-    SpungeEpollEventCallback(sock, (FILLP_INT)SPUNGE_EPOLLIN | (FILLP_INT)SPUNGE_EPOLLERR, 1);
-    SpungeConnClosed(sock->netconn);
-}
-
-static void SpinstHandleFdErrorEvent(FILLP_CONST struct SockOsSocket *osSock)
-{
-    FILLP_UINT16 i;
-    for (i = 0; i < SYS_ARCH_ATOMIC_READ(&g_spunge->sockTable->used); i++) {
-        struct FtSocket *sock = g_spunge->sockTable->sockPool[i];
-        if (sock->allocState != SOCK_ALLOC_STATE_FREE && sock->netconn != NULL) {
-            if (NetconnContainsOsSock(sock->netconn, osSock)) {
-                SysioHandleFdErrorEvent((void *)osSock->ioSock);
-                SpinstFreeSock(sock);
-                continue;
-            }
-
-#ifdef FILLP_SUPPORT_MP
-            FillpMpCheckAndHandleFdErrorEvent(&sock->netconn->pcb->fpcb, osSock);
-#endif
-        }
-    }
 }
 
 static void SpinstLoopRecv(struct SpungeInstance *inst)
@@ -1886,11 +1540,6 @@ static void SpinstLoopRecv(struct SpungeInstance *inst)
             readable = SysioIsSockReadable((void *)osSock->ioSock);
         }
         osSockNode = osSockNode->next;
-
-        if (!g_resource.udp.supportMmsg && SysioGetFdErrorEvent((void *)osSock->ioSock)) {
-            SpinstHandleFdErrorEvent(osSock);
-            continue;
-        }
 
         if (readable) {
             SpungeDoRecvCycle(osSock, inst);
@@ -1927,27 +1576,10 @@ static void SpungeSetThreadInfo(FILLP_CONST struct SpungeInstance *inst)
 }
 #endif
 
-static void SpungeInstanceMainThreadPrepare(FILLP_CONST struct SpungeInstance *inst)
-{
-#if !defined(FILLP_LW_LITEOS)
-    SpungeSetThreadInfo(inst);
-#endif
-
-#ifdef FILLP_POWER_SAVING_LINUX
-    if (inst->efd != -1) {
-        if (g_udpIo.maxUdpSock < inst->efd) {
-            g_udpIo.maxUdpSock = inst->efd;
-        }
-        FILLP_FD_SET((FILLP_UINT)inst->efd, g_udpIo.readSet);
-    }
-#endif
-}
-
 void SpungeInstanceMainThread(void *p)
 {
     struct SpungeInstance *inst = FILLP_NULL_PTR;
     FILLP_BOOL isTimeout;
-    FILLP_BOOL eventRefreshed;
 
     if (p == FILLP_NULL_PTR) {
         FILLP_LOGERR("parameter p is NULL");
@@ -1955,7 +1587,9 @@ void SpungeInstanceMainThread(void *p)
     }
 
     inst = (struct SpungeInstance *)p;
-    SpungeInstanceMainThreadPrepare(inst);
+#if !defined(FILLP_LW_LITEOS)
+    SpungeSetThreadInfo(inst);
+#endif
 
     if (SYS_ARCH_SEM_WAIT(&inst->threadSem)) {
         FILLP_LOGWAR("sem wait failed");
@@ -1965,24 +1599,13 @@ void SpungeInstanceMainThread(void *p)
         SpungeHandleMsgCycle(inst);
         SpungeLoopCheckUnsendBox(inst);
         if (!SpinstLoopCheckAlive(inst)) {
-            FILLP_LOGDBG("instance not alive");
             break;
         }
-        isTimeout = SpungeMainDelay(inst, &eventRefreshed);
-
-        if (eventRefreshed) {
-            CheckMtpCanReadOrWrite(inst);
-            SpinstLoopRecv(inst);
-#ifdef FILLP_SUPPORT_MP
-            FillpMpIoRead(inst);
-#endif
-        }
+        isTimeout = SpungeMainDelay(inst);
+        SpinstLoopRecv(inst);
 
         if (isTimeout == FILLP_TRUE) {
             FillpTimingWheelLoopCheck(&inst->timingWheel, inst->curTime);
-#ifdef FILLP_SUPPORT_MP
-            FillpMpTimeout(inst);
-#endif
         }
 
         SpungeCheckItemWaitTokenList(&inst->stb);

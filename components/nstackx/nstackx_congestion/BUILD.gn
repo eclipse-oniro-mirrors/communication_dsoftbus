@@ -1,4 +1,4 @@
-# Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+# Copyright (c) 2021 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -11,98 +11,46 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import("//foundation/communication/dsoftbus/dsoftbus.gni")
+DSOFTBUS_ROOT_PATH = "./../../.."
+import("$DSOFTBUS_ROOT_PATH/dsoftbus.gni")
 
-NSTACKX_ROOT = "//foundation/communication/dsoftbus/components/nstackx"
+NSTACKX_ROOT = "$DSOFTBUS_ROOT_PATH/components/nstackx"
 
 if (defined(ohos_lite)) {
   import("//build/lite/config/component/lite_component.gni")
 
   shared_library("nstackx_congestion.open") {
-    if (dsoftbus_feature_compile_guard) {
-      install_enable = false
-    } else {
-      if (ohos_kernel_type == "liteos_a") {
-        cflags = [
-          "-Wall",
-          "-D_GNU_SOURCE",
-          "-DNSTACKX_WITH_LITEOS",
-          "-DNSTACKX_DEVICE_L1",
-          "-DLWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS",
-          "-DLWIP_LITEOS_A_COMPAT",
-          "-DMBEDTLS_INCLUDED",
-          "-DENABLE_USER_LOG",
-          "-D_FORTIFY_SOURCE=2",
-          "-Os",
-        ]
-        cflags_cc = cflags
-        include_dirs = [
-          "$NSTACKX_ROOT/nstackx_util/interface",
-          "$NSTACKX_ROOT/nstackx_util/platform/liteos",
-          "interface",
-          "platform/liteos",
-        ]
-        sources = [
-          "core/nstackx_congestion.c",
-          "platform/liteos/sys_congestion.c",
-        ]
-        deps = [ "$NSTACKX_ROOT/nstackx_util:nstackx_util.open" ]
-        external_deps = [
-          "bounds_checking_function:libsec_shared",
-          "mbedtls:mbedtls_shared",
-        ]
-      } else if (ohos_kernel_type == "linux") {
-        cflags = [
-          "-Wall",
-          "-DNSTACKX_DEVICE_L1",
-          "-DMBEDTLS_INCLUDED",
-          "-DENABLE_USER_LOG",
-          "-D_FORTIFY_SOURCE=2",
-          "-Os",
-        ]
-        cflags_cc = cflags
-        include_dirs = [
-          "$NSTACKX_ROOT/nstackx_util/interface",
-          "$NSTACKX_ROOT/nstackx_util/platform/unix",
-          "interface",
-          "platform/unix",
-        ]
-        sources = [
-          "core/nstackx_congestion.c",
-          "platform/unix/sys_congestion.c",
-        ]
-
-        deps = [ "$NSTACKX_ROOT/nstackx_util:nstackx_util.open" ]
-        external_deps = [
-          "bounds_checking_function:libsec_shared",
-          "mbedtls:mbedtls_shared",
-        ]
-      }
-    }
-  }
-} else {
-  import("//build/ohos.gni")
-
-  ohos_shared_library("nstackx_congestion.open") {
-    if (dsoftbus_feature_compile_guard) {
-      install_enable = false
-    } else {
-      sanitize = {
-        ubsan = true
-        integer_overflow = true
-        boundary_sanitize = true
-        cfi = true
-        cfi_cross_dso = true
-        debug = false
-      }
-      branch_protector_ret = "pac_ret"
-
+    if (ohos_kernel_type == "liteos_a") {
       cflags = [
         "-Wall",
-        "-DSSL_AND_CRYPTO_INCLUDED",
-        "-DNSTACKX_DEVICE_L2",
+        "-D_GNU_SOURCE",
+        "-DNSTACKX_WITH_LITEOS",
+        "-DLWIP_DONT_PROVIDE_BYTEORDER_FUNCTIONS",
+        "-DLWIP_LITEOS_A_COMPAT",
+        "-DMBEDTLS_INCLUDED",
         "-DENABLE_USER_LOG",
-        "-D_FORTIFY_SOURCE=2",
+        "-Os",
+      ]
+      cflags_cc = cflags
+      include_dirs = [
+        "$NSTACKX_ROOT/nstackx_util/interface",
+        "$NSTACKX_ROOT/nstackx_util/platform/liteos",
+        "interface",
+        "platform/liteos",
+      ]
+      sources = [
+        "core/nstackx_congestion.c",
+        "platform/liteos/sys_congestion.c",
+      ]
+      deps = [ "$NSTACKX_ROOT/nstackx_util:nstackx_util.open" ]
+      external_deps = [ "bounds_checking_function:libsec_shared" ]
+    } else if (ohos_kernel_type == "linux") {
+      cflags = [
+        "-Wall",
+        "-DNSTACKX_WITH_LINUX",
+        "-DMBEDTLS_INCLUDED",
+        "-DENABLE_USER_LOG",
+        "-Os",
       ]
       cflags_cc = cflags
       include_dirs = [
@@ -113,21 +61,52 @@ if (defined(ohos_lite)) {
       ]
       sources = [
         "core/nstackx_congestion.c",
-        "platform/unix/qdisc/nstackx_nlmsg.c",
-        "platform/unix/qdisc/nstackx_qdisc.c",
         "platform/unix/sys_congestion.c",
       ]
-
       deps = [ "$NSTACKX_ROOT/nstackx_util:nstackx_util.open" ]
-      external_deps = [
-        "bounds_checking_function:libsec_shared",
-        "c_utils:utils",
-        "openssl:libcrypto_shared",
-      ]
-
-      innerapi_tags = [ "platformsdk_indirect" ]
-      part_name = "dsoftbus"
-      subsystem_name = "communication"
+      external_deps = [ "bounds_checking_function:libsec_shared" ]
     }
+  }
+} else {
+  import("//build/ohos.gni")
+
+  ohos_shared_library("nstackx_congestion.open") {
+    sanitize = {
+      ubsan = true
+      integer_overflow = true
+      boundary_sanitize = true
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    branch_protector_ret = "pac_ret"
+
+    cflags = [
+      "-Wall",
+      "-DMBEDTLS_INCLUDED",
+      "-DNSTACKX_WITH_LINUX",
+      "-DENABLE_USER_LOG",
+    ]
+    cflags_cc = cflags
+    include_dirs = [
+      "$NSTACKX_ROOT/nstackx_util/interface",
+      "$NSTACKX_ROOT/nstackx_util/platform/unix",
+      "interface",
+      "platform/unix",
+      "-Os",
+    ]
+    sources = [
+      "core/nstackx_congestion.c",
+      "platform/unix/sys_congestion.c",
+    ]
+
+    deps = [ "$NSTACKX_ROOT/nstackx_util:nstackx_util.open" ]
+    external_deps = [ "bounds_checking_function:libsec_shared" ]
+    if (is_standard_system) {
+      external_deps += [ "c_utils:utils" ]
+    }
+    innerapi_tags = [ "platformsdk_indirect" ]
+    part_name = "dsoftbus"
+    subsystem_name = "communication"
   }
 }

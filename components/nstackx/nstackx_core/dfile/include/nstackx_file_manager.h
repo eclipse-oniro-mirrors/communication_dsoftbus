@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,8 +17,6 @@
 #define NSTACKX_FILE_MANAGER_H
 
 #include "nstackx_epoll.h"
-#include "nstackx_list.h"
-#include "nstackx_dfile_frame.h"
 #ifdef MBEDTLS_INCLUDED
 #include "nstackx_mbedtls.h"
 #else
@@ -33,12 +31,7 @@ extern "C" {
 
 #define NSTACKX_FILE_MANAGER_THREAD_NUM 3
 #define NSTACKX_MAX_DATA_FWRITE_TIMEOUT_COUNT 30
-
-#ifdef NSTACKX_DEVICE_L2
-#define MAX_SEND_FILE_OPENED_PER_LIST 512 /* at least 1 */
-#else
-#define MAX_SEND_FILE_OPENED_PER_LIST 10
-#endif
+#define MAX_SEND_FILE_OPENED_PER_LIST 10 /* at least 1 */
 
 #define FILE_MANAGER_EOK  0 /* OK */
 #define FILE_MANAGER_EMUTEX (-1) /* mutex lock or unlock error */
@@ -52,22 +45,22 @@ extern "C" {
 #define FILE_MANAGER_FILE_ENAMETOOLONG (-7) /* file pathname is too long */
 #define FILE_MANAGER_FILE_ETXTBSY (-8) /* file is occupied */
 #define FILE_MANAGER_FILE_EOTHER (-9) /* other error */
-#define FILE_MANAGER_FILE_SIZE_ERROR (-10) /* file size error */
 #define NSTACKX_MEGA_BYTES 1048576
 #define MEGA_BYTES_TRANSFER_NOTICE_THRESHOLD 20
-#define RETRANS_COUNTER_INTERVAL 5 /* 5 x ack time interval, i.e, 200ms * 5 */
+#define NSTACKX_KILO_BYTES 1024
+#define KILO_BYTES_TRANSFER_NOTICE_THRESHOLD 20480
 #define FILE_RECV_LIST_LEAST_SIZE 10
 #define FILE_RECV_LIST_IO_WRITE_THRESHOLD 0.8
-#define FILE_RECV_LIST_BACK_PRESSURE_THRESHOLD 1.2
-#define NOTIFY_PROGRESS_TIME_MS 90
-#if defined(NSTACKX_DEVICE_L1)
-#define FILE_RECV_LIST_MAX_MEM (6 * 1024 * 1024)
+#define FILE_RECV_LIST_SLOW_START_RATE 2
+
+#ifdef NSTACKX_WITH_LITEOS
+#define FILE_RECV_LIST_MEM_THRESHOLD_WARNING (64 * 1024 * 1024)
 #else
-#define FILE_RECV_LIST_MAX_MEM (100 * 1024 * 1024)
+#define FILE_RECV_LIST_MEM_THRESHOLD_WARNING (800 * 1024 * 1024)
 #endif
 
 #ifdef BUILD_FOR_WINDOWS
-#define NSTACKX_INVALID_FD INVALID_HANDLE_VALUE
+#define NSTACKX_INVALID_FD NULL
 #else
 #define NSTACKX_INVALID_FD (-1)
 #endif
@@ -75,27 +68,17 @@ extern "C" {
 typedef enum {
     FILE_MANAGER_INNER_ERROR = 1,
     FILE_MANAGER_SEND_FAIL,
-    FILE_MANAGER_SEND_PROCESSING,
     FILE_MANAGER_SEND_WAITING_END,
     FILE_MANAGER_RECEIVE_FAIL,
-    FILE_MANAGER_RECEIVE_PROCESSING,
     FILE_MANAGER_RECEIVE_SUCCESS,
     FILE_MANAGER_IN_PROGRESS,
     FILE_MANAGER_TRANS_IN_PROGRESS
 } FileManagerMsgType;
 
-typedef enum {
-    DFILE_CREATE_DIR_DO_NOTHING = 0,
-    DFILE_CREATE_DIR_SUCCESS,
-    DFILE_CREATE_DIR_EXISTS,
-    DFILE_CREATE_DIR_FAILED
-} DFileCreateDirStatus;
-
 typedef struct {
     uint64_t fileSize;
     uint64_t startOffset;
     uint16_t fileId;
-    uint8_t specState;
     char *fileName;
 } FileBaseInfo;
 
@@ -115,7 +98,6 @@ typedef struct {
     uint16_t transId;
     uint8_t tarFlag;
     uint8_t smallFlag;
-    uint8_t specState[NSTACKX_DFILE_MAX_FILE_NUM];
 } SendFileListInfo;
 
 typedef struct {
@@ -125,7 +107,7 @@ typedef struct {
     uint32_t totalBlockNum;
     char *fileName;
 #ifdef BUILD_FOR_WINDOWS
-    HANDLE fd;
+    FILE *fd;
 #else
     int32_t fd;
 #endif
@@ -137,15 +119,10 @@ typedef struct {
     uint64_t writeOffset;
     uint8_t isEndBlockReceived;
     uint64_t startOffset;
-    uint8_t specState;
-    bool toDelIfExist;
-    DFileCreateDirStatus createDirStatus; /* used only in receiver */
-    uint32_t hasSetProcess;
 } FileInfo;
 
 typedef struct {
     List list;
-    uint8_t socketIndex;
     uint16_t fileId;
     uint32_t blockSequence;
     uint32_t linkSequence;
@@ -158,17 +135,11 @@ typedef struct {
     pthread_mutex_t lock;
 } MutexList;
 
-typedef void (*BlockFrameDtor)(void *);
-
 typedef struct {
     List list;
-    uint32_t sendLen;
-    uint32_t offset;
     FileDataFrame *fileDataFrame;
-    BlockFrameDtor dtor;
+    uint32_t sendLen;
     uint8_t socketIndex;
-    uint8_t headerSendOver;
-    uint16_t blockIndex;
 } BlockFrame;
 
 /* Reuse DFileMsg for ease use */
@@ -179,10 +150,6 @@ typedef void (*FileListMsgReceiver)(uint16_t fileId, FileManagerMsgType msgType,
 typedef struct {
     FileListMsgReceiver msgReceiver;
     void *context;
-    uint8_t  vtransFlag;
-    OnDFileRenameFile onRenameFile;
-    uint16_t vtransRealFileId;
-    uint16_t vtransRealTransId;
 } FileListMsgPara;
 
 typedef enum {
@@ -194,31 +161,24 @@ typedef struct {
     uint16_t fileId;
     uint32_t blockSequence;
     pthread_mutex_t lock;
-#ifdef ABM_SWITCH
-    uint16_t counter;
-#endif
 } SendFilesOutSet;
 
 typedef struct {
     List list;
     uint16_t transId;
     uint16_t fileNum;
+    int32_t errCode;
     FileInfo fileInfo[NSTACKX_DFILE_MAX_FILE_NUM];
     sem_t semStop;
-    uint32_t runStatus;
     TaskStopType stopType;
-    uint8_t isOccupied;
-    int32_t errCode;
+    uint32_t runStatus;
+    uint32_t innerRecvSize;
     uint16_t sendFileProcessed;
-    SendFilesOutSet newReadOutSet;
-    uint8_t rtxPending;
-    MutexList sendRetranList; /* DATA:SendRetranBlock */
-    MutexList mainloopBlockList; /* DATA:BlockFrame */
-    List ioBlockList; /* DATA:BlockFrame */
-    uint32_t ioBlockListSize;
     uint16_t recvFileProcessed;
-    uint8_t isRecvEmptyFilesCreated;
-    uint8_t socketIndex;
+    SendFilesOutSet newReadOutSet;
+    MutexList sendRetranList; /* DATA:SendRetranBlock */
+    MutexList recvBlockList; /* DATA:BlockFrame */
+    List innerRecvBlockHead; /* DATA:BlockFrame */
     EpollDesc epollfd;
     List *eventNodeChain;
     FileListMsgReceiver msgReceiver;
@@ -226,29 +186,25 @@ typedef struct {
     CryptPara cryptPara;
     uint64_t bytesTransferredLastRecord;
     uint64_t totalBytes;
-    uint8_t hasUnInsetFrame;
     const char *storagePath; /* only useful for receiver */
+    const char *tarFile;
+    FILE *tarFd;
+    FileDataFrame *tarFrame;
+    FileInfo tarFileInfo;
+    uint8_t isOccupied;
+    uint8_t isRecvEmptyFilesCreated;
+    uint8_t socketIndex;
+    uint8_t allFileDataReceived;
+    uint8_t hasUnInsetFrame;
     uint8_t tarFlag;
     uint8_t smallFlag;
     uint8_t noSyncFlag;
     uint8_t tarFinished;
-    const char *tarFile;
-    FILE *tarFd;
     uint16_t blockOffset;
-    FileDataFrame *tarFrame;
-    FileInfo tarFileInfo;
-    uint32_t bindedSendBlockListIdx;
     uint16_t maxFrameLength;
-    uint8_t allFileDataReceived;
+    uint32_t bindedSendBlockListIdx;
     uint32_t dataWriteTimeoutCnt;
     uint64_t bytesTransferred; /* only useful for non-tar sender */
-    struct timespec lastRecordTime;
-    uint16_t pathType;
-    uint8_t  vtransFlag;
-    OnDFileRenameFile onRenameFile;
-    uint16_t vtransRealFileId;
-    uint16_t vtransRealTransId;
-    uint8_t isFirstVtransOfFile;
 } FileListTask;
 
 typedef void (*FileManagerMsgReceiver)(FileManagerMsgType msgType, int32_t errCode, void *context);
@@ -263,20 +219,19 @@ typedef struct {
     List *sendRetranListTail;
     sem_t semBlockListNotFull;
     uint32_t bandingTransNum;
-    uint32_t dropOnePacket;
-    uint32_t blockSequence;
-    uint32_t sendListFullTimes;
 } SendBlockFrameListPara;
 
 typedef struct {
     uint32_t runStatus;
     int32_t errCode;
     uint8_t isSender;
+    uint8_t transFlag;
+    uint8_t recvListOverIo;
     uint16_t maxFrameLength;
+    uint16_t typedPathNum;
     sem_t semTaskListNotEmpty;
     char *commonStoragePath;
     TypedStoragePath pathList[NSTACKX_MAX_STORAGE_PATH_NUM];
-    uint16_t typedPathNum;
     MutexList taskList; /* DATA:FileListTask */
     pthread_t fileManagerTid[NSTACKX_FILE_MANAGER_THREAD_NUM];
     EpollDesc epollfd;
@@ -285,25 +240,22 @@ typedef struct {
     void *context;
     uint8_t key[AES_256_KEY_LENGTH];
     uint32_t keyLen;
-    uint8_t addPathKey[AES_256_KEY_LENGTH];
-    uint32_t addPathKeyLen;
     uint64_t totalBytes;
     atomic_t totalPackInMemory;
     uint64_t stoppedTasksBytesTransferred;
     uint64_t bytesTransferredLastRecord;
     atomic_t bytesTransferredInCurPeriod;
-    SendBlockFrameListPara sendBlockFrameListPara[NSTACKX_MAX_CLIENT_SEND_THREAD_NUM];
     uint16_t sendFrameListNum;
+    SendBlockFrameListPara sendBlockFrameListPara[NSTACKX_MAX_CLIENT_SEND_THREAD_NUM];
+    uint32_t maxSendBlockListSize;
     uint32_t maxRecvBlockListSize;
     uint64_t iorBytes;
     uint64_t iowBytes;
     uint32_t iorRate;
     uint32_t iowRate;
     uint32_t iowMaxRate;
-    uint8_t transFlag;
+    uint32_t sendListFullTimes;
     uint64_t iowCount; /* io write count in NSTACKX_WLAN_MAX_CONTROL_FRAME_TIMEOUT second */
-    uint8_t recvListOverIo;
-    uint64_t frameListBigCount;
 } FileManager;
 
 typedef struct {
@@ -333,7 +285,7 @@ typedef struct {
 #define FILE_LIST_STATUS_STOP 2
 
 #define NSTACKX_MAX_RETRAN_BLOCK_NUM 50000
-#define NSTACKX_MAX_PROCESSING_TASK_NUM NSTACKX_MAX_FILE_LIST_NUM
+#define NSTACKX_MAX_PROCESSING_TASK_NUM 100
 
 #define LIST_TAIL_BLOCK_REPEAT_TIMES 2
 #define THREAD_QUIT_TRY_TIMES 3
@@ -357,7 +309,7 @@ static inline int32_t CheckSenderManager(const FileManager *fileManager)
     return NSTACKX_EOK;
 }
 
-static inline int32_t CheckReceiverManager(const FileManager *fileManager)
+static inline int32_t CheckReceiverManager(FileManager *fileManager)
 {
     if (CheckManager(fileManager) != NSTACKX_EOK || fileManager->isSender != NSTACKX_FALSE) {
         return NSTACKX_EINVAL;
@@ -365,7 +317,7 @@ static inline int32_t CheckReceiverManager(const FileManager *fileManager)
     return NSTACKX_EOK;
 }
 
-static inline int32_t CheckFilelist(const FileListTask *fileList)
+static inline int32_t CheckFilelist(FileListTask *fileList)
 {
     if (fileList == NULL || fileList->runStatus != FILE_LIST_STATUS_RUN || fileList->errCode != FILE_MANAGER_EOK) {
         return NSTACKX_EFAILED;
@@ -373,7 +325,7 @@ static inline int32_t CheckFilelist(const FileListTask *fileList)
     return NSTACKX_EOK;
 }
 
-static inline int32_t CheckFilelistNotStop(const FileListTask *fileList)
+static inline int32_t CheckFilelistNotStop(FileListTask *fileList)
 {
     if (fileList == NULL || fileList->runStatus == FILE_LIST_STATUS_STOP || fileList->errCode != FILE_MANAGER_EOK) {
         return NSTACKX_EFAILED;
@@ -383,7 +335,7 @@ static inline int32_t CheckFilelistNotStop(const FileListTask *fileList)
 
 /* Not thread safe */
 FileManager *FileManagerCreate(uint8_t isSender, FileManagerMsgPara *msgPara, const uint8_t *key,
-                               uint32_t keyLen, ConnectType connType);
+                               uint32_t keyLen, uint16_t connType);
 
 /* Not thread safe */
 void StopFileManagerThreads(FileManager *fileManager);
@@ -396,7 +348,7 @@ void StopFileManagerThreads(FileManager *fileManager);
 void FileManagerDestroy(FileManager *fileManager);
 
 /* Not thread safe */
-int32_t FileManagerSetMaxFrameLength(const DFileSession *session, FileManager *fileManager, uint16_t maxFrameLength);
+int32_t FileManagerSetMaxFrameLength(FileManager *fileManager, uint16_t maxFrameLength);
 
 /* Not thread safe */
 int32_t FileManagerSetRecvParaWithConnType(FileManager *fileManager, uint16_t connectType);
@@ -410,29 +362,17 @@ int32_t FileManagerSetWritePathList(FileManager *fileManager, char *path[], uint
 /* Not thread safe */
 int32_t FileManagerSendFileTask(FileManager *fileManager, const SendFileListInfo *fileListInfo,
                                 const FileListMsgPara *msgPara);
+/* Not thread safe */
+int32_t FileManagerResetSendOutSet(FileManager *fileManager, uint16_t fileId, uint32_t blockSequence, uint16_t transId);
 
 /* Not thread safe */
-int32_t FileManagerSendRetranList(FileManager *fileManager, const DataRetryUnit *retryUnit, uint32_t retranNum,
-                                  uint16_t transId);
-
-int32_t FileManagerSendRetranListZS(FileManager *fileManager, const LinkRetryUnit *retryUnit, uint32_t retranNum);
-/* Not thread safe */
-#ifdef ABM_SWITCH
-int32_t FileManagerResetSendOutSet(FileManager *fileManager, uint16_t fileId, uint32_t blockSequence,
-    uint16_t transId, uint32_t abmSwitchStatus);
-#else
-int32_t FileManagerResetSendOutSet(FileManager *fileManager, uint16_t fileId, uint32_t blockSequence,
-    uint16_t transId);
-#endif
-
-/* Not thread safe */
-int32_t FileManagerFileRead(FileManager *fileManager, uint32_t tid, uint8_t socketIdx, BlockFrame **block, int32_t nr);
+int32_t FileManagerFileRead(FileManager *fileManager, uint32_t tid, BlockFrame **block, int32_t nr);
 
 /* Not thread safe */
 int32_t FileManagerRecvFileTask(FileManager *fileManager, RecvFileListInfo *fileListInfo, FileListMsgPara *msgPara);
 
 /* Not thread safe */
-int32_t FileManagerFileWrite(FileManager *fileManager, FileDataFrame *frame, uint8_t socketIndex);
+int32_t FileManagerFileWrite(FileManager *fileManager, FileDataFrame *frame);
 
 /*
  * Stop the transfer of file list specialized by the argument transId and clear related resource.
@@ -447,13 +387,13 @@ int32_t FileManagerStopTask(FileManager *fileManager, uint16_t transId, TaskStop
 uint8_t FileManagerIsLastBlockRead(FileManager *fileManager, uint16_t transId);
 
 /* Not thread safe */
-uint8_t FileManagerHasPendingData(FileManager *fileManager, uint8_t socketIndex);
+uint8_t FileManagerHasPendingData(FileManager *fileManager);
 
 /* Not thread safe */
 int32_t FileManagerGetLastSequence(FileManager *fileManager, uint16_t transId, uint16_t fileId, uint32_t *sequence);
 
 /* Not thread safe */
-uint8_t FileManagerIsRecvBlockWritable(FileManager *fileManager, uint16_t transId, int32_t *errCode);
+uint8_t FileManagerIsRecvBlockWritable(FileManager *fileManager, uint16_t transId);
 
 /* Not thread safe */
 int32_t FileManagerGetTotalBytes(FileManager *fileManager, uint64_t *totalBytes);
@@ -474,19 +414,17 @@ int32_t FileManagerGetReceivedFiles(FileManager *fileManager, uint16_t transId, 
 
 int32_t FileManagerSetAllDataReceived(FileManager *fileManager, uint16_t transId);
 
-uint8_t PushSendBlockFrame(FileManager *fileManager, const FileListTask *fileList, FileDataFrame *fileDataFrame);
+uint8_t PushSendBlockFrame(FileManager *fileManager, const FileListTask *fileList, const FileDataFrame *fileDataFrame);
 
 void UpdateTarFileListSendStatus(FileListTask *fileList);
 
 FileDataFrame *CreateRetranBlockFrame(FileManager *fileManager, FileListTask *fileList);
 
 uint8_t PushRetranBlockFrame(FileManager *fileManager, const FileListTask *fileList,
-                             FileDataFrame *fileDataFrame);
+                             const FileDataFrame *fileDataFrame);
 void FileManagerCLearReadOutSet(FileListTask *fileList);
 
 uint8_t GetBlockHeadFlag(uint8_t isStartFrame, uint8_t isEndFrame);
-
-bool DFileHasRealPathCheck(const DFileSession *session);
 
 int32_t MutexListInit(MutexList *mutexList, uint32_t maxSize);
 
@@ -506,7 +444,7 @@ int32_t ConvertErrCode(int32_t error);
 
 int32_t SetFileOffset(FileInfo *fileInfo, uint64_t fileOffset);
 
-void CloseFile(DFileSession *session, FileInfo *fileInfo);
+void CloseFile(FileInfo *fileInfo);
 
 uint64_t FileListGetBytesTransferred(const FileListTask *fileList, uint8_t isSender);
 
@@ -517,29 +455,15 @@ int32_t SetCryptPara(FileListTask *fileList, const uint8_t key[], uint32_t keyLe
 FileListTask *GetFileListById(MutexList *taskList, uint16_t transId, uint8_t *isErrorOccurred);
 
 void RefreshBytesTransFerred(FileManager *fileManager, BlockFrame *frame);
-int32_t GetFileBlockListSize(MutexList *taskList, uint32_t *mainloopListSize, uint32_t *ioListSize);
-uint32_t GetTargetSendBlockListIdx(const FileManager *fileManager, uint8_t socketIndex);
+int32_t GetFileBlockListSize(MutexList *taskList, uint32_t *recvListAllSize, uint32_t *recvInnerAllSize);
 extern int32_t SetTransIdState(DFileSession *session, uint16_t transId, TransIdState state);
 extern TransStateNode *GetTransIdState(DFileSession *session, uint16_t transId, TransIdState *state);
 extern int32_t IsTransIdDone(DFileSession *session, uint16_t transId);
 extern void ClearTransStateList(DFileSession *session);
 
+void FileSync(const FileInfo *fileInfo);
 char *GetStoragePathByType(FileManager *fileManager, uint16_t pathType);
 char *GetFullFilePath(const char *path, const char *fileName);
-
-void FileSync(const FileInfo *fileInfo);
-int32_t DFileCreateReceivedDir(const char *dir, DFileCreateDirStatus *status);
-void DFileClearReceivedDir(const char *dir, DFileCreateDirStatus status);
-int32_t TestAndCreateDirectory(const DFileSession *session, const char *path);
-
-#ifdef BUILD_FOR_WINDOWS
-wchar_t *UTF8ToUnicode(const char *str);
-#endif
-int32_t CheckAccessibleAndGetFileSize(DFileSession *session, const char *dir, uint64_t *size, int32_t mode);
-int32_t GetTargetFileSize(DFileSession *session, const char *dir, uint64_t *size);
-uint8_t IsAccessiblePath(DFileSession *session, const char *pathName, int32_t mode, uint32_t fileType);
-int32_t GetSessionClearPolicy(DFileSession *session);
-uint8_t GetSessionIsMultiPathMtp(DFileSession *session);
 
 #ifdef __cplusplus
 }

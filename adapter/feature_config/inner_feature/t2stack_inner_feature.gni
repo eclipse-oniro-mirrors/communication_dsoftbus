@@ -16,8 +16,6 @@ import("../public_feature/public_feature.gni")
 
 declare_args() {
   dsoftbus_feature_inner_coap = true
-  dsoftbus_feature_inner_dnet = false
-  dsoftbus_feature_inner_linkfinder = false
 }
 
 # not dep need set false

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -12,8 +12,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <fcntl.h>
-#include <unistd.h>
 
 #include "nstackx_device_local.h"
 #include <securec.h>
@@ -70,7 +68,6 @@ char g_localNotification[NSTACKX_MAX_NOTIFICATION_DATA_LEN] = {0};
 #define NSTACKX_DEFAULT_DEVICE_NAME "nStack Device"
 #define NSTACKX_IPV6_MULTICAST_ADDR "FF02::1"
 #define DEFAULT_IFACE_NUM 1
-#define DFINDER_FD_TAG fdsan_create_owner_tag(FDSAN_OWNER_TYPE_FILE, 0xd0057ff)
 
 #define IFACE_COAP_CTX_INIT_MAX_RETRY_TIMES 4
 static const uint32_t g_ifaceCoapCtxRetryBackoffList[IFACE_COAP_CTX_INIT_MAX_RETRY_TIMES] = { 10, 15, 25, 100 };
@@ -518,12 +515,6 @@ static int CopyDeviceInfoV2(const NSTACKX_LocalDeviceInfoV2 *devInfo)
         }
     }
 
-    if (strcpy_s(g_localDevice.deviceInfo.version, sizeof(g_localDevice.deviceInfo.version),
-        devInfo->version) != EOK) {
-        DFINDER_LOGE(TAG, "copy version %s failed", devInfo->version);
-        return NSTACKX_EFAILED;
-    }
-
     g_localDevice.deviceInfo.deviceType = devInfo->deviceType;
     g_localDevice.deviceInfo.businessType = devInfo->businessType;
     if (devInfo->hasDeviceHash) {
@@ -805,17 +796,9 @@ void DetectLocalIface(void *arg)
 {
     struct ifconf ifc;
     struct ifreq req[INTERFACE_MAX];
-    int32_t fd = socket(AF_INET, SOCK_DGRAM, 0);
+    int fd = GetInterfaceList(&ifc, req, sizeof(req));
     if (fd < 0) {
-        DFINDER_LOGE(TAG, "create fd failed, errno = %d", errno);
-        return;
-    }
-    fdsan_exchange_owner_tag(fd, 0, DFINDER_FD_TAG);
-    ifc.ifc_len = (int32_t)sizeof(req);
-    ifc.ifc_buf = (char *)req;
-    if (ioctl(fd, SIOCGIFCONF, (char *)(&ifc)) < 0) {
-        DFINDER_LOGE(TAG, "ioctl fail, errno = %d", errno);
-        fdsan_close_with_tag(fd, DFINDER_FD_TAG);
+        DFINDER_LOGE(TAG, "get iface list failed");
         return;
     }
 
@@ -824,7 +807,7 @@ void DetectLocalIface(void *arg)
         /* get IP of this interface */
         int state = GetInterfaceIP(fd, &req[i]);
         if (state == NSTACKX_EFAILED) {
-            fdsan_close_with_tag(fd, DFINDER_FD_TAG);
+            (void)close(fd);
             return;
         } else if (state == NSTACKX_EINVAL) {
             continue;
@@ -848,7 +831,7 @@ void DetectLocalIface(void *arg)
         (void)memset_s(serviceData, NSTACKX_MAX_SERVICE_DATA_LEN, 0, NSTACKX_MAX_SERVICE_DATA_LEN);
         (void)AddLocalIface(req[i].ifr_name, serviceData, AF_INET, &addr);
     }
-    fdsan_close_with_tag(fd, DFINDER_FD_TAG);
+    (void)close(fd);
 
     (void)arg;
 }

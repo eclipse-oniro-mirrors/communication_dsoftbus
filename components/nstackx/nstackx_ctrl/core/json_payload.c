@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -86,12 +86,6 @@ static int32_t AddDeviceJsonData(cJSON *data, const DeviceInfo *deviceInfo, cons
     }
 
     if (AddDeviceType(data, deviceInfo) != NSTACKX_EOK) {
-        return NSTACKX_EFAILED;
-    }
-
-    item = cJSON_CreateString(deviceInfo->version);
-    if (item == NULL || !cJSON_AddItemToObject(data, JSON_HICOM_VERSION, item)) {
-        cJSON_Delete(item);
         return NSTACKX_EFAILED;
     }
 
@@ -238,15 +232,6 @@ static int32_t ParseDeviceJsonData(const cJSON *data, DeviceInfo *dev)
         } else {
             dev->deviceType = (uint32_t)item->valuedouble;
         }
-    }
-
-    item = cJSON_GetObjectItemCaseSensitive(data, JSON_HICOM_VERSION);
-    if (!cJSON_IsString(item) || !strlen(item->valuestring)) {
-        DFINDER_LOGD(TAG, "Can't find hicom version");
-        return NSTACKX_EOK;
-    }
-    if (strcpy_s(dev->version, sizeof(dev->version), item->valuestring) != EOK) {
-        return NSTACKX_EFAILED;
     }
 
     return NSTACKX_EOK;

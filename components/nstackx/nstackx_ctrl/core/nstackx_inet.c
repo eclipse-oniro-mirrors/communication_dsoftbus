@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2025-2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -62,6 +62,18 @@ bool InetEqualZero(uint8_t af, const union InetAddr *a)
     union InetAddr zero;
     InetAddrZero(&zero);
     return InetEqual(af, a, &zero);
+}
+
+bool InetEqualNone(uint8_t af, const union InetAddr *a)
+{
+    int i;
+    union InetAddr none;
+
+    for (i = 0; i < (int)sizeof(struct in6_addr); i++) {
+        none.in6.s6_addr[i] = 0xff; // INADDR_NONE 0xff
+    }
+
+    return InetEqual(af, a, &none);
 }
 
 bool InetEqualLoop(uint8_t af, const char *ip)

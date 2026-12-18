@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -26,13 +26,11 @@ static FILLP_INT32 FtAppValidateFlowConfig(IN FILLP_CONST FillpAppGlobalConfigsS
     }
 #endif
 
-    /* Support Connection maxRate for Oceanstor [BEGIN] */
     if ((globalResource->flowControl.maxRate == 0) || (globalResource->flowControl.maxRate > FILLP_MAX_STACK_RATE)) {
         FILLP_LOGERR("maxRate: %u Kbps is invalid parameter!!!", globalResource->flowControl.maxRate);
         return ERR_FAILURE;
     }
 
-    /* Support Connection maxRate for Oceanstor [END] */
     if ((globalResource->flowControl.maxRecvRate == 0) ||
         (globalResource->flowControl.maxRecvRate > FILLP_MAX_STACK_RECV_RATE)) {
         FILLP_LOGERR("maxRecvRate: %u Kbps is invalid parameter!!!", globalResource->flowControl.maxRecvRate);
@@ -114,7 +112,7 @@ static FILLP_INT32 FtAppValidateCommParams(IN FILLP_CONST FillpAppGlobalConfigsS
 
     if ((globalResource->common.nackDelayTimeout < (FILLP_MAX_SEND_INTERVAL >> 3)) ||
         (globalResource->common.nackDelayTimeout > FILLP_MAX_INT_VALUE)) {
-        FILLP_LOGERR("nackDelayTimeout %lld is invalid parameter!!!", globalResource->common.nackDelayTimeout);
+        FILLP_LOGERR("nackDelayTimeout %lld is invalid parameter!!! \r\n", globalResource->common.nackDelayTimeout);
         return ERR_FAILURE;
     }
 
@@ -297,24 +295,6 @@ static FILLP_INT32 FtAppSetDisconnectRetryTimeout(
     }
 
     resource->common.disconnectRetryTimeout = timerValue;
-    FILLP_UNUSED_PARA(sockIndex);
-    return FILLP_SUCCESS;
-}
-
-static FILLP_INT32 FtAppSetFecRedundancyLevel(
-    IN FILLP_CONST void *value,
-    struct GlobalAppResource *resource,
-    IN FILLP_INT sockIndex)
-{
-    FILLP_UINT8 timerValue;
-
-    timerValue = *(FILLP_UINT8 *)value;
-    if ((timerValue < FILLP_FEC_REDUNDANCY_LEVEL_LOW) || (timerValue >= FILLP_FEC_REDUNDANCY_LEVEL_BUTT)) {
-        FILLP_LOGERR("fillp_sock_id:%d fecRedundancyLevel value %u is invalid!!!", sockIndex, timerValue);
-        return ERR_FAILURE;
-    }
-
-    resource->common.fecRedundancyLevel = timerValue;
     FILLP_UNUSED_PARA(sockIndex);
     return FILLP_SUCCESS;
 }
@@ -629,12 +609,6 @@ static FILLP_INT32 FtAppConfigSetMaxRate(
         return ERR_FAILURE;
     }
 
-    /* Support Connection maxRate for Oceanstor */
-    if (((g_spunge != FILLP_NULL_PTR) && (g_spunge->hasInited == FILLP_TRUE)) &&
-        (g_resource.flowControl.supportFairness == FILLP_FAIRNESS_TYPE_CONN_SET_VAL)) {
-        FillpCalConnRatePercent();
-    }
-
     return FILLP_SUCCESS;
 }
 
@@ -669,12 +643,6 @@ static FILLP_INT32 FtAppConfigSetMaxRecvRate(
     } else {
         FILLP_LOGERR("fillp_sock_id:%d maxRecvRate(%u) Kbps is invalid parameter!!!", sockIndex, configValue);
         return ERR_FAILURE;
-    }
-
-    /* Support Connection maxRate for Oceanstor */
-    if (((g_spunge != FILLP_NULL_PTR) && (g_spunge->hasInited == FILLP_TRUE)) &&
-        (g_resource.flowControl.supportFairness == FILLP_FAIRNESS_TYPE_CONN_SET_VAL)) {
-        FillpCalConnRatePercent();
     }
 
     FILLP_UNUSED_PARA(sockIndex);
@@ -811,27 +779,6 @@ static FILLP_INT32 FtAppSetFcStatInterval(
     return FILLP_SUCCESS;
 }
 
-static FILLP_INT32 FtAppConfigSetDifferTransmit(
-    IN FILLP_CONST void *value,
-    struct GlobalAppResource *resource,
-    FILLP_INT sockIndex)
-{
-    FILLP_BOOL val = *(FILLP_BOOL *)value;
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    if (sockIndex != FILLP_MAX_UNSHORT_VAL) {
-        sock = SockGetSocket(sockIndex);
-        if ((sock != FILLP_NULL_PTR) && (sock->netconn != FILLP_NULL_PTR) && (sock->netconn->pcb != FILLP_NULL_PTR) &&
-            (sock->netconn->state <= CONN_STATE_LISTENING)) {
-            FILLP_LOGBUTT("enable differentiated transmission of the socket %d", sockIndex);
-            resource->flowControl.differTransmit = val;
-            NetconnSetDifferTransmit(sock->netconn, val);
-            return FILLP_SUCCESS;
-        }
-    }
-
-    return ERR_FAILURE;
-}
-
 static FILLP_INT32 FtAppConfigSetPackInterval(IN FILLP_CONST void *value, struct GlobalAppResource *resource,
     FILLP_INT sockIndex)
 {
@@ -870,7 +817,6 @@ static FILLP_INT32 FtInnerAppConfigSetHelper(
     IN struct FtSocket *sock)
 {
     switch (name) {
-        /* Support Connection maxRate for Oceanstor */
         case FT_CONF_MAX_RATE:
             return FtAppConfigSetMaxRate(value, resource, sockIndex);
 
@@ -900,17 +846,11 @@ static FILLP_INT32 FtInnerAppConfigSetHelper(
         case FT_CONF_TIMER_DISCONNECT_RETRY_TIMEOUT:
             return FtAppSetDisconnectRetryTimeout(value, resource, sockIndex);
 
-        case FT_CONF_FEC_REDUNDANCY_LEVEL:
-            return FtAppSetFecRedundancyLevel(value, resource, sockIndex);
-
         case FT_CONF_CONST_RATE:
             return FtAppConfigSetConstRate(value, resource, sockIndex);
 
         case FT_CONF_APP_FC_STASTICS_INTERVAL:
             return FtAppSetFcStatInterval(value, resource, sockIndex);
-
-        case FT_CONF_APP_DIFFER_TRANSMIT:
-            return FtAppConfigSetDifferTransmit(value, resource, sockIndex);
 
         case FT_CONF_APP_PACK_INTERVAL:
             return FtAppConfigSetPackInterval(value, resource, sockIndex);
@@ -1025,10 +965,6 @@ static FILLP_INT32 FtInnerAppConfigGetHelper(FILLP_UINT32 name, void *value,
             *(FILLP_UINT32 *)value = resource->common.keepAliveTime;
             break;
 
-        case FT_CONF_FEC_REDUNDANCY_LEVEL:
-            *(FILLP_UINT8 *)value = resource->common.fecRedundancyLevel;
-            break;
-
         case FT_CONF_CONST_RATE:
             *(FILLP_BOOL *)value = resource->flowControl.constRateEnbale;
             break;
@@ -1134,10 +1070,6 @@ FILLP_INT32 FtInnerAppConfigGet(IN FILLP_UINT32 name, IO void *value,
 
         case FT_CONF_PACKET_SIZE:
             *(FILLP_UINT16 *)value = resource->flowControl.pktSize;
-            break;
-
-        case FT_CONF_APP_DIFFER_TRANSMIT:
-            *(FILLP_BOOL *)value = resource->flowControl.differTransmit;
             break;
 
         default: /* name bigger than FT_CONF_OPPOSITE_SET_RATE handle in FtInnerAppConfigGetHelper */
