@@ -442,7 +442,7 @@ HWTEST_F(SoftBusMessageOpenChannelTest, UnpackRequest007, TestSize.Level1)
 {
     unsigned char keyBytes[SESSION_KEY_LENGTH] = { 0 };
     for (int32_t i = 0; i < SESSION_KEY_LENGTH; i++) {
-        keyBytes[i] = (unsigned char)(i + 1);
+        keyBytes[i] = static_cast<unsigned char>(i + 1);
     }
     unsigned char encodeKey[BASE64KEY] = { 0 };
     size_t keyLen = 0;

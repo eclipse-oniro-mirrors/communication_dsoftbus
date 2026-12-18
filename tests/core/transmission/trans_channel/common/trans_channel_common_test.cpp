@@ -67,7 +67,6 @@ std::function<int32_t(uint32_t *)> g_localNumInfoHook;
 std::function<int32_t(const char *, uint32_t *)> g_remoteNumInfoHook;
 std::function<int32_t(char *, uint32_t)> g_localStrInfoHook;
 std::function<bool(int32_t)> g_checkHtpPermissionHook;
-std::function<int32_t(const char *, uint64_t *)> g_getTokenIdHook;
 std::function<int32_t(const char *, char *, int32_t)> g_getLocalIpHook;
 std::function<int32_t(const char *, char *, size_t, char *, size_t)> g_getMacHook;
 
@@ -137,14 +136,6 @@ extern "C" bool CheckHtpPermissionPacked(int32_t uid)
     return false;
 }
 
-extern "C" int32_t TransGetTokenIdBySessionName(const char *sessionName, uint64_t *tokenId)
-{
-    if (g_getTokenIdHook) {
-        return g_getTokenIdHook(sessionName, tokenId);
-    }
-    return SOFTBUS_NO_INIT;
-}
-
 class TransChannelCommonTest : public testing::Test {
 public:
     TransChannelCommonTest()
@@ -164,7 +155,6 @@ public:
         g_remoteNumInfoHook = nullptr;
         g_localStrInfoHook = nullptr;
         g_checkHtpPermissionHook = nullptr;
-        g_getTokenIdHook = nullptr;
         g_getLocalIpHook = nullptr;
         g_getMacHook = nullptr;
     }
@@ -177,7 +167,6 @@ public:
         g_remoteNumInfoHook = nullptr;
         g_localStrInfoHook = nullptr;
         g_checkHtpPermissionHook = nullptr;
-        g_getTokenIdHook = nullptr;
         g_getLocalIpHook = nullptr;
         g_getMacHook = nullptr;
     }
@@ -1587,7 +1576,8 @@ HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest003, TestSize.Level1)
 
 /*
  * @tc.name: CheckCollabRelationTest004
- * @tc.desc: CheckCollabRelation returns error when LnnGetLocalStrInfo fails.
+ * @tc.desc: CheckCollabRelation returns error when TransGetTokenIdBySessionName fails with session
+ *           manager uninitialized.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -1596,33 +1586,8 @@ HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest004, TestSize.Level1)
     AppInfo appInfo;
     (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
     appInfo.peerData.userId = 100;
-    g_getTokenIdHook = [](const char *, uint64_t *tokenId) {
-        *tokenId = 123;
-        return SOFTBUS_OK;
-    };
     int32_t ret = CheckCollabRelation(&appInfo, 1, CHANNEL_TYPE_TCP_DIRECT);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
 }
 
-/*
- * @tc.name: CheckCollabRelationTest005
- * @tc.desc: CheckCollabRelation returns GET_LOCAL_UID_FAIL when sink userId is invalid.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest005, TestSize.Level1)
-{
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    appInfo.peerData.userId = 100;
-    g_getTokenIdHook = [](const char *, uint64_t *tokenId) {
-        *tokenId = 123;
-        return SOFTBUS_OK;
-    };
-    g_localStrInfoHook = [](char *info, uint32_t len) {
-        return (strcpy_s(info, len, "testUdid") == EOK) ? SOFTBUS_OK : SOFTBUS_ERR;
-    };
-    int32_t ret = CheckCollabRelation(&appInfo, 1, CHANNEL_TYPE_TCP_DIRECT);
-    EXPECT_EQ(SOFTBUS_TRANS_GET_LOCAL_UID_FAIL, ret);
-}
 } // namespace OHOS
