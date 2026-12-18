@@ -28,6 +28,7 @@
 #include "softbus_error_code.h"
 #include "trans_event.h"
 #include "trans_log.h"
+#include "trans_nstackx_errcode.h"
 
 #define DEFAULT_KEY_LENGTH 32
 
@@ -148,32 +149,11 @@ static void FreeFileStatusList(FileEvent *event)
 
 static void FillFileEventErrorCode(const DFileMsg *msgData, FileEvent *event)
 {
-    switch (msgData->errorCode) {
-        case NSTACKX_EOK:
-            event->errorCode = SOFTBUS_OK;
-            break;
-        case NSTACKX_EPERM:
-            event->errorCode = SOFTBUS_TRANS_FILE_PERMISSION_DENIED;
-            break;
-        case NSTACKX_EDQUOT:
-            event->errorCode = SOFTBUS_TRANS_FILE_DISK_QUOTA_EXCEEDED;
-            break;
-        case NSTACKX_ENOMEM:
-            event->errorCode = SOFTBUS_TRANS_FILE_NO_MEMORY;
-            break;
-        case NSTACKX_ENETDOWN:
-            event->errorCode = SOFTBUS_TRANS_FILE_NETWORK_ERROR;
-            break;
-        case NSTACKX_ENOENT:
-            event->errorCode = SOFTBUS_TRANS_FILE_NOT_FOUND;
-            break;
-        case NSTACKX_EEXIST:
-            event->errorCode = SOFTBUS_TRANS_FILE_EXISTED;
-            break;
-        default:
-            event->errorCode = msgData->errorCode;
-            break;
+    if (msgData->errorCode == NSTACKX_EOK) {
+        event->errorCode = SOFTBUS_OK;
+        return;
     }
+    event->errorCode = TransConvertNstackxErrCode(msgData->errorCode);
 }
 
 static void ReportMcastDfxEvent(int32_t socket, const DFileMsg *msgData)

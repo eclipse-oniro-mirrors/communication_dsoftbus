@@ -179,6 +179,33 @@ ohos_unittest("TransSplitServiceIdTest") {
   ]
 }
 
+ohos_unittest("TransNstackxErrCodeTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [ "trans_nstackx_errcode_test.cpp" ]
+
+  include_dirs = [
+    "$dsoftbus_root_path/core/transmission/common/include",
+    "$dsoftbus_root_path/core/transmission/common/src",
+  ]
+
+  deps = [
+    "$dsoftbus_core_path/common:softbus_utils",
+    "$dsoftbus_core_path/frame:softbus_server_test",
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "googletest:gmock",
+    "hilog:libhilog",
+  ]
+}
+
 group("unittest") {
   testonly = true
 
@@ -186,6 +213,7 @@ group("unittest") {
     ":SoftBusHtpSocketTest",
     ":SoftbusHtpSocketMockTest",
     ":TransMintpSocketTest",
+    ":TransNstackxErrCodeTest",
     ":TransProcessDataTest",
     ":TransSplitServiceIdTest",
     "trans_pending_pkt_test:unittest",
