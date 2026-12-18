@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,13 +13,14 @@
  * limitations under the License.
  */
 
-#include "lf_ring.h"
 #include "log.h"
 #include "fillp_function.h"
+#include "lf_ring.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
 
 /*
  * Function    : FillpLfRingCalMemSize
@@ -266,6 +267,7 @@ FILLP_INT FillpRingEmpty(const struct FillpLfRing *r)
     FILLP_ULONG consTail = r->cons.tail;
     return (consTail == prodTail);
 }
+
 
 FILLP_INT FillpRingFreeEntries(const struct FillpLfRing *r)
 {

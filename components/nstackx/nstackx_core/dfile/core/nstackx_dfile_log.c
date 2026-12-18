@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -14,10 +14,10 @@
  */
 
 #include "nstackx_dfile_log.h"
+#include <securec.h>
 
 #define TAG "nStackXDFile"
 
-#ifdef ENABLE_USER_LOG
 static uint32_t g_dfileLogLevel = DFILE_LOG_LEVEL_INFO;
 
 uint32_t GetDFileLogLevel(void)
@@ -33,4 +33,3 @@ void SetDFileLogLevel(uint32_t logLevel)
     }
     g_dfileLogLevel = logLevel;
 }
-#endif

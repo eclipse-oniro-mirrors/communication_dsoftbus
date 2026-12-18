@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,25 +22,23 @@
 extern "C" {
 #endif
 
-void FillpCalConnRatePercent(void);
 void SpungeDoRecvCycle(struct SockOsSocket *osSock, struct SpungeInstance *inst);
 void SpungeDoPackCycle(struct SpungePcb *pcb, struct SpungeInstance *inst);
 void SpungeSendConnectMsg(void *argConn);
 void SpungeDoSendCycle(struct SpungePcb *pcb, struct SpungeInstance *inst, FILLP_LLONG detaTime);
 void SpungeCheckDisconn(void *argConn);
-int SpungeDestroyNoWait(FILLP_CONST struct FillpPcb *pcb, FILLP_CONST struct FtSocket *sock, struct FtNetconn *conn);
 
 struct SockOsSocket *SpungeAllocSystemSocket(FILLP_INT domain, FILLP_INT type, FILLP_INT protocol);
 FillpQueue *SpungeAllocUnsendBox(struct SpungeInstance *inst);
+void SpungeFreeUnsendBox(struct FillpPcb *pcb);
 
 void SpungeShutdownSock(void *argSock, FILLP_INT how);
 void SpungeConnClosed(struct FtNetconn *conn);
 void SpungeConnConnectSuccess(void *argSock);
 void SpungeConnConnectFail(void *argSock);
-int SpungeConnCheckUnsendBoxEmpty(struct FtNetconn *conn);
+FILLP_BOOL SpungeConnCheckUnsendBoxEmpty(struct FtNetconn *conn);
 void SpungEpollClose(struct FtSocket *sock);
 
-FILLP_INT SpungeGetLocalAddrOfOsSock(FILLP_CONST struct SockOsSocket *osSock, struct sockaddr_in6 *localAddr);
 #ifdef __cplusplus
 }
 #endif

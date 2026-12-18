@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -369,14 +369,6 @@ static int32_t UpdateDeviceInfoInner(DeviceInfo *curInfo, const DeviceInfo *newI
     if (strcmp(curInfo->deviceName, newInfo->deviceName) != 0) {
         if (strcpy_s(curInfo->deviceName, sizeof(curInfo->deviceName), newInfo->deviceName) != EOK) {
             DFINDER_LOGE(TAG, "deviceName copy error");
-            return NSTACKX_EFAILED;
-        }
-        *updated = NSTACKX_TRUE;
-    }
-
-    if (strlen(newInfo->version) > 0 && strcmp(curInfo->version, newInfo->version) != 0) {
-        if (strcpy_s(curInfo->version, sizeof(curInfo->version), newInfo->version) != EOK) {
-            DFINDER_LOGE(TAG, "hicom version copy error");
             return NSTACKX_EFAILED;
         }
         *updated = NSTACKX_TRUE;

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,15 +22,15 @@
 extern "C" {
 #endif
 
-/* Can only operate on readSet */
 #define FILLP_FD_CLR   (g_fillpOsSocketLibFun.fillpFuncFdClr)
 #define FILLP_FD_SET   (g_fillpOsSocketLibFun.fillpFuncFdSet)
-/* Can only operate on readableSet */
 #define FILLP_FD_ISSET (g_fillpOsSocketLibFun.fillpFuncFdIsSet)
+
 
 #define FILLP_FD_CREATE_FD_SET   (g_fillpOsSocketLibFun.fillpFuncCreateFdSet)
 #define FILLP_FD_DESTROY_FD_SET  (g_fillpOsSocketLibFun.fillpFuncDestroyFdSet)
 #define FILLP_FD_COPY_FD_SET     (g_fillpOsSocketLibFun.fillpFuncCopyFdSet)
+
 
 #define FILLP_GETSOCKOPT               (g_fillpOsSocketLibFun.getSockOpt)
 #define FILLP_SETSOCKOPT               (g_fillpOsSocketLibFun.setSockOpt)
@@ -66,7 +66,12 @@ extern "C" {
 #define SYS_ARCH_ATOMIC_SET            (g_fillpOsBasicLibFun.sysArchAtomicSet)
 #define FILLP_USLEEP                   (g_fillpOsBasicLibFun.sysUsleep)
 
+/* Once inited with semaphore_create() in callback sysArchSemInit, it will be destroyed
+    semaphore_destroy() in sysArchSemDestroy. There is no semaphore_close() in MAC
+*/
+#ifndef FILLP_MAC
 #define SYS_ARCH_SEM_CLOSE           (g_fillpOsSemLibFun.sysArchSemClose)
+#endif
 
 #define SYS_ARCH_SEM_INIT         (g_fillpOsSemLibFun.sysArchSemInit)
 #define SYS_ARCH_SEM_TRYWAIT      (g_fillpOsSemLibFun.sysArchSemTryWait)
@@ -96,15 +101,7 @@ static inline void sys_arch_compiler_barrier(void)
 #define SYS_ARCH_RWSEM_DESTROY      (g_fillpOsSemLibFun.sysArchRWSemDestroy)
 #define SYS_ARCH_RWSEM_WAIT_TIMEOUT (g_fillpOsSemLibFun.pfSysArchRWSemWaitTimeout)
 
-FILLP_BOOL FillpFuncFdHasError(
-    IN FILLP_INT sockFd, /* socket fd */
-    IN FT_FD_SET isSetFd);
-
-FILLP_BOOL FillpFuncFdCanWrite(
-    IN FILLP_INT sockFd);
-
-void FillpFuncWriteFdSet(
-    IN FILLP_UINT sockFd);
+#define FILLP_SOCKETCLOSE_CBK (g_fillpAppCbkFun.fillpSockCloseCbkFunc)
 
 #ifdef __cplusplus
 }

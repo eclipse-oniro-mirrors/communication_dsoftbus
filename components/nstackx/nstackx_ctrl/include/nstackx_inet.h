@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2025-2025 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -40,6 +40,7 @@ bool InetEqual(uint8_t af, const union InetAddr *a, const union InetAddr *b);
 
 bool InetEqualZero(uint8_t af, const union InetAddr *a);
 
+bool InetEqualNone(uint8_t af, const union InetAddr *a);
 
 bool InetEqualLoop(uint8_t af, const char *ip);
 #ifdef __cplusplus

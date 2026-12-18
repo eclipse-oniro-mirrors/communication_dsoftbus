@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -28,34 +28,18 @@
 /**
  * Enable(1) or Disable(0) encrypt support in nStackx
  */
-#ifndef NSTACKX_SUPPORT_ENCRYPT
-#define NSTACKX_SUPPORT_ENCRYPT 1
-#endif
-
-#ifndef NSTACKX_DFILE_CAPS_CONFIGURABLE
-#define NSTACKX_DFILE_CAPS_CONFIGURABLE 1
-#endif
-
-#ifndef NSTACKX_DFILE_SUPPORT_MP
-#define NSTACKX_DFILE_SUPPORT_MP 1
-#endif
 
 #endif /* NSTACKX_WITH_LITEOS */
 
+#ifdef NSTACKX_WITH_LINUX
+
+#ifndef NSTACKX_2_4G_WIFI
+#define NSTACKX_2_4G_WIFI
+#endif
+#endif /* NSTACKX_WITH_LINUX */
+
 #ifndef NSTACKX_SUPPORT_FILLP
 #define NSTACKX_SUPPORT_FILLP 1
-#endif
-
-#ifndef NSTACKX_SUPPORT_ENCRYPT
-#define NSTACKX_SUPPORT_ENCRYPT 1
-#endif
-
-#ifndef NSTACKX_DFILE_CAPS_CONFIGURABLE
-#define NSTACKX_DFILE_CAPS_CONFIGURABLE 1
-#endif
-
-#ifndef NSTACKX_DFILE_SUPPORT_MP
-#define NSTACKX_DFILE_SUPPORT_MP 1
 #endif
 
 #endif /* NSTACKX_CONFIG_H */

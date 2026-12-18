@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,40 +21,9 @@
 extern "C" {
 #endif
 
-static void SpungeSocketInitMiracast(struct FtSocket *sock)
-{
-    sock->semiReli = 0;
-    sock->miracastVideoInfo.fps = 0;
-    sock->miracastVideoInfo.gop = 0;
-
-#ifdef FILLP_SUPPORT_BW_DET
-#ifdef FILLP_SUPPORT_MP
-    sock->bwDetUsedByMp = FILLP_FALSE;
-#endif
-    sock->skBwDet = FILLP_NULL_PTR;
-#endif
-
-#ifdef FILLP_SUPPORT_CQE
-    sock->skCqe = FILLP_NULL_PTR;
-#endif
-
-#ifdef FILLP_SUPPORT_MP
-    sock->enableMpSetting = FILLP_TRUE;
-    sock->tos = 0;
-    sock->sockOptLevel = 0;
-    sock->sockOptName = 0;
-    sock->mpOptionLen = 0;
-    FillpMpInitSockSchedName(sock);
-#endif
-    sock->sockDataHasSent = FILLP_FALSE;
-    sock->frameInfoFeedback = FILLP_FALSE;
-    sock->dropFramesUntilNewIFrame = FILLP_FALSE;
-    sock->keyFrameMode = 0;
-    sock->frameKeepNumDefault = 0;
-}
-
 static FILLP_INT SpungeInitSocket(struct FtSocket *sock)
 {
+    FILLP_INT i;
     sock->netconn = FILLP_NULL_PTR;
     (void)memset_s(sock->coreErrType, sizeof(sock->coreErrType), 0, sizeof(sock->coreErrType));
 
@@ -80,7 +49,7 @@ static FILLP_INT SpungeInitSocket(struct FtSocket *sock)
     sock->associatedEpollInstanceIdx = 0;
     HLIST_INIT(&sock->epTaskList);
     /* Scan the epoll instance list to which this ft_socket is associated with */
-    for (FILLP_INT i = 0; i < FILLP_NUM_OF_EPOLL_INSTANCE_SUPPORTED; i++) {
+    for (i = 0; i < FILLP_NUM_OF_EPOLL_INSTANCE_SUPPORTED; i++) {
         sock->associatedEpollInstanceArr[i] = FILLP_INVALID_INT;
     }
 
@@ -96,7 +65,6 @@ static FILLP_INT SpungeInitSocket(struct FtSocket *sock)
     sock->flags = 0;
 
     sock->isListenSock = FILLP_FALSE;
-    sock->isServer = FILLP_FALSE;
     sock->traceFlag = FILLP_FALSE;
     sock->isSockBind = FILLP_FALSE;
     SockSetNonblocking(sock, FILLP_FALSE);
@@ -104,13 +72,6 @@ static FILLP_INT SpungeInitSocket(struct FtSocket *sock)
     (void)memcpy_s(&sock->resConf, sizeof(struct GlobalAppResource), &g_appResource, sizeof(struct GlobalAppResource));
     (void)memset_s(&sock->fillpLinger, sizeof(sock->fillpLinger), 0, sizeof(sock->fillpLinger));
     sock->directlySend = 0;
-    sock->skEvtCb = FILLP_NULL_PTR;
-    sock->rttFrameEventOn = FILLP_FALSE;
-
-    SpungeSocketInitMiracast(sock);
-    if (SYS_ARCH_SEM_INIT(&sock->connBlockSem, 0) != ERR_OK) {
-        return ERR_FAILURE;
-    }
 
     /* post here, so that now sock close can acquire lock */
     if (SYS_ARCH_SEM_POST(&sock->sockCloseProtect) != ERR_OK) {
@@ -134,7 +95,7 @@ struct FtSocket *SpungeAllocSock(FILLP_INT allocType)
         return FILLP_NULL_PTR;
     }
 
-    sock = GetFreeSockFromQueue();
+    sock = SockAllocSocket();
     if (sock == FILLP_NULL_PTR) {
         FILLP_LOGERR("sockets not available from the sockTable->freeQueqe");
         return FILLP_NULL_PTR;
@@ -146,8 +107,6 @@ struct FtSocket *SpungeAllocSock(FILLP_INT allocType)
     }
 
     sock->allocState = allocType;
-    sock->enableMtp = FILLP_FALSE;
-    sock->enableDetTp = FILLP_FALSE;
 
     return sock;
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -14,13 +14,10 @@
  */
 
 #include "nstackx_file_list.h"
-
-#include "nstackx_dfile_frame.h"
-#include "nstackx_dfile_private.h"
 #include "nstackx_error.h"
-#include "nstackx_dfile_log.h"
 #include "nstackx_util.h"
-#include "nstackx_file_manager_client.h"
+#include "nstackx_dfile_log.h"
+#include "nstackx_dfile_frame.h"
 #include "securec.h"
 
 #define TAG "nStackXDFile"
@@ -30,7 +27,7 @@ uint8_t FileListAllFileNameAcked(const FileList *fileList)
     uint32_t i;
     if ((fileList->userDataFlag & NSTACKX_DFILE_HEADER_FRAME_USER_DATA_FLAG) &&
         !(fileList->userDataFlag & NSTACKX_FLAGS_USER_DATA_ACK)) {
-        DFILE_LOGD(TAG, "user data not acked");
+        DFILE_LOGI(TAG, "user data not acked");
         return NSTACKX_FALSE;
     }
 
@@ -98,8 +95,7 @@ uint8_t FileListAllFileReceived(const FileList *fileList)
     }
 
     for (i = 0; i < fileList->num; i++) {
-        if (!(fileList->list[i].flags & NSTACKX_FLAGS_FILE_RECEIVE_SUCCESS) &&
-        !(fileList->list[i].flags & NSTACKX_FLAGS_FILE_RECEIVE_FAIL)) {
+        if (!(fileList->list[i].flags & NSTACKX_FLAGS_FILE_RECEIVE_SUCCESS)) {
             return NSTACKX_FALSE;
         }
     }
@@ -107,30 +103,13 @@ uint8_t FileListAllFileReceived(const FileList *fileList)
     return NSTACKX_TRUE;
 }
 
-static int32_t FileListCheckListInfo(FileList *fileList, FileListInfo *fileListInfo)
-{
-    if (fileListInfo->files == NULL || fileListInfo->fileNum == 0 ||
-        fileListInfo->fileNum > NSTACKX_DFILE_MAX_FILE_NUM) {
-        DFILE_LOGE(TAG, "invalid input");
-        return NSTACKX_EINVAL;
-    }
-
-    if (fileList->list != NULL) {
-        DFILE_LOGE(TAG, "invalid fileList->list");
-        return NSTACKX_EFAILED;
-    }
-    return NSTACKX_EOK;
-}
-
-int32_t FileListSetSendFileList(DFileSession *session, FileList *fileList, FileListInfo *fileListInfo)
+int32_t FileListSetSendFileList(FileList *fileList, FileListInfo *fileListInfo)
 {
     uint16_t i;
     FileListEntry *fileListEntry = NULL;
     FileListEntry *entryList = NULL;
-    int32_t ret = FileListCheckListInfo(fileList, fileListInfo);
-    if (ret != NSTACKX_EOK) {
-        return ret;
-    }
+    int32_t ret;
+
     if (fileListInfo->files == NULL || fileListInfo->fileNum == 0 ||
         fileListInfo->fileNum > NSTACKX_DFILE_MAX_FILE_NUM) {
         DFILE_LOGE(TAG, "invalid input");
@@ -147,7 +126,7 @@ int32_t FileListSetSendFileList(DFileSession *session, FileList *fileList, FileL
         DFILE_LOGE(TAG, "entryList calloc NULL");
         return NSTACKX_ENOMEM;
     }
-    DFILE_LOGI(TAG, "init entryList start");
+
     for (i = 0; i < fileListInfo->fileNum; i++) {
         fileListEntry = &entryList[i];
         /* Reuse the input memory. */
@@ -157,35 +136,20 @@ int32_t FileListSetSendFileList(DFileSession *session, FileList *fileList, FileL
         }
         ret = GetFileName(fileListEntry->fullFileName, fileListEntry->fileName, sizeof(fileListEntry->fileName));
         if (ret != NSTACKX_EOK) {
+            DFILE_LOGE(TAG, "GetFileName error: %d", ret);
             goto L_FIN;
         }
-        fileListEntry->specState = fileListInfo->specState[i];
-        fileListEntry->flags = 0;
-        fileListEntry->fileError = NSTACKX_EOK;
-        if (fileListEntry->specState != DFILE_SPEC_STATE_ISDIR) {
-            ret = CheckAccessibleAndGetFileSize(session, fileListEntry->fullFileName, &fileListEntry->fileSize, R_OK);
-            if ((ret != NSTACKX_EOK) || (fileListEntry->fileSize > NSTACKX_MAX_FILE_SIZE)) {
-                DFILE_LOGE(TAG, "file %u get target size fail", i + 1);
-                if (GetSessionClearPolicy(session) == (int32_t)CLEAR_POLICY_ALL ||
-                    (bool)GetSessionIsMultiPathMtp(session)) {
-                    // only support skip error file on singlepath, clear policy nothing or not complete
-                    goto L_FIN;
-                }
-                fileListEntry->flags |= NSTACKX_FLAGS_FILE_SEND_OPEN_FAIL;
-                fileListEntry->specState = DFILE_SPEC_STATE_OPEN_FAIL;
-            } else {
-                if (fileListEntry->fileSize == 0) {
-                    fileListInfo->emptyFileNum++;
-                }
-                if (fileListInfo->vtransFlag) {
-                    fileListEntry->startOffset = fileListInfo->startOffset[i];
-                    fileListEntry->fileSize = fileListInfo->fileSize[i];
-                }
-            }
+        ret = GetTargetFileSize(fileListEntry->fullFileName, &fileListEntry->fileSize);
+        if ((ret != NSTACKX_EOK) || (fileListEntry->fileSize > NSTACKX_MAX_FILE_SIZE)) {
+            DFILE_LOGE(TAG, "GetTargetFileSize error: %d", ret);
+            goto L_FIN;
+        }
+        if (fileListInfo->vtransFlag) {
+            fileListEntry->startOffset = fileListInfo->startOffset[i];
+            fileListEntry->fileSize = fileListInfo->fileSize[i];
         }
         fileListEntry->fileId = i + 1;
     }
-    DFILE_LOGI(TAG, "init entryList end");
 
     fileList->list = entryList;
     fileList->num = fileListInfo->fileNum;
@@ -249,54 +213,11 @@ int32_t FileListAddFile(FileList *fileList, uint16_t fileId, const uint8_t *file
     }
     fileListEntry->fileId = fileId;
     fileListEntry->fileSize = fileSize;
-    fileListEntry->fileError = NSTACKX_EOK;
     fileListEntry->flags |= NSTACKX_FLAGS_FILE_NAME_RECEIVED;
     if (fileSize == 0) {
         fileListEntry->flags |= NSTACKX_FLAGS_LAST_BLOCK_RECEIVED;
     }
 
-    return NSTACKX_EOK;
-}
-
-int32_t FileListAddFileV2(FileList *fileList, uint16_t fileId, const uint8_t *fileName, size_t fileNameLength,
-                          uint64_t fileSize, uint8_t specState)
-{
-    FileListEntry *fileListEntry = NULL;
-
-    if (fileList->list == NULL || fileList->num == 0) {
-        return NSTACKX_EINVAL;
-    }
-
-    if (fileId == 0 || fileId > fileList->num) {
-        return NSTACKX_EINVAL;
-    }
-
-    if (fileNameLength + 1 > NSTACKX_MAX_REMOTE_PATH_LEN) {
-        return NSTACKX_EINVAL;
-    }
-
-    if (fileSize > NSTACKX_MAX_FILE_SIZE) {
-        return NSTACKX_EINVAL;
-    }
-
-    fileListEntry = &fileList->list[fileId - 1];
-
-    if (fileListEntry->flags & NSTACKX_FLAGS_FILE_NAME_RECEIVED) {
-        /* duplicate frame */
-        return NSTACKX_EOK;
-    }
-
-    if (memcpy_s(fileListEntry->fileName, sizeof(fileListEntry->fileName) - 1, fileName, fileNameLength) != EOK) {
-        return NSTACKX_EFAILED;
-    }
-    fileListEntry->fileId = fileId;
-    fileListEntry->specState = specState;
-    fileListEntry->fileSize = fileSize;
-    fileListEntry->fileError = NSTACKX_EOK;
-    fileListEntry->flags |= NSTACKX_FLAGS_FILE_NAME_RECEIVED;
-    if (fileSize == 0) {
-        fileListEntry->flags |= NSTACKX_FLAGS_LAST_BLOCK_RECEIVED;
-    }
     return NSTACKX_EOK;
 }
 
@@ -471,13 +392,12 @@ FileList *FileListCreate(void)
         return NULL;
     }
     (void)memset_s(fileList, sizeof(FileList), 0, sizeof(FileList));
-    fileList->lastMaxFileId = -1;
+
     return fileList;
 }
 
 void FileListDestroy(FileList *fileList)
 {
-    DFILE_LOGI(TAG, "FileListDestroy");
     uint32_t i;
     FileListEntry *fileListEntry = NULL;
     if (fileList->userData != NULL) {
@@ -505,7 +425,6 @@ void FileListDestroy(FileList *fileList)
         }
     }
     free(fileList->list);
-    free(fileList->fileIdSuccFrame);
     free(fileList);
     fileList = NULL;
 }
@@ -603,25 +522,7 @@ static void FreeFileListInfo(FileListInfo *fileListInfo, uint32_t end)
     fileListInfo->files = NULL;
 }
 
-static int32_t CopyFilesListInfoFileSize(FileListInfo *fileListInfo, FileListPara *fileListPara, uint32_t i)
-{
-    uint32_t len = GetFileNameLen(fileListInfo->files[i]);
-    if (len > NSTACKX_MAX_FILE_NAME_LEN || len == 0) {
-        DFILE_LOGE(TAG, "file name is too long len is %u, max len is %u",
-            len, NSTACKX_MAX_FILE_NAME_LEN);
-        return NSTACKX_EFAILED;
-    }
-
-    if (fileListPara->startOffset) {
-        fileListInfo->startOffset[i] = fileListPara->startOffset[i];
-    }
-    if (fileListPara->fileSize) {
-        fileListInfo->fileSize[i] = fileListPara->fileSize[i];
-    }
-    return NSTACKX_EOK;
-}
-
-static int32_t CopyFilesListInfo(DFileSession *session, FileListInfo *fileListInfo, FileListPara *fileListPara)
+static int32_t CopyFilesListInfo(FileListInfo *fileListInfo, FileListPara *fileListPara)
 {
     uint32_t i;
     uint32_t end = 0;
@@ -629,8 +530,8 @@ static int32_t CopyFilesListInfo(DFileSession *session, FileListInfo *fileListIn
 
     for (i = 0; i < fileListPara->fileNum; i++) {
         /* When second parameter is NULL, realpath() uses malloc() to allocate a buffer of up to PATH_MAX bytes. */
-        if (!DFileHasRealPathCheck(session) && DFileRealPath(session, fileListPara->files[i], tmpFileName) == NULL) {
-            DFILE_LOGE(TAG, "CreateFileListInfo realpath failed errno %d", errno);
+        if (realpath(fileListPara->files[i], tmpFileName) == NULL) {
+            DFILE_LOGE(TAG, "CreateFileListInfo realpath %s failed errno %d", fileListPara->files[i], errno);
             end = i;
             goto L_ERR_FILE;
         }
@@ -646,19 +547,18 @@ static int32_t CopyFilesListInfo(DFileSession *session, FileListInfo *fileListIn
             end = i + 1;
             goto L_ERR_FILE;
         }
-
-        if (fileListPara->specState) {
-            fileListInfo->specState[i] = fileListPara->specState[i];
-        }
-
-        if (fileListInfo->specState[i] != DFILE_SPEC_STATE_NONE) {
-            continue;
-        }
-
-        if (CopyFilesListInfoFileSize(fileListInfo, fileListPara, i) != NSTACKX_EOK) {
+        uint32_t len = GetFileNameLen(fileListInfo->files[i]);
+        if (len > NSTACKX_MAX_FILE_NAME_LEN || len == 0 || !IsAccessiblePath(fileListInfo->files[i], R_OK, S_IFREG)) {
+            DFILE_LOGE(TAG, "file name %s is too long or the file is not a readable file", fileListPara->files[i]);
             end = i + 1;
-            DFILE_LOGE(TAG, "CopyFilesListInfoFileSize failed, end: %u", end);
             goto L_ERR_FILE;
+        }
+
+        if (fileListPara->startOffset) {
+            fileListInfo->startOffset[i] = fileListPara->startOffset[i];
+        }
+        if (fileListPara->fileSize) {
+            fileListInfo->fileSize[i] = fileListPara->fileSize[i];
         }
     }
     return NSTACKX_EOK;
@@ -678,8 +578,7 @@ static int32_t FileListInfoAddRemotePath(FileListInfo *fileListInfo, const char 
     }
     fileListInfo->remotePath = calloc(fileNum, sizeof(char *));
     if (fileListInfo->remotePath == NULL) {
-        DFILE_LOGE(TAG, "calloc remotePath failed");
-        return NSTACKX_ENOMEM;
+        return NSTACKX_EFAILED;
     }
 
     for (i = 0; i < fileNum; i++) {
@@ -712,36 +611,30 @@ L_ERR_FILE:
     return NSTACKX_EFAILED;
 }
 
-FileListInfo *CreateFileListInfo(DFileSession *session, FileListPara *fileListPara)
+FileListInfo *CreateFileListInfo(FileListPara *fileListPara)
 {
     if (fileListPara->fileNum == 0) {
-        DFILE_LOGE(TAG, "fileNum is 0");
         return NULL;
     }
     FileListInfo *fileListInfo = calloc(1, sizeof(FileListInfo));
     if (fileListInfo == NULL) {
-        DFILE_LOGE(TAG, "calloc fileListInfo failed");
         return NULL;
     }
     fileListInfo->fileNum = fileListPara->fileNum;
-    fileListInfo->emptyFileNum = 0;
     fileListInfo->files = calloc(fileListPara->fileNum, sizeof(char *));
     if (fileListInfo->files == NULL) {
-        DFILE_LOGE(TAG, "calloc files failed");
         goto L_ERR_LIST;
     }
     fileListInfo->tarFlag = fileListPara->tarFlag;
     fileListInfo->noSyncFlag = NSTACKX_FALSE;
 
-    if (CopyFilesListInfo(session, fileListInfo, fileListPara) != NSTACKX_EOK) {
-        DFILE_LOGE(TAG, "CopyFilesListInfo failed");
+    if (CopyFilesListInfo(fileListInfo, fileListPara) != NSTACKX_EOK) {
         goto L_ERR_LIST;
     }
 
     if (fileListPara->userData != NULL) {
         fileListInfo->userData = strdup(fileListPara->userData);
         if (fileListInfo->userData == NULL) {
-            DFILE_LOGE(TAG, "fileListInfo->userData is NULL");
             goto L_ERR_FILE;
         }
     }
@@ -773,13 +666,11 @@ void DestroyFileListInfo(FileListInfo *fileListInfo)
         return;
     }
 
-    if (fileListInfo->files != NULL) {
-        for (i = 0; i < fileListInfo->fileNum; i++) {
-            free(fileListInfo->files[i]);
-        }
-        free(fileListInfo->files);
-        fileListInfo->files = NULL;
+    for (i = 0; i < fileListInfo->fileNum; i++) {
+        free(fileListInfo->files[i]);
     }
+    free(fileListInfo->files);
+    fileListInfo->files = NULL;
 
     if (fileListInfo->remotePath != NULL) {
         for (i = 0; i < fileListInfo->fileNum; i++) {
@@ -798,18 +689,4 @@ void DestroyFileListInfo(FileListInfo *fileListInfo)
         fileListInfo->tarFile = NULL;
     }
     free(fileListInfo);
-}
-
-DFileFileStat GetFileState(FileList *fileList, uint16_t fileId)
-{
-    uint16_t flags = (fileList)->list[(fileId) - 1].flags;
-    if ((flags & NSTACKX_FLAGS_FILE_SEND_FAIL) || (flags & NSTACKX_FLAGS_FILE_RECEIVE_FAIL) ||
-        (flags & NSTACKX_FLAGS_FILE_SEND_OPEN_FAIL) || (flags & NSTACKX_FLAGS_FILE_RECEIVE_OPEN_FAIL) ||
-        (flags & NSTACKX_FLAGS_FILE_SEND_PROCESSING) || (flags & NSTACKX_FLAGS_FILE_RECEIVE_PROCESSING)) {
-        return FILE_STAT_NOT_COMPLETE;
-    }
-    if ((flags & NSTACKX_FLAGS_FILE_SEND_SUCCESS) || (flags & NSTACKX_FLAGS_FILE_RECEIVE_SUCCESS)) {
-        return FILE_STAT_COMPLETE;
-    }
-    return FILE_STAT_NOT_START;
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -48,6 +48,7 @@ static void FillpRbRotateLeft(struct RbNode *x, struct RbRoot *root)
     y->rbLeft = x;
     x->rbParent = y;
 }
+
 
 static void FillpRbRotateRight(struct RbNode *x, struct RbRoot *root)
 {
@@ -333,6 +334,7 @@ void FillpRbErase(struct RbNode *node, struct RbRoot *root)
         FillpRbEraseColor(childNode, parentNode, root);
     }
 }
+
 
 #ifdef __cplusplus
 }

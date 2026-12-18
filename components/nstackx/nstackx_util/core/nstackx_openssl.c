@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,30 +18,30 @@
 #include "nstackx_log.h"
 #include "securec.h"
 
-#if defined(SSL_AND_CRYPTO_INCLUDED) && defined(NSTACKX_WITH_LINUX_STANDARD) && !defined(BUILD_FOR_WINDOWS)
+#if defined(SSL_AND_CRYPTO_INCLUDED) && defined(NSTACKX_WITH_LINUX_STANDARD)
 #include <sys/auxv.h>
 #endif
 
 #ifdef BUILD_FOR_WINDOWS
 #if (defined(_MSC_VER) && !defined(__clang__)) || \
-    ((defined(__GUNC__) || defined(__clang__)) && defined(__AES__) && defined(__PCLMUL__))
-#if defined(__GUNC__)
+    ((defined(__GNUC__) || defined(__clang__)) && defined(__AES__) && defined(__PCLMUL__))
+#if defined(__GNC__)
 #include <cpuid.h>
-#elif defined(_MSC_VER)
+#elif define(_MSC_VER)
 #include <intrin.h>
 #endif
 #include <immintrin.h>
 
 #define WINDOWS_AESNI_SUPPORT
-#define WIN_AESNI_ECX_IDX 2
+#define WIN_AESNI_ECI_IDX 2
 #endif
 
 #ifndef bit_AES
-#define bit_AES (1 << 25)
+#define bit_AES (1<<25)
 #endif
 #endif // BUILD_FOR_WINDOWS
 
-#define TAG "nStackXSSL"
+#define TAG "nStackXDFile"
 
 #ifdef SSL_AND_CRYPTO_INCLUDED
 int32_t GetRandBytes(uint8_t *buf, uint32_t len)
@@ -71,7 +71,6 @@ void ClearCryptCtx(EVP_CIPHER_CTX *ctx)
         EVP_CIPHER_CTX_free(ctx);
     }
 }
-
 static const EVP_CIPHER *GetCipher(CryptPara *cryptPara)
 {
     if (cryptPara->cipherType == CIPHER_CHACHA) {
@@ -80,23 +79,25 @@ static const EVP_CIPHER *GetCipher(CryptPara *cryptPara)
         switch (cryptPara->keylen) {
             case AES_128_KEY_LENGTH:
                 return EVP_aes_128_gcm();
+                break;
             case AES_192_KEY_LENGTH:
                 return EVP_aes_192_gcm();
+                break;
             case AES_256_KEY_LENGTH:
                 return EVP_aes_256_gcm();
+                break;
             default:
                 return NULL;
         }
     }
     return NULL;
 }
-
 static int32_t InitEncryptCtx(CryptPara *cryptPara)
 {
     int32_t length;
     const EVP_CIPHER *cipher = GetCipher(cryptPara);
 
-    if (cipher == NULL || cryptPara->aadLen == 0 || cryptPara->ctx == NULL) {
+    if (cipher == NULL ||cryptPara->aadLen == 0 || cryptPara->ctx == NULL) {
         return NSTACKX_EFAILED;
     }
 
@@ -233,7 +234,6 @@ uint32_t AesGcmDecrypt(uint8_t *inBuf, uint32_t inLen, CryptPara *cryptPara, uin
 
 uint8_t IsCryptoIncluded(void)
 {
-    LOGI(TAG, "encryption deployed");
     return NSTACKX_TRUE;
 }
 
@@ -246,7 +246,6 @@ uint8_t QueryCipherSupportByName(char *name)
     LOGI(TAG, "devices no support %s", name);
     return NSTACKX_FALSE;
 }
-
 #ifdef NSTACKX_WITH_LINUX_STANDARD
 #define AES_HWCAP (1UL << 3)
 #define AES_HWCAP2 (1UL << 0)
@@ -264,14 +263,14 @@ static uint8_t CheckAesCapability(void)
 }
 #endif
 
-/* check CPU is support AES-NI hardware optimize */
+/* check CPU supports AES-NI hardware optimize */
 uint8_t IsSupportHardwareAesNi(void)
 {
 #if defined(_WIN32) || defined(_WIN64)
 #if defined(WINDOWS_AESNI_SUPPORT)
     int32_t cpuInfo[] = {0, 0, 0, 0};
     __cpuid(cpuInfo, 1);
-    return (cpuInfo[WIN_AESNI_ECX_IDX] & bit_AES) != 0;
+    return (cpuInfo[WIN_AESNI_ECI_IDX] & bit_AES) != 0;
 #else
     return NSTACKX_TRUE;
 #endif // defined(WINDOWS_AESNI_SUPPORT)
@@ -290,10 +289,8 @@ uint8_t IsSupportHardwareAesNi(void)
 #else
 int32_t GetRandBytes(uint8_t *buf, uint32_t len)
 {
-    (void)buf;
-    (void)len;
     LOGI(TAG, "encryption not deployed");
-    return NSTACKX_NOTSUPPORT;
+    return NSTACKX_EFAILED;
 }
 
 EVP_CIPHER_CTX *CreateCryptCtx(void)
@@ -333,21 +330,8 @@ uint32_t AesGcmDecrypt(uint8_t *inBuf, uint32_t inLen, CryptPara *cryptPara, uin
     return 0;
 }
 
-uint32_t AesGcmEncryptVec(AesVec *vec, uint32_t vecNum, CryptPara *cryptPara, uint8_t *outBuf,
-    uint32_t outLen)
-{
-    (void)vec;
-    (void)vecNum;
-    (void)cryptPara;
-    (void)outBuf;
-    (void)outLen;
-    LOGI(TAG, "encryption not deployed");
-    return 0;
-}
-
 uint8_t IsCryptoIncluded(void)
 {
-    LOGI(TAG, "encryption not deployed");
     return NSTACKX_FALSE;
 }
 
@@ -356,8 +340,7 @@ uint8_t QueryCipherSupportByName(char *name)
     LOGI(TAG, "devices no support %s", name);
     return NSTACKX_FALSE;
 }
-
-/* check CPU is support AES-NI hardware optimize */
+/* check CPU supports AES-NI hardware optimize */
 uint8_t IsSupportHardwareAesNi(void)
 {
     LOGI(TAG, "no support AES-NI");
