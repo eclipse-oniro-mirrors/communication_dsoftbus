@@ -16,6 +16,7 @@
 #include <cstring>
 #include <gtest/gtest.h>
 #include <securec.h>
+#include <string>
 
 #include "lnn_conversation_query.cpp"
 #include "lnn_conversation_query_mock.h"
@@ -151,7 +152,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_001, TestS
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam param = { "mock_nid", &info, data, strlen(data) };
+    SendParam param = { "mock_nid", &info, data, strlen(data), 0 };
     LnnEventExtra extra = { 0 };
     int32_t ret = SendToDeviceFound(param, nodeInfo, extra);
     EXPECT_NE(ret, SOFTBUS_OK);
@@ -175,7 +176,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_002, TestS
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam param = { "mock_udid", &info, data, strlen(data) };
+    SendParam param = { "mock_udid", &info, data, strlen(data), 0 };
     LnnEventExtra extra = { 0 };
     int32_t ret = SendToDeviceFound(param, nodeInfo, extra);
     EXPECT_NE(ret, SOFTBUS_OK);
@@ -198,7 +199,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_003, TestS
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam param = { "mock_nid", &info, data, strlen(data) };
+    SendParam param = { "mock_nid", &info, data, strlen(data), 0 };
     LnnEventExtra extra = { 0 };
     int32_t ret = SendToDeviceFound(param, nodeInfo, extra);
     EXPECT_EQ(ret, SOFTBUS_NETWORK_NOT_SUPPORT);
@@ -236,7 +237,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_005, TestS
     nodeInfo.feature = 0;
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam param = { "mock_udid", &info, data, strlen(data) };
+    SendParam param = { "mock_udid", &info, data, strlen(data), 0 };
     LnnEventExtra extra = { 0 };
     int32_t ret = SendToDeviceFound(param, nodeInfo, extra);
     EXPECT_EQ(ret, SOFTBUS_NETWORK_NOT_SUPPORT);
@@ -458,13 +459,13 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST
 {
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam nullParam = { nullptr, &info, data, 4 };
+    SendParam nullParam = { nullptr, &info, data, 4, 0 };
     EXPECT_EQ(LnnSendCtrlMsgByNearField(nullParam, "nid"), SOFTBUS_INVALID_PARAM);
-    SendParam nullNetworkId = { "dev", &info, data, 4 };
+    SendParam nullNetworkId = { "dev", &info, data, 4, 0 };
     EXPECT_EQ(LnnSendCtrlMsgByNearField(nullNetworkId, nullptr), SOFTBUS_INVALID_PARAM);
-    SendParam nullInfo = { "dev", nullptr, data, 4 };
+    SendParam nullInfo = { "dev", nullptr, data, 4, 0 };
     EXPECT_EQ(LnnSendCtrlMsgByNearField(nullInfo, "nid"), SOFTBUS_INVALID_PARAM);
-    SendParam nullDevice = { nullptr, &info, data, 4 };
+    SendParam nullDevice = { nullptr, &info, data, 4, 0 };
     EXPECT_EQ(LnnSendCtrlMsgByNearField(nullDevice, "nid"), SOFTBUS_INVALID_PARAM);
 }
 
@@ -480,7 +481,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam param = { "mock_dev", &info, data, strlen(data) };
+    SendParam param = { "mock_dev", &info, data, strlen(data), 0 };
     int32_t ret = LnnSendCtrlMsgByNearField(param, "mock_nid");
     EXPECT_NE(ret, SOFTBUS_OK);
 }
@@ -493,10 +494,14 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_001, TestSize.Level1)
 {
     ConversationBusiness info = MakeBusiness();
-    SendMsgData msgData = { "data", 4 };
-    EXPECT_EQ(LnnSendCtrlMsgByFarField(nullptr, "udid", &info), SOFTBUS_INVALID_PARAM);
-    EXPECT_EQ(LnnSendCtrlMsgByFarField(&msgData, nullptr, &info), SOFTBUS_INVALID_PARAM);
-    EXPECT_EQ(LnnSendCtrlMsgByFarField(&msgData, "udid", nullptr), SOFTBUS_INVALID_PARAM);
+    SendParam nullUdid = { "dev", &info, "data", 4, 0 };
+    EXPECT_EQ(LnnSendCtrlMsgByFarField(nullUdid, nullptr), SOFTBUS_INVALID_PARAM);
+    SendParam nullInfo = { "dev", nullptr, "data", 4, 0 };
+    EXPECT_EQ(LnnSendCtrlMsgByFarField(nullInfo, "udid"), SOFTBUS_INVALID_PARAM);
+    SendParam nullData = { "dev", &info, nullptr, 4, 0 };
+    EXPECT_EQ(LnnSendCtrlMsgByFarField(nullData, "udid"), SOFTBUS_INVALID_PARAM);
+    SendParam zeroLen = { "dev", &info, "data", 0, 0 };
+    EXPECT_EQ(LnnSendCtrlMsgByFarField(zeroLen, "udid"), SOFTBUS_INVALID_PARAM);
 }
 
 /*
@@ -510,14 +515,14 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_
     flags.judgeUserRet = 1;
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
-    SendMsgData msgData = { "data", 4 };
-    int32_t ret = LnnSendCtrlMsgByFarField(&msgData, "mock_udid", &info);
+    SendParam param = { "dev", &info, "data", 4, 0 };
+    int32_t ret = LnnSendCtrlMsgByFarField(param, "mock_udid");
     EXPECT_EQ(ret, SOFTBUS_SOURCE_IS_NOT_PRIMARY_USER);
 }
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_003
- * @tc.desc: LnnSendCtrlMsgByFarField: primary user + DataCompress fails.
+ * @tc.desc: LnnSendCtrlMsgByFarField: primary user + big msg + DataCompress fails.
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_003, TestSize.Level1)
@@ -527,14 +532,15 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_
     flags.dataCompressRet = SOFTBUS_ERR;
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
-    SendMsgData msgData = { "data", 4 };
-    int32_t ret = LnnSendCtrlMsgByFarField(&msgData, "mock_udid", &info);
+    std::string bigData(MAX_SLICE_LEN + 1, 'a');
+    SendParam param = { "dev", &info, bigData.c_str(), static_cast<uint32_t>(bigData.size()), 0 };
+    int32_t ret = LnnSendCtrlMsgByFarField(param, "mock_udid");
     EXPECT_NE(ret, SOFTBUS_OK);
 }
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_004
- * @tc.desc: LnnSendCtrlMsgByFarField: primary user + DataCompress succeeds → continues to send.
+ * @tc.desc: LnnSendCtrlMsgByFarField: primary user + small msg (no compress) → send done.
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_004, TestSize.Level1)
@@ -544,8 +550,8 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_
     flags.dataCompressRet = SOFTBUS_OK;
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
-    SendMsgData msgData = { "data", 4 };
-    EXPECT_NO_FATAL_FAILURE(LnnSendCtrlMsgByFarField(&msgData, "mock_udid", &info));
+    SendParam param = { "dev", &info, "data", 4, 0 };
+    EXPECT_EQ(LnnSendCtrlMsgByFarField(param, "mock_udid"), SOFTBUS_OK);
 }
 
 /*
@@ -600,7 +606,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_001, TestSiz
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam cacheParam = { "alloc_fail_nid", &info, data, strlen(data) };
+    SendParam cacheParam = { "alloc_fail_nid", &info, data, strlen(data), 0 };
     EXPECT_EQ(AddSendMsgCache(cacheParam, "alloc_fail_nid"), SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(77777, -1));
 }
@@ -629,7 +635,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_002, TestSiz
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam cacheParam2 = { "alloc_fail_udid", &info, data, strlen(data) };
+    SendParam cacheParam2 = { "alloc_fail_udid", &info, data, strlen(data), 0 };
     EXPECT_EQ(AddSendMsgCache(cacheParam2, "alloc_fail_nid2"), SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(77778, -1));
 }
@@ -654,7 +660,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_003, TestSiz
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam cacheParam3 = { "alloc_fail_udid3", &info, data, strlen(data) };
+    SendParam cacheParam3 = { "alloc_fail_udid3", &info, data, strlen(data), 0 };
     EXPECT_EQ(AddSendMsgCache(cacheParam3, "alloc_fail_nid3"), SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(77779, -1));
 }
@@ -789,7 +795,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_NOT_FOUND_TEST_001, T
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam param = { "unknown_udid", &info, data, strlen(data) };
+    SendParam param = { "unknown_udid", &info, data, strlen(data), 0 };
     LnnEventExtra extra = { 0 };
     EXPECT_NO_FATAL_FAILURE(SendToDeviceNotFound(param, extra));
 }
@@ -806,7 +812,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_NOT_FOUND_TEST_002, T
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    SendParam param = { "unknown_udid", &info, data, strlen(data) };
+    SendParam param = { "unknown_udid", &info, data, strlen(data), 0 };
     LnnEventExtra extra = { 0 };
     int32_t ret = SendToDeviceNotFound(param, extra);
     EXPECT_EQ(ret, SOFTBUS_SOURCE_IS_NOT_PRIMARY_USER);
@@ -843,11 +849,211 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_004, TestS
     NodeInfo nodeInfo = MakeOnlineNodeInfo("near_ok_nid", "near_ok_udid");
     SetMockRemoteNodeInfo(&nodeInfo);
     const char *data = "test_data";
-    SendParam param = { "near_ok_udid", &info, data, strlen(data) };
+    SendParam param = { "near_ok_udid", &info, data, strlen(data), 500 };
     LnnEventExtra extra = { 0 };
     int32_t ret = SendToDeviceFound(param, nodeInfo, extra);
     EXPECT_EQ(ret, SOFTBUS_OK);
     RemoveAckWaitItem(500, true);
+}
+
+/* 构造 sync-info 通道单分片报文：分片头（msgId 取自 ackMsgId，数据用例为 0）+ CloudQueryDataPack 打包数据 */
+static uint8_t *BuildSyncInfoPayload(const ConversationBusiness *info, const char *data, uint32_t len,
+    AckMsgInfo *ackInfo, uint32_t *payloadLen)
+{
+    CloudMsgOutput output = {nullptr, 0};
+    if (PackAndCompressCloudMsg(data, len, info, &output, ackInfo) != SOFTBUS_OK) {
+        return nullptr;
+    }
+    uint32_t total = FRAGMENT_HEADER_LEN + output.packLen;
+    uint8_t *payload = static_cast<uint8_t *>(SoftBusCalloc(total));
+    uint32_t msgId = (ackInfo != nullptr) ? ackInfo->ackMsgId : 0;
+    DataFragmentInfo header = {msgId, output.packLen, 0, output.packLen};
+    if (payload != nullptr && WriteFragmentHeader(payload, total, &header) == SOFTBUS_OK &&
+        memcpy_s(payload + FRAGMENT_HEADER_LEN, output.packLen, output.packData, output.packLen) == EOK) {
+        *payloadLen = total;
+    } else {
+        SoftBusFree(payload);
+        payload = nullptr;
+    }
+    SoftBusFree(output.packData);
+    return payload;
+}
+
+/*
+ * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_NO_CAP_TEST_001
+ * @tc.desc: LnnSendCtrlMsgByNearField: HML 无能力值 + networkId 入参 → 走 sync info 近场通道。
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_NO_CAP_TEST_001, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("mock_nid", "mock_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.laneManagerNull = true;
+    flags.laneCheckLinkValidRet = SOFTBUS_ERR;
+    flags.syncInfoSendRet = SOFTBUS_OK;
+    SetConversationQueryMockFlags(&flags);
+    ConversationBusiness info = MakeBusiness();
+    const char *data = "test_data";
+    SendParam param = { "mock_nid", &info, data, strlen(data), 0 };
+    int32_t ret = LnnSendCtrlMsgByNearField(param, "mock_nid");
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_GT(GetSyncInfoMsgCallCount(), static_cast<uint32_t>(0));
+    EXPECT_EQ(GetLastSyncInfoMsgType(), LNN_INFO_TYPE_CONVERSATION);
+    EXPECT_STREQ(GetLastSyncInfoMsgNetworkId(), "mock_nid");
+}
+
+/*
+ * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_NO_CAP_TEST_002
+ * @tc.desc: LnnSendCtrlMsgByNearField: HML 无能力值 + udid 入参 → 不走 sync info，返回错误交由上层远场。
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_NO_CAP_TEST_002, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("mock_nid", "mock_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.laneManagerNull = true;
+    flags.laneCheckLinkValidRet = SOFTBUS_ERR;
+    flags.syncInfoSendRet = SOFTBUS_OK;
+    SetConversationQueryMockFlags(&flags);
+    ConversationBusiness info = MakeBusiness();
+    const char *data = "test_data";
+    SendParam param = { "mock_udid", &info, data, strlen(data), 0 };
+    uint32_t syncInfoCountBefore = GetSyncInfoMsgCallCount();
+    int32_t ret = LnnSendCtrlMsgByNearField(param, "mock_nid");
+    EXPECT_EQ(ret, SOFTBUS_NETWORK_NOT_SUPPORT);
+    EXPECT_EQ(GetSyncInfoMsgCallCount(), syncInfoCountBefore);
+}
+
+/*
+ * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_TEST_001
+ * @tc.desc: OnLaneAllocFail: deviceId=networkId 且同步信息失败 → 唤醒等待线程返回 NOT_SUPPORT（非 20s 超时）。
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_TEST_001, TestSize.Level1)
+{
+    NearFieldChannelInfo channelInfo;
+    (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
+    channelInfo.laneHandle = 88801;
+    (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "wake_nid");
+    {
+        std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
+        g_nearFieldChannelVec.push_back(channelInfo);
+    }
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("wake_nid", "wake_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.syncInfoSendRet = SOFTBUS_ERR;
+    SetConversationQueryMockFlags(&flags);
+    ConversationBusiness info = MakeBusiness();
+    const char *data = "test_data";
+    EXPECT_EQ(AddAckWaitItem(601, "wake_udid", &info), SOFTBUS_OK);
+    SendParam cacheParam = { "wake_nid", &info, data, strlen(data), 601 };
+    EXPECT_EQ(AddSendMsgCache(cacheParam, "wake_nid"), SOFTBUS_OK);
+
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(88801, -1));
+    EXPECT_EQ(WaitForAck(601), SOFTBUS_NETWORK_NOT_SUPPORT);
+}
+
+/*
+ * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FAIL_TEST_001
+ * @tc.desc: OnLaneAllocFail: 同步信息与远场均失败 → 唤醒等待线程并透传远场错误码（非 20s 超时）。
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FAIL_TEST_001, TestSize.Level1)
+{
+    NearFieldChannelInfo channelInfo;
+    (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
+    channelInfo.laneHandle = 88802;
+    (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "wake_nid2");
+    {
+        std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
+        g_nearFieldChannelVec.push_back(channelInfo);
+    }
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("wake_nid2", "wake_udid2");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.syncInfoSendRet = SOFTBUS_ERR;
+    flags.judgeUserRet = 1; /* 远场返回 SOFTBUS_SOURCE_IS_NOT_PRIMARY_USER */
+    SetConversationQueryMockFlags(&flags);
+    ConversationBusiness info = MakeBusiness();
+    const char *data = "test_data";
+    EXPECT_EQ(AddAckWaitItem(602, "wake_udid2", &info), SOFTBUS_OK);
+    SendParam cacheParam = { "wake_udid2", &info, data, strlen(data), 602 };
+    EXPECT_EQ(AddSendMsgCache(cacheParam, "wake_nid2"), SOFTBUS_OK);
+
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(88802, -1));
+    EXPECT_EQ(WaitForAck(602), SOFTBUS_SOURCE_IS_NOT_PRIMARY_USER);
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_SYNC_INFO_ACK_WAKE_TEST_001
+ * @tc.desc: OnRecvConversationSyncInfo: 收到 ACK 报文 → 唤醒等待线程并返回对端错误码。
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_ACK_WAKE_TEST_001, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("mock_nid", "mock_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    SetConversationQueryMockFlags(&flags);
+    ConversationBusiness info = MakeBusiness();
+    AckMsgInfo ackInfo = {true, 701, 12345};
+    uint32_t payloadLen = 0;
+    uint8_t *payload = BuildSyncInfoPayload(&info, "", 0, &ackInfo, &payloadLen);
+    ASSERT_NE(payload, nullptr);
+
+    EXPECT_EQ(AddAckWaitItem(701, "mock_udid", &info), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION, "mock_nid", payload, payloadLen));
+    EXPECT_EQ(WaitForAck(701), 12345);
+    SoftBusFree(payload);
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_SYNC_INFO_DATA_TEST_001
+ * @tc.desc: OnRecvConversationSyncInfo: 收到数据报文 → 消息入缓存并经 sync info 原路回 ACK。
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_DATA_TEST_001, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("mock_nid", "mock_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    SetConversationQueryMockFlags(&flags);
+    /* 阻断 ability adapter 真实 dlopen：置已加载哨兵使 IsProcExist/PullUpHap 走失败分支 */
+    g_adapterLoader.handle = reinterpret_cast<void *>(1);
+    g_adapterLoader.startAbility = nullptr;
+    g_adapterLoader.isRunningProcess = nullptr;
+    g_adapterLoader.isExtensionAbility = nullptr;
+
+    ConversationBusiness info = MakeBusiness();
+    const char *data = "test_data";
+    uint32_t payloadLen = 0;
+    uint8_t *payload = BuildSyncInfoPayload(&info, data, strlen(data), nullptr, &payloadLen);
+    ASSERT_NE(payload, nullptr);
+
+    uint32_t callCountBefore = GetSyncInfoMsgCallCount();
+    EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION, "mock_nid", payload, payloadLen));
+    /* 进程不存在 → 消息进入接收缓存等待监听注册 */
+    EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(1));
+    /* ACK 经 sync info 原路返回 */
+    EXPECT_GT(GetSyncInfoMsgCallCount(), callCountBefore);
+    EXPECT_EQ(GetLastSyncInfoMsgType(), LNN_INFO_TYPE_CONVERSATION);
+    EXPECT_STREQ(GetLastSyncInfoMsgNetworkId(), "mock_nid");
+
+    for (auto &item : g_recvMsgCacheVec) {
+        SoftBusFree(item.data);
+    }
+    g_recvMsgCacheVec.clear();
+    g_adapterLoader.handle = nullptr;
+    SoftBusFree(payload);
 }
 
 } // namespace OHOS

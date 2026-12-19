@@ -17,6 +17,7 @@
 #define LNN_CONVERSATION_QUERY_MOCK_H
 
 #include "lnn_node_info.h"
+#include "lnn_sync_info_manager_struct.h"
 #include "softbus_bus_center.h"
 
 #ifdef __cplusplus
@@ -42,6 +43,12 @@ typedef struct {
     int32_t getAllDevicesUdidRet;
     uint32_t udidCount;
     bool laneManagerNull;
+    int32_t syncInfoSendRet;      /* LnnSendSyncInfoMsg 返回值 */
+    int32_t laneCheckLinkValidRet; /* LaneCheckLinkValid 返回值 */
+    int32_t regSyncInfoHandlerRet; /* LnnRegSyncInfoHandler 返回值 */
+    int32_t dataSliceRet;          /* DataSlice 返回值 */
+    bool aggregateComplete;        /* DataAggregate 模拟单片聚合完成 */
+    uint32_t aggregateMsgId;       /* DataAggregate 模拟返回的 msgId */
 } ConversationQueryMockFlags;
 
 void SetConversationQueryMockFlags(const ConversationQueryMockFlags *flags);
@@ -50,6 +57,13 @@ ConversationQueryMockFlags GetConversationQueryMockFlags(void);
 void SetMockRemoteNodeInfo(const NodeInfo *info);
 void SetMockLocalNodeInfo(const NodeInfo *info);
 void SetMockRemoteDevInfo(NodeInfo *info, int32_t num);
+
+/* LnnSendSyncInfoMsg 调用统计（供用例断言 sync-info 通道是否被使用） */
+uint32_t GetSyncInfoMsgCallCount(void);
+LnnSyncInfoType GetLastSyncInfoMsgType(void);
+const char *GetLastSyncInfoMsgNetworkId(void);
+/* OnConversationRecvMsg 调用统计（供用例断言消息投递） */
+uint32_t GetOnRecvMsgCallCount(void);
 
 #ifdef __cplusplus
 }
