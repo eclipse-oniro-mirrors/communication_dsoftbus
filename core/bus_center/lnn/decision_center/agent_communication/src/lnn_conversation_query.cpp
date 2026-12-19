@@ -2296,36 +2296,47 @@ static bool ParseAndValidateFragmentHeader(const AuthTransData *data, DataFragme
     return true;
 }
 
-static void ProcessNearFieldReceivedData(AuthManager *auth, const AuthTransData *data,
-    const DataFragmentInfo *header)
+/* 解包并分发收到的报文。
+   入参约定：input 携带分发元信息（udid/networkId/channel/msgId）与原始打包数据（actualMsg/actualMsgLen，info 置空）；
+   解包成功后按 ACK/数据消息分发，内部负责释放解包产物 */
+static void UnpackAndDispatchReceivedData(const ProcessReceivedDataInput *input)
 {
-    const uint8_t *actualData = reinterpret_cast<const uint8_t *>(data->data) + FRAGMENT_HEADER_LEN;
-    uint32_t actualDataLen = data->len - FRAGMENT_HEADER_LEN;
-
     ConversationBusiness info;
     (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
     CloudQueryDataPack pack = {nullptr, 0, false, &info};
     UnPackDeCompressOutput output = {nullptr, 0, nullptr};
 
-    if (UnPackAndDeCompressCloudMsg(actualData, actualDataLen, &pack, &output) != SOFTBUS_OK) {
+    if (UnPackAndDeCompressCloudMsg(reinterpret_cast<const uint8_t *>(input->actualMsg), input->actualMsgLen,
+        &pack, &output) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
         return;
     }
 
     if (pack.isAckMsg) {
-        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u", header->msgId);
-        CompleteAckWait(header->msgId, pack.errCode);
+        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d",
+            input->msgId, pack.errCode);
+        CompleteAckWait(input->msgId, pack.errCode);
     } else {
-        ProcessReceivedDataInput input = {auth->udid, nullptr, &info, output.actualMsg,
-            output.actualMsgLen, CONVERSATION_NEAR_FIELD_WIFI_DIRECT, header->msgId};
-        int32_t ret = ProcessReceivedCloudQueryData(&input);
-        LNN_LOGI(LNN_EVENT, "process received messages done, ret=%{public}d", ret);
+        ProcessReceivedDataInput dispatchInput = {input->udid, input->networkId, &info, output.actualMsg,
+            output.actualMsgLen, input->channel, input->msgId};
+        int32_t ret = ProcessReceivedCloudQueryData(&dispatchInput);
+        LNN_LOGI(LNN_EVENT, "process received messages done, channel=%{public}d, ret=%{public}d",
+            input->channel, ret);
     }
 
     if (output.decompressData != nullptr) {
         SoftBusFree(output.decompressData);
     }
     SoftBusFree(const_cast<char*>(pack.msg));
+}
+
+static void ProcessNearFieldReceivedData(AuthManager *auth, const AuthTransData *data,
+    const DataFragmentInfo *header)
+{
+    ProcessReceivedDataInput input = {auth->udid, nullptr, nullptr,
+        reinterpret_cast<const char *>(data->data) + FRAGMENT_HEADER_LEN, data->len - FRAGMENT_HEADER_LEN,
+        CONVERSATION_NEAR_FIELD_WIFI_DIRECT, header->msgId};
+    UnpackAndDispatchReceivedData(&input);
 }
 
 static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data)
@@ -2369,30 +2380,10 @@ static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data
 static void ProcessSyncInfoReceivedData(const char *networkId, const char *udid,
     const uint8_t *actualData, uint32_t actualDataLen, uint32_t msgId)
 {
-    ConversationBusiness info;
-    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
-    CloudQueryDataPack pack = {nullptr, 0, false, &info};
-    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
-
-    if (UnPackAndDeCompressCloudMsg(actualData, actualDataLen, &pack, &output) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
-        return;
-    }
-
-    if (pack.isAckMsg) {
-        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d", msgId, pack.errCode);
-        CompleteAckWait(msgId, pack.errCode);
-    } else {
-        ProcessReceivedDataInput input = {udid, networkId, &info, output.actualMsg, output.actualMsgLen,
-            CONVERSATION_NEAR_FIELD_SYNC_INFO, msgId};
-        int32_t processRet = ProcessReceivedCloudQueryData(&input);
-        LNN_LOGI(LNN_EVENT, "process received sync info msg done, ret=%{public}d", processRet);
-    }
-
-    if (output.decompressData != nullptr) {
-        SoftBusFree(output.decompressData);
-    }
-    SoftBusFree(const_cast<char*>(pack.msg));
+    ProcessReceivedDataInput input = {udid, networkId, nullptr,
+        reinterpret_cast<const char *>(actualData), actualDataLen,
+        CONVERSATION_NEAR_FIELD_SYNC_INFO, msgId};
+    UnpackAndDispatchReceivedData(&input);
 }
 
 static void OnRecvConversationSyncInfo(LnnSyncInfoType type, const char *networkId, const uint8_t *msg, uint32_t len)
