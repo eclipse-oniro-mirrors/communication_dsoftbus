@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,20 +13,15 @@
  * limitations under the License.
  */
 
+
 #include "nstackx_wifi_stat_linux.h"
 
 #include <ctype.h>
-#include <errno.h>
 
-#include <netlink/attr.h>
 #include <netlink/genl/ctrl.h>
 #include <netlink/genl/family.h>
 #include <netlink/genl/genl.h>
-#include <netlink/socket.h>
 
-#include <linux/socket.h>
-
-#include "nstackx_congestion.h"
 #include "nstackx_error.h"
 #include "nstackx_log.h"
 #include "securec.h"
@@ -34,7 +29,7 @@
 #define TAG "nStackXCongestion"
 #define NETLINK_SOCKET_BUFFER_SIZE 8192
 
-static inline int32_t CheckNl80211MsgBss(struct nlattr *bss[])
+static inline int32_t CheckNl80211MsgBss(const struct nlattr *bss[])
 {
     if (!bss[NL80211_BSS_BSSID] || !bss[NL80211_BSS_STATUS]) {
         return NSTACKX_EFAILED;
@@ -58,8 +53,8 @@ static int32_t GetScanInfo(struct nl_msg *msg, void *arg)
 {
     struct genlmsghdr *gnlh = nlmsg_data(nlmsg_hdr(msg));
 
-    struct nlattr *tb[NL80211_ATTR_MAX + 1] = {0};
-    struct nlattr *bss[NL80211_BSS_MAX + 1] = {0};
+    struct nlattr *tb[NL80211_ATTR_MAX + 1] = { 0 };
+    struct nlattr *bss[NL80211_BSS_MAX + 1] = { 0 };
     struct nla_policy bssPolicy[NL80211_BSS_MAX + 1] = {
         [NL80211_BSS_FREQUENCY] = { .type = NLA_U32 },
         [NL80211_BSS_BSSID] = { },
@@ -85,6 +80,9 @@ static int32_t GetScanInfo(struct nl_msg *msg, void *arg)
     if (memcpy_s(cbRes->mac, ETH_ALEN, nla_data(bss[NL80211_BSS_BSSID]), ETH_ALEN) != NSTACKX_EOK) {
         LOGE(TAG, "memcpy_s failed");
     }
+    if (bss[NL80211_BSS_FREQUENCY]) {
+        cbRes->wifiStationInfo.freq = nla_get_u32(bss[NL80211_BSS_FREQUENCY]);
+    }
     return NL_SKIP;
 }
 
@@ -102,7 +100,7 @@ static inline uint32_t ResolveBitrateInfoInner(struct nlattr *rInfo[])
 
 static int32_t ResolveBitrateInfo(struct nlattr *bitrateAttr, WifiRateInfo *rateInfo)
 {
-    struct nlattr *rInfo[NL80211_RATE_INFO_MAX + 1] = {0};
+    struct nlattr *rInfo[NL80211_RATE_INFO_MAX + 1] = { 0 };
     static struct nla_policy ratePolicy[NL80211_RATE_INFO_MAX + 1] = {
         [NL80211_RATE_INFO_BITRATE] = { .type = NLA_U16 },
         [NL80211_RATE_INFO_BITRATE32] = { .type = NLA_U32 },
@@ -155,10 +153,10 @@ static void GetStationInfoRate(WifiStationInfo *wifiStationInfo, struct nlattr *
 
 static int32_t GetStationInfo(struct nl_msg *msg, void *arg)
 {
-    struct nlattr *tb[NL80211_ATTR_MAX + 1] = {0};
+    struct nlattr *tb[NL80211_ATTR_MAX + 1] = { 0 };
 
     struct genlmsghdr *gnlh = nlmsg_data(nlmsg_hdr(msg));
-    struct nlattr *sinfo[NL80211_STA_INFO_MAX + 1] = {0};
+    struct nlattr *sinfo[NL80211_STA_INFO_MAX + 1] = { 0 };
     static struct nla_policy statsPolicy[NL80211_STA_INFO_MAX + 1] = {
         [NL80211_STA_INFO_SIGNAL] = { .type = NLA_U8 },
         [NL80211_STA_INFO_RX_BITRATE] = { .type = NLA_NESTED },
@@ -187,7 +185,7 @@ int32_t Nl80211Msg(Nl80211MsgSet *nl80211MsgSet)
 {
     struct nl_msg *msg = nlmsg_alloc();
 
-    if (!msg) {
+    if (msg == NULL) {
         LOGE(TAG, "nlmsg_alloc failed.");
         return NSTACKX_ENOMEM;
     }
@@ -215,7 +213,7 @@ int32_t Nl80211Msg(Nl80211MsgSet *nl80211MsgSet)
         goto FAIL_EXIT;
     }
 
-    struct nl_cb *cb = nl_cb_alloc(NL_CB_DEBUG);
+    struct nl_cb *cb = nl_cb_alloc(NL_CB_DEFAULT);
     if (cb == NULL) {
         LOGE(TAG, "nl_cb alloc failed");
         goto FAIL_EXIT;
@@ -229,7 +227,7 @@ int32_t Nl80211Msg(Nl80211MsgSet *nl80211MsgSet)
     }
 
     ret = nl_recvmsgs(nl80211MsgSet->nlDevInfo.nl_sock, cb);
-    if (ret < 0 || errno) {
+    if (ret < 0) {
         LOGE(TAG, "err .%d errno %d ret is %d", err, errno, ret);
         nl_cb_put(cb);
         goto FAIL_EXIT;
@@ -248,6 +246,8 @@ int32_t GetStationHandler(struct nl_msg *msg, HandleParam *handleParam)
 {
     NLA_PUT(msg, NL80211_ATTR_MAC, ETH_ALEN, handleParam->mac);
     return 0;
+nla_put_failure:
+    return -ENOBUFS;
 }
 
 int32_t GetWifiStaInfo(const NLDevInfo nlDevInfo, WifiStationInfo *wifiStationInfo)
@@ -272,6 +272,7 @@ int32_t GetWifiStaInfo(const NLDevInfo nlDevInfo, WifiStationInfo *wifiStationIn
     if (ret != NSTACKX_EOK) {
         return ret;
     }
+    wifiStationInfo->freq = nl80211MsgSet.cbRes.wifiStationInfo.freq;
 
     nl80211MsgSet.cmd = NL80211_CMD_GET_STATION;
     nl80211MsgSet.flags = 0;

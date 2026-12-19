@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,7 +16,12 @@
 #ifndef SYS_EPOLL_H
 #define SYS_EPOLL_H
 
+#include "nstackx_common_header.h"
 #include "sys_util.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef int32_t EpollDesc;
 typedef int32_t TaskDesc;
@@ -40,5 +45,9 @@ static inline void CloseEpollDesc(EpollDesc epollfd)
 {
     CloseDesc(epollfd);
 }
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif // SYS_EPOLL_H
