@@ -432,5 +432,7 @@ LNN_ENHANCE_FUNC(isMultiScreenDevice, IsMultiScreenDevice, bool, (void), (), fal
 LNN_ENHANCE_FUNC(lnnMarkLocalDeviceInfoReady, LnnMarkLocalDeviceInfoReady, void, (void), (),);
 LNN_ENHANCE_FUNC(actionListenDeathCallback, ActionListenDeathCallback, void,
     (const char *pkgName, int32_t pid), (pkgName, pid), );
+LNN_ENHANCE_FUNC(
+    isServiceIdPreLinkByActionId, IsServiceIdPreLinkByActionId, bool, (uint32_t actionId), (actionId), false);
 
 #endif /* G_ENHANCE_LNN_FUNC_TABLE_H */

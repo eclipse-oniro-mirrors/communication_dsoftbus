@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <atomic>
 #include <fstream>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -23,6 +24,7 @@
 #include "disc_ble.h"
 #include "disc_ble_utils.h"
 #include "disc_log.h"
+#include "g_enhance_disc_func.h"
 #include "message_handler.h"
 #include "securec.h"
 #include "softbus_error_code.h"
@@ -95,7 +97,7 @@ static SubscribeOption GetSubscribeOptionForCastPlus()
     return option;
 }
 
-static SubscribeOption GetSubscribeOptionForCastPlusGetHandle(const std::string custData)
+static SubscribeOption GetSubscribeOptionForCastPlusGetHandle(const std::string &custData)
 {
     SubscribeOption option {};
     option.freq = LOW;
@@ -300,6 +302,156 @@ HWTEST_F(DiscBleTest, StartActiveDiscovery003, TestSize.Level1)
     EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_INVALID_PARAM);
     EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_INVALID_PARAM);
     DISC_LOGI(DISC_TEST, "StartActiveDiscovery003 end ----");
+}
+
+static constexpr int32_t HML_TEST_DEVICE_TYPE = 7;
+static constexpr int32_t HML_TEST_CHANNEL_ID = 3;
+static constexpr int32_t START_ACTION_WAIT_MS = 1000;
+static std::atomic<bool> g_startActionCalled = false;
+static std::atomic<int32_t> g_capturedDevice = -1;
+static std::atomic<int32_t> g_capturedChannel = -1;
+
+static int32_t CaptureStartActionPreLinkOk(int32_t device, int32_t channel)
+{
+    if (device == 0 && channel == 0) {
+        return SOFTBUS_OK;
+    }
+    if (!g_startActionCalled) {
+        g_startActionCalled = true;
+        g_capturedDevice = device;
+        g_capturedChannel = channel;
+    }
+    return SOFTBUS_OK;
+}
+
+static int32_t CaptureStartActionPreLinkErr(int32_t device, int32_t channel)
+{
+    if (device == 0 && channel == 0) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (!g_startActionCalled) {
+        g_startActionCalled = true;
+        g_capturedDevice = device;
+        g_capturedChannel = channel;
+    }
+    return SOFTBUS_INVALID_PARAM;
+}
+
+static void ResetStartActionCapture()
+{
+    g_startActionCalled = false;
+    g_capturedDevice = -1;
+    g_capturedChannel = -1;
+}
+
+/*
+ * @tc.name: StartActiveDiscoveryHmlActionParam001
+ * @tc.desc: start active discovery with HML preLinkType and deviceType/channelId in capabilityData,
+ *           verify the action start param is passed to the registered enhance function
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, StartActiveDiscoveryHmlActionParam001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryHmlActionParam001 begin ----");
+    NiceMock<BleMock> bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    BleMock::TurnOnBt();
+
+    ResetStartActionCapture();
+    DiscEnhanceFuncList *enhanceList = DiscEnhanceFuncListGet();
+    ASSERT_NE(enhanceList, nullptr);
+    enhanceList->distDiscoveryStartActionPreLink = CaptureStartActionPreLinkOk;
+
+    std::string capData = R"({"castPlus":"1122","extCustData":"1122","preLinkType":"HML",)"
+        R"("deviceType":7,"channelId":3})";
+    SubscribeOption option = GetSubscribeOptionForCastPlusGetHandle(capData);
+    EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_OK);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(START_ACTION_WAIT_MS));
+    EXPECT_TRUE(g_startActionCalled.load());
+    EXPECT_EQ(g_capturedDevice.load(), HML_TEST_DEVICE_TYPE);
+    EXPECT_EQ(g_capturedChannel.load(), HML_TEST_CHANNEL_ID);
+
+    EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+    enhanceList->distDiscoveryStartActionPreLink = nullptr;
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryHmlActionParam001 end ----");
+}
+
+/*
+ * @tc.name: StartActiveDiscoveryPreLinkNotHml001
+ * @tc.desc: start active discovery with non-HML preLinkType, action pre-link should not be started
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, StartActiveDiscoveryPreLinkNotHml001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryPreLinkNotHml001 begin ----");
+    NiceMock<BleMock> bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    BleMock::TurnOnBt();
+
+    ResetStartActionCapture();
+    DiscEnhanceFuncList *enhanceList = DiscEnhanceFuncListGet();
+    ASSERT_NE(enhanceList, nullptr);
+    enhanceList->distDiscoveryStartActionPreLink = CaptureStartActionPreLinkOk;
+
+    std::string capData = R"({"castPlus":"1122","extCustData":"1122","preLinkType":"P2P"})";
+    SubscribeOption option = GetSubscribeOptionForCastPlusGetHandle(capData);
+    EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_OK);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(START_ACTION_WAIT_MS));
+    EXPECT_FALSE(g_startActionCalled.load());
+
+    EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+    enhanceList->distDiscoveryStartActionPreLink = nullptr;
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryPreLinkNotHml001 end ----");
+}
+
+/*
+ * @tc.name: StartActiveDiscoveryHmlStubErr001
+ * @tc.desc: start active discovery with HML preLinkType while the registered enhance function
+ *           returns an error, process should not crash
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, StartActiveDiscoveryHmlStubErr001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryHmlStubErr001 begin ----");
+    NiceMock<BleMock> bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    BleMock::TurnOnBt();
+
+    ResetStartActionCapture();
+    DiscEnhanceFuncList *enhanceList = DiscEnhanceFuncListGet();
+    ASSERT_NE(enhanceList, nullptr);
+    enhanceList->distDiscoveryStartActionPreLink = CaptureStartActionPreLinkErr;
+
+    std::string capData = R"({"castPlus":"1122","extCustData":"1122","preLinkType":"HML",)"
+        R"("deviceType":7,"channelId":3})";
+    SubscribeOption option = GetSubscribeOptionForCastPlusGetHandle(capData);
+    EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_OK);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(START_ACTION_WAIT_MS));
+    EXPECT_TRUE(g_startActionCalled.load());
+    EXPECT_EQ(g_capturedDevice.load(), HML_TEST_DEVICE_TYPE);
+    EXPECT_EQ(g_capturedChannel.load(), HML_TEST_CHANNEL_ID);
+
+    EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+    enhanceList->distDiscoveryStartActionPreLink = nullptr;
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryHmlStubErr001 end ----");
 }
 
 /*

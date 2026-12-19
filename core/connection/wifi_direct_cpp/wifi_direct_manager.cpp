@@ -212,14 +212,15 @@ static void RegisterStatusListener(struct WifiDirectStatusListener *listener)
     g_listeners.push_back(*listener);
 }
 
-static int32_t PrejudgeAvailability(const char *remoteNetworkId, enum WifiDirectLinkType connectType)
+static int32_t PrejudgeAvailability(
+    const char *remoteNetworkId, enum WifiDirectLinkType connectType, int32_t deviceType)
 {
-    CONN_LOGI(CONN_WIFI_DIRECT, "enter");
+    CONN_LOGI(CONN_WIFI_DIRECT, "enter, deviceType=%{public}d", deviceType);
     CONN_CHECK_AND_RETURN_RET_LOGE(
         remoteNetworkId != nullptr, SOFTBUS_INVALID_PARAM, CONN_WIFI_DIRECT, "remote networkid is null");
     auto selector = OHOS::SoftBus::ProcessorSelectorFactory::GetInstance().NewSelector();
     auto processor = (*selector)(remoteNetworkId, connectType);
-    return processor->PrejudgeAvailability(connectType);
+    return processor->PrejudgeAvailability(connectType, deviceType);
 }
 
 static void RefreshRelationShip(const char *remoteUuid, const char *remoteMac)

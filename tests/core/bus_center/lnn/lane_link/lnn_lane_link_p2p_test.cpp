@@ -265,6 +265,48 @@ int32_t GetConcurrencyLaneReqIdByConnReqIdFail(uint32_t connReqId, uint32_t *lan
     return SOFTBUS_INVALID_PARAM;
 }
 
+int32_t GetConcurrencyLaneReqIdByActionIdOk(uint32_t actionId, uint32_t *laneReqId)
+{
+    (void)actionId;
+    (void)laneReqId;
+    return SOFTBUS_OK;
+}
+
+int32_t GetConcurrencyLaneReqIdByActionIdFail(uint32_t actionId, uint32_t *laneReqId)
+{
+    (void)actionId;
+    (void)laneReqId;
+    return SOFTBUS_INVALID_PARAM;
+}
+
+int32_t UpdateConcurrencyReuseLaneReqIdByActionIdTest(uint32_t actionId, uint32_t reuseLaneReqId, uint32_t connReqId)
+{
+    (void)actionId;
+    (void)reuseLaneReqId;
+    (void)connReqId;
+    return SOFTBUS_OK;
+}
+
+int32_t UpdateConcurrencyReuseLaneReqIdByActionIdFail(uint32_t actionId, uint32_t reuseLaneReqId, uint32_t connReqId)
+{
+    (void)actionId;
+    (void)reuseLaneReqId;
+    (void)connReqId;
+    return SOFTBUS_INVALID_PARAM;
+}
+
+bool IsServiceIdPreLinkByActionIdOk(uint32_t actionId)
+{
+    (void)actionId;
+    return true;
+}
+
+bool IsServiceIdPreLinkByActionIdFail(uint32_t actionId)
+{
+    (void)actionId;
+    return false;
+}
+
 static struct WifiDirectManager g_manager = {
     .isNegotiateChannelNeeded = nullptr,
     .getRequestId = GetRequestId,
@@ -323,6 +365,62 @@ HWTEST_F(LNNLaneLinkP2pTest, TRY_CONCURRENCY_PRE_LINK_CONN_TEST_001, TestSize.Le
     EXPECT_NO_FATAL_FAILURE(TryConcurrencyPreLinkConn(&request, LANEREQID, &connectInfo));
     funcList.updateConcurrencyReuseLaneReqIdByUdid = UpdateConcurrencyReuseLaneReqIdByUdidTest;
     EXPECT_NO_FATAL_FAILURE(TryConcurrencyPreLinkConn(&request, LANEREQID, &connectInfo));
+}
+
+/*
+ * @tc.name: TRY_CONCURRENCY_TO_CONN_TEST_001
+ * @tc.desc: TryConcurrencyToConn test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNLaneLinkP2pTest, TRY_CONCURRENCY_TO_CONN_TEST_001, TestSize.Level1)
+{
+    LinkRequest request;
+    (void)memset_s(&request, sizeof(LinkRequest), 0, sizeof(LinkRequest));
+    request.actionAddr = ACTION_ADDR;
+
+    WifiDirectConnectInfo connectInfo;
+    (void)memset_s(&connectInfo, sizeof(WifiDirectConnectInfo), 0, sizeof(WifiDirectConnectInfo));
+
+    LnnEnhanceFuncList funcList = { nullptr };
+    NiceMock<LaneLinkP2pDepsInterfaceMock> linkP2pMock;
+    EXPECT_CALL(linkP2pMock, LnnEnhanceFuncListGet).WillRepeatedly(Return(&funcList));
+
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV6);
+
+    funcList.getConcurrencyLaneReqIdByActionId = GetConcurrencyLaneReqIdByActionIdOk;
+    funcList.updateConcurrencyReuseLaneReqIdByActionId = UpdateConcurrencyReuseLaneReqIdByActionIdTest;
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV4);
+
+    funcList.updateConcurrencyReuseLaneReqIdByActionId = UpdateConcurrencyReuseLaneReqIdByActionIdFail;
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV4);
+
+    funcList.getConcurrencyLaneReqIdByActionId = GetConcurrencyLaneReqIdByActionIdFail;
+    funcList.isServiceIdPreLinkByActionId = IsServiceIdPreLinkByActionIdOk;
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV4);
+
+    funcList.isServiceIdPreLinkByActionId = IsServiceIdPreLinkByActionIdFail;
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV6);
 }
 
 /*

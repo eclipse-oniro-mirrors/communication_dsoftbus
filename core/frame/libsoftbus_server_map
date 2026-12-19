@@ -301,6 +301,7 @@
         IsNeedUDIDAbatement;
         IsPotentialTrustedDevice;
         IsPowerControlEnabled;
+        IsServiceIdPreLinkByActionId;
         IsSleEnabled;
         IsSparkGroupEnabled;
         IsSupportLowLatency;

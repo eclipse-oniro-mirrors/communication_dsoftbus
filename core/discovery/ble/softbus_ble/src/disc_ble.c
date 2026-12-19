@@ -202,6 +202,11 @@ typedef struct {
     uint8_t capabilityPos;
 } DiscBleFilterOption;
 
+typedef struct {
+    int32_t device;
+    int32_t channel;
+} BleActionStartParam;
+
 static ScanSetting g_scanTable[FREQ_BUTT] = {
     {SOFTBUS_BC_SCAN_WINDOW_P2, SOFTBUS_BC_SCAN_INTERVAL_P2},
     {SOFTBUS_BC_SCAN_WINDOW_P10, SOFTBUS_BC_SCAN_INTERVAL_P10},
@@ -1708,7 +1713,7 @@ static bool IsCastCapExist(uint32_t mode)
     return true;
 }
 
-static bool GetStartIsTakeHmlInfo(int32_t funcCode)
+static bool GetStartIsTakeHmlInfo(int32_t funcCode, BleActionStartParam *param)
 {
     DISC_CHECK_AND_RETURN_RET_LOGD(funcCode == START_ACTIVE_DISCOVERY, false, DISC_BLE, "no need process");
 
@@ -1726,13 +1731,26 @@ static bool GetStartIsTakeHmlInfo(int32_t funcCode)
 
     char preLink[PRE_LINK_MAX_LEN] = {0};
     bool res = GetJsonObjectStringItem(json, BLE_DISCOVERY_KEY_PRE_LINKTYPE, preLink, PRE_LINK_MAX_LEN);
-    cJSON_Delete(json);
-    DISC_CHECK_AND_RETURN_RET_LOGW(res, false, DISC_BLE, "get preLinkType fail, preLinkType=%{public}s", preLink);
-
-    if (strcmp(preLink, BLE_DISCOVERY_KEY_HML) == 0) {
-        return true;
+    if (!res) {
+        cJSON_Delete(json);
+        DISC_LOGW(DISC_BLE, "get preLinkType fail");
+        return false;
     }
-    return false;
+    if (strcmp(preLink, BLE_DISCOVERY_KEY_HML) != 0) {
+        cJSON_Delete(json);
+        DISC_LOGW(DISC_BLE, "preLinkType is not HML, preLinkType=%{public}s", preLink);
+        return false;
+    }
+    if (param != NULL) {
+        param->device = 0;
+        param->channel = 0;
+        (void)GetJsonObjectInt32Item(json, BLE_DISCOVERY_KEY_DEVICE_TYPE, &param->device);
+        (void)GetJsonObjectInt32Item(json, BLE_DISCOVERY_KEY_CHANNEL_ID, &param->channel);
+        DISC_LOGI(
+            DISC_BLE, "get action start param, device=%{public}d, channel=%{public}d", param->device, param->channel);
+    }
+    cJSON_Delete(json);
+    return true;
 }
 
 static bool GetStopIsTakeHmlInfo(uint8_t publishFlags, uint8_t activeFlags,
@@ -1820,14 +1838,26 @@ static int32_t ProcessBleDiscFunc(bool isStart, uint8_t publishFlags, uint8_t ac
         DISC_LOGE(DISC_BLE, "process ble info manager fail");
         return ret;
     }
+    void *msgObj = NULL;
     if (isStart) {
-        processHml = GetStartIsTakeHmlInfo(funcCode);
+        BleActionStartParam actionParam = { 0 };
+        processHml = GetStartIsTakeHmlInfo(funcCode, &actionParam);
+        if (processHml) {
+            BleActionStartParam *param = (BleActionStartParam *)SoftBusCalloc(sizeof(BleActionStartParam));
+            if (param != NULL) {
+                *param = actionParam;
+                msgObj = param;
+            } else {
+                DISC_LOGE(DISC_BLE, "malloc ble action start param fail");
+            }
+        }
     }
     UpdateCustData(funcCode, option, isStart);
-    SoftBusMessage *msg = CreateBleHandlerMsg(funcCode, processHml, advertiserStatus, NULL);
+    SoftBusMessage *msg = CreateBleHandlerMsg(funcCode, processHml, advertiserStatus, msgObj);
     if (msg == NULL) {
         DfxRecordBleProcessEnd(publishFlags, activeFlags, funcCode, option, SOFTBUS_MALLOC_ERR);
         DISC_LOGE(DISC_BLE, "CreateBleHandlerMsg fail");
+        SoftBusFree(msgObj);
         return SOFTBUS_MALLOC_ERR;
     }
     g_discBleHandler.looper->PostMessage(g_discBleHandler.looper, msg);
@@ -2346,7 +2376,7 @@ static void DistBleUpdateConAdv()
     DISC_CHECK_AND_RETURN_LOGD(isCastDiscoveryReg, DISC_BLE, "castplus disc not start");
 
     DISC_CHECK_AND_RETURN_LOGW(g_bleAdvertiser[CON_ADV_ID].isAdvertising, DISC_BLE, "con adv not start");
-    (void)DistDiscoveryStartActionPreLinkPacked();
+    (void)DistDiscoveryStartActionPreLinkPacked(0, 0);
     UpdateAdvertiser(CON_ADV_ID);
 }
 
@@ -2387,10 +2417,19 @@ static void DiscBleMsgHandlerExt(SoftBusMessage *msg)
 static void ProcessStartAction(SoftBusMessage *msg)
 {
     DISC_CHECK_AND_RETURN_LOGE(msg != NULL, DISC_BLE, "msg is null");
+    BleActionStartParam *param = (BleActionStartParam *)msg->obj;
+    msg->obj = NULL;
+    int32_t device = 0;
+    int32_t channel = 0;
+    if (param != NULL) {
+        device = param->device;
+        channel = param->channel;
+        SoftBusFree(param);
+    }
     bool needStart = (bool)msg->arg1;
     DISC_CHECK_AND_RETURN_LOGW(needStart, DISC_BLE, "no need start action");
     g_needActionListen = true;
-    int32_t ret = DistDiscoveryStartActionPreLinkPacked();
+    int32_t ret = DistDiscoveryStartActionPreLinkPacked(device, channel);
     DISC_CHECK_AND_RETURN_LOGW(ret == SOFTBUS_OK, DISC_BLE, "dist start action preLink fail");
 }
 
