@@ -159,6 +159,13 @@ static bool ServerReadSessionAttrs(IpcIo *req, SessionAttribute *getAttr)
             TRANS_LOGE(TRANS_CTRL, "memcpy linkType failed");
             return false;
         }
+        for (int32_t i = 0; i < getAttr->linkTypeNum; ++i) {
+            if ((uint32_t)(int32_t)getAttr->linkType[i] > LINK_TYPE_MAX) {
+                TRANS_LOGE(TRANS_CTRL, "invalid linkType=%{public}d, index=%{public}d",
+                    (int32_t)getAttr->linkType[i], i);
+                return false;
+            }
+        }
     }
 
     if (!ReadInt32(req, &getAttr->attr.streamAttr.streamType)) {
