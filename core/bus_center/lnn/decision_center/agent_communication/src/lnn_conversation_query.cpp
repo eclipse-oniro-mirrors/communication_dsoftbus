@@ -2026,7 +2026,8 @@ void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
     }
 
     /* 聚合缓冲与解包产物均归本函数释放 */
-    UnpackedMsg unpackResult = { 0 };
+    UnpackedMsg unpackResult;
+    (void)memset_s(&unpackResult, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
     if (UnpackReceivedMsg(assembledData, assembledLen, &unpackResult) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
         SoftBusFree(assembledData);
@@ -2316,7 +2317,8 @@ static bool ParseAndValidateFragmentHeader(const AuthTransData *data, DataFragme
 static void ProcessNearFieldReceivedData(const char *networkId, const AuthTransData *data,
     const DataFragmentInfo *header)
 {
-    UnpackedMsg result = { 0 };
+    UnpackedMsg result;
+    (void)memset_s(&result, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
     const uint8_t *actualData = reinterpret_cast<const uint8_t *>(data->data) + FRAGMENT_HEADER_LEN;
     if (UnpackReceivedMsg(actualData, data->len - FRAGMENT_HEADER_LEN, &result) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
@@ -2367,7 +2369,8 @@ static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data
 static void ProcessSyncInfoReceivedData(const char *networkId,
     const uint8_t *actualData, uint32_t actualDataLen, uint32_t msgId)
 {
-    UnpackedMsg result = { 0 };
+    UnpackedMsg result;
+    (void)memset_s(&result, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
     if (UnpackReceivedMsg(actualData, actualDataLen, &result) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
         return;
