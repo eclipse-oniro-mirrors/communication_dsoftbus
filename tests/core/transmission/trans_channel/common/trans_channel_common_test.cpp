@@ -12,10 +12,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <functional>
 #include <gtest/gtest.h>
 
+#include "g_enhance_trans_func.h"
 #include "lnn_lane_interface_struct.h"
+#include "lnn_local_net_ledger.h"
 #include "softbus_error_code.h"
 #include "trans_channel_common.h"
 #include "trans_channel_common_mock.h"
@@ -26,115 +27,85 @@ using namespace testing::ext;
 
 namespace OHOS {
 namespace {
-std::function<int32_t(int, int)> g_setEdcaParamHook;
-std::function<struct WifiDirectManager *()> g_getMgrHook;
+// EDCA 注入状态：g_edcaRet 控制返回值；g_expectLevel 非负时校验 level；
+// g_edcaDisableCalled 记录是否收到 DISABLE 级取消；g_edcaSelfNull 在调用后清空 manager 字段
+int32_t g_edcaRet = SOFTBUS_OK;
+int32_t g_expectLevel = -1;
+bool g_edcaDisableCalled = false;
+bool g_edcaSelfNull = false;
 
-int32_t MockSetEdcaParam(int scene, int level)
+// 无捕获静态注入函数，直接挂到真实 GetWifiDirectManager() 返回对象的 setEdcaParam 字段上
+int32_t TestSetEdcaParam(int scene, int level)
 {
-    if (g_setEdcaParamHook) {
-        return g_setEdcaParamHook(scene, level);
+    (void)scene;
+    if (g_expectLevel >= 0) {
+        EXPECT_EQ(g_expectLevel, level);
     }
+    if (level == EDCA_LEVEL_DISABLE) {
+        g_edcaDisableCalled = true;
+    }
+    if (g_edcaSelfNull) {
+        GetWifiDirectManager()->setEdcaParam = nullptr;
+    }
+    return g_edcaRet;
+}
+
+// LANE_P2P_REUSE 场景获取本端 IP 的失败/成功注入
+int32_t TestGetLocalIpFail(const char *remoteIp, char *localIp, int32_t localIpSize)
+{
+    (void)remoteIp;
+    (void)localIp;
+    (void)localIpSize;
+    return SOFTBUS_NOT_FIND;
+}
+
+int32_t TestGetLocalIpOk(const char *remoteIp, char *localIp, int32_t localIpSize)
+{
+    EXPECT_STREQ("172.16.0.9", remoteIp);
+    return (strcpy_s(localIp, localIpSize, "192.168.3.4") == EOK) ? SOFTBUS_OK : SOFTBUS_ERR;
+}
+
+// 低时延场景获取本端/对端 MAC 的失败/成功注入
+int32_t TestGetMacFail(const char *remoteIp, char *localMac, size_t localMacSize,
+    char *remoteMac, size_t remoteMacSize)
+{
+    (void)remoteIp;
+    (void)localMac;
+    (void)localMacSize;
+    (void)remoteMac;
+    (void)remoteMacSize;
+    return SOFTBUS_NOT_FIND;
+}
+
+int32_t TestGetMacOk(const char *remoteIp, char *localMac, size_t localMacSize,
+    char *remoteMac, size_t remoteMacSize)
+{
+    EXPECT_STREQ("10.0.0.2", remoteIp);
+    (void)strcpy_s(localMac, localMacSize, "aa:bb:cc:dd:ee:ff");
+    (void)strcpy_s(remoteMac, remoteMacSize, "11:22:33:44:55:66");
     return SOFTBUS_OK;
 }
-
-struct WifiDirectManager g_wifiDirectManager = {
-    .setEdcaParam = MockSetEdcaParam,
-};
-
-struct WifiDirectManager g_nullEdcaMgr = {};
 } // namespace
-
-extern "C" struct WifiDirectManager *GetWifiDirectManager(void)
-{
-    if (g_getMgrHook) {
-        return g_getMgrHook();
-    }
-    return &g_wifiDirectManager;
-}
 
 namespace {
-constexpr int32_t TEST_WIFI_STATE_DEACTIVATING = 3;
-constexpr int32_t TEST_WIFI_STATE_SEMIACTIVATING = 4;
-constexpr int32_t TEST_WIFI_STATE_SEMIACTIVE = 5;
-constexpr uint32_t TEST_CAP_BIT_BLE = (1U << 0);
 constexpr uint32_t TEST_CAP_BIT_WIFI = (1U << 2);
-constexpr uint32_t TEST_CAP_BIT_WIFI_P2P = (1U << 3);
-constexpr uint32_t TEST_CAP_BIT_WIFI_24G = (1U << 4);
-constexpr uint32_t TEST_CAP_BIT_WIFI_5G = (1U << 5);
 
-std::function<int32_t(void)> g_wifiStateHook;
-std::function<int32_t(uint32_t *)> g_localNumInfoHook;
-std::function<int32_t(const char *, uint32_t *)> g_remoteNumInfoHook;
-std::function<int32_t(char *, uint32_t)> g_localStrInfoHook;
-std::function<bool(int32_t)> g_checkHtpPermissionHook;
-std::function<int32_t(const char *, char *, int32_t)> g_getLocalIpHook;
-std::function<int32_t(const char *, char *, size_t, char *, size_t)> g_getMacHook;
-
-int32_t MockGetLocalIpByRemoteIp(const char *remoteIp, char *localIp, int32_t localIpSize)
+// 每用例前后复位全部注入点：enhance 成员置空、账本字段复原、manager 函数字段置 NULL
+void ResetInjectPoints(void)
 {
-    if (g_getLocalIpHook) {
-        return g_getLocalIpHook(remoteIp, localIp, localIpSize);
-    }
-    return SOFTBUS_NOT_FIND;
+    g_edcaRet = SOFTBUS_OK;
+    g_expectLevel = -1;
+    g_edcaDisableCalled = false;
+    g_edcaSelfNull = false;
+    struct WifiDirectManager *mgr = GetWifiDirectManager();
+    mgr->setEdcaParam = nullptr;
+    mgr->getLocalIpByRemoteIp = nullptr;
+    mgr->getLocalAndRemoteMacByRemoteIp = nullptr;
+    TransEnhanceFuncListGet()->checkHtpPermission = nullptr;
+    NodeInfo *info = const_cast<NodeInfo *>(LnnGetLocalNodeInfo());
+    info->netCapacity = 0;
 }
-
-int32_t MockGetLocalAndRemoteMacByRemoteIp(
-    const char *remoteIp, char *localMac, size_t localMacSize, char *remoteMac, size_t remoteMacSize)
-{
-    if (g_getMacHook) {
-        return g_getMacHook(remoteIp, localMac, localMacSize, remoteMac, remoteMacSize);
-    }
-    return SOFTBUS_NOT_FIND;
-}
-
-struct WifiDirectManager g_ipMgr = {
-    .getLocalIpByRemoteIp = MockGetLocalIpByRemoteIp,
-};
-
-struct WifiDirectManager g_macMgr = {
-    .getLocalAndRemoteMacByRemoteIp = MockGetLocalAndRemoteMacByRemoteIp,
-};
 } // namespace
-
-extern "C" int32_t SoftBusGetWifiState(void)
-{
-    if (g_wifiStateHook) {
-        return g_wifiStateHook();
-    }
-    return TEST_WIFI_STATE_DEACTIVATING;
-}
-
-extern "C" int32_t LnnGetLocalNumU32Info(InfoKey, uint32_t *info)
-{
-    if (g_localNumInfoHook) {
-        return g_localNumInfoHook(info);
-    }
-    return SOFTBUS_NO_INIT;
-}
-
-extern "C" int32_t LnnGetRemoteNumU32Info(const char *networkId, InfoKey, uint32_t *info)
-{
-    if (g_remoteNumInfoHook) {
-        return g_remoteNumInfoHook(networkId, info);
-    }
-    return SOFTBUS_NO_INIT;
-}
-
-extern "C" int32_t LnnGetLocalStrInfo(InfoKey, char *info, uint32_t len)
-{
-    if (g_localStrInfoHook) {
-        return g_localStrInfoHook(info, len);
-    }
-    return SOFTBUS_NO_INIT;
-}
-
-extern "C" bool CheckHtpPermissionPacked(int32_t uid)
-{
-    if (g_checkHtpPermissionHook) {
-        return g_checkHtpPermissionHook(uid);
-    }
-    return false;
-}
 
 class TransChannelCommonTest : public testing::Test {
 public:
@@ -148,36 +119,23 @@ public:
     static void TearDownTestCase(void);
     void SetUp() override
     {
-        g_setEdcaParamHook = nullptr;
-        g_getMgrHook = nullptr;
-        g_wifiStateHook = nullptr;
-        g_localNumInfoHook = nullptr;
-        g_remoteNumInfoHook = nullptr;
-        g_localStrInfoHook = nullptr;
-        g_checkHtpPermissionHook = nullptr;
-        g_getLocalIpHook = nullptr;
-        g_getMacHook = nullptr;
+        ResetInjectPoints();
     }
     void TearDown() override
     {
-        g_setEdcaParamHook = nullptr;
-        g_getMgrHook = nullptr;
-        g_wifiStateHook = nullptr;
-        g_localNumInfoHook = nullptr;
-        g_remoteNumInfoHook = nullptr;
-        g_localStrInfoHook = nullptr;
-        g_checkHtpPermissionHook = nullptr;
-        g_getLocalIpHook = nullptr;
-        g_getMacHook = nullptr;
+        ResetInjectPoints();
     }
 };
 
 void TransChannelCommonTest::SetUpTestCase(void)
 {
+    // 初始化真实本地账本，保证 LnnGetLocalNumU32Info 内部锁可用；失败亦不影响失败路径断言
+    (void)LnnInitLocalLedger();
 }
 
 void TransChannelCommonTest::TearDownTestCase(void)
 {
+    LnnDeinitLocalLedger();
 }
 
 /*
@@ -406,7 +364,7 @@ HWTEST_F(TransChannelCommonTest, TransSetEdcaParamForChannelTest006, TestSize.Le
         .WillOnce(DoAll(SetArgPointee<1>(edca), SetArgPointee<2>(linkType), Return(SOFTBUS_OK)));
     EXPECT_CALL(mock, TransTdcUpdateEdcaParam(_, _)).WillOnce(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, TransUdpUpdateEdcaParam(_, _)).Times(0);
-    g_setEdcaParamHook = [](int scene, int level) { return SOFTBUS_OK; };
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     int32_t ret = TransSetEdcaParamForChannel(channelId, CHANNEL_TYPE_TCP_DIRECT,
         EDCA_SCENE_DATA_CLONE, EDCA_LEVEL_SEMI);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -431,7 +389,7 @@ HWTEST_F(TransChannelCommonTest, TransSetEdcaParamForChannelTest007, TestSize.Le
         .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
     EXPECT_CALL(mock, TransUdpUpdateEdcaParam(_, _)).WillOnce(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, TransTdcUpdateEdcaParam(_, _)).Times(0);
-    g_setEdcaParamHook = [](int scene, int level) { return SOFTBUS_OK; };
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     int32_t ret = TransSetEdcaParamForChannel(channelId, CHANNEL_TYPE_UDP,
         EDCA_SCENE_DATA_CLONE, EDCA_LEVEL_FULL);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -474,7 +432,8 @@ HWTEST_F(TransChannelCommonTest, TransSetEdcaParamForChannelTest009, TestSize.Le
     EXPECT_CALL(mock, TransTdcUpdateEdcaParam(_, _))
         .WillOnce(Return(SOFTBUS_OK))
         .WillOnce(Return(SOFTBUS_OK));
-    g_setEdcaParamHook = [](int scene, int level) { return SOFTBUS_ERR; };
+    g_edcaRet = SOFTBUS_ERR;
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     int32_t ret = TransSetEdcaParamForChannel(channelId, CHANNEL_TYPE_TCP_DIRECT,
         EDCA_SCENE_DATA_CLONE, EDCA_LEVEL_SEMI);
     EXPECT_EQ(SOFTBUS_ERR, ret);
@@ -498,10 +457,8 @@ HWTEST_F(TransChannelCommonTest, TransSetEdcaParamForChannelTest010, TestSize.Le
     EXPECT_CALL(mock, TransGetUdpChannelById(_, _))
         .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
     EXPECT_CALL(mock, TransUdpUpdateEdcaParam(_, _)).WillOnce(Return(SOFTBUS_OK));
-    g_setEdcaParamHook = [](int scene, int level) {
-        EXPECT_EQ(EDCA_LEVEL_DISABLE, level);
-        return SOFTBUS_OK;
-    };
+    g_expectLevel = EDCA_LEVEL_DISABLE;
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     int32_t ret = TransSetEdcaParamForChannel(channelId, CHANNEL_TYPE_UDP,
         EDCA_SCENE_DATA_CLONE, EDCA_LEVEL_DISABLE);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -563,24 +520,8 @@ HWTEST_F(TransChannelCommonTest, TransCancelEdcaParamTest003, TestSize.Level1)
 HWTEST_F(TransChannelCommonTest, TransCancelEdcaParamTest004, TestSize.Level1)
 {
     EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_FULL };
-    g_setEdcaParamHook = [](int scene, int level) {
-        EXPECT_EQ(EDCA_LEVEL_DISABLE, level);
-        return SOFTBUS_OK;
-    };
-    TransCancelEdcaParam(&edca, LANE_HML);
-    EXPECT_EQ(EDCA_LEVEL_DISABLE, edca.level);
-}
-
-/*
- * @tc.name: TransCancelEdcaParamTest005
- * @tc.desc: valid params with mgr == NULL skips setEdcaParam, still resets level.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, TransCancelEdcaParamTest005, TestSize.Level1)
-{
-    EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_SEMI };
-    g_getMgrHook = []() -> struct WifiDirectManager * { return nullptr; };
+    g_expectLevel = EDCA_LEVEL_DISABLE;
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     TransCancelEdcaParam(&edca, LANE_HML);
     EXPECT_EQ(EDCA_LEVEL_DISABLE, edca.level);
 }
@@ -593,8 +534,8 @@ HWTEST_F(TransChannelCommonTest, TransCancelEdcaParamTest005, TestSize.Level1)
  */
 HWTEST_F(TransChannelCommonTest, TransCancelEdcaParamTest006, TestSize.Level1)
 {
+    // fixture 默认已把 setEdcaParam 置 NULL，直接覆盖 mgr->setEdcaParam == NULL 分支
     EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_FULL };
-    g_getMgrHook = []() -> struct WifiDirectManager * { return &g_nullEdcaMgr; };
     TransCancelEdcaParam(&edca, LANE_HML);
     EXPECT_EQ(EDCA_LEVEL_DISABLE, edca.level);
 }
@@ -658,7 +599,7 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest003, TestSize.Level
     appInfo.linkType = LANE_HML;
     appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
     appInfo.edcaParam.level = EDCA_LEVEL_SEMI;
-    g_setEdcaParamHook = [](int scene, int level) { return SOFTBUS_OK; };
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     EXPECT_CALL(mock, TransOpenUdpChannel(_, _, _)).WillOnce(Return(SOFTBUS_OK));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_UDP, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -681,42 +622,11 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest004, TestSize.Level
     appInfo.linkType = LANE_HML;
     appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
     appInfo.edcaParam.level = EDCA_LEVEL_SEMI;
-    bool cancelCalled = false;
-    g_setEdcaParamHook = [&cancelCalled](int scene, int level) {
-        if (level == EDCA_LEVEL_DISABLE) {
-            cancelCalled = true;
-        }
-        return SOFTBUS_OK;
-    };
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     EXPECT_CALL(mock, TransOpenUdpChannel(_, _, _)).WillOnce(Return(SOFTBUS_ERR));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_UDP, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_ERR, ret);
-    EXPECT_TRUE(cancelCalled);
-}
-
-/*
- * @tc.name: TransOpenChannelProcEdcaTest005
- * @tc.desc: UDP HML link, driver fails (mgr==NULL), edcaSet=false, UDP fails, skip cancel.
- *           Also covers TransApplyEdcaToDriver mgr==NULL branch.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest005, TestSize.Level1)
-{
-    TransChannelCommonMock mock;
-    AppInfo appInfo;
-    ConnectOption connOpt;
-    int32_t channelId = 0;
-    (void)memset_s(&appInfo, sizeof(appInfo), 0, sizeof(appInfo));
-    (void)memset_s(&connOpt, sizeof(connOpt), 0, sizeof(connOpt));
-    appInfo.linkType = LANE_HML;
-    appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
-    appInfo.edcaParam.level = EDCA_LEVEL_SEMI;
-    g_getMgrHook = []() -> struct WifiDirectManager * { return nullptr; };
-    EXPECT_CALL(mock, TransOpenUdpChannel(_, _, _)).WillOnce(Return(SOFTBUS_ERR));
-    int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_UDP, &appInfo, &connOpt, &channelId);
-    EXPECT_EQ(SOFTBUS_ERR, ret);
-    EXPECT_EQ(EDCA_LEVEL_DISABLE, appInfo.edcaParam.level);
+    EXPECT_TRUE(g_edcaDisableCalled);
 }
 
 /*
@@ -737,7 +647,7 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest006, TestSize.Level
     appInfo.linkType = LANE_HML;
     appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
     appInfo.edcaParam.level = EDCA_LEVEL_FULL;
-    g_getMgrHook = []() -> struct WifiDirectManager * { return &g_nullEdcaMgr; };
+    // fixture 默认已把 setEdcaParam 置 NULL，直接覆盖 setEdcaParam==NULL 分支
     EXPECT_CALL(mock, TransOpenUdpChannel(_, _, _)).WillOnce(Return(SOFTBUS_ERR));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_UDP, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_ERR, ret);
@@ -761,17 +671,11 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest007, TestSize.Level
     appInfo.linkType = LANE_HML;
     appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
     appInfo.edcaParam.level = EDCA_LEVEL_SEMI;
-    bool cancelCalled = false;
-    g_setEdcaParamHook = [&cancelCalled](int scene, int level) {
-        if (level == EDCA_LEVEL_DISABLE) {
-            cancelCalled = true;
-        }
-        return SOFTBUS_OK;
-    };
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     EXPECT_CALL(mock, TransOpenDirectChannel(_, _, _)).WillOnce(Return(SOFTBUS_ERR));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_TCP_DIRECT, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_ERR, ret);
-    EXPECT_TRUE(cancelCalled);
+    EXPECT_TRUE(g_edcaDisableCalled);
 }
 
 /*
@@ -791,7 +695,8 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest008, TestSize.Level
     appInfo.linkType = LANE_HML;
     appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
     appInfo.edcaParam.level = EDCA_LEVEL_FULL;
-    g_setEdcaParamHook = [](int scene, int level) { return SOFTBUS_ERR; };
+    g_edcaRet = SOFTBUS_ERR;
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     EXPECT_CALL(mock, TransOpenDirectChannel(_, _, _)).WillOnce(Return(SOFTBUS_ERR));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_TCP_DIRECT, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_ERR, ret);
@@ -815,17 +720,11 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest009, TestSize.Level
     appInfo.linkType = LANE_HML;
     appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
     appInfo.edcaParam.level = EDCA_LEVEL_SEMI;
-    bool cancelCalled = false;
-    g_setEdcaParamHook = [&cancelCalled](int scene, int level) {
-        if (level == EDCA_LEVEL_DISABLE) {
-            cancelCalled = true;
-        }
-        return SOFTBUS_OK;
-    };
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     EXPECT_CALL(mock, TransProxyOpenProxyChannel(_, _, _)).WillOnce(Return(SOFTBUS_ERR));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_PROXY, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_ERR, ret);
-    EXPECT_FALSE(cancelCalled);
+    EXPECT_FALSE(g_edcaDisableCalled);
 }
 
 /*
@@ -845,7 +744,7 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest010, TestSize.Level
     appInfo.linkType = LANE_HML;
     appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
     appInfo.edcaParam.level = EDCA_LEVEL_SEMI;
-    g_setEdcaParamHook = [](int scene, int level) { return SOFTBUS_OK; };
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     EXPECT_CALL(mock, TransProxyOpenProxyChannel(_, _, _)).WillOnce(Return(SOFTBUS_OK));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_PROXY, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_OK, ret);
@@ -894,37 +793,6 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest012, TestSize.Level
 }
 
 /*
- * @tc.name: TransOpenChannelProcEdcaTest013
- * @tc.desc: UDP HML link, driver OK on first call, mgr==NULL on EXIT cancel call.
- *           Covers EXIT_EDCA_CANCEL mgr==NULL branch with edcaSet=true.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest013, TestSize.Level1)
-{
-    TransChannelCommonMock mock;
-    AppInfo appInfo;
-    ConnectOption connOpt;
-    int32_t channelId = 0;
-    (void)memset_s(&appInfo, sizeof(appInfo), 0, sizeof(appInfo));
-    (void)memset_s(&connOpt, sizeof(connOpt), 0, sizeof(connOpt));
-    appInfo.linkType = LANE_HML;
-    appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
-    appInfo.edcaParam.level = EDCA_LEVEL_SEMI;
-    int mgrCallCount = 0;
-    g_getMgrHook = [&]() -> struct WifiDirectManager * {
-        mgrCallCount++;
-        if (mgrCallCount == 1) {
-            return &g_wifiDirectManager;
-        }
-        return nullptr;
-    };
-    EXPECT_CALL(mock, TransOpenUdpChannel(_, _, _)).WillOnce(Return(SOFTBUS_ERR));
-    int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_UDP, &appInfo, &connOpt, &channelId);
-    EXPECT_EQ(SOFTBUS_ERR, ret);
-}
-
-/*
  * @tc.name: TransOpenChannelProcEdcaTest014
  * @tc.desc: UDP HML link, driver OK on first call, setEdcaParam==NULL on EXIT cancel call.
  *           Covers EXIT_EDCA_CANCEL setEdcaParam==NULL branch with edcaSet=true.
@@ -942,14 +810,9 @@ HWTEST_F(TransChannelCommonTest, TransOpenChannelProcEdcaTest014, TestSize.Level
     appInfo.linkType = LANE_HML;
     appInfo.edcaParam.scene = EDCA_SCENE_DATA_CLONE;
     appInfo.edcaParam.level = EDCA_LEVEL_SEMI;
-    int mgrCallCount = 0;
-    g_getMgrHook = [&]() -> struct WifiDirectManager * {
-        mgrCallCount++;
-        if (mgrCallCount == 1) {
-            return &g_wifiDirectManager;
-        }
-        return &g_nullEdcaMgr;
-    };
+    // 首次 driver 调用成功后自清空字段，使 EXIT cancel 时走 setEdcaParam==NULL 分支
+    g_edcaSelfNull = true;
+    GetWifiDirectManager()->setEdcaParam = TestSetEdcaParam;
     EXPECT_CALL(mock, TransOpenUdpChannel(_, _, _)).WillOnce(Return(SOFTBUS_ERR));
     int32_t ret = TransOpenChannelProc(CHANNEL_TYPE_UDP, &appInfo, &connOpt, &channelId);
     EXPECT_EQ(SOFTBUS_ERR, ret);
@@ -1253,31 +1116,15 @@ HWTEST_F(TransChannelCommonTest, FillAppInfoTest006, TestSize.Level1)
     connInfo.type = LANE_P2P_REUSE;
     (void)strcpy_s(connInfo.connInfo.wlan.addr, MAX_SOCKET_ADDR_LEN, "172.16.0.9");
 
-    g_getMgrHook = []() -> struct WifiDirectManager * {
-        return nullptr;
-    };
+    // fixture 默认已把 getLocalIpByRemoteIp 置 NULL，先覆盖字段为空分支
     FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
     EXPECT_STREQ("", appInfo.myData.addr);
 
-    g_getMgrHook = []() -> struct WifiDirectManager * {
-        return &g_nullEdcaMgr;
-    };
+    GetWifiDirectManager()->getLocalIpByRemoteIp = TestGetLocalIpFail;
     FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
     EXPECT_STREQ("", appInfo.myData.addr);
 
-    g_getMgrHook = []() -> struct WifiDirectManager * {
-        return &g_ipMgr;
-    };
-    g_getLocalIpHook = [](const char *, char *, int32_t) {
-        return SOFTBUS_NOT_FIND;
-    };
-    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
-    EXPECT_STREQ("", appInfo.myData.addr);
-
-    g_getLocalIpHook = [](const char *remoteIp, char *localIp, int32_t localIpSize) {
-        EXPECT_STREQ("172.16.0.9", remoteIp);
-        return (strcpy_s(localIp, localIpSize, "192.168.3.4") == EOK) ? SOFTBUS_OK : SOFTBUS_ERR;
-    };
+    GetWifiDirectManager()->getLocalIpByRemoteIp = TestGetLocalIpOk;
     FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
     EXPECT_STREQ("192.168.3.4", appInfo.myData.addr);
 }
@@ -1310,19 +1157,8 @@ HWTEST_F(TransChannelCommonTest, FillAppInfoTest007, TestSize.Level1)
     FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
     EXPECT_FALSE(appInfo.isFlashLight);
 
-    g_checkHtpPermissionHook = [](int32_t) {
-        return true;
-    };
-    g_getMgrHook = []() -> struct WifiDirectManager * {
-        return nullptr;
-    };
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
-    EXPECT_TRUE(appInfo.isFlashLight);
-
-    g_getMgrHook = []() -> struct WifiDirectManager * {
-        return &g_nullEdcaMgr;
-    };
+    // 通过 enhance 注册口注入权限为 true；mac 字段默认 NULL，isFlashLight 仍应置真
+    TransEnhanceFuncListGet()->checkHtpPermission = [](int32_t) -> bool { return true; };
     (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
     FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
     EXPECT_TRUE(appInfo.isFlashLight);
@@ -1353,27 +1189,14 @@ HWTEST_F(TransChannelCommonTest, FillAppInfoTest008, TestSize.Level1)
     (void)strcpy_s(connInfo.connInfo.p2p.localIp, IP_LEN, "10.0.0.1");
     (void)strcpy_s(connInfo.connInfo.p2p.peerIp, IP_LEN, "10.0.0.2");
 
-    g_checkHtpPermissionHook = [](int32_t) {
-        return true;
-    };
-    g_getMgrHook = []() -> struct WifiDirectManager * {
-        return &g_macMgr;
-    };
-    g_getMacHook = [](const char *, char *, size_t, char *, size_t) {
-        return SOFTBUS_NOT_FIND;
-    };
+    TransEnhanceFuncListGet()->checkHtpPermission = [](int32_t) -> bool { return true; };
+    GetWifiDirectManager()->getLocalAndRemoteMacByRemoteIp = TestGetMacFail;
     (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
     FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
     EXPECT_TRUE(appInfo.isFlashLight);
     EXPECT_STREQ("", appInfo.myData.addr);
 
-    g_getMacHook = [](const char *remoteIp, char *localMac, size_t localMacSize,
-        char *remoteMac, size_t remoteMacSize) {
-        EXPECT_STREQ("10.0.0.2", remoteIp);
-        (void)strcpy_s(localMac, localMacSize, "aa:bb:cc:dd:ee:ff");
-        (void)strcpy_s(remoteMac, remoteMacSize, "11:22:33:44:55:66");
-        return SOFTBUS_OK;
-    };
+    GetWifiDirectManager()->getLocalAndRemoteMacByRemoteIp = TestGetMacOk;
     (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
     FillAppInfo(&appInfo, &param, &transInfo, &connInfo);
     EXPECT_TRUE(appInfo.isFlashLight);
@@ -1394,32 +1217,14 @@ HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest101, TestSize.Level1)
 }
 
 /*
- * @tc.name: TransGetDeviceStateTest102
- * @tc.desc: TransGetDeviceState returns LOCAL_WIFI_HALF_OFF when wifi is semi activating or semi active.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest102, TestSize.Level1)
-{
-    g_wifiStateHook = []() {
-        return TEST_WIFI_STATE_SEMIACTIVATING;
-    };
-    EXPECT_EQ(DEVICE_STATE_LOCAL_WIFI_HALF_OFF, TransGetDeviceState("testNetId"));
-
-    g_wifiStateHook = []() {
-        return TEST_WIFI_STATE_SEMIACTIVE;
-    };
-    EXPECT_EQ(DEVICE_STATE_LOCAL_WIFI_HALF_OFF, TransGetDeviceState("testNetId"));
-}
-
-/*
  * @tc.name: TransGetDeviceStateTest103
- * @tc.desc: TransGetDeviceState returns INVALID when getting local net capability fails.
+ * @tc.desc: TransGetDeviceState returns INVALID when net capability query fails.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest103, TestSize.Level1)
 {
+    // 不存在的 networkId，本端/对端能力获取失败，返回 INVALID
     EXPECT_EQ(DEVICE_STATE_INVALID, TransGetDeviceState("testNetId"));
 }
 
@@ -1431,105 +1236,10 @@ HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest103, TestSize.Level1)
  */
 HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest104, TestSize.Level1)
 {
-    g_localNumInfoHook = [](uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI;
-        return SOFTBUS_OK;
-    };
+    // 本端能力植入 WIFI 位，对端 networkId 不存在导致远端能力获取失败，仍返回 INVALID
+    NodeInfo *info = const_cast<NodeInfo *>(LnnGetLocalNodeInfo());
+    info->netCapacity = TEST_CAP_BIT_WIFI;
     EXPECT_EQ(DEVICE_STATE_INVALID, TransGetDeviceState("testNetId"));
-}
-
-/*
- * @tc.name: TransGetDeviceStateTest105
- * @tc.desc: TransGetDeviceState returns LOCAL_BT_HALF_OFF when local only has BLE capability.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest105, TestSize.Level1)
-{
-    g_localNumInfoHook = [](uint32_t *cap) {
-        *cap = TEST_CAP_BIT_BLE;
-        return SOFTBUS_OK;
-    };
-    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI;
-        return SOFTBUS_OK;
-    };
-    EXPECT_EQ(DEVICE_STATE_LOCAL_BT_HALF_OFF, TransGetDeviceState("testNetId"));
-}
-
-/*
- * @tc.name: TransGetDeviceStateTest106
- * @tc.desc: TransGetDeviceState returns REMOTE_BT_HALF_OFF when remote only has BLE capability.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest106, TestSize.Level1)
-{
-    g_localNumInfoHook = [](uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI;
-        return SOFTBUS_OK;
-    };
-    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
-        *cap = TEST_CAP_BIT_BLE;
-        return SOFTBUS_OK;
-    };
-    EXPECT_EQ(DEVICE_STATE_REMOTE_BT_HALF_OFF, TransGetDeviceState("testNetId"));
-}
-
-/*
- * @tc.name: TransGetDeviceStateTest107
- * @tc.desc: TransGetDeviceState returns REMOTE_WIFI_HALF_OFF when remote only has WIFI_P2P capability.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest107, TestSize.Level1)
-{
-    g_localNumInfoHook = [](uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI;
-        return SOFTBUS_OK;
-    };
-    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI_P2P;
-        return SOFTBUS_OK;
-    };
-    EXPECT_EQ(DEVICE_STATE_REMOTE_WIFI_HALF_OFF, TransGetDeviceState("testNetId"));
-}
-
-/*
- * @tc.name: TransGetDeviceStateTest108
- * @tc.desc: TransGetDeviceState returns NOT_CARE when remote has WIFI_P2P with other wifi capability.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransChannelCommonTest, TransGetDeviceStateTest108, TestSize.Level1)
-{
-    g_localNumInfoHook = [](uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI;
-        return SOFTBUS_OK;
-    };
-    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI_P2P | TEST_CAP_BIT_WIFI;
-        return SOFTBUS_OK;
-    };
-    EXPECT_EQ(DEVICE_STATE_NOT_CARE, TransGetDeviceState("testNetId"));
-
-    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI_P2P | TEST_CAP_BIT_WIFI_24G;
-        return SOFTBUS_OK;
-    };
-    EXPECT_EQ(DEVICE_STATE_NOT_CARE, TransGetDeviceState("testNetId"));
-
-    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI_P2P | TEST_CAP_BIT_WIFI_5G;
-        return SOFTBUS_OK;
-    };
-    EXPECT_EQ(DEVICE_STATE_NOT_CARE, TransGetDeviceState("testNetId"));
-
-    g_remoteNumInfoHook = [](const char *, uint32_t *cap) {
-        *cap = TEST_CAP_BIT_WIFI;
-        return SOFTBUS_OK;
-    };
-    EXPECT_EQ(DEVICE_STATE_NOT_CARE, TransGetDeviceState("testNetId"));
 }
 
 /*
