@@ -29,8 +29,8 @@ void ClinetTransProxyFileManagerDeinit(void)
     return;
 }
 
-SOFTBUS_VISIBILITY
-int32_t ProcessFileFrameData(int32_t sessionId, int32_t channelId, const char *data, uint32_t len, int32_t type)
+SOFTBUS_VISIBILITY int32_t ProcessFileFrameData(int32_t sessionId, int32_t channelId, const char *data, uint32_t len,
+    int32_t type)
 {
     (void)sessionId;
     (void)channelId;

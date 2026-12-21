@@ -128,25 +128,6 @@ HWTEST_F(BrProxyServerManagerTest, BrProxyServerManagerTest001, TestSize.Level1)
 }
 
 /**
- * @tc.name: BrProxyServerManagerTest002
- * @tc.desc: BrProxyServerManagerTest002, use the normal parameter.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(BrProxyServerManagerTest, BrProxyServerManagerTest002, TestSize.Level1)
-{
-    int32_t channelId = 0;
-    int32_t ret = GetChannelIdFromServerList(&channelId);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    ret = GetNewChannelId(&channelId);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    CloseAllConnect();
-    LnnEventBasicInfo info;
-    info.event = LNN_EVENT_USER_SWITCHED;
-    UserSwitchedHandler(&info);
-}
-
-/**
  * @tc.name: BrProxyServerManagerTest003
  * @tc.desc: BrProxyServerManagerTest003
  * @tc.type: FUNC

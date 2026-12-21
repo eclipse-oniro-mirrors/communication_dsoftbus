@@ -206,7 +206,7 @@ int32_t TransCreateSessionServerInner(
     return ret;
 }
 
-int32_t TransOpenSessionInner(const char *sessionName, const char *peerNetworkId, uint32_t reqId)
+SOFTBUS_VISIBILITY int32_t TransOpenSessionInner(const char *sessionName, const char *peerNetworkId, uint32_t reqId)
 {
     SessionAttribute addr = {
         .dataType = TYPE_BYTES,
@@ -244,7 +244,7 @@ int32_t TransSendDataInner(int32_t channelId, const char *data, uint32_t len)
     return TransSendData(channelId, (const void *)data, len);
 }
 
-void TransCloseSessionInner(int32_t channelId)
+SOFTBUS_VISIBILITY void TransCloseSessionInner(int32_t channelId)
 {
     TRANS_LOGI(TRANS_CTRL, "enter, channelId=%{public}d", channelId);
     CloseSessionInner(channelId);

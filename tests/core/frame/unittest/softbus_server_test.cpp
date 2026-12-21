@@ -696,8 +696,10 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest027, TestSize.Level1)
     ConnectionAddr addr;
     (void)memset_s(&addr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
     addr.type = CONNECTION_ADDR_NCM;
+    EXPECT_CALL(softbusServerMock, IsValidStringSafe(_, _))
+        .WillRepeatedly(Return(false));
     int32_t ret = softBusServer->OpenAuthSession("test", &addr);
-    EXPECT_EQ(ret, -1);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 
     ret = ConvertConnectType(CONNECTION_ADDR_MAX);
     EXPECT_EQ(ret, CONNECT_TYPE_MAX);

@@ -161,7 +161,7 @@ SOFTBUS_SYMBOL_EXPORT void ReleaseProxyChannelId(int32_t channelId)
     SoftBusMutexUnlock(&g_myIdLock);
 }
 
-SOFTBUS_VISIBILITY int32_t GenerateChannelId(bool isTdcChannel)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GenerateChannelId(bool isTdcChannel)
 {
     return isTdcChannel ? GenerateTdcChannelId() : GenerateProxyChannelId();
 }
@@ -254,7 +254,7 @@ static int32_t RemoveMessageDestroy(const SoftBusMessage *msg, void *data)
     return SOFTBUS_INVALID_PARAM;
 }
 
-SOFTBUS_VISIBILITY void TransCheckChannelOpenRemoveFromLooper(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void TransCheckChannelOpenRemoveFromLooper(int32_t channelId)
 {
     TRANS_CHECK_AND_RETURN_LOGE(g_channelResultHandler.looper != NULL, TRANS_MSG, "looper is null");
     g_channelResultHandler.looper->RemoveMessageCustom(
@@ -440,7 +440,7 @@ int32_t TransMultipathInitFirstChannel(const SessionParam *param, AppInfo *appIn
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransOpenChannel(const SessionParam *param, TransInfo *transInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransOpenChannel(const SessionParam *param, TransInfo *transInfo)
 {
     SoftBusHitraceChainBegin("TransOpenChannel");
     int32_t ret = TransCheckBlockStatus(param, transInfo);
@@ -921,7 +921,7 @@ int32_t TransNotifyAuthSuccess(int32_t channelId, int32_t channelType)
     return TransNotifyAuthDataSuccess(channelId, &connOpt);
 }
 
-SOFTBUS_VISIBILITY int32_t TransReleaseUdpResources(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransReleaseUdpResources(int32_t channelId)
 {
     TRANS_LOGI(TRANS_CTRL, "release Udp channel resources: channelId=%{public}d", channelId);
     NotifyQosChannelClosedPacked(channelId, CHANNEL_TYPE_UDP);
@@ -945,8 +945,8 @@ int32_t TransCloseChannelWithStatistics(int32_t channelId, int32_t channelType, 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransSendMsg(int32_t channelId, int32_t channelType, const void *data, uint32_t len,
-    int32_t msgType)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSendMsg(
+    int32_t channelId, int32_t channelType, const void *data, uint32_t len, int32_t msgType)
 {
     int32_t ret = SOFTBUS_OK;
     switch (channelType) {
@@ -981,7 +981,8 @@ void TransChannelDeathCallback(const char *pkgName, int32_t pid)
     TransAuthDeathCallback(pkgName, pid);
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetNameByChanId(const TransInfo *info, char *pkgName, char *sessionName,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetNameByChanId(
+    const TransInfo *info, char *pkgName, char *sessionName,
     uint16_t pkgLen, uint16_t sessionNameLen)
 {
     if (info == NULL || pkgName == NULL || sessionName == NULL) {
@@ -1000,7 +1001,8 @@ SOFTBUS_VISIBILITY int32_t TransGetNameByChanId(const TransInfo *info, char *pkg
     }
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetAndComparePid(pid_t pid, int32_t channelId, int32_t channelType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetAndComparePid(
+    pid_t pid, int32_t channelId, int32_t channelType)
 {
     int32_t curChannelPid = 0;
     int32_t ret = SOFTBUS_OK;
@@ -1026,7 +1028,8 @@ SOFTBUS_VISIBILITY int32_t TransGetAndComparePid(pid_t pid, int32_t channelId, i
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetAndComparePidBySession(pid_t pid, const char *sessionName, int32_t sessionlId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetAndComparePidBySession(
+    pid_t pid, const char *sessionName, int32_t sessionlId)
 {
     pid_t curSessionPid;
     int32_t ret = TransGetPidFromSocketChannelInfoBySession(sessionName, sessionlId, &curSessionPid);
@@ -1041,7 +1044,8 @@ SOFTBUS_VISIBILITY int32_t TransGetAndComparePidBySession(pid_t pid, const char 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetAppInfoByChanId(int32_t channelId, int32_t channelType, AppInfo* appInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetAppInfoByChanId(
+    int32_t channelId, int32_t channelType, AppInfo* appInfo)
 {
     if (appInfo == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1060,7 +1064,8 @@ SOFTBUS_VISIBILITY int32_t TransGetAppInfoByChanId(int32_t channelId, int32_t ch
     }
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetConnByChanId(int32_t channelId, int32_t channelType, int32_t *connId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetConnByChanId(
+    int32_t channelId, int32_t channelType, int32_t *connId)
 {
     int32_t ret;
 
@@ -1083,7 +1088,7 @@ SOFTBUS_VISIBILITY int32_t TransGetConnByChanId(int32_t channelId, int32_t chann
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckAuthChannelIsExit(ConnectOption *connInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t CheckAuthChannelIsExit(ConnectOption *connInfo)
 {
     if (connInfo == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param");
