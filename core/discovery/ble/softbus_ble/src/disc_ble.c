@@ -203,7 +203,7 @@ typedef struct {
 } DiscBleFilterOption;
 
 typedef struct {
-    int32_t device;
+    int32_t devType;
     int32_t channel;
 } BleActionStartParam;
 
@@ -1738,16 +1738,14 @@ static bool GetStartIsTakeHmlInfo(int32_t funcCode, BleActionStartParam *param)
     }
     if (strcmp(preLink, BLE_DISCOVERY_KEY_HML) != 0) {
         cJSON_Delete(json);
-        DISC_LOGW(DISC_BLE, "preLinkType is not HML, preLinkType=%{public}s", preLink);
         return false;
     }
     if (param != NULL) {
-        param->device = 0;
+        param->devType = 0;
         param->channel = 0;
-        (void)GetJsonObjectInt32Item(json, BLE_DISCOVERY_KEY_DEVICE_TYPE, &param->device);
+        (void)GetJsonObjectInt32Item(json, BLE_DISCOVERY_KEY_DEVICE_TYPE, &param->devType);
         (void)GetJsonObjectInt32Item(json, BLE_DISCOVERY_KEY_CHANNEL_ID, &param->channel);
-        DISC_LOGI(
-            DISC_BLE, "get action start param, device=%{public}d, channel=%{public}d", param->device, param->channel);
+        DISC_LOGI(DISC_BLE, "devType=%{public}d, channel=%{public}d", param->devType, param->channel);
     }
     cJSON_Delete(json);
     return true;
@@ -2422,7 +2420,7 @@ static void ProcessStartAction(SoftBusMessage *msg)
     int32_t device = 0;
     int32_t channel = 0;
     if (param != NULL) {
-        device = param->device;
+        device = param->devType;
         channel = param->channel;
         SoftBusFree(param);
     }
