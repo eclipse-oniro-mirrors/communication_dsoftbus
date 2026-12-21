@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,13 +17,13 @@
 
 #include "softbus_error_code.h"
 
-/* nstackx error codes are non-positive values; take the absolute value so the
- * offset added to the base is always non-negative. nstackx error codes are
- * small values and never reach INT32_MIN, so this boundary is not handled. */
+/* Out-of-range magnitudes (0, >limit, or INT32_MIN whose abs is unrepresentable)
+ * map to the reserved base; valid magnitudes map to base + |errCode|. */
 int32_t TransConvertNstackxErrCode(int32_t errCode)
 {
-    if (errCode >= 0) {
-        return SOFTBUS_TRANS_NSTACKX_ERR_BASE + errCode;
+    int32_t absErr = (errCode >= 0) ? errCode : -errCode;
+    if (absErr < 1 || absErr > SOFTBUS_TRANS_NSTACKX_ERR_MAX_OFFSET) {
+        return SOFTBUS_TRANS_NSTACKX_ERR_BASE;
     }
-    return SOFTBUS_TRANS_NSTACKX_ERR_BASE + (-errCode);
+    return SOFTBUS_TRANS_NSTACKX_ERR_BASE + absErr;
 }

@@ -120,6 +120,9 @@ enum TransSubModule {
 
 #define SOFTBUS_TRANS_NSTACKX_ERR_BASE \
     SOFTBUS_SUB_ERRNO(TRANS_SUB_MODULE_CODE, TRANS_NSTACKX_SUB_MODULE_CODE)
+/* Max valid magnitude for TransConvertNstackxErrCode: the nstackx sub-module
+ * has a 12-bit offset (4096 slots), so magnitudes 1..4095 stay in range. */
+#define SOFTBUS_TRANS_NSTACKX_ERR_MAX_OFFSET 4095
 
 enum SoftBusErrNo {
     /* errno begin: -((203 << 21) | (10 << 16) | 0xFFFF) */

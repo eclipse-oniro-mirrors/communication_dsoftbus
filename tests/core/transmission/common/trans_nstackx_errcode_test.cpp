@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -41,8 +41,7 @@ public:
 
 /*
  * @tc.name: TransConvertNstackxErrCodeTest_001
- * @tc.desc: TransConvertNstackxErrCode maps a negative nstackx error code to
- *           SOFTBUS_TRANS_NSTACKX_ERR_BASE + |errCode| (AC-1.1).
+ * @tc.desc: -1 maps to base+1 (AC-1.1).
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -53,9 +52,7 @@ HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_001, TestSize.L
 
 /*
  * @tc.name: TransConvertNstackxErrCodeTest_002
- * @tc.desc: TransConvertNstackxErrCode maps several negative nstackx error
- *           codes (-2, -17) to base + absolute value, never leaking the
- *           original nstackx value (AC-1.1, AC-1.3).
+ * @tc.desc: -2/-17 map to base+|errCode|; raw value not leaked (AC-1.1, AC-1.3).
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -68,15 +65,28 @@ HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_002, TestSize.L
 
 /*
  * @tc.name: TransConvertNstackxErrCodeTest_003
- * @tc.desc: TransConvertNstackxErrCode returns the base value for a zero error
- *           code (edge case; the Listener callback success path is handled
- *           separately by the caller and does not invoke this function).
+ * @tc.desc: 0 is out-of-bounds -> reserved base (4096th slot).
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_003, TestSize.Level1)
 {
     EXPECT_EQ(TransConvertNstackxErrCode(0), SOFTBUS_TRANS_NSTACKX_ERR_BASE);
+}
+
+/*
+ * @tc.name: TransConvertNstackxErrCodeTest_004
+ * @tc.desc: -4095 (max) -> base+4095; -4096/-10000 (out-of-range) -> base.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_004, TestSize.Level1)
+{
+    int32_t reservedSlot = SOFTBUS_TRANS_NSTACKX_ERR_BASE;
+    EXPECT_EQ(TransConvertNstackxErrCode(-4095), SOFTBUS_TRANS_NSTACKX_ERR_BASE + 4095);
+    EXPECT_EQ(TransConvertNstackxErrCode(-4094), SOFTBUS_TRANS_NSTACKX_ERR_BASE + 4094);
+    EXPECT_EQ(TransConvertNstackxErrCode(-4096), reservedSlot);
+    EXPECT_EQ(TransConvertNstackxErrCode(-10000), reservedSlot);
 }
 
 } // namespace OHOS

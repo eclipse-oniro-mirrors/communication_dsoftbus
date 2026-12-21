@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,17 +23,14 @@ extern "C" {
 #endif
 
 /**
- * @brief Convert a nstackx error code notified in the DFile Listener callback
- *        into a SoftBus standard error code.
+ * @brief Convert a nstackx Listener-callback error code into a SoftBus error code.
  *
- * The nstackx error code is a non-positive value. The conversion uses the
- * arithmetic formula `SOFTBUS_TRANS_NSTACKX_ERR_BASE + |errCode|`, mapping all
- * nstackx errors into the nstackx sub-module (sub-module 15) of the Trans
- * module so that the original nstackx value is never leaked to the application
- * layer.
+ * Valid magnitudes [1, SOFTBUS_TRANS_NSTACKX_ERR_MAX_OFFSET] map to
+ * base+|errCode|; 0 and out-of-range values map to the reserved base (base+0),
+ * so the raw nstackx value never leaks to the application layer.
  *
- * @param errCode nstackx error code notified by the DFile Listener callback.
- * @return SoftBus standard error code in the Trans nstackx sub-module range.
+ * @param errCode nstackx error code (non-positive; 0 is success, handled by caller).
+ * @return SoftBus error code within the nstackx sub-module range.
  * @since 7.1
  */
 int32_t TransConvertNstackxErrCode(int32_t errCode);
