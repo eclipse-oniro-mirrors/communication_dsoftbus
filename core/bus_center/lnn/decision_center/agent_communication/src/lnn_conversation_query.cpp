@@ -1932,6 +1932,15 @@ static int32_t DeliverMsgToBusiness(const char *deviceId, ConversationChannelTyp
     return ret;
 }
 
+/* 释放解包产物（rawMsg 为 UnPack 分配原文，decompressData 为解压缓冲，均可为空） */
+static void FreeUnpackedMsg(UnpackedMsg *result)
+{
+    SoftBusFree(result->rawMsg);
+    if (result->decompressData != nullptr) {
+        SoftBusFree(result->decompressData);
+    }
+}
+
 /* 近场处理解包结果：ACK 完成等待；数据消息防重放后投递并按通道原路回 ACK；处理后释放产物 */
 static void ProcessNearFieldUnpackedMsg(const char *networkId, ConversationChannelType channel,
     uint32_t msgId, UnpackedMsg *result)
@@ -1953,10 +1962,7 @@ static void ProcessNearFieldUnpackedMsg(const char *networkId, ConversationChann
         LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
             msgId, ret, sendRet);
     }
-    SoftBusFree(result->rawMsg);
-    if (result->decompressData != nullptr) {
-        SoftBusFree(result->decompressData);
-    }
+    FreeUnpackedMsg(result);
 }
 
 /* 远场处理解包结果：防重放 + 主用户校验 + 投递并经远场回 ACK；处理后释放产物 */
@@ -1967,27 +1973,20 @@ static void ProcessFarFieldReceivedMsg(const char *udid, uint32_t msgId, Unpacke
             msgId, result->errCode);
         CompleteAckWait(msgId, result->errCode);
     } else if (result->msg != nullptr && result->msgLen != 0 && !CheckAndUpdateReplay(udid, msgId)) {
-        NodeInfo nodeInfo;
-        (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-        const char *deviceId = GetDeviceIdByUdid(udid, &nodeInfo);
-        if (CheckAndSendPrimaryUserAck(udid, &result->info, msgId)) {
-            SoftBusFree(result->rawMsg);
-            if (result->decompressData != nullptr) {
-                SoftBusFree(result->decompressData);
-            }
-            return;
+        /* 远场要求主用户：非主用户经远场回异常 ACK 后不再投递 */
+        if (!CheckAndSendPrimaryUserAck(udid, &result->info, msgId)) {
+            NodeInfo nodeInfo;
+            (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+            const char *deviceId = GetDeviceIdByUdid(udid, &nodeInfo);
+            int32_t ret = DeliverMsgToBusiness(deviceId, CONVERSATION_FAR_FIELD_PUSH, result);
+            AckMsgInfo ackInfo = {true, msgId, ret};
+            SendParam ackParam = {udid, &result->info, "", 0, msgId};
+            int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, udid, &ackInfo);
+            LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
+                msgId, ret, sendRet);
         }
-        int32_t ret = DeliverMsgToBusiness(deviceId, CONVERSATION_FAR_FIELD_PUSH, result);
-        AckMsgInfo ackInfo = {true, msgId, ret};
-        SendParam ackParam = {udid, &result->info, "", 0, msgId};
-        int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, udid, &ackInfo);
-        LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
-            msgId, ret, sendRet);
     }
-    SoftBusFree(result->rawMsg);
-    if (result->decompressData != nullptr) {
-        SoftBusFree(result->decompressData);
-    }
+    FreeUnpackedMsg(result);
 }
 
 /* 解包收到的报文：成功时填充 result（产物由处理方释放），失败返回错误码 */
