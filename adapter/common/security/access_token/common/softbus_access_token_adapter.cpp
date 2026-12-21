@@ -125,13 +125,17 @@ SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckIsNormalApp(uint64_t fullTokenId, const c
     return false;
 }
 
-SOFTBUS_SYMBOL_EXPORT bool SoftbusCheckBasePermission(uint64_t tokenId)
+SOFTBUS_SYMBOL_EXPORT bool SoftbusCheckBasePermission(uint64_t tokenId, uint32_t accessTokenId)
 {
     if (!OHOS::Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(tokenId)) {
         COMM_LOGD(COMM_PERM, "caller is not a system app, fall back to legacy check");
         return false;
     }
-    if (AccessTokenKit::VerifyAccessToken((AccessTokenID)tokenId,
+    /* IsSystemAppByFullTokenID takes the 64-bit full token id, while VerifyAccessToken takes the
+       32-bit access token id. The caller passes them separately (as BasicPermissionVerify does);
+       truncating the full id here would hand VerifyAccessToken a wrong id and silently skip the
+       permission check. */
+    if (AccessTokenKit::VerifyAccessToken(accessTokenId,
         OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) != Security::AccessToken::PERMISSION_GRANTED) {
         COMM_LOGD(COMM_PERM, "permission %{public}s not granted, fall back to legacy check",
             OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP);
