@@ -100,8 +100,9 @@ typedef enum {
     TLV_TYPE_ERROR_CODE = 2,
 } TlvType;
 
+/* 收发共用缓存条目：发送缓存用 networkId(近场路由键)/deviceId(调用方入参)/msgId；
+   接收缓存用 deviceId(投递给上层的 deviceId：正常为 networkId，账本缺失回退 udid) */
 typedef struct {
-    char udid[UDID_BUF_LEN];
     char networkId[NETWORK_ID_BUF_LEN];
     char *data;
     uint32_t length;
@@ -165,16 +166,6 @@ typedef struct {
     uint32_t *assembledLen;
     uint32_t *msgId;
 } FragmentAggregateResult;
-
-typedef struct {
-    const char *udid;
-    const char *networkId; /* 发送方 networkId（sync-info ACK 回路） */
-    const ConversationBusiness *info;
-    const char *actualMsg;
-    uint32_t actualMsgLen;
-    ConversationChannelType channel;
-    uint32_t msgId;
-} ProcessReceivedDataInput;
 
 typedef struct {
     const char *deviceId;
@@ -352,37 +343,22 @@ static void FreeCacheNodeWithoutLock(CloudQueryMsgCache *node)
     SoftBusFree(node);
 }
 
-static CloudQueryMsgCache *CreateCacheNodeWithoutLock(const char *udid, const char *data, uint32_t length,
+/* deviceId 语义：投递给上层的标识（正常为 networkId，账本缺失时由调用方回退 udid），调用点负责转换 */
+static CloudQueryMsgCache *CreateCacheNodeWithoutLock(const char *deviceId, const char *data, uint32_t length,
     const ConversationBusiness *info, ConversationChannelType channel)
 {
     if (length == 0) {
         LNN_LOGE(LNN_EVENT, "invalid length=0");
         return nullptr;
     }
-    const char *deviceId = nullptr;
-    NodeInfo nodeInfo;
-    memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-    int32_t ret = LnnGetRemoteNodeInfoById(udid, CATEGORY_UDID, &nodeInfo);
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGE(LNN_EVENT, "get remote node failed");
-        ret = LnnRetrieveDeviceInfoByUdidPacked(udid, &nodeInfo);
-    }
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGI(LNN_EVENT, "use default deviceId");
-        deviceId = udid;
-    } else {
-        deviceId = reinterpret_cast<const char *>(nodeInfo.networkId);
-    }
-
     CloudQueryMsgCache *node = static_cast<CloudQueryMsgCache *>(SoftBusCalloc(sizeof(CloudQueryMsgCache)));
     if (node == nullptr) {
         LNN_LOGE(LNN_EVENT, "calloc cache node failed");
         return nullptr;
     }
 
-    if (strcpy_s(node->udid, UDID_BUF_LEN, udid) != EOK ||
-        strcpy_s(node->networkId, NETWORK_ID_BUF_LEN, deviceId) != EOK) {
-        LNN_LOGE(LNN_EVENT, "copy udid failed");
+    if (strcpy_s(node->deviceId, UDID_BUF_LEN, deviceId) != EOK) {
+        LNN_LOGE(LNN_EVENT, "copy deviceId failed");
         FreeCacheNodeWithoutLock(node);
         return nullptr;
     }
@@ -439,7 +415,7 @@ static void FreeTempCacheVec(CloudQueryMsgCacheVec &tempVec)
     tempVec.clear();
 }
 
-static int32_t AddMsgToCache(const char *udid, const char *data, uint32_t length,
+static int32_t AddMsgToCache(const char *deviceId, const char *data, uint32_t length,
     const ConversationBusiness *info, ConversationChannelType channel)
 {
     std::lock_guard<std::mutex> lock(g_recvMsgCacheLock);
@@ -449,7 +425,7 @@ static int32_t AddMsgToCache(const char *udid, const char *data, uint32_t length
         ClearExpiredCacheWithoutLock();
     }
 
-    CloudQueryMsgCache *node = CreateCacheNodeWithoutLock(udid, data, length, info, channel);
+    CloudQueryMsgCache *node = CreateCacheNodeWithoutLock(deviceId, data, length, info, channel);
     if (node == nullptr) {
         LNN_LOGE(LNN_EVENT, "create cache node failed");
         return SOFTBUS_MALLOC_ERR;
@@ -1112,7 +1088,7 @@ static void ProcessCachedMessages(const ConversationBusiness *info)
 
     int32_t processedCount = 0;
     for (auto &item : tempMsgVec) {
-        OnConversationRecvMsg(&item.info, item.networkId,
+        OnConversationRecvMsg(&item.info, item.deviceId,
             reinterpret_cast<const char *>(item.data), item.length);
         processedCount++;
     }
@@ -1847,21 +1823,16 @@ static int32_t GetNearFieldNetworkIdByLaneHandle(uint32_t laneHandle, char *netw
     return SOFTBUS_NOT_FIND;
 }
 
-static bool IsFarFieldChannel(ConversationChannelType channel)
-{
-    return channel == CONVERSATION_FAR_FIELD_PUSH || channel == CONVERSATION_FAR_FIELD_P2P;
-}
-
-static bool CheckAndSendPrimaryUserAck(const ProcessReceivedDataInput *input)
+static bool CheckAndSendPrimaryUserAck(const char *udid, const ConversationBusiness *info, uint32_t msgId)
 {
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
-    /* 远场要求主用户：非主用户收到远场消息时经远场回异常 ACK，近场消息本地投递 */
-    if (userId != PRIMARY_USER_ID && IsFarFieldChannel(input->channel)) {
-        AckMsgInfo ackInfo = {true, input->msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER};
-        SendParam ackParam = {input->udid, input->info, "", 0, input->msgId};
-        int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, input->udid, &ackInfo);
+    /* 远场要求主用户：非主用户收到远场消息时经远场回异常 ACK */
+    if (userId != PRIMARY_USER_ID) {
+        AckMsgInfo ackInfo = {true, msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER};
+        SendParam ackParam = {udid, info, "", 0, msgId};
+        int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, udid, &ackInfo);
         LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
-            input->msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER, sendRet);
+            msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER, sendRet);
         return true;
     }
     return false;
@@ -1925,62 +1896,120 @@ static bool CheckAndUpdateReplay(const char *udid, uint32_t msgId)
     return false;
 }
 
-static int32_t ProcessReceivedCloudQueryData(const ProcessReceivedDataInput *input)
+/* 防重放检查（键为发送方 udid，近场由 networkId 反查）。
+   账本查询失败时无足够信息判定重放，按正常消息处理（优先保业务），返回非重放 */
+static bool IsReplayMsg(const char *networkId, uint32_t msgId)
 {
-    if (input->actualMsg == nullptr || input->actualMsgLen == 0) {
-        LNN_LOGI(LNN_EVENT, "received ack message or empty message");
-        return SOFTBUS_OK;
-    }
-    if (CheckAndUpdateReplay(input->udid, input->msgId)) {
-        return SOFTBUS_OK;
-    }
     NodeInfo nodeInfo;
-    memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-    const char *deviceId = GetDeviceIdByUdid(input->udid, &nodeInfo);
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    if (LnnGetRemoteNodeInfoById(networkId, CATEGORY_NETWORK_ID, &nodeInfo) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_EVENT, "get remote node by networkId failed, skip replay check");
+        return false;
+    }
+    return CheckAndUpdateReplay(nodeInfo.deviceInfo.deviceUdid, msgId);
+}
+
+/* 投递数据消息给业务（远近场公共）：进程未起→缓存并拉起；未注册监听→缓存；已注册→直接通知。
+   返回处理结果（作为 ACK 结果码）。仅消费 result 的内容字段，产物释放归调用方 */
+static int32_t DeliverMsgToBusiness(const char *deviceId, ConversationChannelType channel,
+    const UnpackedMsg *result)
+{
     int32_t ret = SOFTBUS_OK;
-
-    if (CheckAndSendPrimaryUserAck(input)) {
-        return SOFTBUS_OK;
-    }
-
-    if (!IsProcExist(input->info)) {
-        ret = AddMsgToCache(input->udid, input->actualMsg, input->actualMsgLen,
-            input->info, input->channel);
+    if (!IsProcExist(&result->info)) {
+        ret = AddMsgToCache(deviceId, result->msg, result->msgLen, &result->info, channel);
         if (ret != SOFTBUS_OK) {
             LNN_LOGE(LNN_EVENT, "add msg to cache failed, ret=%{public}d", ret);
         }
-        ret = PullUpHap(input->info);
-    } else if (!IsRegisterListener(input->info)) {
-        ret = AddMsgToCache(input->udid, input->actualMsg, input->actualMsgLen,
-            input->info, input->channel);
+        ret = PullUpHap(&result->info);
+    } else if (!IsRegisterListener(&result->info)) {
+        ret = AddMsgToCache(deviceId, result->msg, result->msgLen, &result->info, channel);
         if (ret != SOFTBUS_OK) {
             LNN_LOGE(LNN_EVENT, "add msg to cache failed, ret=%{public}d", ret);
         }
     } else {
-        OnConversationRecvMsg(input->info, deviceId, input->actualMsg, input->actualMsgLen);
+        OnConversationRecvMsg(&result->info, deviceId, result->msg, result->msgLen);
     }
-
-    if (input->channel == CONVERSATION_NEAR_FIELD_WIFI_DIRECT) {
-        AckMsgInfo ackInfo = {true, input->msgId, ret};
-        SendParam ackParam = {input->udid, input->info, "", 0, input->msgId};
-        int32_t sendRet = SendNearFieldMsg(ackParam, nodeInfo.networkId, &ackInfo);
-        LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
-            input->msgId, ret, sendRet);
-    } else if (input->channel == CONVERSATION_NEAR_FIELD_SYNC_INFO) {
-        AckMsgInfo ackInfo = {true, input->msgId, ret};
-        SendParam ackParam = {input->udid, input->info, "", 0, input->msgId};
-        int32_t sendRet = LnnSendCtrlMsgBySyncInfo(ackParam, input->networkId, &ackInfo);
-        LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
-            input->msgId, ret, sendRet);
-    } else {
-        AckMsgInfo ackInfo = {true, input->msgId, ret};
-        SendParam ackParam = {input->udid, input->info, "", 0, input->msgId};
-        int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, input->udid, &ackInfo);
-        LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
-            input->msgId, ret, sendRet);
-    }
-
     return ret;
+}
+
+/* 近场处理解包结果：ACK 完成等待；数据消息防重放后投递并按通道原路回 ACK；处理后释放产物 */
+static void ProcessNearFieldUnpackedMsg(const char *networkId, ConversationChannelType channel,
+    uint32_t msgId, UnpackedMsg *result)
+{
+    if (result->isAckMsg) {
+        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d",
+            msgId, result->errCode);
+        CompleteAckWait(msgId, result->errCode);
+    } else if (result->msg != nullptr && result->msgLen != 0 && !IsReplayMsg(networkId, msgId)) {
+        int32_t ret = DeliverMsgToBusiness(networkId, channel, result);
+        AckMsgInfo ackInfo = {true, msgId, ret};
+        SendParam ackParam = {networkId, &result->info, "", 0, msgId};
+        int32_t sendRet;
+        if (channel == CONVERSATION_NEAR_FIELD_WIFI_DIRECT) {
+            sendRet = SendNearFieldMsg(ackParam, networkId, &ackInfo);
+        } else {
+            sendRet = LnnSendCtrlMsgBySyncInfo(ackParam, networkId, &ackInfo);
+        }
+        LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
+            msgId, ret, sendRet);
+    }
+    SoftBusFree(result->rawMsg);
+    if (result->decompressData != nullptr) {
+        SoftBusFree(result->decompressData);
+    }
+}
+
+/* 远场处理解包结果：防重放 + 主用户校验 + 投递并经远场回 ACK；处理后释放产物 */
+static void ProcessFarFieldReceivedMsg(const char *udid, uint32_t msgId, UnpackedMsg *result)
+{
+    if (result->isAckMsg) {
+        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d",
+            msgId, result->errCode);
+        CompleteAckWait(msgId, result->errCode);
+    } else if (result->msg != nullptr && result->msgLen != 0 && !CheckAndUpdateReplay(udid, msgId)) {
+        NodeInfo nodeInfo;
+        (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+        const char *deviceId = GetDeviceIdByUdid(udid, &nodeInfo);
+        if (CheckAndSendPrimaryUserAck(udid, &result->info, msgId)) {
+            SoftBusFree(result->rawMsg);
+            if (result->decompressData != nullptr) {
+                SoftBusFree(result->decompressData);
+            }
+            return;
+        }
+        int32_t ret = DeliverMsgToBusiness(deviceId, CONVERSATION_FAR_FIELD_PUSH, result);
+        AckMsgInfo ackInfo = {true, msgId, ret};
+        SendParam ackParam = {udid, &result->info, "", 0, msgId};
+        int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, udid, &ackInfo);
+        LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
+            msgId, ret, sendRet);
+    }
+    SoftBusFree(result->rawMsg);
+    if (result->decompressData != nullptr) {
+        SoftBusFree(result->decompressData);
+    }
+}
+
+/* 解包收到的报文：成功时填充 result（产物由处理方释放），失败返回错误码 */
+static int32_t UnpackReceivedMsg(const uint8_t *data, uint32_t dataLen, UnpackedMsg *result)
+{
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    CloudQueryDataPack pack = {nullptr, 0, false, &info};
+    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
+
+    int32_t ret = UnPackAndDeCompressCloudMsg(data, dataLen, &pack, &output);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
+    result->info = info;
+    result->msg = output.actualMsg;
+    result->msgLen = output.actualMsgLen;
+    result->isAckMsg = pack.isAckMsg;
+    result->errCode = pack.errCode;
+    result->rawMsg = pack.msg;
+    result->decompressData = output.decompressData;
+    return SOFTBUS_OK;
 }
 
 void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
@@ -1999,36 +2028,15 @@ void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
         return;
     }
 
-    ConversationBusiness info;
-    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
-    CloudQueryDataPack pack = {nullptr, 0, false, &info};
-    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
-
-    if (UnPackAndDeCompressCloudMsg(reinterpret_cast<const uint8_t *>(assembledData),
-        assembledLen, &pack, &output) != SOFTBUS_OK) {
+    /* 聚合缓冲归本函数释放，解包产物归处理器释放 */
+    UnpackedMsg unpackResult = { 0 };
+    if (UnpackReceivedMsg(assembledData, assembledLen, &unpackResult) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
-        if (assembledData != nullptr) {
-            SoftBusFree(assembledData);
-        }
+        SoftBusFree(assembledData);
         return;
     }
-
-    if (pack.isAckMsg) {
-        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d", msgId, pack.errCode);
-        CompleteAckWait(msgId, pack.errCode);
-    } else {
-        ProcessReceivedDataInput input = {udid, nullptr, &info, output.actualMsg, output.actualMsgLen,
-            CONVERSATION_FAR_FIELD_PUSH, msgId};
-        ProcessReceivedCloudQueryData(&input);
-    }
-
-    if (assembledData != nullptr) {
-        SoftBusFree(assembledData);
-    }
-    if (output.decompressData != nullptr) {
-        SoftBusFree(output.decompressData);
-    }
-    SoftBusFree(const_cast<char*>(pack.msg));
+    ProcessFarFieldReceivedMsg(udid, msgId, &unpackResult);
+    SoftBusFree(assembledData);
 }
 
 static int32_t GetNearFieldLaneHandleByNetworkId(const char *networkId, uint32_t *laneHandle)
@@ -2307,51 +2315,7 @@ static bool ParseAndValidateFragmentHeader(const AuthTransData *data, DataFragme
     return true;
 }
 
-/* 解包收到的报文：成功时填充 result（产物由处理方释放），失败返回错误码 */
-static int32_t UnpackReceivedMsg(const uint8_t *data, uint32_t dataLen, UnpackedMsg *result)
-{
-    ConversationBusiness info;
-    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
-    CloudQueryDataPack pack = {nullptr, 0, false, &info};
-    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
-
-    int32_t ret = UnPackAndDeCompressCloudMsg(data, dataLen, &pack, &output);
-    if (ret != SOFTBUS_OK) {
-        return ret;
-    }
-    result->info = info;
-    result->msg = output.actualMsg;
-    result->msgLen = output.actualMsgLen;
-    result->isAckMsg = pack.isAckMsg;
-    result->errCode = pack.errCode;
-    result->rawMsg = pack.msg;
-    result->decompressData = output.decompressData;
-    return SOFTBUS_OK;
-}
-
-/* 处理解包结果：ACK 消息完成等待；数据消息经 ProcessReceivedCloudQueryData 投递；处理完释放解包产物 */
-static void ProcessUnpackedMsg(const char *udid, const char *networkId,
-    ConversationChannelType channel, uint32_t msgId, UnpackedMsg *result)
-{
-    if (result->isAckMsg) {
-        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d",
-            msgId, result->errCode);
-        CompleteAckWait(msgId, result->errCode);
-    } else {
-        ProcessReceivedDataInput input = {udid, networkId, &result->info, result->msg, result->msgLen,
-            channel, msgId};
-        int32_t ret = ProcessReceivedCloudQueryData(&input);
-        LNN_LOGI(LNN_EVENT, "process received messages done, channel=%{public}d, ret=%{public}d",
-            channel, ret);
-    }
-
-    SoftBusFree(result->rawMsg);
-    if (result->decompressData != nullptr) {
-        SoftBusFree(result->decompressData);
-    }
-}
-
-static void ProcessNearFieldReceivedData(AuthManager *auth, const AuthTransData *data,
+static void ProcessNearFieldReceivedData(const char *networkId, const AuthTransData *data,
     const DataFragmentInfo *header)
 {
     UnpackedMsg result = { 0 };
@@ -2360,7 +2324,7 @@ static void ProcessNearFieldReceivedData(AuthManager *auth, const AuthTransData 
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
         return;
     }
-    ProcessUnpackedMsg(auth->udid, nullptr, CONVERSATION_NEAR_FIELD_WIFI_DIRECT, header->msgId, &result);
+    ProcessNearFieldUnpackedMsg(networkId, CONVERSATION_NEAR_FIELD_WIFI_DIRECT, header->msgId, &result);
 }
 
 static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data)
@@ -2396,12 +2360,12 @@ static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data
         return;
     }
     AntiSleepHoldRunningLockPacked(RUNNING_LOCK_TIMEOUT);
-    ProcessNearFieldReceivedData(auth, data, &header);
+    ProcessNearFieldReceivedData(nodeInfo.networkId, data, &header);
     DelDupAuthManager(auth);
     AntiSleepUnHoldRunningLockPacked();
 }
 
-static void ProcessSyncInfoReceivedData(const char *networkId, const char *udid,
+static void ProcessSyncInfoReceivedData(const char *networkId,
     const uint8_t *actualData, uint32_t actualDataLen, uint32_t msgId)
 {
     UnpackedMsg result = { 0 };
@@ -2409,7 +2373,7 @@ static void ProcessSyncInfoReceivedData(const char *networkId, const char *udid,
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
         return;
     }
-    ProcessUnpackedMsg(udid, networkId, CONVERSATION_NEAR_FIELD_SYNC_INFO, msgId, &result);
+    ProcessNearFieldUnpackedMsg(networkId, CONVERSATION_NEAR_FIELD_SYNC_INFO, msgId, &result);
 }
 
 static void OnRecvConversationSyncInfo(LnnSyncInfoType type, const char *networkId, const uint8_t *msg, uint32_t len)
@@ -2436,8 +2400,7 @@ static void OnRecvConversationSyncInfo(LnnSyncInfoType type, const char *network
         return;
     }
     AntiSleepHoldRunningLockPacked(RUNNING_LOCK_TIMEOUT);
-    ProcessSyncInfoReceivedData(networkId, nodeInfo.deviceInfo.deviceUdid,
-        msg + FRAGMENT_HEADER_LEN, len - FRAGMENT_HEADER_LEN, header.msgId);
+    ProcessSyncInfoReceivedData(networkId, msg + FRAGMENT_HEADER_LEN, len - FRAGMENT_HEADER_LEN, header.msgId);
     AntiSleepUnHoldRunningLockPacked();
 }
 
