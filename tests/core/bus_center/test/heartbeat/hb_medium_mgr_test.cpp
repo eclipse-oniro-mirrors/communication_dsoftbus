@@ -1223,4 +1223,152 @@ HWTEST_F(HeartBeatMediumTest, HbAddAsyncProcessCallbackDelay_TEST03, TestSize.Le
     int32_t ret = HbAddAsyncProcessCallbackDelay(&device, &isRestrict);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
+
+/*
+ * @tc.name: HbResolveJoinLnnUserIds_TEST01
+ * @tc.desc: local is not CAR, peer devType is not TYPE_CAR_ID
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(HeartBeatMediumTest, HbResolveJoinLnnUserIds_TEST01, TestSize.Level1)
+{
+    DeviceInfo device;
+    HbRespData hbResp;
+    int32_t peerUserId = 0;
+    int32_t localUserId = 0;
+    (void)memset_s(&device, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    (void)memset_s(&hbResp, sizeof(HbRespData), 0, sizeof(HbRespData));
+    device.devType = SMART_PHONE;
+
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    EXPECT_CALL(ledgerMock, LnnGetLocalDeviceInfo)
+        .WillOnce(DoAll(SetArgPointee<0>(NodeBasicInfo{}), Return(SOFTBUS_INVALID_PARAM)));
+
+    EXPECT_NO_FATAL_FAILURE(HbResolveJoinLnnUserIds(&device, &hbResp, &peerUserId, &localUserId));
+    EXPECT_EQ(peerUserId, AUTH_INVALID_USER_ID);
+    EXPECT_EQ(localUserId, AUTH_INVALID_USER_ID);
+}
+
+/*
+ * @tc.name: HbResolveJoinLnnUserIds_TEST02
+ * @tc.desc: local is not CAR, hbResp is NULL
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(HeartBeatMediumTest, HbResolveJoinLnnUserIds_TEST02, TestSize.Level1)
+{
+    DeviceInfo device;
+    int32_t peerUserId = 0;
+    int32_t localUserId = 0;
+    (void)memset_s(&device, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    device.devType = (DeviceType)TYPE_CAR_ID;
+
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    EXPECT_CALL(ledgerMock, LnnGetLocalDeviceInfo)
+        .WillOnce(DoAll(SetArgPointee<0>(NodeBasicInfo{}), Return(SOFTBUS_INVALID_PARAM)));
+
+    EXPECT_NO_FATAL_FAILURE(HbResolveJoinLnnUserIds(&device, nullptr, &peerUserId, &localUserId));
+    EXPECT_EQ(peerUserId, AUTH_INVALID_USER_ID);
+    EXPECT_EQ(localUserId, AUTH_INVALID_USER_ID);
+}
+
+/*
+ * @tc.name: HbResolveJoinLnnUserIds_TEST03
+ * @tc.desc: local is CAR, hbResp has SUPPORT_MULTI_FOREGROUND_USER_BIT
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(HeartBeatMediumTest, HbResolveJoinLnnUserIds_TEST03, TestSize.Level1)
+{
+    DeviceInfo device;
+    HbRespData hbResp;
+    int32_t peerUserId = 0;
+    int32_t localUserId = 0;
+    (void)memset_s(&device, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    (void)memset_s(&hbResp, sizeof(HbRespData), 0, sizeof(HbRespData));
+    hbResp.capabiltiy = SUPPORT_MULTI_FOREGROUND_USER_BIT;
+
+    NodeBasicInfo localNodeInfo;
+    (void)memset_s(&localNodeInfo, sizeof(NodeBasicInfo), 0, sizeof(NodeBasicInfo));
+    localNodeInfo.deviceTypeId = TYPE_CAR_ID;
+
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    EXPECT_CALL(ledgerMock, LnnGetLocalDeviceInfo)
+        .WillOnce(DoAll(SetArgPointee<0>(localNodeInfo), Return(SOFTBUS_OK)));
+
+    NiceMock<HeartBeatStategyInterfaceMock> hbStrategyMock;
+    NodeInfo peerNodeInfo;
+    (void)memset_s(&peerNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_CALL(hbStrategyMock, LnnRetrieveDeviceInfo)
+        .WillOnce(DoAll(SetArgPointee<1>(peerNodeInfo), Return(SOFTBUS_NO_INIT)));
+
+    EXPECT_NO_FATAL_FAILURE(HbResolveJoinLnnUserIds(&device, &hbResp, &peerUserId, &localUserId));
+    EXPECT_EQ(peerUserId, AUTH_INVALID_USER_ID);
+    EXPECT_EQ(localUserId, AUTH_INVALID_USER_ID);
+}
+
+/*
+ * @tc.name: HbResolveJoinLnnUserIds_TEST04
+ * @tc.desc: local is CAR, hbResp does not have SUPPORT_MULTI_FOREGROUND_USER_BIT
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(HeartBeatMediumTest, HbResolveJoinLnnUserIds_TEST04, TestSize.Level1)
+{
+    DeviceInfo device;
+    HbRespData hbResp;
+    int32_t peerUserId = 0;
+    int32_t localUserId = 0;
+    (void)memset_s(&device, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    (void)memset_s(&hbResp, sizeof(HbRespData), 0, sizeof(HbRespData));
+
+    NodeBasicInfo localNodeInfo;
+    (void)memset_s(&localNodeInfo, sizeof(NodeBasicInfo), 0, sizeof(NodeBasicInfo));
+    localNodeInfo.deviceTypeId = TYPE_CAR_ID;
+
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    EXPECT_CALL(ledgerMock, LnnGetLocalDeviceInfo)
+        .WillOnce(DoAll(SetArgPointee<0>(localNodeInfo), Return(SOFTBUS_OK)));
+
+    EXPECT_NO_FATAL_FAILURE(HbResolveJoinLnnUserIds(&device, &hbResp, &peerUserId, &localUserId));
+    EXPECT_EQ(peerUserId, AUTH_INVALID_USER_ID);
+    EXPECT_EQ(localUserId, AUTH_INVALID_USER_ID);
+}
+
+/*
+ * @tc.name: HbResolveJoinLnnUserIds_TEST05
+ * @tc.desc: local is not CAR, hbResp has BLE_TRIGGER_HML, peer devType is TYPE_CAR_ID
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(HeartBeatMediumTest, HbResolveJoinLnnUserIds_TEST05, TestSize.Level1)
+{
+    DeviceInfo device;
+    HbRespData hbResp;
+    int32_t peerUserId = 0;
+    int32_t localUserId = 0;
+    (void)memset_s(&device, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    (void)memset_s(&hbResp, sizeof(HbRespData), 0, sizeof(HbRespData));
+    hbResp.capabiltiy = BLE_TRIGGER_HML;
+    device.devType = (DeviceType)TYPE_CAR_ID;
+
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    EXPECT_CALL(ledgerMock, LnnGetLocalDeviceInfo)
+        .WillOnce(DoAll(SetArgPointee<0>(NodeBasicInfo{}), Return(SOFTBUS_INVALID_PARAM)));
+
+    NiceMock<HeartBeatStategyInterfaceMock> hbStrategyMock;
+    NodeInfo peerNodeInfo;
+    (void)memset_s(&peerNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_CALL(hbStrategyMock, LnnRetrieveDeviceInfo)
+        .WillOnce(DoAll(SetArgPointee<1>(peerNodeInfo), Return(SOFTBUS_OK)));
+
+    EXPECT_NO_FATAL_FAILURE(HbResolveJoinLnnUserIds(&device, &hbResp, &peerUserId, &localUserId));
+    EXPECT_EQ(peerUserId, AUTH_INVALID_USER_ID);
+    EXPECT_EQ(localUserId, AUTH_INVALID_USER_ID);
+}
 } // namespace OHOS

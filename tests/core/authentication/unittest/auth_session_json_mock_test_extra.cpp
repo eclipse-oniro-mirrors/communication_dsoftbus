@@ -859,7 +859,7 @@ HWTEST_F(AuthSessionJsonMockTest, UNPACK_EXTERNAL_AUTH_INFO_TEST_001, TestSize.L
 
     info.authVersion = AUTH_VERSION_V1;
     EXPECT_NO_FATAL_FAILURE(UnpackExternalAuthInfo(&obj, &info, authSeq));
-    EXPECT_EQ(info.peerUserId, 0);
+    EXPECT_EQ(info.peerUserId, AUTH_INVALID_USER_ID);
 
     info.authVersion = AUTH_VERSION_V2;
     EXPECT_CALL(mocker, JSON_GetStringFromObject).WillRepeatedly(Return(false));
