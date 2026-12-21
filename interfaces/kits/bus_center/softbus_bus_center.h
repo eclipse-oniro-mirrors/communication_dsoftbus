@@ -704,6 +704,8 @@ typedef enum {
 struct GroupOwnerConfig {
     int32_t frequency;    /**< expect p2p frequency */
     int32_t freqType;     /**< expect frequency type */
+    int32_t wifiConfigInfoLen;  /**< length of wifiConfigInfo, 0 means not set */
+    char wifiConfigInfo[WIFI_CONFIG_INFO_MAX_LEN];  /**< base64-encoded wifi config info passed by business */
 };
 
 /**

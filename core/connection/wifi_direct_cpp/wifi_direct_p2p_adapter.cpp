@@ -107,6 +107,14 @@ int WifiDirectP2pAdapter::CreateGroup(const struct GroupOwnerConfig *config, str
     });
     CONN_CHECK_AND_RETURN_RET_LOGE(p2pEnable, SOFTBUS_P2P_NOT_SUPPORT, CONN_WIFI_DIRECT, "p2p is not enable");
 
+    if (config->wifiConfigInfoLen > 0) {
+        int32_t cfgRet = P2pAdapter::SetPeerWifiConfigInfo(
+            std::string(config->wifiConfigInfo, config->wifiConfigInfoLen));
+        if (cfgRet != SOFTBUS_OK) {
+            CONN_LOGW(CONN_WIFI_DIRECT, "set peer wifi config info fail, ret=%{public}d, continue", cfgRet);
+        }
+    }
+
     auto freq = WifiDirectUtils::ChannelToFrequency(P2pAdapter::GetRecommendChannel());
     CONN_CHECK_AND_RETURN_RET_LOGE(freq != FREQUENCY_INVALID,
         SOFTBUS_CONN_GET_RECOMMEND_FREQUENCY_FAILED, CONN_WIFI_DIRECT, "get frequency fail");
