@@ -150,7 +150,7 @@ typedef struct {
     uint32_t msgLen;
     bool isAckMsg;
     int32_t errCode;               /* ACK 消息携带的对端结果码 */
-    const char *rawMsg;            /* UnPack 分配的消息原文（ACK 消息为空），待释放 */
+    char *rawMsg;                  /* UnPack 分配的消息原文（ACK 消息为空），待释放 */
     uint8_t *decompressData;       /* 解压缓冲（未压缩时为空），待释放 */
 } UnpackedMsg;
 
@@ -1995,7 +1995,8 @@ static int32_t UnpackReceivedMsg(const uint8_t *data, uint32_t dataLen, Unpacked
     result->msgLen = output.actualMsgLen;
     result->isAckMsg = pack.isAckMsg;
     result->errCode = pack.errCode;
-    result->rawMsg = pack.msg;
+    /* 接管 pack.msg（const 视图）背后的堆缓冲所有权 */
+    result->rawMsg = const_cast<char *>(pack.msg);
     result->decompressData = output.decompressData;
     return SOFTBUS_OK;
 }
@@ -2003,7 +2004,7 @@ static int32_t UnpackReceivedMsg(const uint8_t *data, uint32_t dataLen, Unpacked
 /* 释放解包产物（rawMsg 为 UnPack 分配原文，decompressData 为解压缓冲，均可为空） */
 static void FreeUnpackedMsg(UnpackedMsg *result)
 {
-    SoftBusFree(const_cast<char *>(result->rawMsg));
+    SoftBusFree(result->rawMsg);
     if (result->decompressData != nullptr) {
         SoftBusFree(result->decompressData);
     }
