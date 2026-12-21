@@ -46,6 +46,7 @@ private:
     static inline Initiator initiator_;
 
     static int SetGroupOwnerResult(std::string groupConfig, struct GroupOwnerResult *result);
+    static void SetWifiConfigInfo(const struct GroupOwnerConfig *config);
     static int CreateGroup(const struct GroupOwnerConfig *config, struct GroupOwnerResult *result);
     static int RemoveGroup();
     static int RemoveGroupNotAddReuse();

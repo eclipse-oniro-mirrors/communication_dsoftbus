@@ -259,6 +259,7 @@ HWTEST_F(WifiDirectP2pAdapterTest, ConnCreateGoOwnerTest009, TestSize.Level1)
     InterfaceManager::GetInstance().UpdateInterface(
         InterfaceInfo::P2P, [](InterfaceInfo &interface) {
             interface.SetIsEnable(true);
+            interface.SetRole(LinkInfo::LinkMode::NONE);
             return SOFTBUS_OK;
         });
 
@@ -305,6 +306,7 @@ HWTEST_F(WifiDirectP2pAdapterTest, ConnCreateGoOwnerTest010, TestSize.Level1)
     InterfaceManager::GetInstance().UpdateInterface(
         InterfaceInfo::P2P, [](InterfaceInfo &interface) {
             interface.SetIsEnable(true);
+            interface.SetRole(LinkInfo::LinkMode::NONE);
             return SOFTBUS_OK;
         });
 
@@ -338,5 +340,88 @@ HWTEST_F(WifiDirectP2pAdapterTest, ConnCreateGoOwnerTest010, TestSize.Level1)
     EXPECT_CALL(entityMock, Disconnect).WillOnce(Return(destroyResult));
     WifiDirectP2pAdapter::GetInstance()->ConnDestroyGoOwner("");
     CONN_LOGI(CONN_WIFI_DIRECT, "ConnCreateGoOwnerTest010 out");
+}
+
+/*
+ * @tc.name: ConnCreateGoOwnerTest011
+ * @tc.desc: test create go with wifiConfigInfoLen exceeds max, skip SetPeerWifiConfigInfo
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectP2pAdapterTest, ConnCreateGoOwnerTest011, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "ConnCreateGoOwnerTest011 in");
+    InterfaceManager::GetInstance().UpdateInterface(
+        InterfaceInfo::P2P, [](InterfaceInfo &interface) {
+            interface.SetIsEnable(true);
+            interface.SetRole(LinkInfo::LinkMode::NONE);
+            return SOFTBUS_OK;
+        });
+
+    P2pAdapterMock adapterMock;
+    P2pEntityMock entityMock;
+    EXPECT_CALL(adapterMock, GetRecommendChannel).WillOnce(Return(36));
+    EXPECT_CALL(adapterMock, GetCoexConflictCode).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(adapterMock, GetGroupConfig(_)).WillOnce([](std::string &groupConfigString) {
+        groupConfigString = "test\nFF:FF:FF:FF:FF:FF\ntest\n5180";
+        return SOFTBUS_OK;
+    });
+    EXPECT_CALL(adapterMock, GetIpAddress).WillOnce(Return(SOFTBUS_OK));
+    P2pOperationResult createResult{};
+    createResult.errorCode_ = SOFTBUS_OK;
+    EXPECT_CALL(entityMock, CreateGroup).WillOnce(Return(createResult));
+
+    struct GroupOwnerConfig config {};
+    config.wifiConfigInfoLen = WIFI_CONFIG_INFO_MAX_LEN + 1;
+    struct GroupOwnerResult result{};
+    auto ret = WifiDirectP2pAdapter::GetInstance()->ConnCreateGoOwner("", &config, &result, NotifyP2pStateChange);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    P2pOperationResult destroyResult{};
+    destroyResult.errorCode_ = SOFTBUS_OK;
+    EXPECT_CALL(entityMock, Disconnect).WillOnce(Return(destroyResult));
+    WifiDirectP2pAdapter::GetInstance()->ConnDestroyGoOwner("");
+    CONN_LOGI(CONN_WIFI_DIRECT, "ConnCreateGoOwnerTest011 out");
+}
+
+/*
+ * @tc.name: ConnCreateGoOwnerTest012
+ * @tc.desc: test create go with wifiConfigInfoLen == 0, SetPeerWifiConfigInfo not called
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectP2pAdapterTest, ConnCreateGoOwnerTest012, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "ConnCreateGoOwnerTest012 in");
+    InterfaceManager::GetInstance().UpdateInterface(
+        InterfaceInfo::P2P, [](InterfaceInfo &interface) {
+            interface.SetIsEnable(true);
+            interface.SetRole(LinkInfo::LinkMode::NONE);
+            return SOFTBUS_OK;
+        });
+
+    P2pAdapterMock adapterMock;
+    P2pEntityMock entityMock;
+    EXPECT_CALL(adapterMock, GetRecommendChannel).WillOnce(Return(36));
+    EXPECT_CALL(adapterMock, GetCoexConflictCode).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(adapterMock, GetGroupConfig(_)).WillOnce([](std::string &groupConfigString) {
+        groupConfigString = "test\nFF:FF:FF:FF:FF:FF\ntest\n5180";
+        return SOFTBUS_OK;
+    });
+    EXPECT_CALL(adapterMock, GetIpAddress).WillOnce(Return(SOFTBUS_OK));
+    P2pOperationResult createResult{};
+    createResult.errorCode_ = SOFTBUS_OK;
+    EXPECT_CALL(entityMock, CreateGroup).WillOnce(Return(createResult));
+
+    struct GroupOwnerConfig config {};
+    struct GroupOwnerResult result{};
+    auto ret = WifiDirectP2pAdapter::GetInstance()->ConnCreateGoOwner("", &config, &result, NotifyP2pStateChange);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    P2pOperationResult destroyResult{};
+    destroyResult.errorCode_ = SOFTBUS_OK;
+    EXPECT_CALL(entityMock, Disconnect).WillOnce(Return(destroyResult));
+    WifiDirectP2pAdapter::GetInstance()->ConnDestroyGoOwner("");
+    CONN_LOGI(CONN_WIFI_DIRECT, "ConnCreateGoOwnerTest012 out");
 }
 } // namespace OHOS::SoftBus
