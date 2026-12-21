@@ -2417,17 +2417,17 @@ static void ProcessStartAction(SoftBusMessage *msg)
     DISC_CHECK_AND_RETURN_LOGE(msg != NULL, DISC_BLE, "msg is null");
     BleActionStartParam *param = (BleActionStartParam *)msg->obj;
     msg->obj = NULL;
-    int32_t device = 0;
+    int32_t devType = 0;
     int32_t channel = 0;
     if (param != NULL) {
-        device = param->devType;
+        devType = param->devType;
         channel = param->channel;
         SoftBusFree(param);
     }
     bool needStart = (bool)msg->arg1;
     DISC_CHECK_AND_RETURN_LOGW(needStart, DISC_BLE, "no need start action");
     g_needActionListen = true;
-    int32_t ret = DistDiscoveryStartActionPreLinkPacked(device, channel);
+    int32_t ret = DistDiscoveryStartActionPreLinkPacked(devType, channel);
     DISC_CHECK_AND_RETURN_LOGW(ret == SOFTBUS_OK, DISC_BLE, "dist start action preLink fail");
 }
 
