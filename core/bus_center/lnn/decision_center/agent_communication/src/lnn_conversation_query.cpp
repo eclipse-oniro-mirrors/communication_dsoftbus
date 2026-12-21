@@ -101,7 +101,7 @@ typedef enum {
 } TlvType;
 
 /* 收发共用缓存条目：发送缓存用 networkId(近场路由键)/deviceId(调用方入参)/msgId；
-   接收缓存用 deviceId(投递给上层的 deviceId：正常为 networkId，账本缺失回退 udid) */
+   接收缓存用 deviceId(上报给业务的反向可达标识：近场为 networkId，远场为 udid) */
 typedef struct {
     char networkId[NETWORK_ID_BUF_LEN];
     char *data;
@@ -1838,20 +1838,6 @@ static bool CheckAndSendPrimaryUserAck(const char *udid, const ConversationBusin
     return false;
 }
 
-static const char *GetDeviceIdByUdid(const char *udid, NodeInfo *nodeInfo)
-{
-    int32_t ret = LnnGetRemoteNodeInfoById(udid, CATEGORY_UDID, nodeInfo);
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGE(LNN_EVENT, "get remote node failed");
-        ret = LnnRetrieveDeviceInfoByUdidPacked(udid, nodeInfo);
-    }
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGI(LNN_EVENT, "use default deviceId");
-        return udid;
-    }
-    return reinterpret_cast<const char *>(nodeInfo->networkId);
-}
-
 static bool IsMsgIdInRecentList(const std::vector<uint32_t> &recentMsgIds, uint32_t msgId, const char *udid)
 {
     for (uint32_t id : recentMsgIds) {
@@ -1910,7 +1896,8 @@ static bool IsReplayMsg(const char *networkId, uint32_t msgId)
 }
 
 /* 投递数据消息给业务（远近场公共）：进程未起→缓存并拉起；未注册监听→缓存；已注册→直接通知。
-   返回处理结果（作为 ACK 结果码）。仅消费 result 的内容字段，产物释放归调用方 */
+   deviceId 为上报给业务的反向可达标识：近场传 networkId（只走近场），远场传 udid（可走远场），
+   业务可用该标识反向发送消息。返回处理结果（作为 ACK 结果码）；产物释放归调用方 */
 static int32_t DeliverMsgToBusiness(const char *deviceId, ConversationChannelType channel,
     const UnpackedMsg *result)
 {
@@ -1982,10 +1969,8 @@ static void ProcessFarFieldReceivedMsg(const char *udid, uint32_t msgId, Unpacke
     if (CheckAndSendPrimaryUserAck(udid, &result->info, msgId)) {
         return;
     }
-    NodeInfo nodeInfo;
-    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-    const char *deviceId = GetDeviceIdByUdid(udid, &nodeInfo);
-    int32_t ret = DeliverMsgToBusiness(deviceId, CONVERSATION_FAR_FIELD_PUSH, result);
+    /* 远场上报 udid 作为 deviceId：业务反向发送时可经远场送达（networkId 入参只走近场） */
+    int32_t ret = DeliverMsgToBusiness(udid, CONVERSATION_FAR_FIELD_PUSH, result);
     AckMsgInfo ackInfo = {true, msgId, ret};
     SendParam ackParam = {udid, &result->info, "", 0, msgId};
     int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, udid, &ackInfo);
