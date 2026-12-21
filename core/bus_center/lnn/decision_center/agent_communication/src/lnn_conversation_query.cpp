@@ -142,6 +142,17 @@ typedef struct {
     uint8_t *decompressData;
 } UnPackDeCompressOutput;
 
+/* 解包结果：解包产出的完整消息（msg 为借用视图，指向 rawMsg 或 decompressData），产物随处理结束释放 */
+typedef struct {
+    ConversationBusiness info;      /* 解包出的业务身份 */
+    const char *msg;               /* 解包出的消息内容（借用视图） */
+    uint32_t msgLen;
+    bool isAckMsg;
+    int32_t errCode;               /* ACK 消息携带的对端结果码 */
+    char *rawMsg;                  /* UnPack 分配的消息原文（ACK 消息为空），待释放 */
+    uint8_t *decompressData;       /* 解压缓冲（未压缩时为空），待释放 */
+} UnpackedMsg;
+
 typedef struct {
     CloudQueryDataPack *pack;
     bool *isNeedCompress;
@@ -2296,43 +2307,60 @@ static bool ParseAndValidateFragmentHeader(const AuthTransData *data, DataFragme
     return true;
 }
 
-/* 处理解包产物：ACK 消息完成等待；数据消息经 ProcessReceivedCloudQueryData 投递；处理完释放解包产物 */
-static void ProcessUnpackedMsg(const ProcessReceivedDataInput *input, const CloudQueryDataPack *pack,
-    const UnPackDeCompressOutput *output)
+/* 解包收到的报文：成功时填充 result（产物由处理方释放），失败返回错误码 */
+static int32_t UnpackReceivedMsg(const uint8_t *data, uint32_t dataLen, UnpackedMsg *result)
 {
-    if (pack->isAckMsg) {
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    CloudQueryDataPack pack = {nullptr, 0, false, &info};
+    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
+
+    int32_t ret = UnPackAndDeCompressCloudMsg(data, dataLen, &pack, &output);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
+    result->info = info;
+    result->msg = output.actualMsg;
+    result->msgLen = output.actualMsgLen;
+    result->isAckMsg = pack.isAckMsg;
+    result->errCode = pack.errCode;
+    result->rawMsg = pack.msg;
+    result->decompressData = output.decompressData;
+    return SOFTBUS_OK;
+}
+
+/* 处理解包结果：ACK 消息完成等待；数据消息经 ProcessReceivedCloudQueryData 投递；处理完释放解包产物 */
+static void ProcessUnpackedMsg(const char *udid, const char *networkId,
+    ConversationChannelType channel, uint32_t msgId, UnpackedMsg *result)
+{
+    if (result->isAckMsg) {
         LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d",
-            input->msgId, pack->errCode);
-        CompleteAckWait(input->msgId, pack->errCode);
+            msgId, result->errCode);
+        CompleteAckWait(msgId, result->errCode);
     } else {
-        int32_t ret = ProcessReceivedCloudQueryData(input);
+        ProcessReceivedDataInput input = {udid, networkId, &result->info, result->msg, result->msgLen,
+            channel, msgId};
+        int32_t ret = ProcessReceivedCloudQueryData(&input);
         LNN_LOGI(LNN_EVENT, "process received messages done, channel=%{public}d, ret=%{public}d",
-            input->channel, ret);
+            channel, ret);
     }
 
-    if (output->decompressData != nullptr) {
-        SoftBusFree(output->decompressData);
+    SoftBusFree(result->rawMsg);
+    if (result->decompressData != nullptr) {
+        SoftBusFree(result->decompressData);
     }
-    SoftBusFree(const_cast<char *>(pack->msg));
 }
 
 static void ProcessNearFieldReceivedData(AuthManager *auth, const AuthTransData *data,
     const DataFragmentInfo *header)
 {
-    /* 解包 */
-    ConversationBusiness info;
-    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
-    CloudQueryDataPack pack = {nullptr, 0, false, &info};
-    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
+    UnpackedMsg result = { 0 };
     const uint8_t *actualData = reinterpret_cast<const uint8_t *>(data->data) + FRAGMENT_HEADER_LEN;
-    if (UnPackAndDeCompressCloudMsg(actualData, data->len - FRAGMENT_HEADER_LEN, &pack, &output) != SOFTBUS_OK) {
+    if (UnpackReceivedMsg(actualData, data->len - FRAGMENT_HEADER_LEN, &result) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
         return;
     }
-    /* 处理 */
-    ProcessReceivedDataInput input = {auth->udid, nullptr, &info, output.actualMsg, output.actualMsgLen,
-        CONVERSATION_NEAR_FIELD_WIFI_DIRECT, header->msgId};
-    ProcessUnpackedMsg(&input, &pack, &output);
+    ProcessUnpackedMsg(auth->udid, nullptr, CONVERSATION_NEAR_FIELD_WIFI_DIRECT, header->msgId, &result);
 }
 
 static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data)
@@ -2376,19 +2404,12 @@ static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data
 static void ProcessSyncInfoReceivedData(const char *networkId, const char *udid,
     const uint8_t *actualData, uint32_t actualDataLen, uint32_t msgId)
 {
-    /* 解包 */
-    ConversationBusiness info;
-    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
-    CloudQueryDataPack pack = {nullptr, 0, false, &info};
-    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
-    if (UnPackAndDeCompressCloudMsg(actualData, actualDataLen, &pack, &output) != SOFTBUS_OK) {
+    UnpackedMsg result = { 0 };
+    if (UnpackReceivedMsg(actualData, actualDataLen, &result) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
         return;
     }
-    /* 处理 */
-    ProcessReceivedDataInput input = {udid, networkId, &info, output.actualMsg, output.actualMsgLen,
-        CONVERSATION_NEAR_FIELD_SYNC_INFO, msgId};
-    ProcessUnpackedMsg(&input, &pack, &output);
+    ProcessUnpackedMsg(udid, networkId, CONVERSATION_NEAR_FIELD_SYNC_INFO, msgId, &result);
 }
 
 static void OnRecvConversationSyncInfo(LnnSyncInfoType type, const char *networkId, const uint8_t *msg, uint32_t len)
