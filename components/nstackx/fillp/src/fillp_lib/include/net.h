@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,9 +16,12 @@
 #ifndef FILLP_NET_H
 #define FILLP_NET_H
 
+#include "fillp_os.h"
 #include "pcb.h"
+#include "spunge_mem.h"
 #include "fillp.h"
 #include "sysio.h"
+#include "nstackx_mintp.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -41,6 +44,10 @@ struct SockOsSocket {
     SysIoSock *ioSock;
     FILLP_INT reference;
     FILLP_INT addrType;
+#ifdef FILLP_SUPPORT_MP
+    /* if a socket is bind with any address, the port is not bindable. */
+    FILLP_BOOL portBindable;
+#endif
 };
 
 #define OS_SOCK_OPS_FUNC_VALID(_osSock, _ops_func) \
@@ -52,6 +59,12 @@ struct SockOsSocket {
 #ifndef UDP_MAX_SEG
 #define UDP_MAX_SEG 44u
 #endif
+
+struct MtpConnect {
+    FILLP_BOOL peerSupportMtp;
+    int32_t mtpfd;
+    struct sockaddr_mtp peerAddr;
+};
 
 struct FtNetconn {
     struct SpungePcb *pcb;
@@ -75,12 +88,26 @@ struct FtNetconn {
     FILLP_INT lastErr;
     FILLP_ULLONG calcRttDuringConnect;
     FILLP_UINT32 peerPktSize;
+    struct MtpConnect mtpConnect;
+#ifdef FILLP_SUPPORT_MP
+    struct MpCapability mpCap;
+    FILLP_CONST struct sockaddr_in6 *tmpLocalAddr;
+    FILLP_CONST struct sockaddr_in6 *tmpRemoteAddr;
+    FILLP_INT domain;
+    FILLP_INT type;
+    FILLP_INT protocol;
+#endif
 #ifdef FILLP_LINUX
     size_t iovCount;
     struct iovec sendIov[UDP_MAX_SEG];
 #endif
+#ifdef FILLP_WIN32
+    QOS_TRAFFIC_TYPE trafficType;
+    QOS_FLOWID flowId;
+#endif
 
 #ifdef FILLP_MGT_MSG_LOG
+    FILLP_UINT8 extParaMpCapLen;
     FILLP_BOOL extParameterExisted[FILLP_PKT_EXT_BUTT];
 #endif
 };
@@ -104,7 +131,10 @@ void NetconnSetSlowStart(struct FtNetconn *conn, FILLP_BOOL slowStart);
 void NetconnSetPackInterval(struct FtNetconn *conn, FILLP_UINT32 interval);
 void NetconnSetLocalPort(struct FtNetconn *conn, FILLP_INT port);
 void NetconnSetAddrType(struct FtNetconn *conn, FILLP_UINT16 addrType);
+void NetconnSetSemiReli(struct FtNetconn *conn, FILLP_INT semiReli);
 void NetconnSetDirectlySend(struct FtNetconn *conn, FILLP_INT directlySend);
+void NetconnSetMiracastVideoParams(struct FtNetconn *conn, FILLP_CONST FtMiracastVideoParams *viParams);
+void NetconnSetDifferTransmit(struct FtNetconn *conn, FILLP_BOOL differTransmit);
 void NetconnSetConnectTimeout(struct FtNetconn *conn, FILLP_LLONG timeoutUs);
 
 FILLP_BOOL NetconnIsConnectTimeout(struct FtNetconn *conn);
@@ -115,9 +145,16 @@ void FillpNetconnDestroy(struct FtNetconn *conn);
 void FillpHandleConnConfirmAckInput(struct FtSocket *sock, struct FtNetconn *conn,
     struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p);
 
-void FillpInitNewconnBySock(struct FtNetconn *conn, FILLP_CONST struct FtSocket *sock);
+void FillpInitNewconnBySock(struct FtNetconn *conn, struct FtSocket *sock);
 void FillpConnConfirmInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p, struct SpungeInstance *inst);
 
+#ifdef FILLP_SUPPORT_MP
+void NetconnFreeOsSocket(struct SockOsSocket *osSock, struct SpungeInstance *curInst);
+void NetconnSetDomainType(struct FtNetconn *conn, FILLP_INT domain, FILLP_INT type, FILLP_INT protocol);
+#endif
+
+FILLP_BOOL NetconnContainsOsSock(FILLP_CONST struct FtNetconn *conn,
+    FILLP_CONST struct SockOsSocket *osSock);
 
 #ifdef __cplusplus
 }

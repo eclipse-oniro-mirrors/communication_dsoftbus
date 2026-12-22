@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,6 +17,7 @@
 #define FILLP_TIMEING_WHEEL_H
 
 #include "hlist.h"
+#include "opt.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -68,6 +69,10 @@ struct FillpTimingWheel {
     /* Is in callback function context */
     FILLP_UINT8 inCbContext;
     FILLP_LLONG nextMinimalExpireTime;
+#ifdef FILLP_POWER_SAVING_LINUX
+    // All the timer node base on timerfd to trigger the event
+    FILLP_LLONG nextExpireTime;
+#endif
 };
 
 typedef void (*FillpTimingWheelCb)(void *arg);
@@ -99,7 +104,6 @@ struct FillpTimingWheelTimerNode {
 #define FILLP_TIMING_WHEEL_IS_NODE_ENABLED(timerNode) \
     ((timerNode)->wheel &&                            \
         (!FILLP_TIMING_WHEEL_IS_CLEAR((timerNode)->status) || HLISTNODE_LINKED(&(timerNode)->cbListNode)))
-
 
 static __inline struct FillpTimingWheelTimerNode *FillpTimingWheelHourNodeEntry(struct HlistNode *hourNode)
 {
@@ -139,6 +143,10 @@ void FillpTimingWheelAddTimer(struct FillpTimingWheel *ftWheel, FILLP_LLONG expi
 void FillpTimingWheelLoopCheck(struct FillpTimingWheel *ftWheel, FILLP_LLONG curTime);
 
 void FillpTimingWheelDelTimer(struct FillpTimingWheel *ftWheel, struct FillpTimingWheelTimerNode *timerNode);
+
+#ifdef FILLP_POWER_SAVING_LINUX
+void FillpTimingWheelSetNextTimer(struct FillpTimingWheel *ftWheel);
+#endif
 
 #ifdef __cplusplus
 }

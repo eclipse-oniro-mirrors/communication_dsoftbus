@@ -1,4 +1,4 @@
-# Copyright (c) 2022 Huawei Device Co., Ltd.
+# Copyright (c) 2022-2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -11,27 +11,32 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-DSOFTBUS_ROOT_PATH = "./../../.."
-import("$DSOFTBUS_ROOT_PATH/dsoftbus.gni")
+import("../../../dsoftbus.gni")
 
-fillp_include = [
-  "include",
-  "src/app_lib/include",
-  "src/fillp_lib/include",
-  "src/fillp_lib/include/fillp",
-  "src/public/include",
-]
+NSTACKX_ROOT = "$dsoftbus_root_path/components/nstackx"
 
-fillp_cflags = [
-  "-DPDT_MIRACAST",
-  "-DFILLP_SERVER_SUPPORT",
-  "-DFILLP_LITTLE_ENDIAN",
-  "-DFILLP_LINUX",
-  "-DFILLP_POWER_SAVE",
-  "-DFILLP_POWER_SAVING_LINUX",
-  "-DFILLP_ENABLE_DFX_HIDUMPER",
-  "-DFILLP_MGT_MSG_LOG",
-]
+if (!dsoftbus_feature_compile_guard) {
+  fillp_include = [
+    "include",
+    "src/app_lib/include",
+    "src/fillp_lib/include",
+    "src/fillp_lib/include/fillp",
+    "src/public/include",
+    "$NSTACKX_ROOT/nstackx_core/mintp/interface",
+    "$NSTACKX_ROOT/nstackx_util/interface",
+    "$NSTACKX_ROOT/nstackx_adapter/include",
+  ]
+
+  fillp_cflags = [
+    "-DPDT_MIRACAST",
+    "-DFILLP_SERVER_SUPPORT",
+    "-DFILLP_LITTLE_ENDIAN",
+    "-DFILLP_LINUX",
+    "-DFILLP_POWER_SAVE",
+    "-DFILLP_POWER_SAVING_LINUX",
+    "-D_FORTIFY_SOURCE=2",
+  ]
+}
 
 if (defined(ohos_lite)) {
   import("//build/lite/config/component/lite_component.gni")
@@ -60,11 +65,15 @@ if (defined(ohos_lite)) {
           "src/fillp_lib/src/fillp/fillp_conn.c",
           "src/fillp_lib/src/fillp/fillp_flow_control.c",
           "src/fillp_lib/src/fillp/fillp_flow_control_alg0.c",
+          "src/fillp_lib/src/fillp/fillp_flow_control_alg1.c",
+          "src/fillp_lib/src/fillp/fillp_flow_control_alg2.c",
+          "src/fillp_lib/src/fillp/fillp_flow_control_alg3.c",
+          "src/fillp_lib/src/fillp/fillp_flow_control_alg_msg.c",
           "src/fillp_lib/src/fillp/fillp_frame.c",
           "src/fillp_lib/src/fillp/fillp_input.c",
-          "src/fillp_lib/src/fillp/fillp_mgt_msg_log.c",
           "src/fillp_lib/src/fillp/fillp_output.c",
           "src/fillp_lib/src/fillp/fillp_pcb.c",
+          "src/fillp_lib/src/fillp/fillp_semi_reliable.c",
           "src/fillp_lib/src/fillp/fillp_timer.c",
           "src/fillp_lib/src/fillp_buf_item.c",
           "src/fillp_lib/src/fillp_cookie.c",
@@ -79,10 +88,12 @@ if (defined(ohos_lite)) {
           "src/fillp_lib/src/spunge_stack.c",
           "src/fillp_lib/src/sysio.c",
           "src/fillp_lib/src/sysio_udp.c",
+          "src/fillp_lib/src/sysio_mtp.c",
           "src/public/src/callbacks.c",
           "src/public/src/dympool.c",
           "src/public/src/epoll.c",
           "src/public/src/fillp_os.c",
+          "src/public/src/fillp_poll.c",
           "src/public/src/lf_ring.c",
           "src/public/src/log.c",
           "src/public/src/rb_tree.c",
@@ -92,29 +103,32 @@ if (defined(ohos_lite)) {
           "src/public/src/spunge_mem.c",
           "src/public/src/spunge_message.c",
           "src/public/src/timing_wheel.c",
+          "../nstackx_adapter/src/softbus_fillp_inner_api.c"
         ]
-        deps += [
-          "$DSOFTBUS_ROOT_PATH/components/nstackx/nstackx_util:nstackx_util.open",
-        ]
+        deps += [ "$NSTACKX_ROOT/nstackx_util:nstackx_util.open" ]
         external_deps += [ "bounds_checking_function:libsec_shared" ]
       }
+
       if (ohos_kernel_type == "liteos_a") {
         cflags += [
           "-DNSTACKX_WITH_LITEOS",
           "-DLWIP_LITEOS_A_COMPAT",
           "-fvisibility=hidden",
         ]
+        include_dirs += [ "$NSTACKX_ROOT/nstackx_util/platform/liteos" ]
       } else {
-        cflags += [ "-DNSTACKX_WITH_LINUX" ]
+        include_dirs += [ "$NSTACKX_ROOT/nstackx_util/platform/unix" ]
       }
     }
   }
 } else {
   import("//build/ohos.gni")
 
-  config("nstackx_FillpSo_open_header") {
+  config("dsoftbus_nstackx_fillp_interface") {
     include_dirs = [
-      "include/fillptypes.h",
+      "$dsoftbus_root_path/components/nstackx/fillp",
+      "include",
+      "$NSTACKX_ROOT/nstackx_adapter/include",
     ]
   }
 
@@ -135,10 +149,20 @@ if (defined(ohos_lite)) {
       cflags = fillp_cflags
       cflags += [
         "-Wall",
-        "-DNSTACKX_WITH_LINUX",
+        "-DFILLP_ASSIST_THREAD",
+        "-DFILLP_ASSIST_THREAD_APP_EVENT",
+        "-DFILLP_SUPPORT_FRAME_TRAFFIC_EVENT",
+        "-DFILLP_SUPPORT_GSO",
+        "-DFILLP_MGT_MSG_LOG",
+        "-DFILLP_64BIT_ALIGN",
+        "-DFILLP_ENABLE_DFX_HIDUMPER",
+        "-DFILLP_SUPPORT_CQE",
+        "-DFILLP_SUPPORT_BW_DET",
       ]
 
+
       include_dirs = fillp_include
+      include_dirs += [ "$NSTACKX_ROOT/nstackx_util/platform/unix" ]
       sources = []
       deps = []
       external_deps = []
@@ -153,15 +177,22 @@ if (defined(ohos_lite)) {
           "src/app_lib/src/socket_opt.c",
           "src/app_lib/src/spunge_app.c",
           "src/fillp_lib/src/fillp/fillp.c",
+          "src/fillp_lib/src/fillp/fillp_bw_det.c",
           "src/fillp_lib/src/fillp/fillp_common.c",
           "src/fillp_lib/src/fillp/fillp_conn.c",
+          "src/fillp_lib/src/fillp/fillp_cqe.c",
           "src/fillp_lib/src/fillp/fillp_flow_control.c",
           "src/fillp_lib/src/fillp/fillp_flow_control_alg0.c",
+          "src/fillp_lib/src/fillp/fillp_flow_control_alg1.c",
+          "src/fillp_lib/src/fillp/fillp_flow_control_alg2.c",
+          "src/fillp_lib/src/fillp/fillp_flow_control_alg3.c",
+          "src/fillp_lib/src/fillp/fillp_flow_control_alg_msg.c",
           "src/fillp_lib/src/fillp/fillp_frame.c",
           "src/fillp_lib/src/fillp/fillp_input.c",
           "src/fillp_lib/src/fillp/fillp_mgt_msg_log.c",
           "src/fillp_lib/src/fillp/fillp_output.c",
           "src/fillp_lib/src/fillp/fillp_pcb.c",
+          "src/fillp_lib/src/fillp/fillp_semi_reliable.c",
           "src/fillp_lib/src/fillp/fillp_timer.c",
           "src/fillp_lib/src/fillp_buf_item.c",
           "src/fillp_lib/src/fillp_cookie.c",
@@ -176,30 +207,33 @@ if (defined(ohos_lite)) {
           "src/fillp_lib/src/spunge_stack.c",
           "src/fillp_lib/src/sysio.c",
           "src/fillp_lib/src/sysio_udp.c",
+          "src/fillp_lib/src/sysio_mtp.c",
           "src/public/src/callbacks.c",
+          "src/public/src/check_gso_support.c",
           "src/public/src/dympool.c",
           "src/public/src/epoll.c",
           "src/public/src/fillp_os.c",
+          "src/public/src/fillp_poll.c",
           "src/public/src/lf_ring.c",
           "src/public/src/log.c",
           "src/public/src/rb_tree.c",
           "src/public/src/skiplist.c",
           "src/public/src/socket_common.c",
           "src/public/src/spunge.c",
+          "src/public/src/spunge_assist_msg_box.c",
+          "src/public/src/spunge_assist_thread.c",
           "src/public/src/spunge_mem.c",
           "src/public/src/spunge_message.c",
           "src/public/src/timing_wheel.c",
+          "../nstackx_adapter/src/softbus_fillp_inner_api.c"
         ]
-        deps += [
-          "$DSOFTBUS_ROOT_PATH/components/nstackx/nstackx_util:nstackx_util.open",
+        deps += [ "$NSTACKX_ROOT/nstackx_util:nstackx_util.open" ]
+        external_deps += [
+          "bounds_checking_function:libsec_shared",
+          "c_utils:utils",
         ]
-        external_deps += [ "bounds_checking_function:libsec_shared" ]
       }
-      if (is_standard_system) {
-        external_deps += [ "c_utils:utils" ]
-      }
-
-      public_configs = [ ":nstackx_FillpSo_open_header" ]
+      public_configs = [ ":dsoftbus_nstackx_fillp_interface" ]
       innerapi_tags = [ "platformsdk_indirect" ]
       part_name = "dsoftbus"
       subsystem_name = "communication"

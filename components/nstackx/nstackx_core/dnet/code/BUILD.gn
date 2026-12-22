@@ -1,0 +1,108 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("../../../../../dsoftbus.gni")
+
+NSTACKX_ROOT = "$dsoftbus_root_path/components/nstackx"
+ 
+config("dsoftbus_nstackx_dnet_interface") {
+  include_dirs = [
+    "$NSTACKX_ROOT/nstackx_core/dnet/code/include",
+    "$NSTACKX_ROOT/nstackx_core/dnet/code/interface",
+  ]
+}
+
+if (!defined(ohos_lite)) {
+  if (dsoftbus_feature_inner_dnet) {
+    NSTACKX_ROOT = "$dsoftbus_root_path/components/nstackx"
+    ohos_shared_library("nstackx_dnet") {
+      if (dsoftbus_feature_compile_guard) {
+        install_enable = false
+      } else {
+        sanitize = {
+          cfi = true
+          cfi_cross_dso = true
+          debug = false
+        }
+        branch_protector_ret = "pac_ret"
+        public_configs = [ ":dsoftbus_nstackx_dnet_interface" ]
+        cflags = [
+          "-Wall",
+        ]
+        cflags_cc = cflags
+        include_dirs = [
+          "interface",
+          "include",
+          "$NSTACKX_ROOT/nstackx_util/interface",
+          "$NSTACKX_ROOT/nstackx_util/platform/unix",
+          "//commonlibrary/c_utils/base/include/",
+          "//third_party/libnl/libnl-3.7.0/include",
+        ]
+        sources = [
+          "core/device.c",
+          "core/device_common.c",
+          "core/device_qcom.c",
+          "core/dlog.c",
+          "core/dnet.c",
+          "core/dnet_chload.c",
+          "core/dnet_cmd.c",
+          "core/dnet_netlink.c",
+          "core/dnet_qdisc.c",
+          "core/epoll_task.c",
+          "core/helper.c",
+          "core/timer.c",
+          "core/tx_bitrate.c",
+          "core/worker.c",
+        ]
+        deps = [
+          "$NSTACKX_ROOT/nstackx_util:nstackx_util.open",
+          "//third_party/bounds_checking_function:libsec_shared",
+          "//third_party/libnl:libnl_share",
+        ]
+        if (softbus_communication_wifi_feature) {
+          include_dirs += [ "//foundation/communication/wifi/wifi/interfaces/kits/c", ]
+          external_deps = [
+            "drivers_interface_wlan:libwlan_proxy_1.1",
+            "wifi:wifi_sdk",
+          ]
+        }
+        part_name = "dsoftbus"
+        subsystem_name = "communication"
+      }
+    }
+  } else {
+    ohos_shared_library("nstackx_dnet") {
+      if (dsoftbus_feature_compile_guard) {
+        install_enable = false
+      } else {
+        sanitize = {
+          cfi = true
+          cfi_cross_dso = true
+          debug = false
+        }
+        branch_protector_ret = "pac_ret"
+        public_configs = [ ":dsoftbus_nstackx_dnet_interface" ]
+        cflags = [
+          "-Wall",
+        ]
+        cflags_cc = cflags
+        include_dirs = [ "interface" ]
+        sources = [ "core/dnet_virtual.c", ]
+        part_name = "dsoftbus"
+        subsystem_name = "communication"
+      }
+    }
+  }
+}
+
