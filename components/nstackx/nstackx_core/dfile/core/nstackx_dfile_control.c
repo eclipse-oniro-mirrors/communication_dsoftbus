@@ -89,6 +89,19 @@ static void DFileSendCongestionFrame(PeerInfo *peerInfo, WifiStationInfo wifiSta
     DFileMsg data;
     (void)memset_s(&data, sizeof(data), 0, sizeof(data));
 
+    /*
+     * The congestion-control frame is a new-protocol extension. Old-version peers reject it in
+     * DFileSessionHandleFrame (its transId is 0) and, worse, their receiver re-queues the failed
+     * frame at the head of the inbound queue, which starves all subsequent frames (e.g. every
+     * FILE_HEADER frame) and the transfer never starts. All other send paths already emit this
+     * frame only for non-TCP sessions (see DFileSenderControlHandle/DFileReceiverControlHandle),
+     * so keep the same rule here.
+     */
+    if (CapsTcp(peerInfo->session)) {
+        DFILE_LOGI(TAG, "tcp session, skip sending congestion frame");
+        return;
+    }
+
     wifiStationInfo.rxRate = wifiStationInfo.txRate;
 
     /* DFX */
