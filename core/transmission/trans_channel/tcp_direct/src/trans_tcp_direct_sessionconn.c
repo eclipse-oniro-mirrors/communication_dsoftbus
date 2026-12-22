@@ -149,7 +149,7 @@ SessionConn *GetSessionConnByReq(int64_t req)
     return NULL;
 }
 
-SOFTBUS_VISIBILITY SessionConn *CreateNewSessinConn(ListenerModule module, bool isServerSid)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SessionConn *CreateNewSessinConn(ListenerModule module, bool isServerSid)
 {
     SessionConn *conn = (SessionConn *)SoftBusCalloc(sizeof(SessionConn));
     if (conn == NULL) {
@@ -212,7 +212,7 @@ int32_t GetSessionConnById(int32_t channelId, SessionConn *conn)
     return SOFTBUS_TRANS_GET_SESSION_CONN_FAILED;
 }
 
-SOFTBUS_VISIBILITY int32_t SetAppInfoById(int32_t channelId, const AppInfo *appInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SetAppInfoById(int32_t channelId, const AppInfo *appInfo)
 {
     if (appInfo == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid accessInfo.");
@@ -293,7 +293,7 @@ int32_t UpdateAccessInfoById(int32_t channelId, const AccessInfo *accessInfo)
     return SOFTBUS_TRANS_SET_APP_INFO_FAILED;
 }
 
-SOFTBUS_VISIBILITY int32_t GetAppInfoById(int32_t channelId, AppInfo *appInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetAppInfoById(int32_t channelId, AppInfo *appInfo)
 {
     SessionConn *conn = NULL;
     if (GetSessionConnLock() != SOFTBUS_OK) {
@@ -311,7 +311,7 @@ SOFTBUS_VISIBILITY int32_t GetAppInfoById(int32_t channelId, AppInfo *appInfo)
     return SOFTBUS_TRANS_GET_APP_INFO_FAILED;
 }
 
-SOFTBUS_VISIBILITY int32_t SetAuthHandleByChanId(int32_t channelId, AuthHandle *authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SetAuthHandleByChanId(int32_t channelId, AuthHandle *authHandle)
 {
     SessionConn *conn = NULL;
     if (GetSessionConnLock() != SOFTBUS_OK) {
@@ -328,7 +328,7 @@ SOFTBUS_VISIBILITY int32_t SetAuthHandleByChanId(int32_t channelId, AuthHandle *
     return SOFTBUS_TRANS_SET_AUTH_HANDLE_FAILED;
 }
 
-SOFTBUS_VISIBILITY int64_t GetAuthIdByChanId(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int64_t GetAuthIdByChanId(int32_t channelId)
 {
     int64_t authId;
     SessionConn *conn = NULL;
@@ -346,7 +346,7 @@ SOFTBUS_VISIBILITY int64_t GetAuthIdByChanId(int32_t channelId)
     return AUTH_INVALID_ID;
 }
 
-SOFTBUS_VISIBILITY int32_t GetAuthHandleByChanId(int32_t channelId, AuthHandle *authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetAuthHandleByChanId(int32_t channelId, AuthHandle *authHandle)
 {
     if (authHandle == NULL) {
         TRANS_LOGE(TRANS_CTRL, "authHandle is null");
@@ -509,9 +509,8 @@ int32_t TransAddTcpChannelInfo(TcpChannelInfo *info)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransTdcGetIpAndConnectTypeById(int32_t channelId, char *localIp, char *remoteIp,
-    uint32_t maxIpLen,
-    int32_t *connectType)
+SOFTBUS_SYMBOL_EXPORT int32_t TransTdcGetIpAndConnectTypeById(
+    int32_t channelId, char *localIp, char *remoteIp, uint32_t maxIpLen, int32_t *connectType)
 {
     if (localIp == NULL || remoteIp == NULL || maxIpLen < IP_LEN || connectType == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param");
@@ -552,7 +551,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t TransTdcGetIpAndConnectTypeById(int32_t channelId,
     return SOFTBUS_TRANS_TDC_CHANNEL_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransDelTcpChannelInfoByChannelId(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransDelTcpChannelInfoByChannelId(int32_t channelId)
 {
     if (g_tcpChannelInfoList == NULL) {
         TRANS_LOGE(TRANS_CTRL, "g_tcpChannelInfoList is null.");
@@ -646,7 +645,7 @@ void SetSessionKeyByChanId(int32_t chanId, const char *sessionKey, int32_t keyLe
     ReleaseSessionConnLock();
 }
 
-SOFTBUS_VISIBILITY int32_t SetSessionConnStatusById(int32_t channelId, uint32_t status)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SetSessionConnStatusById(int32_t channelId, uint32_t status)
 {
     if (GetSessionConnLock() != SOFTBUS_OK) {
         return SOFTBUS_LOCK_ERR;
@@ -827,7 +826,7 @@ int32_t TransTdcUpdateReplyCnt(int32_t channelId)
     return SOFTBUS_NOT_FIND;
 }
 
-int32_t TransTdcUpdateEdcaParam(int32_t channelId, const EdcaParam *edcaParam)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransTdcUpdateEdcaParam(int32_t channelId, const EdcaParam *edcaParam)
 {
     if (edcaParam == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid edcaParam");
@@ -878,7 +877,8 @@ int32_t TransTdcClearEdcaParam(int32_t channelId)
     return SOFTBUS_TRANS_TDC_CHANNEL_NOT_FOUND;
 }
 
-int32_t TransTdcGetChannelEdcaInfo(int32_t channelId, EdcaParam *edcaParam, int32_t *linkType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransTdcGetChannelEdcaInfo(
+    int32_t channelId, EdcaParam *edcaParam, int32_t *linkType)
 {
     if (edcaParam == NULL || linkType == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1046,7 +1046,8 @@ int32_t TransSetTcpChannelPeerId(int32_t channelId, int32_t peerChannelId)
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransTdcGetWakeUpInfo(int32_t channelId, char *uuid, int32_t uuidLen, bool *needFastWakeUp)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransTdcGetWakeUpInfo(
+    int32_t channelId, char *uuid, int32_t uuidLen, bool *needFastWakeUp)
 {
     TcpChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
@@ -1072,7 +1073,7 @@ SOFTBUS_VISIBILITY int32_t TransTdcGetWakeUpInfo(int32_t channelId, char *uuid, 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransTdcSetWakeUpInfo(int32_t channelId, bool needFastWakeUp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransTdcSetWakeUpInfo(int32_t channelId, bool needFastWakeUp)
 {
     if (g_tcpChannelInfoList == NULL) {
         TRANS_LOGE(TRANS_CTRL, "tcp channel info list hasn't init");

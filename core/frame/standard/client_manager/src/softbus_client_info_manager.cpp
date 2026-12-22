@@ -16,6 +16,7 @@
 
 #include "softbus_client_info_manager.h"
 
+#include "br_proxy.h"
 #include "ipc_skeleton.h"
 #include "softbus_access_token_adapter.h"
 #include "softbus_def.h"
@@ -95,6 +96,9 @@ int32_t SoftbusClientInfoManager::SoftbusRemoveService(const sptr<IRemoteObject>
             object->RemoveDeathRecipient(iter->second.second.second);
             (void)clientTokenMap_.erase(std::make_pair(iter->first, iter->second.first));
             (void)clientObjectMap_.erase(iter);
+            if (pkgName == COMM_PKGNAME_PUSH && *pid == certifiedPushPid_) {
+                certifiedPushPid_ = -1;
+            }
             break;
         }
     }
@@ -112,6 +116,9 @@ int32_t SoftbusClientInfoManager::SoftbusRemoveServiceWithPid(const std::string 
             iter->second.second.first->RemoveDeathRecipient(iter->second.second.second);
             (void)clientTokenMap_.erase(std::make_pair(pkgName, pid));
             (void)clientObjectMap_.erase(iter);
+            if (pkgName == COMM_PKGNAME_PUSH && pid == certifiedPushPid_) {
+                certifiedPushPid_ = -1;
+            }
             COMM_LOGI(COMM_SVC, "[br_proxy]SoftbusRemoveServiceWithPid, pid=%{public}d, pkgName=%{public}s",
                 pid, pkgName.c_str());
             break;
@@ -159,6 +166,19 @@ sptr<IRemoteObject> SoftbusClientInfoManager::GetSoftbusClientProxy(const std::s
     }
     COMM_LOGE(COMM_SVC, "GetSoftbusClientProxy with pid=%{public}d is nullptr.", pid);
     return nullptr;
+}
+
+void SoftbusClientInfoManager::SetCertifiedPushPid(int32_t pid)
+{
+    std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
+    certifiedPushPid_ = pid;
+    COMM_LOGI(COMM_SVC, "SetCertifiedPushPid, pid=%{public}d", pid);
+}
+
+int32_t SoftbusClientInfoManager::GetCertifiedPushPid()
+{
+    std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
+    return certifiedPushPid_;
 }
 
 void SoftbusClientInfoManager::GetSoftbusClientProxyMap(std::multimap<std::string,

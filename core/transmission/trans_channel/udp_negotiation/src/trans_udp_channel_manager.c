@@ -223,7 +223,7 @@ void TransUdpChannelMgrDeinit(void)
     g_udpChannelMgr = NULL;
 }
 
-SOFTBUS_VISIBILITY int32_t TransAddUdpChannel(UdpChannelInfo *channel)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransAddUdpChannel(UdpChannelInfo *channel)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_INIT, "udp channel manager hasn't init.");
@@ -260,7 +260,7 @@ SOFTBUS_VISIBILITY int32_t TransAddUdpChannel(UdpChannelInfo *channel)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransDelUdpChannel(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransDelUdpChannel(int32_t channelId)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_INIT, "udp channel manager hasn't init.");
@@ -296,7 +296,8 @@ SOFTBUS_VISIBILITY int32_t TransDelUdpChannel(int32_t channelId)
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetUdpChannelBySeq(int64_t seq, UdpChannelInfo *channel, bool isReply)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetUdpChannelBySeq(
+    int64_t seq, UdpChannelInfo *channel, bool isReply)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_INIT, "udp channel manager hasn't init.");
@@ -330,7 +331,7 @@ SOFTBUS_VISIBILITY int32_t TransGetUdpChannelBySeq(int64_t seq, UdpChannelInfo *
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetUdpChannelById(int32_t channelId, UdpChannelInfo *channel)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetUdpChannelById(int32_t channelId, UdpChannelInfo *channel)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_CTRL, "udp channel manager hasn't init.");
@@ -430,7 +431,8 @@ int32_t TransUdpGetNameByChanId(int32_t channelId, char *pkgName, char *sessionN
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransSetUdpChannelStatus(int64_t seq, UdpChannelStatus status, bool isReply)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransSetUdpChannelStatus(
+    int64_t seq, UdpChannelStatus status, bool isReply)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_INIT, "udp channel manager hasn't init.");
@@ -544,7 +546,8 @@ void TransSetUdpChannelMsgType(uint32_t requestId)
     return;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetUdpChannelByRequestId(uint32_t requestId, UdpChannelInfo *channel)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetUdpChannelByRequestId(
+    uint32_t requestId, UdpChannelInfo *channel)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_INIT, "udp channel manager hasn't init.");
@@ -733,9 +736,8 @@ bool IsUdpRecoveryTransLimit(void)
     return true;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransUdpGetIpAndConnectTypeById(int32_t channelId, char *localIp, char *remoteIp,
-    uint32_t maxIpLen,
-    int32_t *connectType)
+SOFTBUS_SYMBOL_EXPORT int32_t TransUdpGetIpAndConnectTypeById(
+    int32_t channelId, char *localIp, char *remoteIp, uint32_t maxIpLen, int32_t *connectType)
 {
     if (localIp == NULL || remoteIp == NULL || maxIpLen < IP_LEN || connectType == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param");
@@ -775,7 +777,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t TransUdpGetIpAndConnectTypeById(int32_t channelId,
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransUdpUpdateReplyCnt(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransUdpUpdateReplyCnt(int32_t channelId)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_CTRL, "udp channel manager not initialized.");
@@ -822,7 +824,7 @@ int32_t TransUdpResetReplyCnt(int32_t channelId)
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransUdpUpdateUdpPort(int32_t channelId, int32_t udpPort)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransUdpUpdateUdpPort(int32_t channelId, int32_t udpPort)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_CTRL, "udp channel manager not initialized.");
@@ -845,7 +847,7 @@ SOFTBUS_VISIBILITY int32_t TransUdpUpdateUdpPort(int32_t channelId, int32_t udpP
     return SOFTBUS_TRANS_NODE_NOT_FOUND;
 }
 
-int32_t TransUdpUpdateEdcaParam(int32_t channelId, const EdcaParam *edcaParam)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransUdpUpdateEdcaParam(int32_t channelId, const EdcaParam *edcaParam)
 {
     if (edcaParam == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid edcaParam");
@@ -1039,7 +1041,8 @@ bool CompareSessionName(const char *dstSessionName, const char *srcSessionName)
     return compare;
 }
 
-SOFTBUS_VISIBILITY int32_t TransUdpGetWakeUpInfo(int32_t channelId, char *uuid, int32_t uuidLen, bool *needFastWakeUp)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransUdpGetWakeUpInfo(
+    int32_t channelId, char *uuid, int32_t uuidLen, bool *needFastWakeUp)
 {
     UdpChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
@@ -1065,7 +1068,7 @@ SOFTBUS_VISIBILITY int32_t TransUdpGetWakeUpInfo(int32_t channelId, char *uuid, 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransUdpSetWakeUpInfo(int32_t channelId, bool needFastWakeUp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransUdpSetWakeUpInfo(int32_t channelId, bool needFastWakeUp)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_CTRL, "udp channel manager not initialized.");

@@ -2826,4 +2826,17 @@ HWTEST_F(TransInnerTest, ClientTransProxySubPacketProcTest006, TestSize.Level1)
     InnerListDeinit();
 }
 
+/*
+ * @tc.name: DirectChannelOnConnectEventTest001
+ * @tc.desc: direct channel on connect event always returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransInnerTest, DirectChannelOnConnectEventTest001, TestSize.Level1)
+{
+    ConnectOption clientAddr;
+    (void)memset_s(&clientAddr, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    EXPECT_EQ(SOFTBUS_OK, DirectChannelOnConnectEvent(UNUSE_BUTT, TRANS_TEST_FD, &clientAddr));
+}
+
 }

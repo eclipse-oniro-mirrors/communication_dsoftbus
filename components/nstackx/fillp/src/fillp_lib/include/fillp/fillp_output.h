@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,8 +15,6 @@
 
 #ifndef FILLP_OUTPUT_H
 #define FILLP_OUTPUT_H
-#include "fillptypes.h"
-#include "fillp_pcb.h"
 #include "fillp.h"
 
 #ifdef __cplusplus
@@ -29,14 +27,6 @@ FILLP_INT FillpSendItem(struct FillpPcbItem *item, struct FillpPcb *fpcb);
 FILLP_UINT32 FillpSendOne(struct FillpPcb *pcb, FILLP_UINT32 totalSendBytes, FILLP_UINT32 sendPktNum);
 void FillpSendAdhocpackToDetectRtt(struct FillpPcb *pcb);
 FILLP_BOOL FillpSendPackWithPcbBuffer(struct FillpPcb *pcb);
-void FillpSendHistoryNack(struct FillpPcb *pcb);
-FILLP_BOOL FillpSendPack(struct FillpPcb *pcb, struct FillpPktPack *pack, FILLP_BOOL optEnable);
-FILLP_UINT16 FillpBuildPackOpts(struct FillpPcb *pcb, FILLP_UINT32 characters, FILLP_CHAR *buf, FILLP_UINT16 bufLen);
-FILLP_UINT32 FillpDifferentiatedTransmit(struct FillpPcb *pcb);
-
-#ifdef FILLP_SUPPORT_MP
-void FillpBuildCtrlMpMsg(const struct FillpPcb *pcb, struct FillpPktCtrl *msg, FILLP_UINT16 len);
-#endif
 
 #ifdef __cplusplus
 }

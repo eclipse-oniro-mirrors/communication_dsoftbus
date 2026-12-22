@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -31,7 +31,7 @@ void FillpAlg0CalSendInterval(struct FillpPcb *pcb)
 {
     struct FillpFlowControl *flowControl = &pcb->send.flowControl;
     struct FillpFlowControlAlg0 *alg = (struct FillpFlowControlAlg0 *)flowControl->fcAlg;
-    FILLP_UINT32 minRate = FILLP_DEFAULT_MIN_RATE;
+    FILLP_UINT32 minRate = FILLP_FC0_DEFAULT_RATE;
 
     if (flowControl->sendRate < minRate) {
         flowControl->sendRate = minRate;
@@ -103,8 +103,8 @@ FILLP_INT FillpAlg0FcInit(void *argPcb)
 
     /* in INIT state, tail protect judge threshold should be large than one RTT */
     pcb->send.tailProtect.judgeThreshold = FILLP_ONE_FIFTH_OF_RTT;
-    pcb->send.retransmitRto = (FILLP_ULLONG)pcb->rtt;
-    pcb->send.flowControl.sendRate = FILLP_DEFAULT_INITIAL_RATE * FILLP_FC0_INIT_STARTUP_GAIN;
+    pcb->send.retramistRto = (FILLP_ULLONG)pcb->rtt;
+    pcb->send.flowControl.sendRate = FILLP_FC0_DEFAULT_RATE;
 
     FillpAlg0CalSendInterval(pcb);
 #ifdef FILLP_SUPPORT_GSO
@@ -176,8 +176,8 @@ static void FillpAlg0FcHandleInit(struct FillpPcb *pcb, FILLP_CONST struct Fillp
     alg->historyMaxRecvRate.rateSample[0].v = pack->rate;
     alg->historyMaxRecvRate.rateSample[0].i = 0;
 
-    baseSendRate = UTILS_MAX(alg->maxRecvRate, FILLP_INITIAL_RATE);
-    flowControl->sendRate = baseSendRate * FILLP_FC0_INIT_STARTUP_GAIN;
+    baseSendRate = UTILS_MAX(alg->maxRecvRate, FILLP_FC0_DEFAULT_RATE);
+    flowControl->sendRate = baseSendRate;
     FillpAlg0CalSendInterval(pcb);
 
     pcb->send.tailProtect.judgeThreshold = pcb->send.tailProtect.minJudgeThreshold;
@@ -194,7 +194,7 @@ static void FillpAlg0FcHandleBwProbe(struct FillpPcb *pcb, FILLP_CONST struct Fi
     FILLP_UINT32 baseSendRate;
     FILLP_UINT32 recvRate = pack->rate;
 
-    recvRate = UTILS_MAX(recvRate, FILLP_DEFAULT_MIN_RATE);
+    recvRate = UTILS_MAX(recvRate, FILLP_FC0_DEFAULT_RATE);
 
     FillpAlg0UpdateMaxRecvRate(alg, recvRate);
     baseSendRate = historyMaxRecvRate[0].v;
@@ -203,7 +203,7 @@ static void FillpAlg0FcHandleBwProbe(struct FillpPcb *pcb, FILLP_CONST struct Fi
     FillpAlg0CalSendInterval(pcb);
 }
 
-static void FillpAlg0PackStateProcess(struct FillpPcb *pcb, FILLP_CONST struct FillpPktPack *pack)
+static void FillpAlg0PackStateProcess(struct FillpPcb *pcb, struct FillpPktPack *pack)
 {
     struct FillpFlowControl *flowControl = &pcb->send.flowControl;
     struct FillpFlowControlAlg0 *alg = (struct FillpFlowControlAlg0 *)flowControl->fcAlg;
@@ -235,7 +235,7 @@ static void FillpAlg0PackStateProcess(struct FillpPcb *pcb, FILLP_CONST struct F
 void FillpAlg0AnalysePack(void *argPcb, FILLP_CONST void *argPack)
 {
     struct FillpPcb *pcb = (struct FillpPcb *)argPcb;
-    FILLP_CONST struct FillpPktPack *pack = (FILLP_CONST struct FillpPktPack *)argPack;
+    struct FillpPktPack *pack = (struct FillpPktPack *)argPack;
     FILLP_LLONG detaUs;
 
     FILLP_UINT32 periodSendRate; /* Kbps */

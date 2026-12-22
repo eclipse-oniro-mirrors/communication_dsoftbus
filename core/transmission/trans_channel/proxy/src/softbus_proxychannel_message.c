@@ -1232,8 +1232,8 @@ int32_t PackEncryptedExternalMessage(
 }
 
 #ifdef DSOFTBUS_FEATURE_PROXY_CHANNEL
-SOFTBUS_VISIBILITY
-int32_t TransPagingPackMessage(PagingProxyMessage *msg, ProxyDataInfo *dataInfo, ProxyChannelInfo *chan, bool needHash)
+SOFTBUS_VISIBILITY int32_t TransPagingPackMessage(PagingProxyMessage *msg, ProxyDataInfo *dataInfo,
+    ProxyChannelInfo *chan, bool needHash)
 {
     if (msg == NULL || dataInfo == NULL || chan == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param");

@@ -197,7 +197,7 @@ void TransSocketLaneMgrDeinit(void)
     g_socketChannelList = NULL;
 }
 
-SOFTBUS_VISIBILITY int32_t TransLaneMgrAddLane(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransLaneMgrAddLane(
     const TransInfo *transInfo, const LaneConnInfo *connInfo, uint32_t laneHandle, bool isQosLane, AppInfoData *myData)
 {
     if (transInfo == NULL || g_channelLaneList == NULL || connInfo == NULL || myData == NULL) {
@@ -245,7 +245,8 @@ SOFTBUS_VISIBILITY int32_t TransLaneMgrAddLane(
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransLaneMgrDelLane(int32_t channelId, int32_t channelType, bool isAsync)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransLaneMgrDelLane(
+    int32_t channelId, int32_t channelType, bool isAsync)
 {
     if (g_channelLaneList == NULL) {
         TRANS_LOGE(TRANS_INIT, "trans lane manager hasn't init.");
@@ -319,7 +320,7 @@ void TransLaneMgrDeathCallback(const char *pkgName, int32_t pid)
     return;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetLaneHandleByChannelId(int32_t channelId, uint32_t *laneHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetLaneHandleByChannelId(int32_t channelId, uint32_t *laneHandle)
 {
     if (g_channelLaneList == NULL || laneHandle == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -339,7 +340,7 @@ SOFTBUS_VISIBILITY int32_t TransGetLaneHandleByChannelId(int32_t channelId, uint
     return SOFTBUS_TRANS_NODE_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetLaneIdByChannelId(int32_t channelId, uint64_t *laneId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetLaneIdByChannelId(int32_t channelId, uint64_t *laneId)
 {
     if (g_channelLaneList == NULL || laneId == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -359,8 +360,8 @@ SOFTBUS_VISIBILITY int32_t TransGetLaneIdByChannelId(int32_t channelId, uint64_t
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransGetChannelInfoByLaneHandle(uint32_t laneHandle, int32_t *channelId,
-    int32_t *channelType)
+SOFTBUS_SYMBOL_EXPORT int32_t TransGetChannelInfoByLaneHandle(
+    uint32_t laneHandle, int32_t *channelId, int32_t *channelType)
 {
     if (g_channelLaneList == NULL || channelId == NULL || channelType == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1019,8 +1020,8 @@ int32_t TransGetSocketChannelStateByChannel(int32_t channelId, int32_t channelTy
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY
-int32_t TransGetPidFromSocketChannelInfoBySession(const char *sessionName, int32_t sessionId, int32_t *pid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetPidFromSocketChannelInfoBySession(
+    const char *sessionName, int32_t sessionId, int32_t *pid)
 {
     int32_t ret = CheckParamIsValid(sessionName, sessionId);
     if (ret != SOFTBUS_OK) {

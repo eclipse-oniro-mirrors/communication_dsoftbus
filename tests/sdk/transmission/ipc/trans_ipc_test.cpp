@@ -1651,4 +1651,329 @@ HWTEST_F(TransIpcStandardTest, ServerIpcSendMessageValidDataTest001, TestSize.Le
     EXPECT_TRUE(ret == SOFTBUS_ACCESS_TOKEN_DENIED || ret == SOFTBUS_PERMISSION_DENIED);
     TransServerProxyDeInit();
 }
+
+/*
+ * @tc.name: TransServerProxyReleaseResourcesTest001
+ * @tc.desc: Verify TransServerProxy::ReleaseResources forwards a valid channel id to the ipc layer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyReleaseResourcesTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.ReleaseResources(0);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransServerProxyEvaluateQosTest001
+ * @tc.desc: Verify TransServerProxy::EvaluateQos reports a failed parcel write when peerNetworkId is nullptr,
+ *           and forwards the request to the ipc layer when the parameters are valid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyEvaluateQosTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    QosTV *qos = reinterpret_cast<QosTV *>(SoftBusCalloc(sizeof(QosTV)));
+    ASSERT_TRUE(qos != nullptr);
+
+    int32_t ret = transServerProxy.EvaluateQos(nullptr, DATA_TYPE_MESSAGE, qos, 1);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED);
+
+    ret = transServerProxy.EvaluateQos(g_peerNetworkId, DATA_TYPE_MESSAGE, qos, 1);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    SoftBusFree(qos);
+}
+
+/*
+ * @tc.name: TransServerProxyProcessInnerEventTest001
+ * @tc.desc: Verify TransServerProxy::ProcessInnerEvent returns SOFTBUS_OK when a valid event is sent asynchronously.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyProcessInnerEventTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    uint8_t buf[LEN] = {0};
+    int32_t ret = transServerProxy.ProcessInnerEvent(EVENT_TYPE_CHANNEL_OPENED, buf, sizeof(buf));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransServerProxySetDisconnectPolicyTest001
+ * @tc.desc: Verify TransServerProxy::SetDisconnectPolicy forwards the request to the ipc layer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxySetDisconnectPolicyTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.SetDisconnectPolicy(0, DISCONNECT_POLICY_FORCE);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransServerProxyPrivilegeCloseChannelTest001
+ * @tc.desc: Verify TransServerProxy::PrivilegeCloseChannel reports a failed parcel write when peerNetworkId
+ *           is nullptr, and forwards the request to the ipc layer when the parameters are valid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyPrivilegeCloseChannelTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.PrivilegeCloseChannel(0, 0, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED);
+
+    ret = transServerProxy.PrivilegeCloseChannel(0, 0, g_networkId);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransServerProxyOpenBrProxyTest001
+ * @tc.desc: Verify TransServerProxy::OpenBrProxy returns SOFTBUS_INVALID_PARAM when brMac or uuid is nullptr,
+ *           and forwards the request to the ipc layer when the parameters are valid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyOpenBrProxyTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.OpenBrProxy(nullptr, "00001101-0000-1000-8000-00805F9B34FB");
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = transServerProxy.OpenBrProxy("11:22:33:44:55:66", nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = transServerProxy.OpenBrProxy("11:22:33:44:55:66", "00001101-0000-1000-8000-00805F9B34FB");
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransServerProxyCloseBrProxyTest001
+ * @tc.desc: Verify TransServerProxy::CloseBrProxy forwards the request to the ipc layer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyCloseBrProxyTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.CloseBrProxy(0);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransServerProxySendBrProxyDataTest001
+ * @tc.desc: Verify TransServerProxy::SendBrProxyData reports a failed parcel write when data is nullptr,
+ *           and forwards the request to the ipc layer when the parameters are valid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxySendBrProxyDataTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    char data[] = "br_proxy_data";
+    int32_t ret = transServerProxy.SendBrProxyData(0, nullptr, sizeof(data));
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED);
+
+    ret = transServerProxy.SendBrProxyData(0, data, sizeof(data));
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransServerProxySetListenerStateTest001
+ * @tc.desc: Verify TransServerProxy::SetListenerState returns SOFTBUS_OK when the state is sent asynchronously.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxySetListenerStateTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.SetListenerState(0, 0, true);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ret = transServerProxy.SetListenerState(0, 0, false);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransServerProxyGetProxyChannelStateTest001
+ * @tc.desc: Verify TransServerProxy::GetProxyChannelState forwards the query to the ipc layer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyGetProxyChannelStateTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    bool isEnable = false;
+    int32_t ret = transServerProxy.GetProxyChannelState(0, &isEnable);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransServerProxyRegisterPushHookTest001
+ * @tc.desc: Verify TransServerProxy::RegisterPushHook forwards the request to the ipc layer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransServerProxyRegisterPushHookTest001, TestSize.Level1)
+{
+    TransServerProxy transServerProxy(nullptr);
+    int32_t ret = transServerProxy.RegisterPushHook();
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+}
+
+/*
+ * @tc.name: TransWriteSessionAttrsTest001
+ * @tc.desc: Verify TransWriteSessionAttrs returns false when attrs is nullptr or linkTypeNum exceeds
+ *           LINK_TYPE_MAX, and returns true when linkTypeNum is zero so the link type buffer is skipped.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransWriteSessionAttrsTest001, TestSize.Level1)
+{
+    MessageParcel data;
+    EXPECT_FALSE(TransWriteSessionAttrs(nullptr, data));
+
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    attr.dataType = DATA_TYPE_MESSAGE;
+    attr.linkTypeNum = LINK_TYPE_MAX + 1;
+    MessageParcel dataInvalid;
+    EXPECT_FALSE(TransWriteSessionAttrs(&attr, dataInvalid));
+
+    attr.linkTypeNum = 0;
+    MessageParcel dataValid;
+    EXPECT_TRUE(TransWriteSessionAttrs(&attr, dataValid));
+}
+
+/*
+ * @tc.name: TransWriteSessionAttrsTest002
+ * @tc.desc: Verify TransWriteSessionAttrs writes the link type buffer and the stream attribute
+ *           when linkTypeNum is valid and greater than zero.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, TransWriteSessionAttrsTest002, TestSize.Level1)
+{
+    SessionAttribute attr;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    attr.dataType = DATA_TYPE_VIDEO_STREAM;
+    attr.linkTypeNum = 1;
+    attr.linkType[0] = LINK_TYPE_WIFI_P2P;
+    attr.attr.streamAttr.streamType = 0;
+
+    MessageParcel data;
+    EXPECT_TRUE(TransWriteSessionAttrs(&attr, data));
+}
+
+/*
+ * @tc.name: WriteQosInfoTest001
+ * @tc.desc: Verify WriteQosInfo returns true when the qos lane is disabled, when it is enabled with
+ *           a zero qos count, and when it is enabled with a valid qos buffer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, WriteQosInfoTest001, TestSize.Level1)
+{
+    SessionParam *param = (SessionParam*)SoftBusCalloc(sizeof(SessionParam));
+    ASSERT_TRUE(param != nullptr);
+    (void)memset_s(param, sizeof(SessionParam), 0, sizeof(SessionParam));
+
+    MessageParcel dataNoLane;
+    param->isQosLane = false;
+    EXPECT_TRUE(WriteQosInfo(param, dataNoLane));
+
+    MessageParcel dataZeroCount;
+    param->isQosLane = true;
+    param->qosCount = 0;
+    EXPECT_TRUE(WriteQosInfo(param, dataZeroCount));
+
+    MessageParcel dataQos;
+    param->qosCount = 1;
+    EXPECT_TRUE(WriteQosInfo(param, dataQos));
+
+    SoftBusFree(param);
+}
+
+/*
+ * @tc.name: ServerIpcOpenSessionTest002
+ * @tc.desc: Verify ServerIpcOpenSession returns SOFTBUS_INVALID_PARAM when attr is nullptr, and returns
+ *           SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED when linkTypeNum exceeds LINK_TYPE_MAX.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcOpenSessionTest002, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    TransInfo *info = (TransInfo*)SoftBusCalloc(sizeof(TransInfo));
+    SessionParam *param = (SessionParam*)SoftBusCalloc(sizeof(SessionParam));
+    ASSERT_TRUE(info != nullptr);
+    ASSERT_TRUE(param != nullptr);
+    (void)memset_s(info, sizeof(TransInfo), 0, sizeof(TransInfo));
+    (void)memset_s(param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    param->sessionName = g_sessionName;
+    param->peerSessionName = g_peerSessionName;
+    param->peerDeviceId = g_peerDeviceId;
+    param->groupId = g_groupId;
+    param->attr = nullptr;
+
+    ret = ServerIpcOpenSession(param, info);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    SessionAttribute sessionAttribute;
+    (void)memset_s(&sessionAttribute, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    sessionAttribute.dataType = DATA_TYPE_MESSAGE;
+    sessionAttribute.linkTypeNum = LINK_TYPE_MAX + 1;
+    param->attr = &sessionAttribute;
+    ret = ServerIpcOpenSession(param, info);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED);
+
+    SoftBusFree(param);
+    SoftBusFree(info);
+    TransServerProxyDeInit();
+}
+
+/*
+ * @tc.name: ServerIpcOpenSessionTest003
+ * @tc.desc: Verify ServerIpcOpenSession writes the qos information and reaches the ipc layer
+ *           when a qos lane with one qos entry is requested.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransIpcStandardTest, ServerIpcOpenSessionTest003, TestSize.Level1)
+{
+    int32_t ret = TransServerProxyInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    TransInfo *info = (TransInfo*)SoftBusCalloc(sizeof(TransInfo));
+    SessionParam *param = (SessionParam*)SoftBusCalloc(sizeof(SessionParam));
+    ASSERT_TRUE(info != nullptr);
+    ASSERT_TRUE(param != nullptr);
+    (void)memset_s(info, sizeof(TransInfo), 0, sizeof(TransInfo));
+    (void)memset_s(param, sizeof(SessionParam), 0, sizeof(SessionParam));
+
+    SessionAttribute sessionAttribute;
+    (void)memset_s(&sessionAttribute, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    sessionAttribute.dataType = DATA_TYPE_MESSAGE;
+    sessionAttribute.linkTypeNum = 1;
+    param->sessionName = g_sessionName;
+    param->peerSessionName = g_peerSessionName;
+    param->peerDeviceId = g_peerDeviceId;
+    param->groupId = g_groupId;
+    param->attr = &sessionAttribute;
+    param->isQosLane = true;
+    param->qosCount = 1;
+
+    ret = ServerIpcOpenSession(param, info);
+    EXPECT_EQ(ret, SOFTBUS_ACCESS_TOKEN_DENIED);
+
+    SoftBusFree(param);
+    SoftBusFree(info);
+    TransServerProxyDeInit();
+}
 }

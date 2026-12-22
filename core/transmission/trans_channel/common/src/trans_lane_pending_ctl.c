@@ -1237,8 +1237,15 @@ static const LaneLinkType g_laneMap[LINK_TYPE_MAX + 1] = {
     LANE_SLE,
     LANE_SLE_DIRECT,
 };
+_Static_assert(LINK_TYPE_MAX + 1 == sizeof(g_laneMap) / sizeof(g_laneMap[0]),
+    "g_laneMap size must match LinkType enum range");
+
 static LaneLinkType TransGetLaneLinkTypeBySessionLinkType(LinkType type)
 {
+    if ((uint32_t)(int32_t)type >= sizeof(g_laneMap) / sizeof(g_laneMap[0])) {
+        TRANS_LOGE(TRANS_SVC, "invalid session linkType=%{public}d", (int32_t)type);
+        return LANE_LINK_TYPE_BUTT;
+    }
     return g_laneMap[type];
 }
 

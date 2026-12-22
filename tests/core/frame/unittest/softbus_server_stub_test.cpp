@@ -38,6 +38,7 @@
 #include "softbus_server_stub.h"
 #include "softbus_server_stub_test_mock.h"
 #include "system_ability_definition.h"
+#include "trans_client_proxy.h"
 #include "trans_session_manager.h"
 #include "trans_session_service.h"
 #include "trans_type.h"
@@ -2261,7 +2262,7 @@ HWTEST_F(SoftbusServerStubTest, SoftbusServerStubTest058, TestSize.Level1)
 
     std::string bundleName = "test";
     MessageParcel data;
-    ReadSessionAttrs(data, nullptr);
+    EXPECT_FALSE(ReadSessionAttrs(data, nullptr));
     int32_t ret = CheckNormalAppSessionName(nullptr, 0, bundleName, 0);
     EXPECT_EQ(ret, SOFTBUS_TRANS_GET_BUNDLENAME_FAILED);
 }
@@ -2495,6 +2496,39 @@ HWTEST_F(SoftbusServerStubTest, SoftbusServerStubTest064, TestSize.Level1)
     data.WriteRawData(test, dataLen);
     ret = softBusServer->ProcessAccountAuthInner(data, reply);
     EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: SoftbusServerStubTest065
+ * @tc.desc: Verify the reserved pkgname PUSH_SERVICE registration is permitted but the permission
+ *           query is denied without a certified push pid
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerStubTest, SoftbusServerStubTest065, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServerStub> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(softBusServer, nullptr);
+    MessageParcel datas;
+    MessageParcel reply;
+    sptr<IRemoteObject> obj = GenerateRemoteObject();
+    ASSERT_NE(obj, nullptr);
+
+    datas.WriteRemoteObject(obj);
+    datas.WriteCString(COMM_PKGNAME_PUSH);
+    int32_t ret = softBusServer->SoftbusRegisterServiceInner(datas, reply);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    int32_t serverRet = SOFTBUS_INVALID_PARAM;
+    EXPECT_TRUE(reply.ReadInt32(serverRet));
+    EXPECT_EQ(serverRet, SOFTBUS_OK);
+
+    bool isEmpowered = true;
+    ret = ClientIpcQueryPermission(COMM_PKGNAME_PUSH, "SoftbusServerStubTest065", &isEmpowered);
+    EXPECT_NE(ret, SOFTBUS_OK);
+
+    int32_t callingPid = (int32_t)IPCSkeleton::GetCallingPid();
+    BrProxyRemoveObject(COMM_PKGNAME_PUSH, callingPid);
 }
 
 /*
@@ -3059,5 +3093,79 @@ HWTEST_F(SoftbusServerStubTest, BasicPermissionVerifyConversationTest001, TestSi
     EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_POST_CONVERSATION_DATA), SOFTBUS_PERMISSION_DENIED);
     EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_REGISTER_CONVERSATION_LISTENER), SOFTBUS_PERMISSION_DENIED);
     EXPECT_EQ(softBusServer->BasicPermissionVerify(SERVER_UNREGISTER_CONVERSATION_LISTENER), SOFTBUS_PERMISSION_DENIED);
+}
+
+/*
+ * @tc.name: ReadSessionAttrsTest001
+ * @tc.desc: ReadSessionAttrs accepts valid linkType and rejects out-of-range
+ *           linkType elements.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerStubTest, ReadSessionAttrsTest001, TestSize.Level1)
+{
+    SessionAttribute attr = { 0 };
+    MessageParcel datas;
+    datas.WriteInt32(0);
+    datas.WriteInt32(1);
+    LinkType validLink[LINK_TYPE_MAX] = { LINK_TYPE_WIFI_WLAN_5G };
+    datas.WriteBuffer(validLink, sizeof(LinkType) * 1);
+    datas.WriteInt32(0);
+    EXPECT_TRUE(ReadSessionAttrs(datas, &attr));
+
+    SessionAttribute invalidAttr = { 0 };
+    MessageParcel invalidDatas;
+    invalidDatas.WriteInt32(0);
+    invalidDatas.WriteInt32(1);
+    LinkType invalidLink[LINK_TYPE_MAX] = { static_cast<LinkType>(0x20000000) };
+    invalidDatas.WriteBuffer(invalidLink, sizeof(LinkType) * 1);
+    invalidDatas.WriteInt32(0);
+    EXPECT_FALSE(ReadSessionAttrs(invalidDatas, &invalidAttr));
+}
+
+/*
+ * @tc.name: OpenSessionInnerInvalidLinkTypeTest001
+ * @tc.desc: OpenSessionInner rejects OpenSession request whose linkType is
+ *           out of range.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerStubTest, OpenSessionInnerInvalidLinkTypeTest001, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServerStub> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(nullptr, softBusServer);
+    char test[10] = "test";
+    MessageParcel datas;
+    MessageParcel reply;
+
+    datas.WriteCString(test);
+    datas.WriteCString(test);
+    datas.WriteCString(test);
+    datas.WriteCString(test);
+    datas.WriteBool(false);
+    datas.WriteInt32(0);
+    datas.WriteBool(false);
+    datas.WriteUint32(0);
+    datas.WriteBool(false);
+    datas.WriteUint64(0);
+    datas.WriteUint32(0);
+    datas.WriteUint32(0);
+    datas.WriteUint32(0);
+    datas.WriteInt32(0);
+    datas.WriteInt32(0);
+    datas.WriteInt32(0);
+    datas.WriteInt32(0);
+    datas.WriteInt32(1);
+    LinkType invalidLink[LINK_TYPE_MAX] = { static_cast<LinkType>(0x20000000) };
+    datas.WriteBuffer(invalidLink, sizeof(LinkType) * 1);
+    datas.WriteInt32(0);
+
+    int32_t ret = softBusServer->OpenSessionInner(datas, reply);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransSerializer *serializer = (TransSerializer *)reply.ReadRawData(sizeof(TransSerializer));
+    ASSERT_NE(nullptr, serializer);
+    EXPECT_EQ(serializer->ret, SOFTBUS_INVALID_PARAM);
 }
 }

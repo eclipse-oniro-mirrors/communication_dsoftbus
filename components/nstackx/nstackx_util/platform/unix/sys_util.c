@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -35,8 +35,7 @@ uint8_t IsFileNameLegal(const char *fileName)
         return NSTACKX_FALSE;
     }
 
-    uint32_t idx;
-    for (idx = 0; idx < sizeof(g_illegalPathHeadString) / sizeof(g_illegalPathHeadString[0]); idx++) {
+    for (uint32_t idx = 0; idx < sizeof(g_illegalPathHeadString) / sizeof(g_illegalPathHeadString[0]); idx++) {
         if (g_illegalPathHeadString[idx] == NULL || strlen(fileName) < strlen(g_illegalPathHeadString[idx])) {
             continue;
         }
@@ -46,7 +45,7 @@ uint8_t IsFileNameLegal(const char *fileName)
         }
     }
 
-    for (idx = 0; idx < sizeof(g_illegalPathString) / sizeof(g_illegalPathString[0]); idx++) {
+    for (uint32_t idx = 0; idx < sizeof(g_illegalPathString) / sizeof(g_illegalPathString[0]); idx++) {
         if (g_illegalPathString[idx] == NULL || strlen(fileName) < strlen(g_illegalPathString[idx])) {
             continue;
         }
@@ -88,7 +87,7 @@ void StartThreadBindCore(int32_t cpu)
 void BindThreadToTargetMask(pid_t tid, uint32_t cpuMask)
 {
     if (tid == 0) {
-        LOGE(TAG, "thread 0 do not need bind core");
+        LOGE(TAG, "invalid tid");
         return;
     }
 
@@ -97,13 +96,8 @@ void BindThreadToTargetMask(pid_t tid, uint32_t cpuMask)
         return;
     }
 
-    if (cpuMask == 0) {
-        LOGE(TAG, "thread %d do not need bind core", tid);
-        return;
-    }
-
-    if (cpuMask >= (1U << (uint32_t)cpus)) {
-        LOGE(TAG, "invalid cpu mask 0x%x", cpuMask);
+    if (cpuMask == 0 || cpuMask >= (1U << (uint32_t)cpus)) {
+        LOGE(TAG, "invalid cpu mask");
         return;
     }
     cpu_set_t mask;
@@ -180,11 +174,6 @@ void SemDestroy(sem_t *sem)
     if (sem_destroy(sem) != 0) {
         LOGE(TAG, "sem destroy error: %d", errno);
     }
-}
-
-void PthreadDetach(void)
-{
-    (void)pthread_detach(pthread_self());
 }
 
 int32_t PthreadCreate(pthread_t *tid, const pthread_attr_t *attr, void *(*entry)(void *), void *arg)

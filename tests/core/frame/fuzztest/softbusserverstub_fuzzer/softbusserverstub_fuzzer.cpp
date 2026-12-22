@@ -37,6 +37,7 @@
 #define INPUT_NAME_SIZE_MAX 70
 #define NETWORKID_SIZE_MAX  20
 #define AUTHDATA_SIZE_MAX   32
+#define PUSH_MSG_SIZE_MAX   4096
 
 #define SIZE_NUM_THREE 3
 #define SIZE_NUM_FOUR 4
@@ -530,6 +531,45 @@ bool JoinLNNFuzzTest(const uint8_t *data, size_t size)
     }
     SoftBusServer->JoinLNNInner(datas, reply);
     SoftBusFree(addr);
+    return true;
+}
+
+bool ProcessPushMsgFuzzTest(const uint8_t *data, size_t size)
+{
+    sptr<IRemoteObject> object = GetRemoteObject();
+    if (object == nullptr || data == nullptr || size < sizeof(uint32_t) ||
+        size >= INT32_MAX - 1) {
+        return false;
+    }
+    uint32_t offset = 0;
+    uint32_t msgLen = *reinterpret_cast<const uint32_t *>(data);
+    offset += sizeof(uint32_t);
+    if (msgLen == 0 || msgLen > PUSH_MSG_SIZE_MAX) {
+        msgLen = (msgLen % PUSH_MSG_SIZE_MAX) + 1;
+    }
+    uint32_t remainSize = static_cast<uint32_t>(size) - offset;
+    uint32_t copyLen = (msgLen < remainSize) ? msgLen : remainSize;
+
+    uint8_t *msg = static_cast<uint8_t *>(SoftBusCalloc(msgLen));
+    if (msg == nullptr) {
+        return false;
+    }
+    if (memcpy_s(msg, msgLen, reinterpret_cast<const uint8_t *>(data + offset), copyLen) != EOK) {
+        SoftBusFree(msg);
+        return false;
+    }
+
+    MessageParcel datas;
+    datas.WriteUint32(msgLen);
+    datas.WriteRawData(msg, msgLen);
+    MessageParcel reply;
+    sptr<OHOS::SoftBusServerStub> SoftBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    if (SoftBusServer == nullptr) {
+        SoftBusFree(msg);
+        return false;
+    }
+    SoftBusServer->ProcessPushMsgInner(datas, reply);
+    SoftBusFree(msg);
     return true;
 }
 
@@ -1820,6 +1860,7 @@ bool RunFuzzTestCase(const uint8_t *data, size_t size)
     OHOS::StreamStatsFuzzTest(data, size);
     OHOS::GetSoftbusSpecObjectFuzzTest(data, size);
     OHOS::JoinLNNFuzzTest(data, size);
+    OHOS::ProcessPushMsgFuzzTest(data, size);
     OHOS::JoinMetaNodeFuzzTest(data, size);
     OHOS::LeaveLNNFuzzTest(data, size);
     OHOS::LeaveMetaNodeFuzzTest(data, size);

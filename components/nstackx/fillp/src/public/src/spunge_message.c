@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2022 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,7 +18,6 @@
 #include "res.h"
 #include "socket_common.h"
 #include "fillp_dfx.h"
-#include "sysio_mtp.h"
 #include "spunge_message.h"
 
 #ifdef __cplusplus
@@ -37,7 +36,7 @@ FillpErrorType SpungePostMsg(struct SpungeInstance *inst, void *value, FILLP_INT
 
     err = DympAlloc(inst->msgPool, (void **)&msg, FILLP_FALSE);
     if ((err != ERR_OK) || (msg == FILLP_NULL_PTR)) {
-        FILLP_LOGERR("failed to allocate the msgpool");
+        FILLP_LOGERR("failed to allocate the msgpool\n");
         return err;
     }
 
@@ -55,9 +54,6 @@ FillpErrorType SpungePostMsg(struct SpungeInstance *inst, void *value, FILLP_INT
     }
 
     if (msg->block) {
-#ifdef FILLP_POWER_SAVING_LINUX
-        SpungeNotifyThread(inst);
-#endif
         if (SYS_ARCH_SEM_WAIT(&msg->syncSem)) {
             FILLP_LOGWAR("sem wait failed");
             (void)SYS_ARCH_ATOMIC_DEC(&inst->msgUsingCount, 1);
@@ -94,16 +90,11 @@ static void SpungeHandleMsgAllocSock(void *value, struct SpungeInstance *inst)
     NetconnSetSendCacheSize(conn, sock->resConf.common.sendCache);
     FillpInitNewconnBySock(conn, sock);
 
-    FILLP_LOGINF("conn:recvSize:%u,sendSize:%u,pktSize:%u,opersite:%u,slowStart:%u,addrType:%u,differTransmit:%u",
+    FILLP_LOGINF("conn:recvSize:%u,sendSize:%u,pktSize:%u,opersite:%u,slowStart:%u,addrType:%u",
         sock->resConf.common.sendCache, sock->resConf.common.recvCache, sock->resConf.flowControl.pktSize,
-        sock->resConf.flowControl.oppositeSetRate, sock->resConf.flowControl.slowStart, sock->sockAddrType,
-        sock->resConf.flowControl.differTransmit);
+        sock->resConf.flowControl.oppositeSetRate, sock->resConf.flowControl.slowStart, sock->sockAddrType);
 
     NetconnSetSock(sock, conn);
-    /* Support Connection maxRate for Oceanstor */
-    if (g_resource.flowControl.supportFairness == FILLP_FAIRNESS_TYPE_CONN_SET_VAL) {
-        FillpCalConnRatePercent();
-    }
 
     struct SockOsSocket *osSock = SpungeAllocSystemSocket(msg->domain, msg->type, msg->protocol);
     if (osSock == FILLP_NULL_PTR) {
@@ -119,9 +110,6 @@ static void SpungeHandleMsgAllocSock(void *value, struct SpungeInstance *inst)
         return;
     }
 
-#ifdef FILLP_SUPPORT_MP
-    NetconnSetDomainType(conn, msg->domain, msg->type, msg->protocol);
-#endif
     SockSetOsSocket(sock, osSock);
     sock->coreErrType[MSG_TYPE_ALLOC_SOCK] = ERR_OK;
     sock->netconn->lastErr = ERR_OK;
@@ -133,12 +121,12 @@ static void SpungeHandleMsgFreeSockEagain(void *value, struct SpungeInstance *in
     FILLP_UNUSED_PARA(inst);
 
     if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("SpungeHandleMsgFreeSockEagain failed : invalid socket");
+        FILLP_LOGERR("SpungeHandleMsgFreeSockEagain failed : invalid socket \r\n");
         return;
     }
 
     sock = (struct FtSocket *)value;
-    FILLP_LOGDBG("MSG_TYPE_FREE_SOCK_EAGIN, sock = %d, allocState = %d", sock->index, sock->allocState);
+    FILLP_LOGDBG("MSG_TYPE_FREE_SOCK_EAGIN, sock = %d, allocState = %d\n", sock->index, sock->allocState);
     if ((sock->allocState == SOCK_ALLOC_STATE_EPOLL) || (sock->allocState == SOCK_ALLOC_STATE_EPOLL_TO_CLOSE)) {
         SpungEpollClose(sock);
         return;
@@ -237,7 +225,6 @@ static void SpungeHandleMsgListen(void *value, struct SpungeInstance *inst)
         return;
     }
     sock->isListenSock = FILLP_TRUE;
-    sock->isServer = FILLP_TRUE;
 }
 
 static FILLP_INT SpungeConnMsgCheckSockState(struct FtSocket *sock, FILLP_INT connState)
@@ -316,19 +303,6 @@ static void SpungeStartConnRetryTimer(struct FillpPcb *fpcb, FILLP_CONST struct 
     FillpEnableConnRetryCheckTimer(fpcb);
 }
 
-static int SpungeHandleIoConnect(FILLP_CONST struct FtSocket *sock, FILLP_CONST struct SockOsSocket *osSock)
-{
-    if (!OS_SOCK_OPS_FUNC_VALID(osSock, connect)) {
-        return ERR_PARAM;
-    }
-
-#ifdef FILLP_SUPPORT_MP
-    return osSock->ioSock->ops->connect(osSock->ioSock, &sock->netconn->pcb->hashNode);
-#else
-    return osSock->ioSock->ops->connect(osSock->ioSock, sock->netconn->pcb);
-#endif
-}
-
 static void SpungeHandleMsgConnect(void *value, struct SpungeInstance *inst)
 {
     struct FtSocket *sock = FILLP_NULL_PTR;
@@ -345,7 +319,8 @@ static void SpungeHandleMsgConnect(void *value, struct SpungeInstance *inst)
         goto FAIL;
     }
 
-    if (SpungeHandleIoConnect(sock, osSock) != ERR_OK) {
+    if (!OS_SOCK_OPS_FUNC_VALID(osSock, connect) ||
+        osSock->ioSock->ops->connect(osSock->ioSock, sock->netconn->pcb) != ERR_OK) {
         FILLP_LOGERR("sysio connect fail");
         SET_ERRNO(FILLP_EINVAL);
         sock->coreErrType[MSG_TYPE_DO_CONNECT] = ERR_PARAM;
@@ -353,9 +328,6 @@ static void SpungeHandleMsgConnect(void *value, struct SpungeInstance *inst)
     }
 
     NetconnSetConnectTimeout(sock->netconn, FILLP_UTILS_MS2US((FILLP_LLONG)sock->resConf.common.connectTimeout));
-    /* set miracst info again because they may be set by setsockopt */
-    NetconnSetSemiReli(sock->netconn, sock->semiReli);
-    NetconnSetMiracastVideoParams(sock->netconn, &sock->miracastVideoInfo);
     NetconnSetDirectlySend(sock->netconn, sock->directlySend);
 
     SpungeStartConnRetryTimer(&sock->netconn->pcb->fpcb, sock);
@@ -366,7 +338,6 @@ static void SpungeHandleMsgConnect(void *value, struct SpungeInstance *inst)
         (osSock->ioSock->ops->sendPacket(FILLP_PKT_TYPE_CONN_REQ, (void *)osSock->ioSock,
         (void *)sock->netconn->pcb, FILLP_NULL_PTR) == -1)) {
         FillpDisableConnRetryCheckTimer(&sock->netconn->pcb->fpcb);
-        FillpNetconnSetState(sock->netconn, CONN_STATE_IDLE);
         SET_ERRNO(FILLP_ECONNREFUSED);
         sock->coreErrType[MSG_TYPE_DO_CONNECT] = ERR_CONNREFUSED;
         goto FAIL;
@@ -442,19 +413,6 @@ static FILLP_INT SpungeBindMsgCheckState(struct FtSocket *sock, struct SockOsSoc
     return FILLP_OK;
 }
 
-static void SpungeBindSetLocalPort(struct SpungePcb *pcb, struct FtNetconn *conn,
-    FILLP_CONST struct SockOsSocket *osSock)
-{
-    if (UTILS_GET_ADDRPORT(&pcb->localAddr) == 0) {
-        struct sockaddr_in6 tmpAddr;
-        FILLP_INT err = SpungeGetLocalAddrOfOsSock(osSock, &tmpAddr);
-        if (err == ERR_OK) {
-            UTILS_GET_ADDRPORT(&pcb->localAddr) = tmpAddr.sin6_port;
-        }
-    }
-    NetconnSetLocalPort(conn, UTILS_GET_ADDRPORT(&pcb->localAddr));
-}
-
 static void SpungeHandleMsgBind(void *value, struct SpungeInstance *inst)
 {
     struct FtSocket *sock = FILLP_NULL_PTR;
@@ -486,6 +444,7 @@ static void SpungeHandleMsgBind(void *value, struct SpungeInstance *inst)
         sock->coreErrType[MSG_TYPE_DO_BIND] = ERR_NOBUFS;
         return;
     }
+    NetconnSetLocalPort(conn, ((struct sockaddr_in *)(&pcb->localAddr))->sin_port);
 
     if (!OS_SOCK_OPS_FUNC_VALID(osSock, bind)) {
         FILLP_LOGERR("os sock ops bind is null");
@@ -509,24 +468,27 @@ static void SpungeHandleMsgBind(void *value, struct SpungeInstance *inst)
         return;
     }
 
-    SpungeBindSetLocalPort(pcb, conn, osSock);
-
     sock->coreErrType[MSG_TYPE_DO_BIND] = ERR_OK;
     sock->isSockBind = FILLP_TRUE;
 }
 
 static void SpungeHandleMsgConnAccepted(void *value, struct SpungeInstance *inst)
 {
+    struct FtSocket *listenSock = FILLP_NULL_PTR;
+    struct FtSocket *sock = FILLP_NULL_PTR;
+    struct SpungeAcceptMsg *acceptMsg = FILLP_NULL_PTR;
+    struct FtNetconn *netconn = FILLP_NULL_PTR;
+
     if (value == FILLP_NULL_PTR) {
         FILLP_LOGERR("Value is NULL");
         return;
     }
 
-    struct SpungeAcceptMsg *acceptMsg = (struct SpungeAcceptMsg *)value;
-    struct FtSocket *listenSock = (struct FtSocket *)acceptMsg->listenSock;
-    struct FtNetconn *netconn = (struct FtNetconn *)acceptMsg->netconn;
+    acceptMsg = (struct SpungeAcceptMsg *)value;
+    listenSock = (struct FtSocket *)acceptMsg->listenSock;
+    netconn = (struct FtNetconn *)acceptMsg->netconn;
 
-    struct FtSocket *sock = SpungeAllocSock(SOCK_ALLOC_STATE_COMM);
+    sock = SpungeAllocSock(SOCK_ALLOC_STATE_COMM);
     if (sock == FILLP_NULL_PTR) {
         FILLP_LOGERR("Can't alloc socket!!!");
         SET_ERRNO(FILLP_ENOMEM);
@@ -543,9 +505,6 @@ static void SpungeHandleMsgConnAccepted(void *value, struct SpungeInstance *inst
 
     sock->traceHandle = listenSock->traceHandle;
     sock->sockAddrType = listenSock->sockAddrType;
-    sock->isServer = listenSock->isServer;
-    sock->enableMtp = listenSock->enableMtp;
-    sock->enableDetTp = listenSock->enableDetTp;
 
     NetconnSetSock(sock, netconn);
 
@@ -553,7 +512,6 @@ static void SpungeHandleMsgConnAccepted(void *value, struct SpungeInstance *inst
 
     sock->sockAddrType = netconn->pcb->addrType;
     FillpSendConnConfirmAck(&netconn->pcb->fpcb);
-    MtpServerAcceptPrepare(&netconn->pcb->fpcb);
 
     sock->resConf.flowControl.pktSize = (FILLP_UINT16)netconn->pcb->fpcb.pktSize;
     /* Check the connection max rate, it should not be configured to more
@@ -573,11 +531,6 @@ static void SpungeHandleMsgConnAccepted(void *value, struct SpungeInstance *inst
 
     sock->coreErrType[MSG_TYPE_NETCONN_ACCPETED] = ERR_OK;
     FillpNetconnSetSafeErr(netconn, ERR_OK);
-
-    /* Support Connection maxRate for Oceanstor */
-    if (g_resource.flowControl.supportFairness == FILLP_FAIRNESS_TYPE_CONN_SET_VAL) {
-        FillpCalConnRatePercent();
-    }
 
     /* We just reset the err event because if already connected */
     sock->errEvent = 0;
@@ -843,279 +796,6 @@ static void SpungeHandleMsgSetNackDelay(void *value, struct SpungeInstance *inst
     SpungeFree(cfg, SPUNGE_ALLOC_TYPE_MALLOC);
 }
 
-#ifdef FILLP_SUPPORT_CQE
-static void SpungeHandleMsgEnableCqe(void *value, struct SpungeInstance *inst)
-{
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeCqeMsg *cqeMsg = FILLP_NULL_PTR;
-    FtSockCqe *cqe = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("SpungeHandleMsgEnableCqe value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    cqeMsg = (struct SpungeCqeMsg *)value;
-    sock = (struct FtSocket *)cqeMsg->sock;
-    if (sock == FILLP_NULL_PTR || sock->netconn == FILLP_NULL_PTR) {
-        FILLP_LOGERR("SpungeHandleMsgEnableCqe sock or sock->netconn is NULL");
-        return;
-    }
-
-    if (cqeMsg->enable == FILLP_CQE_DISABLE) {
-        FillpSockCqeDisable(sock->skCqe);
-        sock->skCqe = FILLP_NULL_PTR;
-        sock->coreErrType[MSG_TYPE_ENABLE_CQE] = ERR_OK;
-        return;
-    } else if (cqeMsg->enable == FILLP_CQE_ENABLE) {
-        cqe = FillpSockCqeEnable(sock->skCqe);
-        if (cqe != FILLP_NULL_PTR) {
-            sock->skCqe = cqe;
-            FILLP_LOGINF("enable skCqe recv.");
-            sock->coreErrType[MSG_TYPE_ENABLE_CQE] = ERR_OK;
-            cqe->pcb = &sock->netconn->pcb->fpcb;
-            if (cqe->para.type == FT_CQE_ALG_FRAME_INTVL) {
-                FillpFrameSetRxCb(&sock->netconn->pcb->fpcb.frameHandle, FillpFrameRxhandle, cqe);
-            }
-            return;
-        }
-    }
-
-    sock->coreErrType[MSG_TYPE_ENABLE_CQE] = ERR_PARAM;
-}
-
-static void SpungeHandleMsgSetCqeParams(void *value, struct SpungeInstance *inst)
-{
-    FILLP_INT err;
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeCqeParamsMsg *paraMsg = FILLP_NULL_PTR;
-    FtSockCqe *cqe = FILLP_NULL_PTR;
-    FtCqeParams *para = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("SpungeHandleMsgSetCqeParams value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    paraMsg = (struct SpungeCqeParamsMsg *)value;
-    sock = (struct FtSocket *)paraMsg->sock;
-    para = (FtCqeParams *)paraMsg->params;
-    if ((sock == FILLP_NULL_PTR) || (para == FILLP_NULL_PTR)) {
-        return;
-    }
-
-    cqe = sock->skCqe;
-    if ((cqe == FILLP_NULL_PTR) || (sock->netconn == FILLP_NULL_PTR) || (sock->netconn->pcb == FILLP_NULL_PTR)) {
-        sock->coreErrType[MSG_TYPE_SET_CQE_PARAMS] = ERR_NULLPTR;
-        return;
-    }
-
-    if (cqe->para.type != 0) {
-        FillpCqeAlgoDeinit(cqe);
-    }
-
-    err = FillpCqeAlgoInit(cqe, para);
-    if (err != ERR_OK) {
-        FILLP_LOGERR("fail to init the cqe algo.");
-        sock->coreErrType[MSG_TYPE_SET_CQE_PARAMS] = ERR_NOBUFS;
-        return;
-    }
-
-    sock->coreErrType[MSG_TYPE_SET_CQE_PARAMS] = ERR_OK;
-    if (cqe->para.type == FT_CQE_ALG_FRAME_INTVL) {
-        FillpFrameSetRxCb(&sock->netconn->pcb->fpcb.frameHandle, FillpFrameRxhandle, cqe);
-    }
-}
-#endif
-
-#ifdef FILLP_SUPPORT_BW_DET
-static void SpungeHandleMsgEnableBwDet(void *value, struct SpungeInstance *inst)
-{
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeBwDetMsg *bwDetMsg = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("SpungeHandleMsgEnableBwDet value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    bwDetMsg = (struct SpungeBwDetMsg *)value;
-    sock = (struct FtSocket *)bwDetMsg->sock;
-    if (sock == FILLP_NULL_PTR || sock->netconn == FILLP_NULL_PTR) {
-        return;
-    }
-
-    if (bwDetMsg->enable == FILLP_BW_DET_DISABLE) {
-        sock->coreErrType[MSG_TYPE_ENABLE_BW_DET] = ERR_OK;
-#ifdef FILLP_SUPPORT_MP
-        if (sock->bwDetUsedByMp) {
-            FILLP_LOGINF("bw det is still used by mp, do not disable it");
-            return;
-        }
-#endif
-        FillpBwDetDisable(sock->skBwDet);
-        sock->skBwDet = FILLP_NULL_PTR;
-        return;
-    } else {
-#ifdef FILLP_SUPPORT_MP
-        sock->bwDetUsedByMp = FILLP_FALSE;
-#endif
-        if (FillpBwDetEnable(sock, bwDetMsg->enable) == ERR_OK) {
-            sock->coreErrType[MSG_TYPE_ENABLE_BW_DET] = ERR_OK;
-            return;
-        }
-    }
-
-    sock->coreErrType[MSG_TYPE_ENABLE_BW_DET] = ERR_PARAM;
-}
-
-static void SpungeHandleMsgSetBwDetParams(void *value, struct SpungeInstance *inst)
-{
-    FILLP_INT err;
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeBwDetParamsMsg *paraMsg = FILLP_NULL_PTR;
-    FtSockBwDet *bwDet = FILLP_NULL_PTR;
-    FtBwDetParams *para = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("SpungeHandleMsgSetBwDetParams value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    paraMsg = (struct SpungeBwDetParamsMsg *)value;
-    sock = (struct FtSocket *)paraMsg->sock;
-    para = (FtBwDetParams *)paraMsg->params;
-    if ((sock == FILLP_NULL_PTR) || (para == FILLP_NULL_PTR)) {
-        return;
-    }
-
-    bwDet = sock->skBwDet;
-    if ((bwDet == FILLP_NULL_PTR) || (sock->netconn == FILLP_NULL_PTR) || (sock->netconn->pcb == FILLP_NULL_PTR)) {
-        sock->coreErrType[MSG_TYPE_SET_BW_DET_PARAMS] = ERR_NULLPTR;
-        return;
-    }
-
-    if (bwDet->para.type != 0) {
-        FillpBwDetAlgoDeinit(bwDet);
-    }
-
-    err = FillpBwDetAlgoInit(bwDet, para);
-    if (err != ERR_OK) {
-        FILLP_LOGERR("fail to init the bandwidth detection algo.");
-        sock->coreErrType[MSG_TYPE_SET_BW_DET_PARAMS] = ERR_NOBUFS;
-        return;
-    }
-
-    sock->coreErrType[MSG_TYPE_SET_BW_DET_PARAMS] = ERR_OK;
-}
-#endif /* FILLP_SUPPORT_BW_DET */
-
-static void SpungeHandleMsgRegEvtCb(void *value, struct SpungeInstance *inst)
-{
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeSocketEvtCbMsg *msg = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    msg = (struct SpungeSocketEvtCbMsg *)value;
-    sock = (struct FtSocket *)msg->sock;
-    if (sock->skEvtCb != FILLP_NULL_PTR) {
-        FILLP_LOGERR("the evt cb has been registered");
-        sock->coreErrType[MSG_TYPE_REG_EVT_CB] = ERR_EAGAIN;
-        return;
-    }
-
-    sock->skEvtCb = msg->cb;
-    sock->coreErrType[MSG_TYPE_REG_EVT_CB] = ERR_OK;
-}
-
-static void SpungeHandleMsgUnregEvtCb(void *value, struct SpungeInstance *inst)
-{
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeSocketEvtCbMsg *msg = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    msg = (struct SpungeSocketEvtCbMsg *)value;
-    sock = (struct FtSocket *)msg->sock;
-    sock->skEvtCb = FILLP_NULL_PTR;
-    sock->coreErrType[MSG_TYPE_UNREG_EVT_CB] = ERR_OK;
-}
-
-#ifdef FILLP_ASSIST_THREAD
-static void SpungeHandleMsgRegMainOnlyEvtCb(void *value, struct SpungeInstance *inst)
-{
-    struct SpungeSocketMainOnlyEvtCbMsg *msg = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("value is NULL");
-        return;
-    }
-
-    msg = (struct SpungeSocketMainOnlyEvtCbMsg *)value;
-
-    struct HlistNode *pos = FILLP_NULL_PTR;
-    struct HlistNode *next = FILLP_NULL_PTR;
-    struct SpungeMainOnlyEvtNode *n = FILLP_NULL_PTR;
-    HLIST_FOREACH_SAFE(pos, next, &inst->mainOnlyEvtHandlerList) {
-        n = (struct SpungeMainOnlyEvtNode *)pos;
-        if (n->evtCbkFunc == msg->cb) {
-            FILLP_LOGERR("the evt cb has been registered");
-            msg->err = ERR_PARAM;
-            return;
-        }
-    }
-    n = FILLP_MALLOC(sizeof(struct SpungeMainOnlyEvtNode));
-    if (n == FILLP_NULL_PTR) {
-        FILLP_LOGERR("failed to alloc the evt handler node");
-        msg->err = ERR_NOBUFS;
-        return;
-    }
-
-    n->evtCbkFunc = msg->cb;
-    HlistAddHead(&inst->mainOnlyEvtHandlerList, &n->hnode);
-    msg->err = ERR_OK;
-}
-
-static void SpungeHandleMsgUnregMainOnlyEvtCb(void *value, struct SpungeInstance *inst)
-{
-    struct SpungeSocketMainOnlyEvtCbMsg *msg = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("value is NULL");
-        return;
-    }
-
-    msg = (struct SpungeSocketMainOnlyEvtCbMsg *)value;
-
-    struct HlistNode *pos = FILLP_NULL_PTR;
-    struct HlistNode *next = FILLP_NULL_PTR;
-    HLIST_FOREACH_SAFE(pos, next, &inst->mainOnlyEvtHandlerList) {
-        struct SpungeMainOnlyEvtNode *n = (struct SpungeMainOnlyEvtNode *)pos;
-        if (n->evtCbkFunc == msg->cb) {
-            HlistDelete(&inst->mainOnlyEvtHandlerList, pos);
-            FILLP_FREE(n);
-            msg->err = ERR_OK;
-            return;
-        }
-    }
-
-    msg->err = ERR_PARAM;
-}
-#endif
-
 static void SpungeHandleMsgGetEvtInfo(void *value, struct SpungeInstance *inst)
 {
     struct FtSocket *sock = FILLP_NULL_PTR;
@@ -1131,26 +811,6 @@ static void SpungeHandleMsgGetEvtInfo(void *value, struct SpungeInstance *inst)
     msg = (struct SpungeEvtInfoMsg *)value;
     sock = (struct FtSocket *)msg->sock;
     info = msg->info;
-
-#ifdef FILLP_SUPPORT_CQE
-    if (info->evt == FT_EVT_JITTER_DET) {
-        if ((sock->skCqe != FILLP_NULL_PTR) && (sock->skCqe->frameIntvl != FILLP_NULL_PTR)) {
-            info->info.jitterInfo = sock->skCqe->info;
-            sock->coreErrType[MSG_TYPE_GET_EVENT_INFO] = ERR_OK;
-            return;
-        }
-    }
-#endif
-
-#ifdef FILLP_SUPPORT_BW_DET
-    if (info->evt == FT_EVT_BW_DET) {
-        if ((sock->skBwDet != FILLP_NULL_PTR) && (sock->skBwDet->type == FILLP_BW_DET_TX_ENABLE)) {
-            info->info.bwInfo = sock->skBwDet->info;
-            sock->coreErrType[MSG_TYPE_GET_EVENT_INFO] = ERR_OK;
-            return;
-        }
-    }
-#endif
 
     FILLP_UNUSED_PARA(info);
     sock->coreErrType[MSG_TYPE_GET_EVENT_INFO] = ERR_PARAM;
@@ -1173,140 +833,10 @@ static void SpungeHandleMsgSetKeepAlive(void *value, struct SpungeInstance *inst
         FillpDisableKeepAliveTimer(pcb);
         pcb->keepAliveTimerNode.interval = FILLP_UTILS_MS2US(sock->resConf.common.keepAliveTime);
         FillpEnableKeepAliveTimer(pcb);
-        pcb->statistics.keepAlive.lastRecvTime = pcb->pcbInst->curTime;
-        FILLP_LOGINF("set the keepalive interval to %u ms, lastRecvTime %u ms",
-            sock->resConf.common.keepAliveTime, pcb->statistics.keepAlive.lastRecvTime);
-
-#ifdef FILLP_POWER_SAVE
-        if (pcb->packState == FILLP_PACK_STATE_KEEP_ALIVE) {
-            /* update the pack interval and restart the pack timer */
-            FILLP_UINT32 interval = FillpGetKeepAliveSendInterval(sock->resConf.common.keepAliveTime);
-            FillpDisablePackTimer(pcb);
-            pcb->packTimerNode.interval = interval;
-            FillpEnablePackTimer(pcb);
-        }
-#endif
+        FILLP_LOGINF("set the keepalive interval to %u ms", sock->resConf.common.keepAliveTime);
     }
 
     sock->coreErrType[MSG_TYPE_SET_KEEP_ALIVE] = ERR_OK;
-}
-
-#ifdef FILLP_SUPPORT_MP
-static void SpungeHandleMsgSetMpOpt(void *value, struct SpungeInstance *inst)
-{
-    FILLP_INT err;
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeMpSetOptMsg *paraMsg = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("SpungeHandleMsgSetMpOpt value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    paraMsg = (struct SpungeMpSetOptMsg *)value;
-    sock = (struct FtSocket *)paraMsg->sock;
-
-    err = FillpMpSetSockOpt(sock->netconn->pcb->fpcb.mpPcb, paraMsg->level,
-        paraMsg->optName, paraMsg->optVal, paraMsg->optLen);
-    if (err != ERR_OK) {
-        FILLP_LOGERR("fail to set mp sock option.");
-        sock->coreErrType[MSG_TYPE_MP_OPT_SET] = ERR_NOBUFS;
-        return;
-    }
-
-    sock->coreErrType[MSG_TYPE_MP_OPT_SET] = ERR_OK;
-}
-
-static void SpungeHandleMsgMpMsg(void *value, struct SpungeInstance *inst)
-{
-    FillpMpHandleMsg(inst, value);
-}
-
-static void SpungeHandleMsgRegMpEncCb(void *value, struct SpungeInstance *inst)
-{
-    FillpMpHandleRegEncCb(inst, value);
-}
-
-static void SpungeHandleMsgMpExtraLink(void *value, struct SpungeInstance *inst)
-{
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    struct SpungeMpExtraLinkInfoMsg *msg = (struct SpungeMpExtraLinkInfoMsg *)value;
-    struct FtSocket *sock = (struct FtSocket *)msg->sock;
-
-    FILLP_LOGINF("sock %d got mp extra link msg, operation: %d", sock->index, msg->extraLink->operation);
-    FILLP_INT err = FillpMpHandleExtraLinkMsg(&sock->netconn->pcb->fpcb, msg->extraLink);
-    if (err != ERR_OK) {
-        FILLP_LOGERR("fail to handle extra link msg");
-        sock->coreErrType[MSG_TYPE_MP_EXTRA_LINK] = ERR_PARAM;
-        return;
-    }
-
-    sock->coreErrType[MSG_TYPE_MP_EXTRA_LINK] = ERR_OK;
-}
-#endif
-
-static void SpungeHandleMsgSetMultiLayerParam(void *value, struct SpungeInstance *inst)
-{
-    struct FillpFrameHandle *h = FILLP_NULL_PTR;
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeMultiLayerParamMsg *paraMsg = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    paraMsg = (struct SpungeMultiLayerParamMsg *)value;
-    sock = (struct FtSocket *)paraMsg->sock;
-    h = &sock->netconn->pcb->fpcb.frameHandle;
-    h->keyFrameMode = paraMsg->para->keyFrameMode;
-    h->frameInfoFeedback = paraMsg->para->frameInfoFeedback;
-    h->frameKeepNumDefault = paraMsg->para->frameKeepNumDefault;
-
-    if (paraMsg->para->dropFramesUntilNewIFrame == 0) {
-        h->dropFramesUntilNewIFrame = FILLP_FALSE;
-    } else {
-        h->dropFramesUntilNewIFrame = FILLP_TRUE;
-    }
-
-    sock->keyFrameMode = h->keyFrameMode;
-    sock->frameInfoFeedback = h->frameInfoFeedback;
-    sock->frameKeepNumDefault = h->frameKeepNumDefault;
-    sock->dropFramesUntilNewIFrame = h->dropFramesUntilNewIFrame;
-
-    sock->coreErrType[MSG_TYPE_SET_MULTILAYER_PARAM] = ERR_OK;
-}
-
-static void SpungeHandleMsgSetFrameCached(void *value, struct SpungeInstance *inst)
-{
-    FILLP_INT err;
-    struct FtSocket *sock = FILLP_NULL_PTR;
-    struct SpungeFrameCacheThresholdMsg *paraMsg = FILLP_NULL_PTR;
-
-    if (value == FILLP_NULL_PTR) {
-        FILLP_LOGERR("value is NULL");
-        return;
-    }
-
-    FILLP_UNUSED_PARA(inst);
-    paraMsg = (struct SpungeFrameCacheThresholdMsg *)value;
-    sock = (struct FtSocket *)paraMsg->sock;
-
-    err = FillpFrameSetCacheThreshold(&sock->netconn->pcb->fpcb.frameHandle, paraMsg->threshold);
-    if (err != ERR_OK) {
-        FILLP_LOGERR("fail to set the frame cache threshold %d.", paraMsg->threshold);
-        sock->coreErrType[MSG_TYPE_SET_FRAME_CACHED] = ERR_FAILURE;
-        return;
-    }
-
-    sock->coreErrType[MSG_TYPE_SET_FRAME_CACHED] = ERR_OK;
 }
 
 static void SpungeHandleMsgSetHiEventCb(void *value, struct SpungeInstance *inst)
@@ -1338,30 +868,8 @@ spungeMsgHandler g_msgHandler[MSG_TYPE_END] = {
     SpungeHandleMsgSetSendBuf,              /* MSG_TYPE_SET_SEND_BUF */
     SpungeHandleMsgSetRecvBuf,              /* MSG_TYPE_SET_RECV_BUF */
     SpungeHandleMsgSetNackDelay,            /* MSG_TYPE_SET_NACK_DELAY */
-#ifdef FILLP_SUPPORT_CQE
-    SpungeHandleMsgEnableCqe,               /* MSG_TYPE_ENABLE_CQE */
-    SpungeHandleMsgSetCqeParams,            /* MSG_TYPE_SET_CQE_PARAMS */
-#endif
-#ifdef FILLP_SUPPORT_BW_DET
-    SpungeHandleMsgEnableBwDet,             /* MSG_TYPE_ENABLE_BW_DET */
-    SpungeHandleMsgSetBwDetParams,          /* MSG_TYPE_SET_BW_DET_PARAMS */
-#endif
-    SpungeHandleMsgRegEvtCb,                /* MSG_TYPE_REG_EVT_CB */
-    SpungeHandleMsgUnregEvtCb,              /* MSG_TYPE_UNREG_EVT_CB */
-#ifdef FILLP_ASSIST_THREAD
-    SpungeHandleMsgRegMainOnlyEvtCb,        /* MSG_TYPE_REG_MAIN_ONLY_EVT_CB */
-    SpungeHandleMsgUnregMainOnlyEvtCb,      /* MSG_TYPE_UNREG_MAIN_ONLY_EVT_CB */
-#endif
     SpungeHandleMsgGetEvtInfo,              /* MSG_TYPE_GET_EVENT_INFO */
     SpungeHandleMsgSetKeepAlive,            /* MSG_TYPE_SET_KEEP_ALIVE */
-#ifdef FILLP_SUPPORT_MP
-    SpungeHandleMsgSetMpOpt,                /* MSG_TYPE_MP_OPT_SET */
-    SpungeHandleMsgMpMsg,                   /* MSG_TYPE_MP_MSG */
-    SpungeHandleMsgMpExtraLink,             /* MSG_TYPE_MP_EXTRA_LINK */
-    SpungeHandleMsgRegMpEncCb,              /* MSG_TYPE_MP_REG_ENCRYPT_CB */
-#endif
-    SpungeHandleMsgSetMultiLayerParam,      /* MSG_TYPE_SET_MULTILAYER_PARAM */
-    SpungeHandleMsgSetFrameCached,          /* MSG_TYPE_SET_FRAME_CACHED */
     SpungeHandleMsgSetHiEventCb,            /* MSG_TYPE_SET_HIEVENT_CB */
 };
 
@@ -1371,7 +879,7 @@ static FILLP_INT SpungeMsgCreatePoolCb(DympItemType *item)
     struct SpungeMsg *msg = (struct SpungeMsg *)DYMP_ITEM_DATA(item);
     ret = SYS_ARCH_SEM_INIT(&msg->syncSem, 0);
     if (ret != FILLP_OK) {
-        FILLP_LOGERR("SpungeMsgCreatePoolCb:SYS_ARCH_SEM_INIT fails ALARM !!");
+        FILLP_LOGERR("SpungeMsgCreatePoolCb:SYS_ARCH_SEM_INIT fails ALARM !! \r\n");
     }
 
     return ret;
@@ -1383,7 +891,7 @@ static void SpungeMsgDestroyPoolCb(DympItemType *item)
     struct SpungeMsg *msg = (struct SpungeMsg *)DYMP_ITEM_DATA(item);
     ret = SYS_ARCH_SEM_DESTROY(&msg->syncSem);
     if (ret != FILLP_OK) {
-        FILLP_LOGERR("sys arch sem destroy failed ALARM !!");
+        FILLP_LOGERR("sys arch sem destroy failed ALARM !!\n");
     }
 }
 

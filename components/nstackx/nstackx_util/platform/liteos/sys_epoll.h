@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
+ * Copyright (C) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,10 +17,6 @@
 #define SYS_EPOLL_H
 
 #include "nstackx_common_header.h"
-
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 typedef struct EpollDescStr {
     int32_t recvFd;
@@ -52,16 +48,16 @@ typedef int32_t TaskDesc;
 #define REPRESENT_EPOLL_DESC(epollfd) ((epollfd)->recvFd)
 
 int32_t CreateEpollFdPair(struct EpollDescStr *epollfd);
-int32_t RunEpollTask(const void *task, uint32_t events);
+int32_t RunEpollTask(void *task, uint32_t events);
 void CloseEpollDescInner(EpollDesc epollfd);
 void CloseDescClearEpollPtr(int32_t desc);
 
-static inline bool IsEpollDescValid(const EpollDesc epollfd)
+static inline bool IsEpollDescValid(EpollDesc epollfd)
 {
     return (epollfd != INVALID_EPOLL_DESC);
 }
 
-static inline bool IsEpollDescEqual(const EpollDesc epollfd1, const EpollDesc epollfd2)
+static inline bool IsEpollDescEqual(EpollDesc epollfd1, EpollDesc epollfd2)
 {
     return (epollfd1 == epollfd2);
 }
@@ -72,9 +68,5 @@ static inline void CloseEpollDesc(EpollDesc epollfd)
 }
 
 void EpollEventPtrInit(void);
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif // SYS_EPOLL_H
