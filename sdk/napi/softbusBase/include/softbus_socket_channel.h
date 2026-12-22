@@ -60,7 +60,7 @@ struct SoftbusSocketInfo {
     std::string name;
     std::string networkId;
     std::string packageName;
-    int32_t dataType;
+    int32_t dataType = 0;
 };
 
 struct SoftbusCallbackInfo {

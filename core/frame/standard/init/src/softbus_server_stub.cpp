@@ -107,7 +107,7 @@ int32_t SoftBusServerStub::CheckOpenSessionPermission(const SessionParam *param)
        the three entry points consistent is required - CreateSessionServer succeeding while
        OpenSession is rejected makes the socket unusable and is not a meaningful boundary. */
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
-    if (SoftbusCheckBasePermission(callingFullTokenId, IPCSkeleton::GetCallingTokenID())) {
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
         return SOFTBUS_OK;
     }
 
@@ -146,7 +146,7 @@ static int32_t CheckRemoveSessionPermission(const char *pkgName, const char *ses
     pid_t callingUid, pid_t callingPid)
 {
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
-    if (SoftbusCheckBasePermission(callingFullTokenId, IPCSkeleton::GetCallingTokenID())) {
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
         /* Holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is enough: skip the pkgName/sessionName
            ownership and permission-entry checks entirely. */
         return SOFTBUS_OK;
@@ -653,9 +653,9 @@ static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t
 /* A system app holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is allowed directly;
    otherwise the legacy check (serviceId / trans permission) is applied. */
 static int32_t CheckSessionServerPermission(const char *pkgName, const char *sessionName, pid_t callingUid,
-    pid_t callingPid, uint64_t callingFullTokenId, uint32_t callingTokenId)
+    pid_t callingPid, uint64_t callingFullTokenId)
 {
-    if (SoftbusCheckBasePermission(callingFullTokenId, callingTokenId)) {
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
         /* Holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is enough: skip the pkgName/sessionName
            ownership and permission-entry checks entirely. */
         return SOFTBUS_OK;
@@ -678,7 +678,6 @@ int32_t SoftBusServerStub::CreateSessionServerInner(MessageParcel &data, Message
     pid_t callingUid = OHOS::IPCSkeleton::GetCallingAppUid();
     pid_t callingPid = OHOS::IPCSkeleton::GetCallingPid();
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
-    uint32_t callingTokenId = IPCSkeleton::GetCallingTokenID();
     const char *pkgName = data.ReadCString();
     if (!IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX)) {
         COMM_LOGE(COMM_SVC, "CreateSessionServerInner read pkgName failed!");
@@ -694,8 +693,7 @@ int32_t SoftBusServerStub::CreateSessionServerInner(MessageParcel &data, Message
         goto EXIT;
     }
     strName = sessionName;
-    if (CheckSessionServerPermission(pkgName, sessionName, callingUid, callingPid, callingFullTokenId,
-        callingTokenId) != SOFTBUS_OK) {
+    if (CheckSessionServerPermission(pkgName, sessionName, callingUid, callingPid, callingFullTokenId) != SOFTBUS_OK) {
         retReply = SOFTBUS_PERMISSION_DENIED;
         goto EXIT;
     }
