@@ -121,6 +121,13 @@ void SemDestroy(sem_t *sem)
     }
 }
 
+#ifndef NSTACKX_WITH_LITEOS_M
+void PthreadDetach(void)
+{
+    (void)pthread_detach(pthread_self());
+}
+#endif
+
 int32_t PthreadCreate(pthread_t *tid, const pthread_attr_t *attr, void *(*entry)(void *), void *arg)
 {
     return pthread_create(tid, attr, entry, arg);
