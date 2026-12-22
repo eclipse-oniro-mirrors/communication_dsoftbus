@@ -194,6 +194,10 @@ if (dsoftbus_feature_lnn_ble) {
   defines += [ "ENABLE_FEATURE_LNN_BLE" ]
 }
 
+if (dsoftbus_feature_lnn_multi_netif) {
+  defines += [ "ENABLE_FEATURE_LNN_MULTI_NETIF" ]
+}
+
 if (dsoftbus_feature_deps_data_share && dsoftbus_feature_deps_datamgr_service) {
   defines += [ "ENABLE_FEATURE_DATAMGR_SERVICE" ]
 }
