@@ -37,6 +37,8 @@ public:
     int32_t GetSoftbusInnerObject(const std::string &pkgName, ISessionListenerInner *listener);
     sptr<IRemoteObject> GetSoftbusClientProxy(const std::string &pkgName);
     sptr<IRemoteObject> GetSoftbusClientProxy(const std::string &pkgName, int32_t pid);
+    void SetCertifiedPushPid(int32_t pid);
+    int32_t GetCertifiedPushPid();
     void GetSoftbusClientProxyMap(std::multimap<std::string, sptr<IRemoteObject>> &softbusClientMap);
     bool SoftbusClientIsExist(const std::string &pkgName, int32_t pid);
     void GetSoftbusClientTokenList(const std::string &pkgName,
@@ -49,6 +51,7 @@ private:
     std::unordered_multimap<std::string, ClientObjPair> clientObjectMap_;
     std::map<std::pair<std::string, int32_t>, uint64_t> clientTokenMap_;
     std::map<std::string, ISessionListenerInner> innerObjectMap_;
+    int32_t certifiedPushPid_ = -1;
     DISALLOW_COPY_AND_MOVE(SoftbusClientInfoManager);
 };
 } // namespace OHOS
