@@ -1464,8 +1464,8 @@ static void HbResolveJoinLnnUserIds(DeviceInfo *device, HbRespData *hbResp, int3
     } else {
         NodeInfo peerNodeInfo;
         (void)memset_s(&peerNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-        if (LnnRetrieveDeviceInfoPacked(device->devId, &peerNodeInfo) == SOFTBUS_OK &&
-            peerNodeInfo.deviceInfo.deviceTypeId == TYPE_CAR_ID) {
+        if (hbResp != NULL && (hbResp->capabiltiy & BLE_TRIGGER_HML) && (uint16_t)device->devType == TYPE_CAR_ID) {
+            (void)LnnRetrieveDeviceInfoPacked(device->devId, &peerNodeInfo);
             int32_t resolvedPeerUserId = GetPeerUserIdFromHbResp(hbResp, &peerNodeInfo);
             *peerUserId = resolvedPeerUserId;
         }
