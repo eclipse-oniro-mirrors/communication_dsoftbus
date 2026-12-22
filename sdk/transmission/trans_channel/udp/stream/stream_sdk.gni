@@ -43,4 +43,6 @@ if (dsoftbus_feature_trans_udp == true) {
         [ "$dsoftbus_stream_sdk_path/src/client_trans_stream_virtual.c" ]
     trans_dstream_inc += [ "$dsoftbus_stream_sdk_path/include" ]
   }
+} else {
+  trans_dstream_inc += libsoftbus_stream_inc
 }

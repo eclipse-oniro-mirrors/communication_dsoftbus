@@ -51,7 +51,7 @@ ohos_shared_library("proxychannelmanager") {
   }
   branch_protector_ret = "pac_ret"
 
-  cflags = ["-fvisibility=hidden"]
+  cflags = [ "-fvisibility=hidden" ]
   ldflags = [
     "-Wl,--exclude-libs,ALL",
     "-Wl,-s",
@@ -98,7 +98,7 @@ ohos_shared_library("br_proxy_adapter") {
     sources += [ "br_proxy_adapter_virtual.cpp" ]
   }
 
-  cflags = ["-fvisibility=hidden"]
+  cflags = [ "-fvisibility=hidden" ]
   ldflags = [ "-Wl,--exclude-libs,ALL" ]
   version_script = "libbr_proxy_adapter_map"
 
@@ -133,7 +133,7 @@ ohos_shared_library("br_proxy_utils") {
     "hilog:libhilog",
   ]
 
-  cflags = ["-fvisibility=hidden"]
+  cflags = [ "-fvisibility=hidden" ]
   ldflags = [
     "-Wl,--exclude-libs,ALL",
     "-Wl,-s",

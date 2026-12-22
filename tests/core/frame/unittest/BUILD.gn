@@ -260,7 +260,7 @@ group("unittest") {
   deps = [
     ":SoftbusClientInfoManagerTest",
     ":SoftbusGEnhanceTest",
-    #":SoftbusServerTest",
+    ":SoftbusServerTest",
   ]
   if (dsoftbus_access_token_feature && support_jsapi) {
     deps += [ ":SoftbusServerStubTest" ]

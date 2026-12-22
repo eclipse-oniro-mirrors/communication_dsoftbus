@@ -434,7 +434,8 @@ void TransProxyPostOpenClosedMsgToLoop(const ProxyChannelInfo *chan)
 }
 
 #ifdef DSOFTBUS_FEATURE_PROXY_CHANNEL
-SOFTBUS_VISIBILITY void TransProxyPagingHandshakeMsgToLoop(int32_t channelId, uint8_t *authKey, uint32_t keyLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void TransProxyPagingHandshakeMsgToLoop(
+    int32_t channelId, uint8_t *authKey, uint32_t keyLen)
 {
     if (authKey == NULL) {
         TRANS_LOGE(TRANS_MSG, "param invalid");
@@ -463,8 +464,8 @@ static int32_t TransProxyLoopInit(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t TransProxyTransSendMsg(uint32_t connectionId, uint8_t *buf, uint32_t len, int32_t priority, int32_t pid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransProxyTransSendMsg(
+    uint32_t connectionId, uint8_t *buf, uint32_t len, int32_t priority, int32_t pid)
 {
     ConnPostData data = { 0 };
     static uint32_t seq = 1;
@@ -757,7 +758,7 @@ static void TransOnConnectFailed(uint32_t requestId, int32_t reason)
     SoftBusHitraceChainEnd();
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyCloseConnChannel(uint32_t connectionId, bool isServer, bool isD2d)
+int32_t TransProxyCloseConnChannel(uint32_t connectionId, bool isServer, bool isD2d)
 {
     if (TransDecConnRefByConnId(connectionId, isServer, isD2d) == SOFTBUS_OK) {
         TRANS_LOGI(TRANS_CTRL, "disconnect device connId=%{public}d", connectionId);
@@ -1067,7 +1068,7 @@ static void TransProxyOnDataReceived(uint32_t connectionId, ConnModule moduleId,
     SoftBusFree(msg.data);
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyTransInit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransProxyTransInit(void)
 {
     ConnectCallback proxyCallback = { 0 };
 
@@ -1099,7 +1100,7 @@ SOFTBUS_VISIBILITY int32_t TransProxyTransInit(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyGetConnInfoByConnId(uint32_t connId, ConnectOption *connInfo)
+int32_t TransProxyGetConnInfoByConnId(uint32_t connId, ConnectOption *connInfo)
 {
     if (connInfo == NULL) {
         TRANS_LOGW(TRANS_CTRL, "invalid param.");
@@ -1191,7 +1192,8 @@ static int32_t TransProxyUdpateNewPeerUdidHash(const char *deviceId, ConnectOpti
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyGetConnOptionByChanId(int32_t channelId, ConnectOption *connOpt)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransProxyGetConnOptionByChanId(
+    int32_t channelId, ConnectOption *connOpt)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(connOpt != NULL, SOFTBUS_INVALID_PARAM, TRANS_CTRL, "invalid param");
     ProxyChannelInfo chan;
@@ -1443,7 +1445,7 @@ EXIT_ERR:
     SoftBusFree(para);
 }
 
-SOFTBUS_VISIBILITY int32_t TransCheckPagingListenState(const PagingListenCheckInfo *checkInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransCheckPagingListenState(const PagingListenCheckInfo *checkInfo)
 {
     if (checkInfo == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param!");

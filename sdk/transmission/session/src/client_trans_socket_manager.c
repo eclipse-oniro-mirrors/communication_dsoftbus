@@ -816,9 +816,8 @@ SOFTBUS_VISIBILITY void ClientCleanUpIdleTimeoutSocket(const ListNode *destroyLi
     TRANS_LOGD(TRANS_SDK, "ok");
 }
 
-SOFTBUS_VISIBILITY
-void ClientCheckWaitTimeOut(const ClientSessionServer *serverNode, SessionInfo *sessionNode, int32_t waitOutSocket[],
-    uint32_t capacity, uint32_t *num)
+SOFTBUS_VISIBILITY void ClientCheckWaitTimeOut(const ClientSessionServer *serverNode, SessionInfo *sessionNode,
+    int32_t waitOutSocket[], uint32_t capacity, uint32_t *num)
 {
     if (serverNode == NULL || sessionNode == NULL || waitOutSocket == NULL || num == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param.");
@@ -899,8 +898,8 @@ SOFTBUS_VISIBILITY void ClientCleanUpWaitTimeoutSocket(int32_t waitOutSocket[], 
     }
 }
 
-SOFTBUS_VISIBILITY
-void ClientUpdateIdleTimeout(const ClientSessionServer *serverNode, SessionInfo *sessionNode, ListNode *destroyList)
+SOFTBUS_VISIBILITY void ClientUpdateIdleTimeout(const ClientSessionServer *serverNode, SessionInfo *sessionNode,
+    ListNode *destroyList)
 {
     if (serverNode == NULL || sessionNode == NULL || destroyList == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param.");
@@ -1037,7 +1036,7 @@ int32_t ClientRemovePermission(const char *busName)
     return ret;
 }
 
-int32_t ClientDeletePagingSession(int32_t sessionId)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientDeletePagingSession(int32_t sessionId)
 {
     if (sessionId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid sessionId=%{public}d", sessionId);

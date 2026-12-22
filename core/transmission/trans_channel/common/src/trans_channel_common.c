@@ -108,7 +108,7 @@ static void BuildTransCloseChannelEventExtra(
     extra->result = (ret == SOFTBUS_OK) ? EVENT_STAGE_RESULT_OK : EVENT_STAGE_RESULT_FAILED;
 }
 
-SOFTBUS_VISIBILITY LaneTransType TransGetLaneTransTypeBySession(const SessionParam *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT LaneTransType TransGetLaneTransTypeBySession(const SessionParam *param)
 {
     if (param == NULL || param->attr == NULL) {
         return LANE_T_BUTT;
@@ -133,7 +133,8 @@ SOFTBUS_VISIBILITY LaneTransType TransGetLaneTransTypeBySession(const SessionPar
     return LANE_T_BUTT;
 }
 
-SOFTBUS_VISIBILITY int32_t TransCommonGetLocalConfig(int32_t channelType, int32_t businessType, uint32_t *len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransCommonGetLocalConfig(
+    int32_t channelType, int32_t businessType, uint32_t *len)
 {
     if (len == NULL) {
         TRANS_LOGE(TRANS_CTRL, "len is null");
@@ -234,7 +235,7 @@ void FillAppInfo(AppInfo *appInfo, const SessionParam *param, TransInfo *transIn
     }
 }
 
-SOFTBUS_VISIBILITY void GetOsTypeByNetworkId(const char *networkId, int32_t *osType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void GetOsTypeByNetworkId(const char *networkId, int32_t *osType)
 {
     int32_t errCode = LnnGetOsTypeByNetworkId(networkId, osType);
     if (errCode != SOFTBUS_OK) {
@@ -351,7 +352,7 @@ static void SetUdpChannelCapability(bool flagBit, uint32_t *value, int32_t offse
     }
 }
 
-SOFTBUS_VISIBILITY int32_t TransCommonGetAppInfo(const SessionParam *param, AppInfo *appInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransCommonGetAppInfo(const SessionParam *param, AppInfo *appInfo)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(param != NULL, SOFTBUS_INVALID_PARAM, TRANS_CTRL, "Invalid param");
     TRANS_CHECK_AND_RETURN_RET_LOGE(appInfo != NULL, SOFTBUS_INVALID_PARAM, TRANS_CTRL, "Invalid appInfo");
@@ -449,8 +450,8 @@ void TransCancelEdcaParam(EdcaParam *edcaParam, int32_t linkType)
     edcaParam->level = EDCA_LEVEL_DISABLE;
 }
 
-SOFTBUS_VISIBILITY
-int32_t TransOpenChannelProc(ChannelType type, AppInfo *appInfo, const ConnectOption *connOpt, int32_t *channelId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransOpenChannelProc(
+    ChannelType type, AppInfo *appInfo, const ConnectOption *connOpt, int32_t *channelId)
 {
     if (appInfo == NULL || connOpt == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param.");
@@ -609,7 +610,7 @@ static void CancelWifiDirectExclusive(int32_t channelId)
     }
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransCommonCloseChannel(const char *sessionName, int32_t channelId, int32_t channelType)
+int32_t TransCommonCloseChannel(const char *sessionName, int32_t channelId, int32_t channelType)
 {
     TRANS_LOGI(TRANS_CTRL, "close channel: channelId=%{public}d, channelType=%{public}d", channelId, channelType);
     int32_t ret = SOFTBUS_TRANS_INVALID_CHANNEL_TYPE;
@@ -811,7 +812,7 @@ static bool TransGetNetCapability(const char *networkId, uint32_t *local, uint32
     return true;
 }
 
-SOFTBUS_VISIBILITY TransDeviceState TransGetDeviceState(const char *networkId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT TransDeviceState TransGetDeviceState(const char *networkId)
 {
     if (networkId == NULL) {
         TRANS_LOGE(TRANS_CTRL, "networkId err.");
@@ -926,7 +927,8 @@ int32_t CheckSourceCollabRelation(const char *sinkNetworkId, int32_t sourcePid, 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckCollabRelation(const AppInfo *appInfo, int32_t channelId, int32_t channelType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t CheckCollabRelation(
+    const AppInfo *appInfo, int32_t channelId, int32_t channelType)
 {
     if (appInfo == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param.");
@@ -1014,7 +1016,7 @@ bool TransCheckMetaTypeQueryPermission(const char *pkgName, int32_t metaType)
     return false;
 }
 
-int32_t TransSetWakeUpInfo(int32_t channelType, int32_t channelId, bool needFastWakeUp)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSetWakeUpInfo(int32_t channelType, int32_t channelId, bool needFastWakeUp)
 {
     int32_t ret = SOFTBUS_OK;
     switch (channelType) {
@@ -1031,6 +1033,7 @@ int32_t TransSetWakeUpInfo(int32_t channelType, int32_t channelId, bool needFast
     return ret;
 }
 
+SOFTBUS_SYMBOL_EXPORT
 int32_t TransGetWakeUpInfo(int32_t channelType, int32_t channelId, char *uuid, int32_t uuidLen, bool *needFastWakeUp)
 {
     int32_t ret = SOFTBUS_OK;

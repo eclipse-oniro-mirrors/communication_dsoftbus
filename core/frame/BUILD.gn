@@ -275,8 +275,6 @@ if (defined(ohos_lite)) {
             "$dsoftbus_dfx_path/statistics/instant/instant_statistics.cpp",
             "$dsoftbus_dfx_path/statistics/instant/wifi_statistic.cpp",
           ]
-          external_deps +=
-              [ "hiview_xcommradar_plugin:communication_radar_client" ]
         } else {
           sources += [ "$dsoftbus_dfx_path/statistics/instant/instant_statistics_virtual.cpp" ]
         }
@@ -435,11 +433,15 @@ if (defined(ohos_lite)) {
           "device_auth:deviceauth_sdk",
           "hilog:libhilog",
           "ipc:ipc_single",
+          "kv_store:distributeddata_inner",
+          "netmanager_base:net_conn_manager_if",
           "safwk:system_ability_fwk",
           "samgr:samgr_proxy",
         ]
         if (!support_jsapi) {
           external_deps -= [
+            "kv_store:distributeddata_inner",
+            "netmanager_base:net_conn_manager_if",
             "os_account:os_account_innerkits",
           ]
         }
@@ -471,42 +473,36 @@ if (defined(ohos_lite)) {
       }
       if (defined(global_parts_info) &&
           defined(global_parts_info.hmoshiviewdfx_hiview_xcommradar_plugin)) {
-        radar_inc = "$dsoftbus_root_path/../../../vendor/huawei/base/hiviewdfx/" +
-            "hiview_plugins/communication_radar_plugin/interfaces/inner_api/communication_radar"
-        include_dirs += [
-          radar_inc,
-          "$dsoftbus_dfx_path/statistics/include",
-        ]
+        include_dirs += [ "$dsoftbus_dfx_path/statistics/include" ]
         sources += [
           "$dsoftbus_dfx_path/statistics/instant/bt_statistic.cpp",
           "$dsoftbus_dfx_path/statistics/instant/instant_statistics.cpp",
           "$dsoftbus_dfx_path/statistics/instant/wifi_statistic.cpp",
         ]
-        external_deps += [ "hiview_xcommradar_plugin:communication_radar_client" ]
       } else {
         sources += [ "$dsoftbus_dfx_path/statistics/instant/instant_statistics_virtual.cpp" ]
       }
 
+      part_name = "dsoftbus"
+      subsystem_name = "communication"
     }
-    part_name = "dsoftbus"
-    subsystem_name = "communication"
   }
 
   ohos_shared_library("softbus_server") {
+    sanitize = {
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
     if (dsoftbus_feature_compile_guard) {
       install_enable = false
     } else {
-      sanitize = {
-        cfi = true
-        cfi_cross_dso = true
-        debug = false
-      }
       branch_protector_ret = "pac_ret"
       cflags = [ "-Os" ]
       cflags_cc = [ "-Os" ]
       cflags += [ "-fvisibility=hidden" ]
       cflags_cc += [ "-fvisibility=hidden" ]
-      ldflags = [ "-Wl,--exclude-libs,ALL" ]                                                           
+      ldflags = [ "-Wl,--exclude-libs,ALL" ]
       version_script = "libsoftbus_server_map"
 
       defines += AUTH_SERVER_DEFINES
@@ -653,8 +649,6 @@ if (defined(ohos_lite)) {
           "$dsoftbus_dfx_path/statistics/instant/instant_statistics.cpp",
           "$dsoftbus_dfx_path/statistics/instant/wifi_statistic.cpp",
         ]
-        external_deps +=
-            [ "hiview_xcommradar_plugin:communication_radar_client" ]
       } else {
         sources += [ "$dsoftbus_dfx_path/statistics/instant/instant_statistics_virtual.cpp" ]
       }

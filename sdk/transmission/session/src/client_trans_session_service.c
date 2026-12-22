@@ -602,7 +602,7 @@ void CloseSession(int32_t sessionId)
     TRANS_LOGD(TRANS_SDK, "ok");
 }
 
-int32_t GetMySessionName(int32_t sessionId, char *sessionName, unsigned int len)
+SOFTBUS_SYMBOL_EXPORT int32_t GetMySessionName(int32_t sessionId, char *sessionName, unsigned int len)
 {
     if (!IsValidSessionId(sessionId) || (sessionName == NULL) || (len > SESSION_NAME_SIZE_MAX)) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -1154,8 +1154,8 @@ static int32_t SocketCheckAndSetSessionState(int32_t socket)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t ClientBind(int32_t socket, const QosTV qos[], uint32_t qosCount, const ISocketListener *listener, bool isAsync)
+SOFTBUS_VISIBILITY int32_t ClientBind(int32_t socket, const QosTV qos[], uint32_t qosCount,
+    const ISocketListener *listener, bool isAsync)
 {
     if (!IsValidSessionId(socket) || !IsValidSocketListener(listener, false) ||
         !IsValidAsyncBindSocketListener(listener, isAsync) || !IsValidQosInfo(qos, qosCount)) {

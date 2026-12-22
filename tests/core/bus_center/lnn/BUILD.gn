@@ -672,8 +672,6 @@ ohos_unittest("LNNConnectionFsmTest") {
   defines += [ "ENABLE_OS_ACCOUNT_CONSTRAINT" ]
   sources = [
     "$dsoftbus_root_path/core/authentication/src/auth_pre_link.c",
-    "$dsoftbus_root_path/core/authentication/src/virtual/auth_tcp_connection_virtual.c",
-    "$dsoftbus_root_path/core/transmission/trans_channel/auth/src/trans_auth_message.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_connId_callback_manager.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_devicename_info.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_net_builder.c",
@@ -699,9 +697,9 @@ ohos_unittest("LNNConnectionFsmTest") {
     "net_builder/src/lnn_auth_mock.cpp",
     "net_builder/src/lnn_connection_fsm_mock.cpp",
     "net_builder/src/lnn_connection_fsm_test.cpp",
-    "net_builder/src/lnn_conn_fsm_stubs.c",
     "net_builder/src/lnn_net_ledger_mock.cpp",
     "net_builder/src/lnn_service_mock.cpp",
+    "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
   ]
 
   include_dirs = lnn_mock_test_include_dirs
@@ -728,6 +726,7 @@ ohos_unittest("LNNConnectionFsmTest") {
     "$dsoftbus_dfx_path:softbus_dfx",
     "$dsoftbus_root_path/adapter:softbus_adapter",
     "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
   ]
 
   if (is_standard_system) {

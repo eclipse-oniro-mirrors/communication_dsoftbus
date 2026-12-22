@@ -262,11 +262,6 @@
         "PostConversationData";
         "RegisterConversationListener";
         "UnregisterConversationListener";
-        "RegisterMetaPluginListener";
-        "UnRegisterMetaPluginListener";
-        "EnableMetaPlugin";
-        "DisableMetaPlugin";
-        "GetMetaPluginState";
         "SetLaneControlPolicy";
         "StartPerceptionAdv";
         "SetPerceptionAdvHighFreq";
@@ -275,6 +270,13 @@
         "StopPerceptionScan";
         "GetPerceptionDeviceList";
         "FreePerceptionDeviceList";
+        "RegisterMetaPluginListener";
+        "UnRegisterMetaPluginListener";
+        "EnableMetaPlugin";
+        "DisableMetaPlugin";
+        "GetMetaPluginState";
+        "SetWifiDirectExclusive";
+        "CancelWifiDirectExclusive";
     local:
         *;
 };
