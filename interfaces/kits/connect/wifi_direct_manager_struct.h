@@ -54,7 +54,7 @@ struct WifiDirectManager {
         struct WifiDirectForceDisconnectInfo *info, struct WifiDirectDisconnectCallback *callback);
     int32_t (*forceDisconnectDeviceSync)(enum WifiDirectLinkType wifiDirectLinkType);
     void (*registerStatusListener)(struct WifiDirectStatusListener *listener);
-    int32_t (*prejudgeAvailability)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
+    int32_t (*prejudgeAvailability)(const char *remoteNetworkId, enum WifiDirectLinkType linkType, int32_t deviceType);
     bool (*isNoneLinkByType)(enum WifiDirectLinkType linkType);
 
     bool (*isNegotiateChannelNeeded)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);

@@ -120,7 +120,8 @@ DISC_ENHANCE_FUNC(discFillBtype, DiscFillBtype, int32_t,
 
 DISC_ENHANCE_FUNC(distUpdatePublishParam, DistUpdatePublishParam, int32_t,
     (const char *cust, const char *extCust, bool isStart), (cust, extCust, isStart), SOFTBUS_OK);
-DISC_ENHANCE_FUNC(distDiscoveryStartActionPreLink, DistDiscoveryStartActionPreLink, int32_t, (void), (), SOFTBUS_OK);
+DISC_ENHANCE_FUNC(distDiscoveryStartActionPreLink, DistDiscoveryStartActionPreLink, int32_t,
+    (int32_t device, int32_t channel), (device, channel), SOFTBUS_OK);
 DISC_ENHANCE_FUNC(distDiscoveryStopActionPreLink, DistDiscoveryStopActionPreLink, int32_t, (void), (), SOFTBUS_OK);
 DISC_ENHANCE_FUNC(distPublishStopActionPreLink, DistPublishStopActionPreLink, int32_t, (void), (), SOFTBUS_OK);
 DISC_ENHANCE_FUNC_MANUAL(distMgrStartActionReply, DistMgrStartActionReply, int32_t, (DistActionContext *ctx), (), );

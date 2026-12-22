@@ -14,9 +14,33 @@
  */
 
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <gtest/gtest.h>
 
+#include "softbus_adapter_bt_common_struct.h"
+
+static int TestSoftBusGetBtState(void)
+{
+    return BLE_ENABLE;
+}
+
+static bool g_failBleActionParamAlloc = false;
+static void *TestSoftBusCalloc(unsigned int size)
+{
+    if (g_failBleActionParamAlloc && size == sizeof(int64_t)) {
+        return nullptr;
+    }
+    return calloc(1u, size);
+}
+
+#define SoftBusGetBtState TestSoftBusGetBtState // NOLINT
+#define SoftBusCalloc     TestSoftBusCalloc     // NOLINT
 #include "disc_ble.c"
+#undef SoftBusCalloc
+#undef SoftBusGetBtState
+static_assert(sizeof(BleActionStartParam) == sizeof(int64_t), "ble action start param size changed");
+
 #include "disc_log.h"
 #include "message_handler.h"
 #include "softbus_ble_gatt_public.h"
@@ -588,9 +612,10 @@ HWTEST_F(DiscDistributedBleTest, TestGetStartIsTakeHmlInfo001, TestSize.Level1)
     ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
 
     SubscribeOption subOption = GetSubscribeOptionForCastPlus();
-    bool processHml = GetStartIsTakeHmlInfo(START_PASSIVE_DISCOVERY);
+    BleActionStartParam actionParam = { 0 };
+    bool processHml = GetStartIsTakeHmlInfo(START_PASSIVE_DISCOVERY, &actionParam);
     EXPECT_TRUE(!processHml);
-    processHml = GetStartIsTakeHmlInfo(START_ACTIVE_DISCOVERY);
+    processHml = GetStartIsTakeHmlInfo(START_ACTIVE_DISCOVERY, &actionParam);
     EXPECT_TRUE(!processHml);
 
     bool isStart = true;
@@ -600,7 +625,7 @@ HWTEST_F(DiscDistributedBleTest, TestGetStartIsTakeHmlInfo001, TestSize.Level1)
     int32_t ret = ProcessBleInfoManager(isStart, BLE_SUBSCRIBE, BLE_ACTIVE, &subOption, &advertiserStatus);
     EXPECT_EQ(ret, SOFTBUS_OK);
 
-    processHml = GetStartIsTakeHmlInfo(START_ACTIVE_DISCOVERY);
+    processHml = GetStartIsTakeHmlInfo(START_ACTIVE_DISCOVERY, &actionParam);
     EXPECT_TRUE(!processHml);
 
     subOption.capabilityData = reinterpret_cast<uint8_t *>(g_discCapData.data());
@@ -608,11 +633,51 @@ HWTEST_F(DiscDistributedBleTest, TestGetStartIsTakeHmlInfo001, TestSize.Level1)
     ret = ProcessBleInfoManager(isStart, BLE_SUBSCRIBE, BLE_ACTIVE, &subOption, &advertiserStatus);
     EXPECT_EQ(ret, SOFTBUS_OK);
 
-    processHml = GetStartIsTakeHmlInfo(START_ACTIVE_DISCOVERY);
+    processHml = GetStartIsTakeHmlInfo(START_ACTIVE_DISCOVERY, &actionParam);
     EXPECT_TRUE(processHml);
+
+    processHml = GetStartIsTakeHmlInfo(START_ACTIVE_DISCOVERY, nullptr);
+    EXPECT_TRUE(processHml);
+
+    subOption.capabilityData = reinterpret_cast<uint8_t *>(g_castCapData.data());
+    subOption.dataLen = g_castCapData.length();
+    ret = ProcessBleInfoManager(isStart, BLE_SUBSCRIBE, BLE_ACTIVE, &subOption, &advertiserStatus);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    processHml = GetStartIsTakeHmlInfo(START_ACTIVE_DISCOVERY, &actionParam);
+    EXPECT_TRUE(!processHml);
 
     DiscSoftBusBleDeinit();
     DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestGetStartIsTakeHmlInfo001, End");
+}
+
+/*
+ * @tc.name: TestProcessBleDiscFuncCallocFail001
+ * @tc.desc: Test Discovery ProcessBleDiscFunc when ble action start param calloc fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestProcessBleDiscFuncCallocFail001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestProcessBleDiscFuncCallocFail001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    SubscribeOption subOption = GetSubscribeOptionForCastPlus();
+    subOption.capabilityData = reinterpret_cast<uint8_t *>(g_discCapData.data());
+    subOption.dataLen = g_discCapData.length();
+    bool isStart = true;
+    int32_t advertiserStatus;
+    int32_t ret = ProcessBleInfoManager(isStart, BLE_SUBSCRIBE, BLE_ACTIVE, &subOption, &advertiserStatus);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    g_failBleActionParamAlloc = true;
+    ret = ProcessBleDiscFunc(isStart, BLE_SUBSCRIBE, BLE_ACTIVE, START_ACTIVE_DISCOVERY, &subOption);
+    g_failBleActionParamAlloc = false;
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestProcessBleDiscFuncCallocFail001, End");
 }
 
 /*
@@ -709,7 +774,7 @@ HWTEST_F(DiscDistributedBleTest, TestAction001, TestSize.Level1)
     g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
     ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
 
-    SoftBusMessage msg;
+    SoftBusMessage msg = {0};
     EXPECT_NO_FATAL_FAILURE(ProcessStartAction(nullptr));
     EXPECT_NO_FATAL_FAILURE(ProcessStopAction(nullptr, false));
     msg.arg1 = true;

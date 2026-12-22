@@ -2321,6 +2321,12 @@ static void TryConcurrencyToConn(const LinkRequest *request, uint32_t laneLinkRe
             wifiDirectInfo->requestId) != SOFTBUS_OK) {
             LNN_LOGE(LNN_LANE, "pre link update reuse link lane req id fail");
         }
+        return;
+    }
+    if (IsServiceIdPreLinkByActionIdPacked(request->actionAddr)) {
+        wifiDirectInfo->connectType = WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML;
+        wifiDirectInfo->ipAddrType = IPV4;
+        LNN_LOGI(LNN_LANE, "serviceId is pre link by actionId, actionAddr=%{public}u", request->actionAddr);
     }
 }
 
