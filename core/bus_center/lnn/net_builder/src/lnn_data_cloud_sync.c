@@ -1136,7 +1136,7 @@ static int32_t LnnSaveAndUpdateDistributedNode(
         return SOFTBUS_MEM_ERR;
     }
     if (cacheInfo->deviceInfo.deviceTypeId == TYPE_CAR_ID && userInfo->accountId > 0) {
-        if (LnnUpdateDistributedUserInfo(userInfo, cacheInfo->deviceInfo.deviceUdid) != SOFTBUS_OK) {
+        if (LnnUpdateDistributedUserInfo(userInfo, cacheInfo->deviceInfo.deviceUdid, true) != SOFTBUS_OK) {
             LNN_LOGE(LNN_BUILDER, "fail:Cache info sync to user Ledger fail");
             return SOFTBUS_NETWORK_UPDATE_MULTI_USER_FAILED;
         }

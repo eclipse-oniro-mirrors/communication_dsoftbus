@@ -25,6 +25,7 @@
 #include "auth_user_common_key.h"
 #include "bus_center_info_key.h"
 #include "device_profile_listener.h"
+#include "lnn_node_info.h"
 #include "softbus_adapter_file.h"
 
 namespace OHOS {
@@ -82,6 +83,7 @@ public:
     MOCK_METHOD2(LnnGetLocalNumInfo, int32_t(InfoKey, int32_t *));
     MOCK_METHOD4(LnnGetAccountIdByUserId, int32_t(int32_t, int64_t *, uint8_t *, uint32_t));
     MOCK_METHOD4(GetOsAccountUidByUserId, int32_t(char *, uint32_t, uint32_t *, int32_t));
+    MOCK_METHOD2(LnnRetrieveDeviceInfoByUdidPacked, int32_t(const char *, NodeInfo *));
 };
 } // namespace OHOS
 #endif

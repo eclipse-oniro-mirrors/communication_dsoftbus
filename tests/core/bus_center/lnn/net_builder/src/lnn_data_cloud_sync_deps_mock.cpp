@@ -112,9 +112,9 @@ int32_t LnnFindDeviceUdidTrustedInfo(const char *udid)
     return GetDataCloudSyncInterface()->LnnFindDeviceUdidTrustedInfo(udid);
 }
 
-int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid)
+int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid, bool isCloudSync)
 {
-    return GetDataCloudSyncInterface()->LnnUpdateDistributedUserInfo(userInfo, udid);
+    return GetDataCloudSyncInterface()->LnnUpdateDistributedUserInfo(userInfo, udid, isCloudSync);
 }
 
 int32_t PackUserInfoToJsonInner(cJSON *json, const UserInfo *userInfo)

@@ -134,5 +134,10 @@ int32_t GetOsAccountUidByUserId(char *id, uint32_t idLen, uint32_t *len, int32_t
 {
     return GetInterface()->GetOsAccountUidByUserId(id, idLen, len, userId);
 }
+
+int32_t LnnRetrieveDeviceInfoByUdidPacked(const char *udid, NodeInfo *deviceInfo)
+{
+    return GetInterface()->LnnRetrieveDeviceInfoByUdidPacked(udid, deviceInfo);
+}
 }
 } // namespace OHOS

@@ -1435,9 +1435,6 @@ static void UpdateTrustedDb(int64_t accountId, const char *deviceId)
 
 void LnnUpdateDistributedUserInfoOnOnline(const NodeInfo *info)
 {
-    if (info->userId <= 0) {
-        return;
-    }
     int32_t mainScreenUserId = JudgeDeviceTypeAndGetOsAccountIds();
     uint64_t displayId = (info->userId == mainScreenUserId) ? MAIN_SCREEN_USER_TYPE : OTHER_SCREEN_USER_TYPE;
     UserInfo userInfo = {
@@ -1468,7 +1465,7 @@ void LnnUpdateDistributedUserInfoOnOnline(const NodeInfo *info)
         AnonymizeWrapper(anonyAccountId), userInfo.accountHash[0], userInfo.accountHash[1]);
     AnonymizeFree(anonyUdid);
     AnonymizeFree(anonyAccountId);
-    if (LnnUpdateDistributedUserInfo(&userInfo, info->deviceInfo.deviceUdid) != SOFTBUS_OK) {
+    if (LnnUpdateDistributedUserInfo(&userInfo, info->deviceInfo.deviceUdid, false) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LEDGER, "update distributed user info fail, userId=%{public}d", info->userId);
     }
 }
