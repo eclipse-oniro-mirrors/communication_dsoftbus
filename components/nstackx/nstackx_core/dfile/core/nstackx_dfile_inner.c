@@ -31,13 +31,13 @@
 #include "parameter.h"
 #endif
 /* currently enabled capabilities */
-static uint32_t g_capabilities;
+static uint32_t g_capabilities = NSTACKX_CAPS_WLAN_CATEGORY;
 
 #define TAG "nStackXDFile"
 
 static pthread_mutex_t g_dFileSessionIdMutex = PTHREAD_MUTEX_INITIALIZER;
 /* wlan category from APP */
-static uint32_t g_wlanCategory = 0;
+static uint32_t g_wlanCategory = NSTACKX_WLAN_CAT_TCP;
 static uint16_t g_dFileSessionId = 0;
 /* supported capabilities by default */
 static uint32_t g_defaultCaps = 0;
