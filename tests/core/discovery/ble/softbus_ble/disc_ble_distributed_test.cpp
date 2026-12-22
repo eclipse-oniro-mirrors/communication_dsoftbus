@@ -774,7 +774,7 @@ HWTEST_F(DiscDistributedBleTest, TestAction001, TestSize.Level1)
     g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
     ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
 
-    SoftBusMessage msg;
+    SoftBusMessage msg = {0};
     EXPECT_NO_FATAL_FAILURE(ProcessStartAction(nullptr));
     EXPECT_NO_FATAL_FAILURE(ProcessStopAction(nullptr, false));
     msg.arg1 = true;
