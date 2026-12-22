@@ -135,7 +135,11 @@ static int32_t CoapUriMatchSessionSrcIp(const char *remoteUrl, const coap_sessio
         DFINDER_LOGE(TAG, "remote url host is invalid");
         return NSTACKX_EFAILED;
     }
-    (void)memcpy_s(host, sizeof(host), uri.host.s, uri.host.length);
+    ret = memcpy_s(host, sizeof(host), uri.host.s, uri.host.length);
+    if (ret != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "get uri host failed");
+        return NSTACKX_EFAILED;
+    }
     srcAddr = coap_session_get_addr_remote(session);
     if (srcAddr == NULL) {
         DFINDER_LOGE(TAG, "get session remote addr failed");
