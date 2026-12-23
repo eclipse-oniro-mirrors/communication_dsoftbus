@@ -144,7 +144,7 @@ static void CoapResponseServiceDiscovery(const char *remoteUrl, const CoapPacket
 static bool IsWlanIpMatchSrcIp(const DeviceInfo *deviceInfo, const struct in_addr *srcIp)
 {
     if (deviceInfo == NULL || srcIp == NULL) {
-        return true;
+        return false;
     }
     if (deviceInfo->netChannelInfo.wifiApInfo.af != AF_INET) {
         return false;
