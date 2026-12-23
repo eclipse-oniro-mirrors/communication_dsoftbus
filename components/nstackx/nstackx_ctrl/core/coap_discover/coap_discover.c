@@ -120,6 +120,45 @@ static int32_t CoapUriParse(const char *uriString, coap_uri_t *uriPtr)
     return NSTACKX_EOK;
 }
 
+static int32_t CoapUriMatchSessionSrcIp(const char *remoteUrl, const coap_session_t *session)
+{
+    coap_uri_t uri;
+    char host[NSTACKX_MAX_IP_STRING_LEN] = {0};
+    union InetAddr uriAddr = {0};
+    const coap_address_t *srcAddr = NULL;
+    if (remoteUrl == NULL || session == NULL) {
+        return NSTACKX_EINVAL;
+    }
+    (void)memset_s(&uri, sizeof(uri), 0, sizeof(uri));
+    int32_t ret = CoapUriParse(remoteUrl, &uri);
+    if (ret != NSTACKX_EOK || (uri.host.length >= sizeof(host))) {
+        DFINDER_LOGE(TAG, "remote url host is invalid");
+        return NSTACKX_EFAILED;
+    }
+    ret = memcpy_s(host, sizeof(host), uri.host.s, uri.host.length);
+    if (ret != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "get uri host failed");
+        return NSTACKX_EFAILED;
+    }
+    srcAddr = coap_session_get_addr_remote(session);
+    if (srcAddr == NULL) {
+        DFINDER_LOGE(TAG, "get session remote addr failed");
+        return NSTACKX_EFAILED;
+    }
+    uint16_t af = srcAddr->addr.sa.sa_family;
+    size_t addrLen = (af == AF_INET) ? sizeof(uriAddr.in) : sizeof(uriAddr.in6);
+    ret = ((af == AF_INET || af == AF_INET6) && inet_pton(af, host, &uriAddr) == NSTACKX_TRUE) ?
+        NSTACKX_EOK : NSTACKX_EFAILED;
+    if (ret != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "convert remote url host to addr failed");
+        return NSTACKX_EFAILED;
+    }
+    const void *srcIp = (af == AF_INET) ? (const void *)&srcAddr->addr.sin.sin_addr :
+        (const void *)&srcAddr->addr.sin6.sin6_addr;
+    ret = (memcmp(&uriAddr, srcIp, addrLen) == NSTACKX_EOK) ? NSTACKX_EOK : NSTACKX_EFAILED;
+    return ret;
+}
+
 static coap_pdu_t *CoapPackToPdu(const CoapRequest *coapRequest, const coap_uri_t *uriPtr, coap_session_t *session)
 {
     if (coapRequest == NULL || coapRequest->remoteUrl == NULL || session == NULL) {
@@ -373,6 +412,10 @@ static int32_t HndPostServiceDiscoverEx(coap_session_t *session, const coap_pdu_
     }
 
     if (HndPostServiceDiscoverInner(request, &remoteUrl, deviceInfo) != NSTACKX_EOK) {
+        goto L_ERR;
+    }
+    if (remoteUrl != NULL && CoapUriMatchSessionSrcIp(remoteUrl, session) != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "remote url ip does not match src ip of discover msg");
         goto L_ERR;
     }
     if (GetModeInfo() == PUBLISH_MODE_UPLINE || GetModeInfo() == PUBLISH_MODE_OFFLINE) {
