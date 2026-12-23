@@ -17,8 +17,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <gtest/gtest.h>
+#include <unistd.h>
 
 #include "softbus_adapter_bt_common_struct.h"
+#include "softbus_adapter_mem.h"
 
 static int TestSoftBusGetBtState(void)
 {
@@ -87,7 +89,6 @@ static inline std::string g_invalidCastCapData =
     R"({"castPlus1":"1122", "extCustData1":"112233445566", "extCustData":"112"})";
 static inline std::string g_discCapData = R"({"preLinkType":"HML"})";
 static inline std::string g_invalidDiscCapData = R"({"preLinkType":"BLE"})";
-
 
 static PublishOption GetPublishOptionForCastPlus()
 {
@@ -551,7 +552,6 @@ HWTEST_F(DiscDistributedBleTest, TestGetStopIsTakeHmlInfo001, TestSize.Level1)
     processHml = GetStopIsTakeHmlInfo(BLE_PUBLISH, BLE_ACTIVE, UNPUBLISH_SERVICE, &pubOption);
     EXPECT_TRUE(!processHml);
 
-
     bool isStart = true;
     int32_t advertiserStatus;
     int32_t ret = ProcessBleInfoManager(isStart, BLE_PUBLISH, BLE_PASSIVE, &pubOption, &advertiserStatus);
@@ -799,6 +799,7 @@ HWTEST_F(DiscDistributedBleTest, TestStopScaner001, TestSize.Level1)
     DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestStopScaner001, Start");
     g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
     ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+    int32_t savedScanListenerId = g_bleListener.scanListenerId;
 
     g_isScanning = false;
     int32_t ret = StopScaner();
@@ -809,8 +810,237 @@ HWTEST_F(DiscDistributedBleTest, TestStopScaner001, TestSize.Level1)
     ret = StopScaner();
     EXPECT_NE(ret, SOFTBUS_OK);
 
+    g_isScanning = false;
+    g_bleListener.scanListenerId = savedScanListenerId;
+
     DiscSoftBusBleDeinit();
     DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestStopScaner001, End");
 }
 
+/*
+ * @tc.name: TestDiscSoftbusBleSetHandleId001
+ * @tc.desc: Test DiscSoftbusBleSetHandleId should update g_handleId
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestDiscSoftbusBleSetHandleId001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscSoftbusBleSetHandleId001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    DiscSoftbusBleSetHandleId(0x1234);
+    EXPECT_EQ(g_handleId, 0x1234u);
+    DiscSoftbusBleSetHandleId(0);
+    EXPECT_EQ(g_handleId, 0u);
+
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscSoftbusBleSetHandleId001, End");
+}
+
+/*
+ * @tc.name: TestDfxDelayRecord001
+ * @tc.desc: Test DfxDelayRecord should report dfx events, clear counters and repost delayed message
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestDfxDelayRecord001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDfxDelayRecord001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    g_bleDiscExtra[CAST_EVENT_CON].successCnt = 1;
+    g_bleDiscExtra[CAST_EVENT_NON].failCnt = 2;
+    g_bleDiscExtra[OSD_EVENT_CON].costTime = 3;
+    g_bleScanExtra[SCAN_CAST_EVENT].scanCount = 4;
+    EXPECT_NO_FATAL_FAILURE(DfxDelayRecord(nullptr));
+    EXPECT_EQ(g_bleDiscExtra[CAST_EVENT_CON].successCnt, 0);
+    EXPECT_EQ(g_bleDiscExtra[CAST_EVENT_NON].failCnt, 0);
+    EXPECT_EQ(g_bleDiscExtra[OSD_EVENT_CON].costTime, 0);
+    EXPECT_EQ(g_bleScanExtra[SCAN_CAST_EVENT].scanCount, 0);
+
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDfxDelayRecord001, End");
+}
+
+/*
+ * @tc.name: TestDiscOnHmlEnable001
+ * @tc.desc: Test DiscOnHmlEnable and DiscUpdateBleAdv post UPDATE_CON_ADV message without crash
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestDiscOnHmlEnable001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscOnHmlEnable001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    g_needActionListen = false;
+    EXPECT_NO_FATAL_FAILURE(DiscOnHmlEnable());
+    int32_t ret = DiscUpdateBleAdv();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    sleep(1);
+
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscOnHmlEnable001, End");
+}
+
+/*
+ * @tc.name: TestDistBleUpdateConAdv001
+ * @tc.desc: Test DistBleUpdateConAdv deep branch with action listening, cast registered and con advertising
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestDistBleUpdateConAdv001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDistBleUpdateConAdv001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    SoftBusMessage msg;
+    (void)memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage));
+    msg.arg1 = 1;
+    EXPECT_NO_FATAL_FAILURE(ProcessStartAction(&msg));
+
+    g_bleInfoManager[BLE_SUBSCRIBE | BLE_ACTIVE].capBitMap[0] = 1 << CASTPLUS_CAPABILITY_BITMAP;
+    g_bleAdvertiser[CON_ADV_ID].isAdvertising = true;
+    EXPECT_NO_FATAL_FAILURE(DistBleUpdateConAdv());
+    sleep(1);
+
+    g_bleInfoManager[BLE_SUBSCRIBE | BLE_ACTIVE].capBitMap[0] = 0;
+    g_bleAdvertiser[CON_ADV_ID].isAdvertising = false;
+    EXPECT_NO_FATAL_FAILURE(ProcessStopAction(&msg, false));
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDistBleUpdateConAdv001, End");
+}
+
+/*
+ * @tc.name: TestRemoveTimeout001
+ * @tc.desc: Test RemoveTimeout with a key which is not in recv message list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestRemoveTimeout001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestRemoveTimeout001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    char key[SHA_HASH_LEN] = "timeout-key-not-exist";
+    EXPECT_NO_FATAL_FAILURE(RemoveTimeout(key));
+
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestRemoveTimeout001, End");
+}
+
+/*
+ * @tc.name: TestBleDump001
+ * @tc.desc: Test BleInfoDump, BleAdvertiserDump and RecvMessageInfoDump output to stdout
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestBleDump001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestBleDump001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    EXPECT_EQ(BleInfoDump(1), SOFTBUS_OK);
+    EXPECT_EQ(BleAdvertiserDump(1), SOFTBUS_OK);
+    EXPECT_EQ(RecvMessageInfoDump(1), SOFTBUS_OK);
+
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestBleDump001, End");
+}
+
+/*
+ * @tc.name: TestDiscBleMsgHandlerExt001
+ * @tc.desc: Test DiscBleMsgHandlerExt with dfx delay record, update con adv, unknown and timeout messages
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestDiscBleMsgHandlerExt001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscBleMsgHandlerExt001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    SoftBusMessage msg;
+    (void)memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage));
+    msg.what = DFX_DELAY_RECORD;
+    EXPECT_NO_FATAL_FAILURE(DiscBleMsgHandlerExt(&msg));
+    msg.what = UPDATE_CON_ADV;
+    EXPECT_NO_FATAL_FAILURE(DiscBleMsgHandlerExt(&msg));
+    msg.what = 0xFFFF;
+    EXPECT_NO_FATAL_FAILURE(DiscBleMsgHandlerExt(&msg));
+    msg.what = PROCESS_TIME_OUT;
+    static char key[SHA_HASH_LEN] = "handler-key-not-exist";
+    msg.arg1 = reinterpret_cast<uintptr_t>(key);
+    EXPECT_NO_FATAL_FAILURE(DiscBleMsgHandlerExt(&msg));
+    sleep(1);
+
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscBleMsgHandlerExt001, End");
+}
+
+/*
+ * @tc.name: TestDiscFreeBleScanFilter001
+ * @tc.desc: Test DiscFreeBleScanFilter with null param and normal filters
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestDiscFreeBleScanFilter001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscFreeBleScanFilter001, Start");
+    EXPECT_NO_FATAL_FAILURE(DiscFreeBleScanFilter(nullptr, 0));
+
+    BcScanFilter *filter = static_cast<BcScanFilter *>(SoftBusCalloc(sizeof(BcScanFilter) * 2));
+    ASSERT_NE(filter, nullptr);
+    filter[0].serviceData = static_cast<uint8_t *>(SoftBusCalloc(4));
+    filter[1].serviceDataMask = static_cast<uint8_t *>(SoftBusCalloc(4));
+    EXPECT_NO_FATAL_FAILURE(DiscFreeBleScanFilter(filter, 2));
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscFreeBleScanFilter001, End");
+}
+
+/*
+ * @tc.name: TestConvertCapBitMap001
+ * @tc.desc: Test ConvertCapBitMap with all mapped capabilities and an unmapped one
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestConvertCapBitMap001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestConvertCapBitMap001, Start");
+    EXPECT_EQ(ConvertCapBitMap(1 << OSD_CAPABILITY_BITMAP), 0x10);
+    EXPECT_EQ(ConvertCapBitMap(1 << CASTPLUS_CAPABILITY_BITMAP), 0x02);
+    EXPECT_EQ(ConvertCapBitMap(1 << DVKIT_CAPABILITY_BITMAP), 0x04);
+    EXPECT_EQ(ConvertCapBitMap(1 << COMM_SHARE_CAPABILITY_BITMAP), 0x80);
+    EXPECT_EQ(ConvertCapBitMap(0x100), 0x100);
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestConvertCapBitMap001, End");
+}
+
+/*
+ * @tc.name: TestReportHandleWithHandleId001
+ * @tc.desc: Test ReportHandle reports device with the handle id set by DiscSoftbusBleSetHandleId
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscDistributedBleTest, TestReportHandleWithHandleId001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestReportHandleWithHandleId001, Start");
+    g_testDiscBleDispatcherInterface = DiscSoftBusBleInit(&g_testDiscInnerCallBack);
+    ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
+
+    DiscSoftbusBleSetHandleId(0x5678);
+    SoftBusMessage msg;
+    (void)memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage));
+    msg.what = HANDLE_REPORT;
+    EXPECT_NO_FATAL_FAILURE(DiscBleMsgHandlerExt(&msg));
+    sleep(1);
+
+    DiscSoftbusBleSetHandleId(0);
+    DiscSoftBusBleDeinit();
+    DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestReportHandleWithHandleId001, End");
+}
 } // namespace OHOS

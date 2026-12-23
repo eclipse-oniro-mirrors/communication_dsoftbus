@@ -2280,4 +2280,187 @@ HWTEST_F(DiscBleTest, DiscBleDeInit001, TestSize.Level1)
     EXPECT_EQ(BleMock::IsDeInitSuccess(), true);
     DISC_LOGI(DISC_TEST, "DiscBleDeInit001 end ----");
 }
+
+/*
+ * @tc.name: BtStateOffPublish001
+ * @tc.desc: publish/subscribe while bluetooth is off should return SOFTBUS_BLUETOOTH_OFF
+ * @tc.type: FUNC
+ * @tc.require: ProcessBleDiscFunc bluetooth off branch
+ */
+HWTEST_F(DiscBleTest, BtStateOffPublish001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "BtStateOffPublish001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    PublishOption option = GetPublishOptionForCastPlus();
+    int32_t ret = g_interface->mediumInterface->Publish(&option);
+    EXPECT_EQ(ret, SOFTBUS_BLUETOOTH_OFF);
+
+    SubscribeOption subscribeOption = GetSubscribeOptionForCastPlus();
+    ret = g_interface->mediumInterface->StartAdvertise(&subscribeOption);
+    EXPECT_EQ(ret, SOFTBUS_BLUETOOTH_OFF);
+
+    BleMock::TurnOnBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "BtStateOffPublish001 end ----");
+}
+
+static bool CopyAdvPacket(uint8_t *dst, uint32_t dstLen, const uint8_t *src, uint32_t srcLen)
+{
+    if (dst == nullptr || src == nullptr || srcLen == 0 || srcLen > dstLen) {
+        return false;
+    }
+    if (memset_s(dst, dstLen, 0, dstLen) != EOK || memcpy_s(dst, dstLen, src, srcLen) != EOK) {
+        return false;
+    }
+    return true;
+}
+
+static bool SetAdvPacketByte(uint8_t *dst, uint32_t dstLen, uint32_t pos, uint8_t value)
+{
+    if (dst == nullptr || pos >= dstLen) {
+        return false;
+    }
+    dst[pos] = value;
+    return true;
+}
+
+/*
+ * @tc.name: HeartBitConPacket001
+ * @tc.desc: con packet with heart bit flag should be discarded silently
+ * @tc.type: FUNC
+ * @tc.require: ProcessDistributePacket heart bit branch
+ */
+HWTEST_F(DiscBleTest, HeartBitConPacket001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "HeartBitConPacket001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    uint8_t advData[sizeof(BleMock::activeDiscoveryAdvData)];
+    ASSERT_TRUE(CopyAdvPacket(advData, sizeof(advData), BleMock::activeDiscoveryAdvData,
+        sizeof(BleMock::activeDiscoveryAdvData)));
+    ASSERT_TRUE(SetAdvPacketByte(advData, sizeof(advData), 2, 0xB0));
+    if (BleMock::scanListener != nullptr && BleMock::scanListener->OnReportScanDataCallback != nullptr) {
+        BroadcastReportInfo reportInfo = {};
+        reportInfo.packet.bcData.id = SERVICE_UUID;
+        reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+        reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+        reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+        reportInfo.packet.bcData.payload = advData;
+        reportInfo.packet.bcData.payloadLen = sizeof(advData);
+        reportInfo.packet.rspData.payload = BleMock::activeDiscoveryRspData;
+        reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activeDiscoveryRspData);
+        EXPECT_NO_FATAL_FAILURE(
+            BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo));
+    }
+
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "HeartBitConPacket001 end ----");
+}
+
+/*
+ * @tc.name: IgnoreOtherBusinessPacket001
+ * @tc.desc: packet whose business byte is not distribute business should be ignored
+ * @tc.type: FUNC
+ * @tc.require: BleScanResultCallback ignore other business branch
+ */
+HWTEST_F(DiscBleTest, IgnoreOtherBusinessPacket001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "IgnoreOtherBusinessPacket001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    uint8_t advData[sizeof(BleMock::activePublishAdvData)];
+    ASSERT_TRUE(CopyAdvPacket(advData, sizeof(advData), BleMock::activePublishAdvData,
+        sizeof(BleMock::activePublishAdvData)));
+    ASSERT_TRUE(SetAdvPacketByte(advData, sizeof(advData), 1, 0x99));
+    if (BleMock::scanListener != nullptr && BleMock::scanListener->OnReportScanDataCallback != nullptr) {
+        BroadcastReportInfo reportInfo = {};
+        reportInfo.packet.bcData.id = SERVICE_UUID;
+        reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+        reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+        reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+        reportInfo.packet.bcData.payload = advData;
+        reportInfo.packet.bcData.payloadLen = sizeof(advData);
+        reportInfo.packet.rspData.payload = BleMock::activePublishRspData;
+        reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activePublishRspData);
+        EXPECT_NO_FATAL_FAILURE(
+            BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo));
+    }
+
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "IgnoreOtherBusinessPacket001 end ----");
+}
+
+/*
+ * @tc.name: ScanListenerIdMismatch001
+ * @tc.desc: scan callback with mismatched listener id should be rejected
+ * @tc.type: FUNC
+ * @tc.require: BleScanResultCallback listener id mismatch branch
+ */
+HWTEST_F(DiscBleTest, ScanListenerIdMismatch001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "ScanListenerIdMismatch001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    if (BleMock::scanListener != nullptr && BleMock::scanListener->OnReportScanDataCallback != nullptr) {
+        BroadcastReportInfo reportInfo = {};
+        reportInfo.packet.bcData.id = SERVICE_UUID;
+        reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+        reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+        reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+        reportInfo.packet.bcData.payload = BleMock::activePublishAdvData;
+        reportInfo.packet.bcData.payloadLen = sizeof(BleMock::activePublishAdvData);
+        reportInfo.packet.rspData.payload = BleMock::activePublishRspData;
+        reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activePublishRspData);
+        EXPECT_NO_FATAL_FAILURE(
+            BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID + 1, &reportInfo));
+    }
+
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "ScanListenerIdMismatch001 end ----");
+}
 } // namespace OHOS

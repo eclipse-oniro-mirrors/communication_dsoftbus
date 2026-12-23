@@ -16,9 +16,12 @@
 #include <gtest/gtest.h>
 #include <securec.h>
 
+#include "bus_center_manager.h"
 #include "disc_ble_constant.h"
 #include "disc_ble_utils.h"
 #include "disc_log.h"
+#include "lnn_device_info_struct.h"
+#include "softbus_adapter_crypto.h"
 #include "softbus_broadcast_type.h"
 #include "softbus_error_code.h"
 
@@ -31,6 +34,75 @@ static uint8_t g_invalidAdvData[] = { 0x00, 0x00 };
 static uint8_t g_invalidRspData[] = { 0x00, 0x00 };
 
 using namespace testing::ext;
+
+static char g_testDevUdid[128] = {0};
+static char g_testDevType[128] = {0};
+static uint8_t g_testAccountHash[SHA_256_HASH_LEN] = {0};
+
+extern "C" int32_t LnnSetLocalStrInfo(InfoKey key, const char *info)
+{
+    if (info == nullptr) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    switch (key) {
+        case STRING_KEY_DEV_UDID:
+            return strncpy_s(g_testDevUdid, sizeof(g_testDevUdid), info, strlen(info)) == EOK ?
+                SOFTBUS_OK : SOFTBUS_MEM_ERR;
+        case STRING_KEY_DEV_TYPE:
+            return strncpy_s(g_testDevType, sizeof(g_testDevType), info, strlen(info)) == EOK ?
+                SOFTBUS_OK : SOFTBUS_MEM_ERR;
+        default:
+            return SOFTBUS_INVALID_PARAM;
+    }
+}
+
+extern "C" int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len)
+{
+    if (info == nullptr || len == 0) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    switch (key) {
+        case STRING_KEY_DEV_UDID:
+            if (g_testDevUdid[0] == '\0') {
+                return SOFTBUS_ERR;
+            }
+            return strncpy_s(info, len, g_testDevUdid, strlen(g_testDevUdid)) == EOK ?
+                SOFTBUS_OK : SOFTBUS_MEM_ERR;
+        case STRING_KEY_DEV_TYPE:
+            if (g_testDevType[0] == '\0') {
+                return SOFTBUS_ERR;
+            }
+            return strncpy_s(info, len, g_testDevType, strlen(g_testDevType)) == EOK ?
+                SOFTBUS_OK : SOFTBUS_MEM_ERR;
+        default:
+            return SOFTBUS_INVALID_PARAM;
+    }
+}
+
+extern "C" int32_t LnnSetLocalByteInfo(InfoKey key, const uint8_t *info, uint32_t len)
+{
+    if (info == nullptr || len != SHA_256_HASH_LEN) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (key == BYTE_KEY_ACCOUNT_HASH) {
+        return memcpy_s(g_testAccountHash, sizeof(g_testAccountHash), info, len) == EOK ?
+            SOFTBUS_OK : SOFTBUS_MEM_ERR;
+    }
+    return SOFTBUS_INVALID_PARAM;
+}
+
+extern "C" int32_t LnnGetLocalByteInfo(InfoKey key, uint8_t *info, uint32_t len)
+{
+    if (info == nullptr || len < SHA_256_HASH_LEN) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (key == BYTE_KEY_ACCOUNT_HASH) {
+        return memcpy_s(info, len, g_testAccountHash, SHA_256_HASH_LEN) == EOK ?
+            SOFTBUS_OK : SOFTBUS_MEM_ERR;
+    }
+    return SOFTBUS_INVALID_PARAM;
+}
+
 namespace OHOS {
 class DiscBleUtilsTest : public testing::Test {
 public:
@@ -546,5 +618,587 @@ HWTEST_F(DiscBleUtilsTest, DiscSoftbusBleBuildReportJson001, TestSize.Level1)
 
     DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscSoftbusBleBuildReportJson001, End");
 }
-} // namespace OHOS
 
+static uint8_t g_supAdvPayload[ADV_DATA_MAX_LEN] = {0};
+static uint8_t g_supRspPayload[REAL_RESP_DATA_MAX_LEN] = {0};
+
+static void BuildTlvReportInfo(BroadcastReportInfo &reportInfo, const uint8_t *tlv, uint32_t tlvLen,
+    uint16_t userIdHash)
+{
+    (void)memset_s(g_supAdvPayload, sizeof(g_supAdvPayload), 0, sizeof(g_supAdvPayload));
+    (void)memset_s(g_supRspPayload, sizeof(g_supRspPayload), 0, sizeof(g_supRspPayload));
+    g_supAdvPayload[POS_VERSION] = 0x04;
+    g_supAdvPayload[POS_USER_ID_HASH] = static_cast<uint8_t>(userIdHash & 0xFF);
+    g_supAdvPayload[POS_USER_ID_HASH + 1] = static_cast<uint8_t>(userIdHash >> 8);
+    g_supAdvPayload[POS_CAPABILITY] = 0x02;
+    uint32_t advTlvCap = ADV_DATA_MAX_LEN - POS_TLV;
+    uint32_t advTlvLen = (tlvLen > advTlvCap) ? advTlvCap : tlvLen;
+    if (advTlvLen > 0) {
+        (void)memcpy_s(&g_supAdvPayload[POS_TLV], advTlvCap, tlv, advTlvLen);
+    }
+    reportInfo.packet.bcData.payload = g_supAdvPayload;
+    reportInfo.packet.bcData.payloadLen = POS_TLV + advTlvLen;
+    reportInfo.packet.rspData.payload = g_supRspPayload;
+    reportInfo.packet.rspData.payloadLen = 0;
+    if (tlvLen > advTlvLen) {
+        (void)memcpy_s(g_supRspPayload, sizeof(g_supRspPayload), tlv + advTlvLen, tlvLen - advTlvLen);
+        reportInfo.packet.rspData.payloadLen = tlvLen - advTlvLen;
+    }
+}
+
+static void SetDefaultAccountHash(void)
+{
+    uint8_t hash[SHA_256_HASH_LEN] = {0};
+    (void)SoftBusGenerateStrHash(reinterpret_cast<const uint8_t *>("0"), 1, hash);
+    (void)LnnSetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, hash, SHA_256_HASH_LEN);
+}
+
+/*
+ * @tc.name: DiscBleGetDeviceType_001
+ * @tc.desc: Test DiscBleGetDeviceType should return TYPE_UNKNOW_ID when local device type is not set
+ * @tc.type: FUNC
+ * @tc.require: local ledger has no device type
+ */
+HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceType_001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceType_001, Start");
+    uint16_t ret = DiscBleGetDeviceType();
+    EXPECT_EQ(ret, static_cast<uint16_t>(TYPE_UNKNOW_ID));
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceType_001, End");
+}
+
+/*
+ * @tc.name: DiscBleGetDeviceType_002
+ * @tc.desc: Test DiscBleGetDeviceType should return device type id when local device type is PHONE
+ * @tc.type: FUNC
+ * @tc.require: local ledger has device type PHONE
+ */
+HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceType_002, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceType_002, Start");
+    int32_t ret = LnnSetLocalStrInfo(STRING_KEY_DEV_TYPE, "PHONE");
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    uint16_t typeId = DiscBleGetDeviceType();
+    EXPECT_EQ(typeId, static_cast<uint16_t>(TYPE_PHONE_ID));
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceType_002, End");
+}
+
+/*
+ * @tc.name: DiscBleGetDeviceName_002
+ * @tc.desc: Test DiscBleGetDeviceName should return SOFTBUS_OK with empty local display name
+ * @tc.type: FUNC
+ * @tc.require: local display name is empty
+ */
+HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceName_002, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceName_002, Start");
+    char deviceName[DISC_MAX_DEVICE_NAME_LEN] = { 0 };
+    int32_t ret = DiscBleGetDeviceName(deviceName, DISC_MAX_DEVICE_NAME_LEN);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(deviceName[0], '\0');
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceName_002, End");
+}
+
+/*
+ * @tc.name: DiscBleGetDeviceName_003
+ * @tc.desc: Test DiscBleGetDeviceName should fail when size exceeds DISPLAY_NAME_BUF_LEN
+ * @tc.type: FUNC
+ * @tc.require: DiscGetDisplayName fails with overlong remainLen
+ */
+HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceName_003, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceName_003, Start");
+    char deviceName[DISC_MAX_DEVICE_NAME_LEN] = { 0 };
+    int32_t ret = DiscBleGetDeviceName(deviceName, DISC_MAX_DEVICE_NAME_LEN + 100);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceName_003, End");
+}
+
+/*
+ * @tc.name: DiscBleGetDeviceIdHash_002
+ * @tc.desc: Test DiscBleGetDeviceIdHash should return SOFTBUS_OK and hash prefix of local udid
+ * @tc.type: FUNC
+ * @tc.require: local udid is set
+ */
+HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceIdHash_002, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceIdHash_002, Start");
+    const char *udid = "1234567890";
+    int32_t ret = LnnSetLocalStrInfo(STRING_KEY_DEV_UDID, udid);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    uint8_t expectHash[SHA_HASH_LEN] = {0};
+    ret = SoftBusGenerateStrHash(reinterpret_cast<const uint8_t *>(udid), strlen(udid), expectHash);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    uint8_t devIdHash[DISC_MAX_DEVICE_ID_LEN] = {0};
+    ret = DiscBleGetDeviceIdHash(devIdHash, DISC_MAX_DEVICE_ID_LEN);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(memcmp(devIdHash, expectHash, SHORT_DEVICE_ID_HASH_LENGTH), 0);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceIdHash_002, End");
+}
+
+/*
+ * @tc.name: DiscBleGetDeviceIdHash_003
+ * @tc.desc: Test DiscBleGetDeviceIdHash should return SOFTBUS_MEM_ERR when len is shorter than hash
+ * @tc.type: FUNC
+ * @tc.require: copy hash into a buffer whose length is less than SHORT_DEVICE_ID_HASH_LENGTH
+ */
+HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceIdHash_003, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceIdHash_003, Start");
+    uint8_t devIdHash[DISC_MAX_DEVICE_ID_LEN] = {0};
+    int32_t ret = DiscBleGetDeviceIdHash(devIdHash, SHORT_DEVICE_ID_HASH_LENGTH - 1);
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceIdHash_003, End");
+}
+
+/*
+ * @tc.name: DiscBleGetShortUserIdHash_002
+ * @tc.desc: Test DiscBleGetShortUserIdHash should return SOFTBUS_OK when local account hash exists
+ * @tc.type: FUNC
+ * @tc.require: local ledger account hash is readable
+ */
+HWTEST_F(DiscBleUtilsTest, DiscBleGetShortUserIdHash_002, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetShortUserIdHash_002, Start");
+    uint8_t account[SHA_256_HASH_LEN] = {0};
+    (void)SoftBusGenerateStrHash(reinterpret_cast<const uint8_t *>("testsuite"), strlen("testsuite"), account);
+    int32_t ret = LnnSetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, account, SHA_256_HASH_LEN);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    uint8_t hashStr[SHORT_USER_ID_HASH_LEN] = {0};
+    ret = DiscBleGetShortUserIdHash(hashStr, SHORT_USER_ID_HASH_LEN);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(hashStr[0], account[0]);
+    EXPECT_EQ(hashStr[1], account[1]);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetShortUserIdHash_002, End");
+}
+
+/*
+ * @tc.name: AssembleTLVTest_003
+ * @tc.desc: Test AssembleTLV should write type and len into the head byte when dataLen <= 15
+ * @tc.type: FUNC
+ * @tc.require: short TLV value branch
+ */
+HWTEST_F(DiscBleUtilsTest, AssembleTLVTest_003, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, AssembleTLVTest_003, Start");
+    BroadcastData broadcastData = { { { 0 } } };
+    uint8_t hash[SHORT_DEVICE_ID_HASH_LENGTH] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 };
+    int32_t ret = AssembleTLV(&broadcastData, TLV_TYPE_DEVICE_ID_HASH, hash, SHORT_DEVICE_ID_HASH_LENGTH);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(broadcastData.dataLen, SHORT_DEVICE_ID_HASH_LENGTH + 1);
+    EXPECT_EQ(broadcastData.data.data[0], (TLV_TYPE_DEVICE_ID_HASH << 4) | SHORT_DEVICE_ID_HASH_LENGTH);
+    EXPECT_EQ(memcmp(&broadcastData.data.data[1], hash, SHORT_DEVICE_ID_HASH_LENGTH), 0);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, AssembleTLVTest_003, End");
+}
+
+/*
+ * @tc.name: AssembleTLVTest_004
+ * @tc.desc: Test AssembleTLV should truncate value when remainLen is not enough
+ * @tc.type: FUNC
+ * @tc.require: truncation branch
+ */
+HWTEST_F(DiscBleUtilsTest, AssembleTLVTest_004, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, AssembleTLVTest_004, Start");
+    BroadcastData broadcastData = { { { 0 } } };
+    broadcastData.dataLen = BROADCAST_MAX_LEN - 10;
+    char deviceName[] = "longlonglongdeviceName";
+    uint32_t dataLen = strlen(deviceName) + 1;
+    int32_t ret = AssembleTLV(&broadcastData, TLV_TYPE_DEVICE_NAME, deviceName, dataLen);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(broadcastData.dataLen, BROADCAST_MAX_LEN - 10 + 1 + (10 - 1));
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, AssembleTLVTest_004, End");
+}
+
+/*
+ * @tc.name: AssembleTLVTest_005
+ * @tc.desc: Test AssembleTLV should return SOFTBUS_MEM_ERR when only one byte remains:
+ *           remainLen(1) is consumed by the TLV header, validLen becomes 0 and
+ *           memcpy_s(dst, 0, value, 0) fails on the zero destMax, so the function
+ *           propagates SOFTBUS_MEM_ERR.
+ * @tc.type: FUNC
+ * @tc.require: remainLen boundary branch + memcpy failure branch
+ */
+HWTEST_F(DiscBleUtilsTest, AssembleTLVTest_005, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, AssembleTLVTest_005, Start");
+    BroadcastData broadcastData = { { { 0 } } };
+    broadcastData.dataLen = BROADCAST_MAX_LEN - 1;
+    char deviceName[] = "device";
+    int32_t ret = AssembleTLV(&broadcastData, TLV_TYPE_DEVICE_NAME, deviceName, strlen(deviceName));
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+    EXPECT_EQ(broadcastData.dataLen, BROADCAST_MAX_LEN);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, AssembleTLVTest_005, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_007
+ * @tc.desc: Test GetDeviceInfoFromDisAdvData should return SOFTBUS_INVALID_PARAM when device is nullptr
+ * @tc.type: FUNC
+ * @tc.require: null device branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_007, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_007, Start");
+    BroadcastReportInfo reportInfo = { 0 };
+    int32_t ret = GetDeviceInfoFromDisAdvData(nullptr,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_007, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_008
+ * @tc.desc: Test GetDeviceInfoFromDisAdvData should return SOFTBUS_INVALID_PARAM when dataLen mismatches
+ * @tc.type: FUNC
+ * @tc.require: dataLen check branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_008, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_008, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo) - 1);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_008, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_009
+ * @tc.desc: Test GetDeviceInfoFromDisAdvData should return SOFTBUS_INVALID_PARAM when payload is nullptr
+ * @tc.type: FUNC
+ * @tc.require: null payload branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_009, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_009, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    reportInfo.packet.bcData.payload = nullptr;
+    reportInfo.packet.bcData.payloadLen = POS_TLV;
+    reportInfo.packet.rspData.payload = nullptr;
+    reportInfo.packet.rspData.payloadLen = 0;
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_009, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_010
+ * @tc.desc: Test GetDeviceInfoFromDisAdvData should return SOFTBUS_OK directly when bcTlvLen is zero
+ * @tc.type: FUNC
+ * @tc.require: no TLV branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_010, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_010, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    BuildTlvReportInfo(reportInfo, nullptr, 0, 0x1234);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(device.info->accountHash[0], static_cast<char>(0x34));
+    EXPECT_EQ(device.info->accountHash[1], static_cast<char>(0x12));
+    EXPECT_EQ(device.info->capabilityBitmap[0], 0x02);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_010, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_011
+ * @tc.desc: Test variable-length device name TLV should be resolved by strlen
+ * @tc.type: FUNC
+ * @tc.require: CopyDeviceNameValue variable length branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_011, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_011, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x30, 'M', 'y', 'D', '\0', 0x61, 0x05 };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_STREQ(device.devName, "MyD");
+    EXPECT_EQ(device.devNameLen, strlen("MyD") + 1);
+    EXPECT_EQ(device.power, 0x05);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_011, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_012
+ * @tc.desc: Test nickname TLV with default account, display name should contain Chinese hyphen
+ * @tc.type: FUNC
+ * @tc.require: CopyNicknameValue and SpliceDisplayName default account branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_012, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_012, Start");
+    SetDefaultAccountHash();
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x64, 'n', 'i', 'c', 'k', 0x31, 'A'};
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0x5678);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_STREQ(device.nickname, "nick");
+    EXPECT_EQ(device.nicknameLen, strlen("nick"));
+    EXPECT_EQ(strncmp(device.info->devName, "nick", strlen("nick")), 0);
+    size_t devNameLen = strlen(device.info->devName);
+    EXPECT_GE(devNameLen, strlen("nick") + strlen("A"));
+    EXPECT_EQ(strcmp(device.info->devName + devNameLen - strlen("A"), "A"), 0);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_012, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_013
+ * @tc.desc: Test nickname TLV with same account, display name should drop nickname and hyphen
+ * @tc.type: FUNC
+ * @tc.require: SpliceDisplayName same account branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_013, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_013, Start");
+    uint8_t account[SHA_256_HASH_LEN] = {0};
+    (void)SoftBusGenerateStrHash(reinterpret_cast<const uint8_t *>("accountA"), strlen("accountA"), account);
+    int32_t ret = LnnSetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, account, SHA_256_HASH_LEN);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x64, 'n', 'i', 'c', 'k', 0x31, 'A'};
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), static_cast<uint16_t>((account[1] << 8) | account[0]));
+    ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_STREQ(device.info->devName, "A");
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_013, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_014
+ * @tc.desc: Test nickname TLV with different account, display name should use nickname and hyphen
+ * @tc.type: FUNC
+ * @tc.require: SpliceDisplayName different account branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_014, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_014, Start");
+    uint8_t account[SHA_256_HASH_LEN] = {0};
+    (void)SoftBusGenerateStrHash(reinterpret_cast<const uint8_t *>("accountB"), strlen("accountB"), account);
+    (void)LnnSetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, account, SHA_256_HASH_LEN);
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x64, 'n', 'i', 'c', 'k', 0x31, 'A'};
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0xBEEF);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(strncmp(device.info->devName, "nick", strlen("nick")), 0);
+    size_t devNameLen = strlen(device.info->devName);
+    EXPECT_GE(devNameLen, strlen("nick") + strlen("A"));
+    EXPECT_EQ(strcmp(device.info->devName + devNameLen - strlen("A"), "A"), 0);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_014, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_015
+ * @tc.desc: Test fixed-length nickname TLV should be copied by CopyNicknameValue
+ * @tc.type: FUNC
+ * @tc.require: CopyNicknameValue fixed-length branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_015, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_015, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x64, 'b', 'o', 'b', '\0' };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_STREQ(device.nickname, "bob");
+    EXPECT_EQ(device.nicknameLen, strlen("bob") + 1);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_015, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_016
+ * @tc.desc: Test two-byte device type TLV should be combined
+ * @tc.type: FUNC
+ * @tc.require: ParseDeviceType double byte branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_016, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_016, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x22, 0x01, 0x02 };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(device.info->devType, (0x02 << 8) | 0x01);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_016, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_017
+ * @tc.desc: Test device id hash TLV with max 15 bytes value
+ * @tc.type: FUNC
+ * @tc.require: CopyDeviceIdHashValue boundary length
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_017, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_017, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x1F, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+        0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(strlen(device.info->devId), 2 * 15);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_017, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_018
+ * @tc.desc: Test cust data TLV whose head is not CAST_PLUS should be ignored
+ * @tc.type: FUNC
+ * @tc.require: ParseCustData non-castPlus ignore branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_018, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_018, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x42, 0x00, 0x55 };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(device.info->custData[0], '\0');
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_018, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_019
+ * @tc.desc: Test cust data TLV shorter than CUST_CAPABILITY_LEN, error is swallowed by design
+ * @tc.type: FUNC
+ * @tc.require: ParseCustData short length branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_019, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_019, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x41, 0x01 };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_019, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_020
+ * @tc.desc: Test br mac TLV shorter than BT address length, conversion fails and is swallowed
+ * @tc.type: FUNC
+ * @tc.require: CopyBrAddrValue convert failure branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_020, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_020, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x53, 0x01, 0x02, 0x03 };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(device.info->addrNum, 0);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_020, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_021
+ * @tc.desc: Test br mac TLV when address array is already full
+ * @tc.type: FUNC
+ * @tc.require: CopyBrAddrValue full address branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_021, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_021, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    info.addrNum = CONNECTION_ADDR_MAX;
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x56, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06 };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(device.info->addrNum, CONNECTION_ADDR_MAX);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_021, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_022
+ * @tc.desc: Test action TLV with invalid length should be rejected and swallowed
+ * @tc.type: FUNC
+ * @tc.require: CopyActionValue invalid length branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_022, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_022, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x75, 0x01, 0x02, 0x03, 0x04, 0x05 };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(device.channelId, 0);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_022, End");
+}
+
+/*
+ * @tc.name: GetDeviceInfoFromDisAdvData_023
+ * @tc.desc: Test the maximum 4-bit fixed-length nickname (15 bytes) is copied without overflow
+ * @tc.type: FUNC
+ * @tc.require: CopyNicknameValue maximum fixed-length branch
+ */
+HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_023, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_023, Start");
+    DeviceInfo info = { { 0 } };
+    DeviceWrapper device = { .info = &info };
+    BroadcastReportInfo reportInfo = { 0 };
+    uint8_t tlv[] = { 0x6F, 'n', 'i', 'c', 'k', 'n', 'a', 'm', 'e', 'n', 'i', 'c', 'k', 'n', 'a', 'm' };
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), 0);
+    int32_t ret = GetDeviceInfoFromDisAdvData(&device,
+        reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(device.nicknameLen, 15);
+    DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_023, End");
+}
+} // namespace OHOS
