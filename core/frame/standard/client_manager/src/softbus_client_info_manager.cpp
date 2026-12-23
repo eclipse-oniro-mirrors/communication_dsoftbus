@@ -23,8 +23,8 @@
 #include "softbus_server.h"
 
 namespace OHOS {
-typedef std::pair<std::unordered_multimap<std::string, ClientObjPair>::const_iterator,
-    std::unordered_multimap<std::string, ClientObjPair>::const_iterator> ClientObjRange;
+typedef std::pair<std::unordered_multimap<std::string, ClientObjInfo>::const_iterator,
+    std::unordered_multimap<std::string, ClientObjInfo>::const_iterator> ClientObjRange;
 
 SoftbusClientInfoManager &SoftbusClientInfoManager::GetInstance()
 {
@@ -35,16 +35,14 @@ SoftbusClientInfoManager &SoftbusClientInfoManager::GetInstance()
 int32_t SoftbusClientInfoManager::SoftbusAddService(const std::string &pkgName, const sptr<IRemoteObject> &object,
     const sptr<IRemoteObject::DeathRecipient> &abilityDeath, int32_t pid, const std::string &permissionName)
 {
-#define COMM_PKGNAME_BRPROXY "BrProxyPkgName"
     if (pkgName.empty() || permissionName.empty() || object == nullptr || abilityDeath == nullptr) {
         COMM_LOGE(COMM_SVC, "package name, permission name, object or abilityDeath is nullptr\n");
         return SOFTBUS_INVALID_PARAM;
     }
     COMM_LOGI(COMM_SVC, "add SoftbusAddService, pid=%{public}d, pkgname=%{public}s", pid, pkgName.c_str());
     std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
-    std::pair<sptr<IRemoteObject>, sptr<IRemoteObject::DeathRecipient>> clientObject(object, abilityDeath);
-    ClientObjPair clientObjPair(pid, clientObject);
-    clientObjectMap_.emplace(pkgName, clientObjPair);
+    ClientObjInfo clientObjInfo = {pid, permissionName, object, abilityDeath};
+    clientObjectMap_.emplace(pkgName, clientObjInfo);
 
     uint32_t tokenCaller = IPCSkeleton::GetCallingTokenID();
     clientTokenMap_[std::make_pair(pkgName, pid)] = tokenCaller;
@@ -90,21 +88,22 @@ int32_t SoftbusClientInfoManager::SoftbusRemoveService(const sptr<IRemoteObject>
 
     std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
     for (auto iter = clientObjectMap_.begin(); iter != clientObjectMap_.end(); ++iter) {
-        if (iter->second.second.first == object) {
+        if (iter->second.object == object) {
             pkgName = iter->first;
-            *pid = iter->second.first;
-            object->RemoveDeathRecipient(iter->second.second.second);
-            (void)clientTokenMap_.erase(std::make_pair(iter->first, iter->second.first));
+            *pid = iter->second.pid;
+            std::string permissionName = iter->second.permissionName;
+            object->RemoveDeathRecipient(iter->second.abilityDeath);
+            (void)clientTokenMap_.erase(std::make_pair(iter->first, iter->second.pid));
             (void)clientObjectMap_.erase(iter);
+            SoftBusUnRegisterPermissionScope(*pid, pkgName.c_str(), permissionName.c_str());
             if (pkgName == COMM_PKGNAME_PUSH && *pid == certifiedPushPid_) {
                 certifiedPushPid_ = -1;
             }
+            COMM_LOGI(COMM_SVC, "SoftbusRemoveService, pid=%{public}d, pkgName=%{public}s", (*pid), pkgName.c_str());
             break;
         }
     }
 
-    SoftBusUnRegisterPermission((*pid));
-    COMM_LOGI(COMM_SVC, "SoftbusRemoveService, pid=%{public}d, pkgName=%{public}s", (*pid), pkgName.c_str());
     return SOFTBUS_OK;
 }
 
@@ -112,10 +111,12 @@ int32_t SoftbusClientInfoManager::SoftbusRemoveServiceWithPid(const std::string 
 {
     std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
     for (auto iter = clientObjectMap_.begin(); iter != clientObjectMap_.end(); ++iter) {
-        if (iter->first == pkgName && iter->second.first == pid) {
-            iter->second.second.first->RemoveDeathRecipient(iter->second.second.second);
+        if (iter->first == pkgName && iter->second.pid == pid) {
+            std::string permissionName = iter->second.permissionName;
+            iter->second.object->RemoveDeathRecipient(iter->second.abilityDeath);
             (void)clientTokenMap_.erase(std::make_pair(pkgName, pid));
             (void)clientObjectMap_.erase(iter);
+            SoftBusUnRegisterPermissionScope(pid, pkgName.c_str(), permissionName.c_str());
             if (pkgName == COMM_PKGNAME_PUSH && pid == certifiedPushPid_) {
                 certifiedPushPid_ = -1;
             }
@@ -125,7 +126,6 @@ int32_t SoftbusClientInfoManager::SoftbusRemoveServiceWithPid(const std::string 
         }
     }
 
-    SoftBusUnRegisterPermission(pid);
     return SOFTBUS_OK;
 }
 
@@ -149,7 +149,7 @@ sptr<IRemoteObject> SoftbusClientInfoManager::GetSoftbusClientProxy(const std::s
     std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
     auto iter = clientObjectMap_.find(pkgName);
     if (iter != clientObjectMap_.end()) {
-        return iter->second.second.first;
+        return iter->second.object;
     }
     COMM_LOGE(COMM_SVC, "GetSoftbusClientProxy client proxy is nullptr\n");
     return nullptr;
@@ -160,9 +160,9 @@ sptr<IRemoteObject> SoftbusClientInfoManager::GetSoftbusClientProxy(const std::s
     std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
     COMM_LOGD(COMM_SVC, "GetSoftbusClientProxy, pid=%{public}d, pkgname=%{public}s", pid, pkgName.c_str());
     ClientObjRange range = clientObjectMap_.equal_range(pkgName);
-    auto iter = std::find_if(range.first, range.second, [&pid](auto iter) {return pid == iter.second.first;});
+    auto iter = std::find_if(range.first, range.second, [&pid](auto iter) {return pid == iter.second.pid;});
     if (iter != range.second) {
-        return iter->second.second.first;
+        return iter->second.object;
     }
     COMM_LOGE(COMM_SVC, "GetSoftbusClientProxy with pid=%{public}d is nullptr.", pid);
     return nullptr;
@@ -186,7 +186,7 @@ void SoftbusClientInfoManager::GetSoftbusClientProxyMap(std::multimap<std::strin
 {
     std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
     for (auto iter = clientObjectMap_.begin(); iter != clientObjectMap_.end(); ++iter) {
-        softbusClientMap.emplace(iter->first, iter->second.second.first);
+        softbusClientMap.emplace(iter->first, iter->second.object);
     }
 }
 
@@ -195,7 +195,20 @@ bool SoftbusClientInfoManager::SoftbusClientIsExist(const std::string &pkgName, 
     std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
     ClientObjRange range = clientObjectMap_.equal_range(pkgName);
     for (auto &iter = range.first; iter != range.second; iter++) {
-        if (pid == iter->second.first) {
+        if (pid == iter->second.pid) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SoftbusClientInfoManager::SoftbusClientIsExist(const std::string &pkgName, int32_t pid,
+    const std::string &permissionName)
+{
+    std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
+    ClientObjRange range = clientObjectMap_.equal_range(pkgName);
+    for (auto &iter = range.first; iter != range.second; iter++) {
+        if (pid == iter->second.pid && permissionName == iter->second.permissionName) {
             return true;
         }
     }
@@ -208,11 +221,11 @@ void SoftbusClientInfoManager::GetSoftbusClientTokenList(const std::string &pkgN
     std::lock_guard<std::recursive_mutex> autoLock(clientObjectMapLock_);
     ClientObjRange range = clientObjectMap_.equal_range(pkgName);
     for (auto iter = range.first; iter != range.second; ++iter) {
-        auto tokenIter = clientTokenMap_.find(std::make_pair(iter->first, iter->second.first));
+        auto tokenIter = clientTokenMap_.find(std::make_pair(iter->first, iter->second.pid));
         if (tokenIter == clientTokenMap_.end()) {
             continue;
         }
-        clientList.emplace_back(std::make_pair(iter->second.second.first, tokenIter->second));
+        clientList.emplace_back(std::make_pair(iter->second.object, tokenIter->second));
     }
 }
 extern "C"

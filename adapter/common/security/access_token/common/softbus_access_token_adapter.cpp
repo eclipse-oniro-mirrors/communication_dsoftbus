@@ -15,7 +15,9 @@
 
 #include "softbus_access_token_adapter.h"
 
+#include <map>
 #include <securec.h>
+#include <tuple>
 
 #include "accesstoken_kit.h"
 #include "comm_log.h"
@@ -60,7 +62,7 @@ private:
     int32_t pid;
 };
 
-std::unordered_map<uint32_t, std::shared_ptr<SoftBusAccessTokenAdapter>> callbackPtrMap_;
+std::map<std::tuple<int32_t, std::string, std::string>, std::shared_ptr<SoftBusAccessTokenAdapter>> callbackPtrMap_;
 
 extern "C" {
 SOFTBUS_SYMBOL_EXPORT bool SoftBusCheckIsSystemService(uint64_t tokenId)
@@ -225,23 +227,54 @@ SOFTBUS_SYMBOL_EXPORT void SoftBusRegisterPermission(uint64_t tonkenId, const ch
         std::make_shared<SoftBusAccessTokenAdapter>(scopeInfo, pkgName, pid);
     COMM_LOGI(
         COMM_PERM, "after register. permissionName=%{public}s,tokenId=%{public}" PRIu64, permissionName, tonkenId);
-    callbackPtrMap_.emplace(pid, callbackPtr_);
+    auto callbackKey = std::make_tuple(pid, std::string(pkgName), std::string(permissionName));
+    auto iter = callbackPtrMap_.find(callbackKey);
+    if (iter != callbackPtrMap_.end()) {
+        if (AccessTokenKit::UnRegisterPermStateChangeCallback(iter->second) != SOFTBUS_OK) {
+            COMM_LOGE(COMM_PERM, "UnRegisterPermStateChangeCallback failed.");
+        }
+        callbackPtrMap_.erase(iter);
+    }
+    callbackPtrMap_.emplace(callbackKey, callbackPtr_);
     if (AccessTokenKit::RegisterPermStateChangeCallback(callbackPtr_) != SOFTBUS_OK) {
         COMM_LOGE(COMM_PERM, "RegisterPermStateChangeCallback failed.");
     }
 }
 
+SOFTBUS_SYMBOL_EXPORT void SoftBusUnRegisterPermissionScope(int32_t pid, const char *pkgName,
+    const char *permissionName)
+{
+    if (pkgName == nullptr || permissionName == nullptr) {
+        COMM_LOGE(COMM_PERM, "invalid param, pkgName or permissionName is nullptr");
+        return;
+    }
+    auto callbackKey = std::make_tuple(pid, std::string(pkgName), std::string(permissionName));
+    auto iter = callbackPtrMap_.find(callbackKey);
+    if (iter == callbackPtrMap_.end()) {
+        COMM_LOGE(COMM_PERM, "UnRegisterPermStateChangeCallback not find pid:%{public}d", pid);
+        return;
+    }
+    if (AccessTokenKit::UnRegisterPermStateChangeCallback(iter->second) != SOFTBUS_OK) {
+        COMM_LOGE(COMM_PERM, "UnRegisterPermStateChangeCallback failed");
+    }
+    callbackPtrMap_.erase(iter);
+}
+
 SOFTBUS_SYMBOL_EXPORT void SoftBusUnRegisterPermission(int32_t pid)
 {
-    std::shared_ptr<SoftBusAccessTokenAdapter> callbackPtr_ = nullptr;
-    auto iter = callbackPtrMap_.find(pid);
-    if (iter != callbackPtrMap_.end()) {
-        callbackPtr_ = iter->second;
-        if (AccessTokenKit::UnRegisterPermStateChangeCallback(callbackPtr_) != SOFTBUS_OK) {
+    bool isFound = false;
+    for (auto iter = callbackPtrMap_.begin(); iter != callbackPtrMap_.end();) {
+        if (std::get<0>(iter->first) != pid) {
+            ++iter;
+            continue;
+        }
+        if (AccessTokenKit::UnRegisterPermStateChangeCallback(iter->second) != SOFTBUS_OK) {
             COMM_LOGE(COMM_PERM, "UnRegisterPermStateChangeCallback failed");
         }
-        callbackPtrMap_.erase(iter);
-    } else {
+        iter = callbackPtrMap_.erase(iter);
+        isFound = true;
+    }
+    if (!isFound) {
         COMM_LOGE(COMM_PERM, "UnRegisterPermStateChangeCallback not find pid:%{public}d", pid);
     }
 }

@@ -79,9 +79,14 @@ int32_t SoftBusServer::SoftbusRegisterService(
         return SOFTBUS_INVALID_PARAM;
     }
     int32_t pid = (int32_t)(OHOS::IPCSkeleton::GetCallingPid());
-    if (SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(clientPkgName, pid)) {
+    if (SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(clientPkgName, pid, permissionName)) {
         COMM_LOGW(COMM_SVC, "softbus client is exist");
         return SOFTBUS_OK;
+    }
+    if (SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(clientPkgName, pid)) {
+        COMM_LOGW(COMM_SVC,
+            "client registered with a different permission scope, register this scope. pkgName=%{public}s, "
+            "pid=%{public}d", clientPkgName, pid);
     }
     sptr<IRemoteObject::DeathRecipient> abilityDeath = new (std::nothrow) SoftBusDeathRecipient();
     if (abilityDeath == nullptr) {
