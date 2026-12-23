@@ -339,6 +339,10 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithNull001, TestSize.Le
 {
     int32_t ret = UsbDispatchPublishOption(nullptr, DISCOVER_MODE_ACTIVE, PUBLISH_FUNC);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = UsbDispatchPublishOption(nullptr, DISCOVER_MODE_PASSIVE, UNPUBLISH_FUNC);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = UsbDispatchPublishOption(nullptr, DISCOVER_MODE_ACTIVE, STARTDISCOVERTY_FUNC);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*
@@ -351,6 +355,10 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithNoInterface001, Test
 {
     g_dispatcherSize = 0;
     int32_t ret = UsbDispatchPublishOption(&g_pOption1, DISCOVER_MODE_ACTIVE, PUBLISH_FUNC);
+    EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    ret = UsbDispatchPublishOption(&g_pOption1, DISCOVER_MODE_PASSIVE, PUBLISH_FUNC);
+    EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    ret = UsbDispatchPublishOption(&g_pOption1, DISCOVER_MODE_ACTIVE, UNPUBLISH_FUNC);
     EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
 }
 
@@ -365,7 +373,10 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnsupportType001, Te
     (void)UsbInitForTest(&g_usbInterfaceA);
     int32_t ret = UsbDispatchPublishOption(&g_pOption1, DISCOVER_MODE_ACTIVE, STARTDISCOVERTY_FUNC);
     EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    ret = UsbDispatchPublishOption(&g_pOption1, DISCOVER_MODE_PASSIVE, STOPDISCOVERY_FUNC);
+    EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
     EXPECT_EQ(g_interfaceFunCnt.publishCnt, 0);
+    EXPECT_EQ(g_interfaceFunCnt.startScanCnt, 0);
 }
 
 /*
@@ -377,8 +388,11 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnsupportType001, Te
 HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnconcern001, TestSize.Level1)
 {
     (void)UsbInitForTest(&g_usbInterfaceA);
-    int32_t ret = UsbDispatchPublishOption(&g_pOption0, DISCOVER_MODE_PASSIVE, PUBLISH_FUNC);
+    int32_t ret = UsbDispatchPublishOption(&g_pOption0, DISCOVER_MODE_ACTIVE, PUBLISH_FUNC);
     EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    ret = UsbDispatchPublishOption(&g_pOption0, DISCOVER_MODE_PASSIVE, PUBLISH_FUNC);
+    EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    EXPECT_EQ(g_interfaceFunCnt.publishCnt, 0);
     EXPECT_EQ(g_interfaceFunCnt.startScanCnt, 0);
 }
 
@@ -391,6 +405,10 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnconcern001, TestSi
 HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithNull001, TestSize.Level1)
 {
     int32_t ret = UsbDispatchSubscribeOption(nullptr, DISCOVER_MODE_ACTIVE, STARTDISCOVERTY_FUNC);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = UsbDispatchSubscribeOption(nullptr, DISCOVER_MODE_PASSIVE, STOPDISCOVERY_FUNC);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = UsbDispatchSubscribeOption(nullptr, DISCOVER_MODE_ACTIVE, PUBLISH_FUNC);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
 
@@ -405,6 +423,10 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithNoInterface001, Te
     g_dispatcherSize = 0;
     int32_t ret = UsbDispatchSubscribeOption(&g_sOption1, DISCOVER_MODE_ACTIVE, STARTDISCOVERTY_FUNC);
     EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    ret = UsbDispatchSubscribeOption(&g_sOption1, DISCOVER_MODE_PASSIVE, STARTDISCOVERTY_FUNC);
+    EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    ret = UsbDispatchSubscribeOption(&g_sOption1, DISCOVER_MODE_ACTIVE, STOPDISCOVERY_FUNC);
+    EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
 }
 
 /*
@@ -418,7 +440,10 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnsupportType001, 
     (void)UsbInitForTest(&g_usbInterfaceA);
     int32_t ret = UsbDispatchSubscribeOption(&g_sOption1, DISCOVER_MODE_ACTIVE, PUBLISH_FUNC);
     EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    ret = UsbDispatchSubscribeOption(&g_sOption1, DISCOVER_MODE_PASSIVE, UNPUBLISH_FUNC);
+    EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
     EXPECT_EQ(g_interfaceFunCnt.startAdvertiseCnt, 0);
+    EXPECT_EQ(g_interfaceFunCnt.subscribeCnt, 0);
 }
 
 /*
@@ -430,8 +455,11 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnsupportType001, 
 HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnconcern001, TestSize.Level1)
 {
     (void)UsbInitForTest(&g_usbInterfaceA);
-    int32_t ret = UsbDispatchSubscribeOption(&g_sOption0, DISCOVER_MODE_PASSIVE, STARTDISCOVERTY_FUNC);
+    int32_t ret = UsbDispatchSubscribeOption(&g_sOption0, DISCOVER_MODE_ACTIVE, STARTDISCOVERTY_FUNC);
     EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    ret = UsbDispatchSubscribeOption(&g_sOption0, DISCOVER_MODE_PASSIVE, STARTDISCOVERTY_FUNC);
+    EXPECT_EQ(SOFTBUS_DISCOVER_USB_DISPATCHER_FAILED, ret);
+    EXPECT_EQ(g_interfaceFunCnt.startAdvertiseCnt, 0);
     EXPECT_EQ(g_interfaceFunCnt.subscribeCnt, 0);
 }
 
@@ -541,9 +569,14 @@ HWTEST_F(DiscUsbDispatcherTest, DfxRecordUsbInitEnd001, TestSize.Level1)
  */
 HWTEST_F(DiscUsbDispatcherTest, DiscUsbDispatcherInit001, TestSize.Level1)
 {
+    g_dispatcherSize = 1;
+    g_usbDispatchers[0] = &g_usbInterfaceA;
     DiscoveryFuncInterface *interface = DiscUsbDispatcherInit(nullptr);
     EXPECT_EQ(interface, nullptr);
-    EXPECT_EQ(g_dispatcherSize, 0);
+    EXPECT_EQ(g_dispatcherSize, 1);
+    EXPECT_EQ(g_usbDispatchers[0], &g_usbInterfaceA);
+    g_dispatcherSize = 0;
+    g_usbDispatchers[0] = nullptr;
 }
 
 DiscoveryUsbDispatcherInterface *DiscUsbInitStub(DiscInnerCallback *discInnerCb)
