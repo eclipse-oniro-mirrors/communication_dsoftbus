@@ -628,8 +628,8 @@ static void BuildTlvReportInfo(BroadcastReportInfo &reportInfo, const uint8_t *t
     (void)memset_s(g_supAdvPayload, sizeof(g_supAdvPayload), 0, sizeof(g_supAdvPayload));
     (void)memset_s(g_supRspPayload, sizeof(g_supRspPayload), 0, sizeof(g_supRspPayload));
     g_supAdvPayload[POS_VERSION] = 0x04;
-    g_supAdvPayload[POS_USER_ID_HASH] = static_cast<uint8_t>(userIdHash & 0xFF);
-    g_supAdvPayload[POS_USER_ID_HASH + 1] = static_cast<uint8_t>(userIdHash >> 8);
+    g_supAdvPayload[POS_USER_ID_HASH] = static_cast<uint8_t>(userIdHash);
+    g_supAdvPayload[POS_USER_ID_HASH + 1] = static_cast<uint8_t>(userIdHash >> ONE_BYTE_LENGTH);
     g_supAdvPayload[POS_CAPABILITY] = 0x02;
     uint32_t advTlvCap = ADV_DATA_MAX_LEN - POS_TLV;
     uint32_t advTlvLen = (tlvLen > advTlvCap) ? advTlvCap : tlvLen;
@@ -976,7 +976,8 @@ HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_013, TestSize.Level1)
     DeviceWrapper device = { .info = &info };
     BroadcastReportInfo reportInfo = { 0 };
     uint8_t tlv[] = { 0x64, 'n', 'i', 'c', 'k', 0x31, 'A'};
-    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv), static_cast<uint16_t>((account[1] << 8) | account[0]));
+    BuildTlvReportInfo(reportInfo, tlv, sizeof(tlv),
+        static_cast<uint16_t>((account[1] << ONE_BYTE_LENGTH) | account[0]));
     ret = GetDeviceInfoFromDisAdvData(&device,
         reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
     EXPECT_EQ(ret, SOFTBUS_OK);
@@ -1050,7 +1051,7 @@ HWTEST_F(DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_016, TestSize.Level1)
     int32_t ret = GetDeviceInfoFromDisAdvData(&device,
         reinterpret_cast<const uint8_t *>(&reportInfo), sizeof(BroadcastReportInfo));
     EXPECT_EQ(ret, SOFTBUS_OK);
-    EXPECT_EQ(device.info->devType, (0x02 << 8) | 0x01);
+    EXPECT_EQ(device.info->devType, (0x02 << ONE_BYTE_LENGTH) | 0x01);
     DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, GetDeviceInfoFromDisAdvData_016, End");
 }
 
