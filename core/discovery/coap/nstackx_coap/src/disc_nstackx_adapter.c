@@ -60,6 +60,7 @@
 
 #define IPV4_LOOP_IP                      "127.0.0.1"
 #define IPV6_LOOP_IP                      "::1"
+#define NSTACKX_DEFAULT_VER               "1.0.0.0"
 
 static NSTACKX_LocalDeviceInfoV2 *g_localDeviceInfo = NULL;
 static DiscInnerCallback *g_discCoapInnerCb = NULL;
@@ -711,6 +712,7 @@ static int32_t SetLocalDeviceInfo(LinkStatus status, int32_t ifnameIdx)
     g_localDeviceInfo->deviceType = (uint32_t)deviceType;
     g_localDeviceInfo->businessType = (uint8_t)NSTACKX_BUSINESS_TYPE_NULL;
     g_localDeviceInfo->hasDeviceHash = true;
+    g_localDeviceInfo->version = NSTACKX_DEFAULT_VER;
     (void)SoftBusMutexUnlock(&g_localDeviceInfoLock);
 
     ret = SetLocalLinkInfo(status, ifnameIdx);
@@ -802,6 +804,7 @@ static NSTACKX_LocalDeviceInfoV2 *DupLocalDeviceInfo(NSTACKX_LocalDeviceInfoV2 *
     dup->deviceHash = info->deviceHash;
     dup->hasDeviceHash = info->hasDeviceHash;
     dup->businessType = info->businessType;
+    dup->version = info->version;
     return dup;
 }
 

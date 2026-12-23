@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -14,9 +14,10 @@
  */
 
 #include "nstackx_file_manager.h"
-#include "nstackx_dfile_config.h"
-#include "nstackx_dfile_session.h"
-#include "nstackx_error.h"
+#include "nstackx_dev.h"
+#include "nstackx_dfile_mp.h"
+#include "nstackx_dfile_netlink.h"
+#include "nstackx_dfile_retransmission.h"
 #include "nstackx_event.h"
 #include "nstackx_file_manager_client.h"
 #include "nstackx_dfile_log.h"
@@ -29,6 +30,7 @@
 #include "securec.h"
 
 #define TAG "nStackXDFile"
+#define DEFAULT_NEW_PATH_AUTHORITY 0775
 
 static FileRecvState FileGetRecvStatus(FileInfo *fileInfo);
 
@@ -43,9 +45,9 @@ typedef struct {
     FileListMsgReceiver msgReceiver;
     FileManagerMsgType msgType;
     uint16_t fileId;
-    uint16_t transId;
     FileManagerMsg msg;
     void *context;
+    uint16_t transId;
 } FileListMsgCtx;
 
 static void NotifyFileManagerMsgInner(void *arg)
@@ -87,6 +89,7 @@ void NotifyFileManagerMsg(const FileManager *fileManager, FileManagerMsgType msg
 void NotifyFileListMsg(const FileListTask *fileList, FileManagerMsgType msgType)
 {
     FileListMsgCtx *ctx = NULL;
+    uint64_t bytesTransferred;
     if (fileList == NULL) {
         DFILE_LOGE(TAG, "NotifyFileListMsg fileList error");
         return;
@@ -104,7 +107,8 @@ void NotifyFileListMsg(const FileListTask *fileList, FileManagerMsgType msgType)
             free(ctx);
             return;
         }
-        ctx->msg.transferUpdate.bytesTransferred = fileList->bytesTransferredLastRecord;
+        bytesTransferred = fileList->bytesTransferredLastRecord;
+        ctx->msg.transferUpdate.bytesTransferred = bytesTransferred;
         ctx->msg.transferUpdate.totalBytes = fileList->totalBytes;
         ctx->msg.transferUpdate.transId = fileList->transId;
     }
@@ -144,101 +148,11 @@ void NotifyFileMsg(const FileListTask *fileList, uint16_t fileId, FileManagerMsg
     }
 }
 
-int32_t ConvertErrCode(int32_t error)
-{
-    switch (error) {
-        case ENOSPC:
-            return FILE_MANAGER_FILE_ENOSPC;
-        case ENOMEM:
-            return FILE_MANAGER_FILE_ENOMEM;
-        case ENFILE:
-            return FILE_MANAGER_FILE_ENFILE;
-        case EACCES:
-            return FILE_MANAGER_FILE_EACCES;
-        case ENAMETOOLONG:
-            return FILE_MANAGER_FILE_ENAMETOOLONG;
-        case ETXTBSY:
-            return FILE_MANAGER_FILE_ETXTBSY;
-        default:
-            return FILE_MANAGER_FILE_EOTHER;
-    }
-}
-
-int32_t MutexListInit(MutexList *mutexList, uint32_t maxSize)
-{
-    if (mutexList == NULL || maxSize == 0) {
-        DFILE_LOGE(TAG, "list with lock dosn't exist of maxSize if zero");
-        return NSTACKX_EINVAL;
-    }
-    (void)memset_s(mutexList, sizeof(MutexList), 0, sizeof(MutexList));
-    if (PthreadMutexInit(&mutexList->lock, NULL) != 0) {
-        DFILE_LOGE(TAG, "PthreadMutexInit error");
-        return NSTACKX_EFAILED;
-    }
-    ListInitHead(&mutexList->head);
-    mutexList->maxSize = maxSize;
-    return NSTACKX_EOK;
-}
-
-void MutexListDestory(MutexList *mutexList)
-{
-    PthreadMutexDestroy(&mutexList->lock);
-}
-
-int32_t MutexListAddNode(MutexList *mutexList, List *element, uint8_t isFront)
-{
-    int32_t ret;
-    if (PthreadMutexLock(&mutexList->lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex lock error");
-        return NSTACKX_EFAILED;
-    }
-    if (mutexList->size == mutexList->maxSize) {
-        DFILE_LOGE(TAG, "list is full");
-        ret = NSTACKX_EFAILED;
-    } else {
-        if (isFront) {
-            ListInsertHead(&mutexList->head, element);
-        } else {
-            ListInsertTail(&mutexList->head, element);
-        }
-        ret = NSTACKX_EOK;
-        mutexList->size++;
-    }
-    if (PthreadMutexUnlock(&mutexList->lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex unlock error");
-        return NSTACKX_EFAILED;
-    }
-    return ret;
-}
-
-int32_t MutexListPopFront(MutexList *mutexList, List **curFront, uint8_t *isPoped)
-{
-    int32_t ret;
-    *isPoped = NSTACKX_FALSE;
-    if (PthreadMutexLock(&mutexList->lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex lock error");
-        return NSTACKX_EFAILED;
-    }
-    if (mutexList->size == 0) {
-        ret = NSTACKX_EFAILED;
-    } else {
-        *curFront = ListPopFront(&mutexList->head);
-        mutexList->size--;
-        *isPoped = NSTACKX_TRUE;
-        ret = NSTACKX_EOK;
-    }
-    if (PthreadMutexUnlock(&mutexList->lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex unlock error");
-        return NSTACKX_EFAILED;
-    }
-    return ret;
-}
-
 static FileListTask *PrepareOneTaskByStatus(FileManager *fileManager, uint32_t runStatus, uint8_t *isErrorOccurred)
 {
     List *pos = NULL;
     List *tmp = NULL;
-    FileListTask *fileList = NULL;
+    FileListTask *fileListTask = NULL;
     uint8_t isFound = NSTACKX_FALSE;
     *isErrorOccurred = NSTACKX_FALSE;
 
@@ -251,18 +165,17 @@ static FileListTask *PrepareOneTaskByStatus(FileManager *fileManager, uint32_t r
         return NULL;
     }
     LIST_FOR_EACH_SAFE(pos, tmp, &fileManager->taskList.head) {
-        fileList = (FileListTask *)pos;
-        if (fileList->runStatus == runStatus) {
-            if (fileList->isOccupied == NSTACKX_TRUE) {
+        fileListTask = (FileListTask *)pos;
+        if (fileListTask->runStatus == runStatus) {
+            if (fileListTask->isOccupied == NSTACKX_TRUE) {
                 continue;
             }
             if (runStatus == FILE_LIST_STATUS_IDLE) {
-                fileList->runStatus = FILE_LIST_STATUS_RUN;
-                fileList->isOccupied = NSTACKX_TRUE;
+                fileListTask->runStatus = FILE_LIST_STATUS_RUN;
+                fileListTask->isOccupied = NSTACKX_TRUE;
             } else if (runStatus == FILE_LIST_STATUS_STOP) {
-                ListRemoveNode(&fileList->list);
+                ListRemoveNode(&fileListTask->list);
                 fileManager->taskList.size--;
-            } else {
             }
             isFound = NSTACKX_TRUE;
             break;
@@ -277,7 +190,7 @@ static FileListTask *PrepareOneTaskByStatus(FileManager *fileManager, uint32_t r
     }
 
     if (isFound) {
-        return fileList;
+        return fileListTask;
     }
     return NULL;
 }
@@ -288,8 +201,10 @@ int32_t SetFileOffset(FileInfo *fileInfo, uint64_t fileOffset)
         return NSTACKX_EOK;
     }
 #ifdef BUILD_FOR_WINDOWS
-    if (fseek(fileInfo->fd, (int64_t)fileOffset, SEEK_SET) != 0) {
-        DFILE_LOGE(TAG, "fseek error");
+    LARGE_INTEGER offset = { 0 };
+    offset.QuadPart = fileOffset;
+    if (SetFilePointerEx(fileInfo->fd, offset, &offset, FILE_BEGIN) == INVALID_SET_FILE_POINTER) {
+        DFILE_LOGE(TAG, "SetFilePointerEx error");
         return NSTACKX_EFAILED;
     }
 #else
@@ -297,18 +212,20 @@ int32_t SetFileOffset(FileInfo *fileInfo, uint64_t fileOffset)
     fileInfo->fileOffset = fileOffset;
     return NSTACKX_EOK;
 }
-void CloseFile(FileInfo *fileInfo)
+
+void CloseFile(DFileSession *session, FileInfo *fileInfo)
 {
     if (fileInfo == NULL) {
         return;
     }
     if (fileInfo->fd != NSTACKX_INVALID_FD) {
 #ifdef BUILD_FOR_WINDOWS
-        if (fclose(fileInfo->fd) != 0) {
-            DFILE_LOGE(TAG, "fclose error");
+        (void)session;
+        if (CloseHandle(fileInfo->fd) == 0) {
+            DFILE_LOGE(TAG, "close handle error");
         }
 #else
-        if (close(fileInfo->fd) != 0) {
+        if (DFileCloseFd(session, fileInfo->fd) != 0) {
             DFILE_LOGE(TAG, "close error");
         }
 #endif
@@ -375,29 +292,29 @@ static void ClearRecvFileList(FileListTask *fileList)
 {
     BlockFrame *blockFrame = NULL;
     for (uint32_t i = 0; i < fileList->fileNum; i++) {
-        CloseFile(&fileList->fileInfo[i]);
+        CloseFile((DFileSession *)fileList->context, &fileList->fileInfo[i]);
         free(fileList->fileInfo[i].fileName);
         fileList->fileInfo[i].fileName = NULL;
     }
     SemDestroy(&fileList->semStop);
-    if (PthreadMutexLock(&fileList->recvBlockList.lock) != 0) {
+    if (PthreadMutexLock(&fileList->mainloopBlockList.lock) != 0) {
         DFILE_LOGE(TAG, "pthread mutex lock error");
     }
-    while (fileList->recvBlockList.size > 0) {
-        blockFrame = (BlockFrame *)ListPopFront(&fileList->recvBlockList.head);
-        fileList->recvBlockList.size--;
+    while (fileList->mainloopBlockList.size > 0) {
+        blockFrame = (BlockFrame *)ListPopFront(&fileList->mainloopBlockList.head);
+        fileList->mainloopBlockList.size--;
         if (blockFrame != NULL) {
             free(blockFrame->fileDataFrame);
             free(blockFrame);
             blockFrame = NULL;
         }
     }
-    if (PthreadMutexUnlock(&fileList->recvBlockList.lock) != 0) {
+    if (PthreadMutexUnlock(&fileList->mainloopBlockList.lock) != 0) {
         DFILE_LOGE(TAG, "pthread mutex unlock error");
     }
-    MutexListDestory(&fileList->recvBlockList);
-    while (!ListIsEmpty(&fileList->innerRecvBlockHead)) {
-        blockFrame = (BlockFrame *)ListPopFront(&fileList->innerRecvBlockHead);
+    MutexListDestory(&fileList->mainloopBlockList);
+    while (!ListIsEmpty(&fileList->ioBlockList)) {
+        blockFrame = (BlockFrame *)ListPopFront(&fileList->ioBlockList);
         if (blockFrame == NULL) {
             continue;
         }
@@ -410,39 +327,28 @@ static void ClearRecvFileList(FileListTask *fileList)
     free(fileList);
 }
 
-char *GetFullFilePath(const char *path, const char *fileName)
+static void ClearAllUnclearedRecvFiles(const char *path, FileListTask *fileList)
 {
-    int32_t ret;
     char *fullPath = NULL;
-    uint32_t fullPathLength;
-    if (path == NULL || fileName == NULL) {
-        return NULL;
-    }
-
-    if ((CheckPathSeprator(path) == NSTACKX_TRUE) || (CheckFilenameSeprator(fileName) == NSTACKX_TRUE)) {
-        fullPathLength = (uint32_t)(strlen(path) + strlen(fileName) + sizeof('\0'));
-    } else {
-        fullPathLength = (uint32_t)(strlen(path) + sizeof(PATH_SEPARATOR) + strlen(fileName) + sizeof('\0'));
-    }
-
-    fullPath = (char *)calloc(fullPathLength, sizeof(char));
-    if (fullPath == NULL) {
-        DFILE_LOGE(TAG, "full path calloc error");
-        return NULL;
-    }
-
-    if ((CheckPathSeprator(path) == NSTACKX_TRUE) || (CheckFilenameSeprator(fileName) == NSTACKX_TRUE)) {
-        ret = sprintf_s(fullPath, fullPathLength, "%s%s", path, fileName);
-    } else {
-        ret = sprintf_s(fullPath, fullPathLength, "%s%c%s", path, PATH_SEPARATOR, fileName);
-    }
-
-    if (ret == -1) {
-        DFILE_LOGE(TAG, "splice path and file name error");
+    for (uint32_t i = 0; i < fileList->fileNum; i++) {
+        if (fileList->fileInfo[i].specState == DFILE_SPEC_STATE_ISDIR) {
+            fullPath = GetFullFilePath(path, fileList->fileInfo[i].fileName);
+            if (fullPath != NULL) {
+                DFileClearReceivedDir(fullPath, fileList->fileInfo[i].createDirStatus);
+                free(fullPath);
+            }
+            continue;
+        }
+        CloseFile((DFileSession *)fileList->context, &fileList->fileInfo[i]);
+        fullPath = GetFullFilePath(path, fileList->fileInfo[i].fileName);
+        if (fullPath != NULL && fileList->fileInfo[i].toDelIfExist) {
+            DFILE_LOGE(TAG, "going to remove incomplete file");
+            if (DFileRemove((DFileSession *)fileList->context, fullPath) != 0) {
+                DFILE_LOGE(TAG, "remove file failed. errno %d", errno);
+            }
+        }
         free(fullPath);
-        return NULL;
     }
-    return fullPath;
 }
 
 static void ClearIncompleteRecvFiles(const char *path, FileListTask *fileList)
@@ -450,24 +356,30 @@ static void ClearIncompleteRecvFiles(const char *path, FileListTask *fileList)
     char *fullPath = NULL;
     for (uint32_t i = 0; i < fileList->fileNum; i++) {
         if (fileList->fileInfo[i].errCode == FILE_MANAGER_EOK &&
-            fileList->fileInfo[i].receivedBlockNum == fileList->fileInfo[i].totalBlockNum &&
-            fileList->stopType == FILE_LIST_TRANSFER_FINISH) {
+            fileList->fileInfo[i].receivedBlockNum == fileList->fileInfo[i].totalBlockNum) {
             continue;
         }
-        CloseFile(&fileList->fileInfo[i]);
+        if (fileList->fileInfo[i].specState == DFILE_SPEC_STATE_ISDIR) {
+            fullPath = GetFullFilePath(path, fileList->fileInfo[i].fileName);
+            if (fullPath != NULL) {
+                DFileClearReceivedDir(fullPath, fileList->fileInfo[i].createDirStatus);
+                free(fullPath);
+            }
+            continue;
+        }
+        CloseFile((DFileSession *)fileList->context, &fileList->fileInfo[i]);
         fullPath = GetFullFilePath(path, fileList->fileInfo[i].fileName);
         if (fullPath != NULL) {
-            DFILE_LOGE(TAG, "going to remove incomplete file %s", fileList->fileInfo[i].fileName);
-            if (remove(fullPath) != 0) {
+            DFILE_LOGE(TAG, "going to remove incomplete file");
+            if (DFileRemove((DFileSession *)fileList->context, fullPath) != 0) {
                 DFILE_LOGE(TAG, "remove file failed. errno %d", errno);
             }
             free(fullPath);
         }
     }
-    return;
 }
 
-static void FileInfoWriteInit(FileInfo *fileInfo, const char *path, uint8_t isTruncate)
+static void FileInfoWriteInit(DFileSession *session, FileInfo *fileInfo, const char *path)
 {
     char *fullPath = GetFullFilePath(path, fileInfo->fileName);
     if (fullPath == NULL) {
@@ -475,19 +387,29 @@ static void FileInfoWriteInit(FileInfo *fileInfo, const char *path, uint8_t isTr
         fileInfo->errCode = FILE_MANAGER_ENOMEM;
         return;
     }
-    if (TestAndCreateDirectory(fullPath) != NSTACKX_EOK) {
+    if (TestAndCreateDirectory(session, fullPath) != NSTACKX_EOK) {
         free(fullPath);
         fileInfo->errCode = FILE_MANAGER_FILE_EOTHER;
         DFILE_LOGE(TAG, "create directory failed");
         return;
     }
 #ifdef BUILD_FOR_WINDOWS
-    fileInfo->fd = fopen(fullPath, "wb");
+    (void)session;
+    wchar_t *wPath = UTF8ToUnicode(fullPath);
+    fileInfo->fd = CreateFileW(wPath, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, 0);
+    if (fileInfo->fd == INVALID_HANDLE_VALUE) {
+        DFILE_LOGE(TAG, "CreateFile failed errno: %d", GetErrno());
+        free(wPath);
+        free(fullPath);
+        return;
+    }
+    free(wPath);
 #else
+    uint8_t isTruncate = session->isMultiPath ? NSTACKX_FALSE : NSTACKX_TRUE;
     if (isTruncate) {
-        fileInfo->fd = open(fullPath, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+        fileInfo->fd = DFileOpenFd(session, fullPath, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR, 0);
     } else {
-        fileInfo->fd = open(fullPath, O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR);
+        fileInfo->fd = DFileOpenFd(session, fullPath, O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR, 0);
     }
 #endif
     free(fullPath);
@@ -499,20 +421,78 @@ static void FileInfoWriteInit(FileInfo *fileInfo, const char *path, uint8_t isTr
     fileInfo->fileOffset = 0;
 }
 
-static int32_t WriteToFile(FileInfo *fileInfo, uint32_t blockSequence, uint16_t length, uint8_t *payLoad,
-    FileListTask *fileList)
+static int32_t DoWrite(FileInfo *fileInfo, uint8_t *payload, uint16_t length, uint64_t fileOffset)
 {
-    uint64_t fileOffset;
-    uint16_t ret = 0;
-    int32_t pRet = 0;
-    DFileSession *session = fileList->context;
-    if (fileInfo->fd == NSTACKX_INVALID_FD) {
-        FileInfoWriteInit(fileInfo, fileList->storagePath, NSTACKX_TRUE);
-        if (fileInfo->fd == NSTACKX_INVALID_FD) {
+    int32_t ret = 0;
+    uint64_t theFileOffset = fileOffset;
+    while (ret < length) {
+#ifdef BUILD_FOR_WINDOWS
+        DWORD written;
+        OVERLAPPED ov;
+        (void)memset_s(&ov, sizeof(ov), 0, sizeof(ov));
+        ov.Offset = (DWORD)(theFileOffset & 0xFFFFFFFF);
+        ov.OffsetHigh = (DWORD)(theFileOffset >> BITS_PER_DWORD);
+        if (!WriteFile(fileInfo->fd, payload + ret, length - ret, &written, &ov)) {
+#else
+        ssize_t written = pwrite64(fileInfo->fd, payload + ret, length - ret, (off_t)theFileOffset);
+        if (written < 0 && GetErrno() != EAGAIN) {
+#endif
+            break;
+        }
+        ret += written;
+        theFileOffset += (uint64_t)written;
+    }
+    return ret;
+}
+
+static int32_t HandleRenameFile(DFileSession *session, FileInfo *fileInfo, FileListTask *fileListTask)
+{
+    bool isFileNeedRename;
+    DFileRenamePara renamePara;
+    (void)memset_s(&renamePara, sizeof(DFileRenamePara), 0, sizeof(DFileRenamePara));
+    int32_t ret = RenameOneFileIfExisting(session, fileInfo->fileName, &isFileNeedRename, fileListTask, &renamePara);
+    if (isFileNeedRename && ret == NSTACKX_EOK) {
+        free(fileInfo->fileName);
+        fileInfo->fileName = strdup(renamePara.newFileName);
+        if (fileInfo->fileName == NULL) {
+            DFILE_LOGE(TAG, "fileName strdup error");
             return NSTACKX_EFAILED;
         }
     }
-    if (fileInfo->fileSize == 0 || payLoad == NULL || length == 0) {
+    if (ret != NSTACKX_EOK) {
+        fileInfo->errCode = FILE_MANAGER_FILE_EOTHER;
+        DFileTransErrorCode errorCode = (ret == NSTACKX_EEXIST) ? DFILE_TRANS_FILE_EXIST : DFILE_TRANS_FILE_RENAME_FAIL;
+        DFILE_LOGE(TAG, "RenameOneFileIfExisting failed, fileId %d errCod %d", fileInfo->fileId, errorCode);
+        RenameOneFileNotifyError(session, fileListTask->transId, DFILE_TRANS_MSG_FILE_RECEIVE_FAIL, errorCode);
+        return ret;
+    }
+
+    return NSTACKX_EOK;
+}
+
+static int32_t WriteToFile(FileInfo *fileInfo, uint32_t blockSequence, uint16_t length, uint8_t *payload,
+    FileListTask *fileListTask)
+{
+    uint64_t fileOffset;
+    int32_t ret = 0;
+    DFileSession *session = fileListTask->context;
+
+    if (CapsNoRW(session)) {
+        goto END;
+    }
+
+    if (fileInfo->fd == NSTACKX_INVALID_FD) {
+        ret = HandleRenameFile(session, fileInfo, fileListTask);
+        if (ret != NSTACKX_EOK) {
+            return ret;
+        }
+        FileInfoWriteInit(session, fileInfo, fileListTask->storagePath);
+        if (fileInfo->fd == NSTACKX_INVALID_FD) {
+            return NSTACKX_EFAILED;
+        }
+        fileInfo->toDelIfExist = true;
+    }
+    if (fileInfo->fileSize == 0 || payload == NULL || length == 0) {
         return NSTACKX_EOK;
     }
     fileOffset = ((uint64_t)fileInfo->standardBlockSize) * ((uint64_t)blockSequence);
@@ -522,44 +502,46 @@ static int32_t WriteToFile(FileInfo *fileInfo, uint32_t blockSequence, uint16_t 
         DFILE_LOGE(TAG, "set file offset failed");
         return NSTACKX_EFAILED;
     }
-    if (CapsNoRW(session)) {
-        ret = length;
-    } else {
-#ifdef BUILD_FOR_WINDOWS
-        ret = (uint16_t)fwrite(payLoad, 1, length, fileInfo->fd);
-#else
-        /* use pwrite because fseek have multi-thread issue in case of multi-path handle same file scenario */
-        pRet = (int32_t)pwrite(fileInfo->fd, payLoad, length, (int64_t)fileOffset);
-        if (pRet >= 0) {
-            ret = (uint16_t)pRet;
-        }
-#endif
-    }
-    if ((pRet < 0) || (ret < length)) {
-        DFILE_LOGE(TAG, "fwrite error %d write %hu target %hu pRet:%d", GetErrno(), ret, length, pRet);
-        fileInfo->errCode = FILE_MANAGER_FILE_EOTHER;
+    ret = DoWrite(fileInfo, payload, length, fileOffset);
+    if (ret < length) {
+        fileInfo->errCode = ConvertErrCode(GetErrno());
+        DFILE_LOGE(TAG, "write error %d write %d target %hu", GetErrno(), ret, length);
         return NSTACKX_EFAILED;
     }
-    fileInfo->fileOffset += ret;
+    fileInfo->fileOffset += (uint64_t)ret;
+END:
     if (++fileInfo->receivedBlockNum == fileInfo->totalBlockNum) {
         fileInfo->isEndBlockReceived = NSTACKX_TRUE;
     }
     return NSTACKX_EOK;
 }
 
-static int32_t GetFrameHearderInfo(FileListTask *fileList, BlockFrame *blockFrame, uint16_t *fileId,
+static bool IsLengthLegal(FileListTask *fileList, uint16_t length)
+{
+    if (length > fileList->maxFrameLength) {
+        DFILE_LOGE(TAG, "illegal length: (%hu), maxFrameLength: (%hu)", length, fileList->maxFrameLength);
+        return false;
+    }
+    if (CapsLinkSeq(fileList->context)) {
+        return length > sizeof(FileDataFrameZS) - sizeof(DFileFrameHeader);
+    }
+    return length > sizeof(FileDataFrame) - sizeof(DFileFrameHeader);
+}
+
+static int32_t GetFrameHearderInfo(FileListTask *fileListTask, BlockFrame *blockFrame, uint16_t *fileId,
     uint32_t *blockSequence, uint16_t *payloadLength)
 {
     uint16_t transId, length;
+
     transId = ntohs(blockFrame->fileDataFrame->header.transId);
     *fileId = ntohs(blockFrame->fileDataFrame->fileId);
     *blockSequence = ntohl(blockFrame->fileDataFrame->blockSequence);
     length = ntohs(blockFrame->fileDataFrame->header.length);
-    if (transId != fileList->transId || *fileId > fileList->fileNum || *fileId == 0) {
+    if (transId != fileListTask->transId || *fileId > fileListTask->fileNum || *fileId == 0) {
         DFILE_LOGE(TAG, "illegal transId (%hu) or fileId (%hu)", transId, *fileId);
         return NSTACKX_EFAILED;
     } else {
-        FileInfo *info = &fileList->fileInfo[*fileId - 1];
+        FileInfo *info = &fileListTask->fileInfo[*fileId - 1];
         if (info->receivedBlockNum == info->totalBlockNum) {
             DFILE_LOGI(TAG, "fileId (%hu) has already finished written totalBlockNum %u", *fileId, info->totalBlockNum);
             *payloadLength = 0;
@@ -567,110 +549,234 @@ static int32_t GetFrameHearderInfo(FileListTask *fileList, BlockFrame *blockFram
         }
     }
 
-    if (*blockSequence >= fileList->fileInfo[*fileId - 1].totalBlockNum ||
-        length <= sizeof(FileDataFrame) - sizeof(DFileFrameHeader) || length > NSTACKX_MAX_FRAME_SIZE) {
+    if (*blockSequence >= fileListTask->fileInfo[*fileId - 1].totalBlockNum || !IsLengthLegal(fileListTask, length)) {
         DFILE_LOGE(TAG, "block sequence or length is illegal");
-        fileList->errCode = FILE_MANAGER_LIST_EBLOCK;
+        fileListTask->errCode = FILE_MANAGER_LIST_EBLOCK;
         return NSTACKX_EFAILED;
     }
 
-    *payloadLength = length + sizeof(DFileFrameHeader) - sizeof(FileDataFrame);
+    if (CapsLinkSeq(fileListTask->context)) {
+        *payloadLength = length + sizeof(DFileFrameHeader) - sizeof(FileDataFrameZS);
+    } else {
+        *payloadLength = length + sizeof(DFileFrameHeader) - sizeof(FileDataFrame);
+    }
     return NSTACKX_EOK;
 }
 
 static void UpdateFileListRecvStatus(FileManager *fileManager, FileListTask *fileList, FileInfo *fileInfo, int32_t ret)
 {
     if (ret != NSTACKX_EOK) {
-        DFILE_LOGE(TAG, "WriteToFile error:transId %u, fileId %u", fileList->transId, fileInfo->fileId);
-        CloseFile(fileInfo);
+        DFILE_LOGE(TAG, "WriteToFile error:transId %u, fileId %u erroCode %d",
+            fileList->transId, fileInfo->fileId, fileInfo->errCode);
+        CloseFile((DFileSession *)fileList->context, fileInfo);
         fileList->recvFileProcessed++;
         NotifyFileMsg(fileList, fileInfo->fileId, FILE_MANAGER_RECEIVE_FAIL);
         return;
     }
     if (fileInfo->receivedBlockNum < fileInfo->totalBlockNum) {
+        if (fileInfo->receivedBlockNum > 0 && fileInfo->hasSetProcess == NSTACKX_FALSE) {
+            NotifyFileMsg(fileList, fileInfo->fileId, FILE_MANAGER_RECEIVE_PROCESSING);
+            fileInfo->hasSetProcess = NSTACKX_TRUE;
+        }
         return;
     }
-    CloseFile(fileInfo);
     fileList->recvFileProcessed++;
     if (fileList->recvFileProcessed == fileList->fileNum) {
         NotifyFileManagerMsg(fileManager, FILE_MANAGER_IN_PROGRESS);
     }
     NotifyFileMsg(fileList, fileInfo->fileId, FILE_MANAGER_RECEIVE_SUCCESS);
+    if (!CapsNoRW(fileManager->context) && fileList->noSyncFlag == NSTACKX_FALSE && fileInfo->isEndBlockReceived) {
+        FileSync(fileInfo);
+    }
+    CloseFile((DFileSession *)fileList->context, fileInfo);
 }
 
-static int32_t WriteSingleBlockFrame(FileManager *fileManager, FileListTask *fileList, BlockFrame *blockFrame)
+static int32_t PayLoadDecrypt(uint8_t **payLoad, uint16_t *payloadLength, FileListTask *fileList,
+                              FileInfo *fileInfo, uint8_t **buffer)
 {
-    FileInfo *fileInfo = NULL;
-    uint16_t fileId, payloadLength;
-    uint32_t blockSequence;
-    uint8_t *payLoad = NULL;
-    uint8_t *buffer = NULL;
-    int32_t ret = NSTACKX_EFAILED;
+#if DFILE_SUPPORT_ENCRYPT
+    uint32_t dataLen;
+    if (fileList->cryptPara.keylen > 0 && (*payloadLength) > 0) {
+        *buffer = (uint8_t *)calloc(*payloadLength, 1);
+        if (*buffer == NULL) {
+            fileList->errCode = FILE_MANAGER_ENOMEM;
+            return NSTACKX_ENOMEM;
+        }
+        dataLen = AesGcmDecrypt((*payLoad), *payloadLength, &fileList->cryptPara, *buffer, *payloadLength);
+        if (dataLen == 0) {
+            fileInfo->errCode = FILE_MANAGER_FILE_EOTHER;
+            *payLoad = NULL;
+            free(*buffer);
+            *buffer = NULL;
+            DFILE_LOGE(TAG, "data decrypt error");
+            return NSTACKX_EFAILED;
+        } else {
+            *payLoad = *buffer;
+            *payloadLength = (uint16_t)dataLen;
+        }
+    }
+#endif
+    return NSTACKX_EOK;
+}
 
-    if (GetFrameHearderInfo(fileList, blockFrame, &fileId, &blockSequence, &payloadLength) != NSTACKX_EOK) {
-        fileList->errCode = FILE_MANAGER_LIST_EBLOCK;
-        return NSTACKX_EFAILED;
+static int32_t CalculateCrcValue(FileListTask *fileList, BlockFrame *blockFrame,
+    uint8_t *payLoad, uint16_t payloadLength, uint32_t originalCrc)
+{
+    DFileSession *session = (DFileSession *)fileList->context;
+    uint32_t crcValue;
+    if ((session != NULL) && (CapsCrcCheck(session)) && (fileList->cryptPara.keylen > 0)) {
+        crcValue = DFileCheckSum32(payLoad, payloadLength);
+        if (crcValue != originalCrc) {
+            LOGI(TAG, "new crc is not equal original crc");
+            if (CapsLinkSeq(session)) {
+                NotifyTransAddRetryNodeZS(session, (DFileFrame *)blockFrame->fileDataFrame, blockFrame->socketIndex);
+            } else {
+                NotifyTransAddRetryNode(session, (DFileFrame *)blockFrame->fileDataFrame, 1);
+            }
+            return NSTACKX_EFAILED;
+        }
+    }
+    return NSTACKX_EOK;
+}
+
+static uint32_t GetOriginalCrcValue(DFileSession *session, FileListTask *fileList, uint8_t *payLoad,
+    uint16_t payloadLength)
+{
+    uint32_t originalCrc = 0;
+
+    if ((session != NULL) && (CapsCrcCheck(session)) && (fileList->cryptPara.keylen > 0)) {
+        originalCrc = *((uint32_t *)(payLoad + payloadLength));
     }
 
+    return originalCrc;
+}
+
+static inline uint8_t* CalculatePayloadAddr(const FileManager *fileManager, const BlockFrame *blockFrame)
+{
+    if (CapsLinkSeq(fileManager->context)) {
+        return ((FileDataFrameZS *)(void *)blockFrame->fileDataFrame)->blockPayload;
+    } else {
+        return blockFrame->fileDataFrame->blockPayload;
+    }
+}
+
+static int32_t CheckHeaderEnc(BlockFrame* blockFrame, const uint8_t* payload, uint16_t fileId, uint32_t blockSequence)
+{
+    uint16_t transId = ntohs(blockFrame->fileDataFrame->header.transId);
+    uint16_t decryptFileId, decryptTransId;
+    uint32_t decryptBlockSequence;
+    size_t offset = 0;
+    int32_t ret = NSTACKX_EOK;
+
+    if (payload == NULL) {
+        DFILE_LOGI(TAG, "payload is null. transId/%hu fileId/%hu blockSequence/%u", transId, fileId, blockSequence);
+        return NSTACKX_EOK;
+    }
+
+    decryptFileId = ntohs(*(uint16_t*)(payload + offset));
+    offset += sizeof(decryptFileId);
+    decryptBlockSequence = ntohl(*(uint32_t*)(payload + offset));
+    offset += sizeof(decryptBlockSequence);
+    decryptTransId = ntohs(*(uint16_t*)(payload + offset));
+    if (fileId != decryptFileId || blockSequence != decryptBlockSequence || transId != decryptTransId) {
+        blockFrame->fileDataFrame->header.transId = htons(decryptTransId);
+        blockFrame->fileDataFrame->fileId = htons(decryptFileId);
+        blockFrame->fileDataFrame->blockSequence = htonl(decryptBlockSequence);
+        DFILE_LOGE(TAG, "check header enc failed. fileId %u/%u blockSequence %u/%u transId %u/%u", fileId,
+            decryptFileId, blockSequence, decryptBlockSequence, transId, decryptTransId);
+        ret = NSTACKX_EFAILED;
+    }
+    return ret;
+}
+
+static void CheckNotifyKeyNotSame(DFileSession* session, FileListTask* fileList, FileInfo* fileInfo)
+{
+    session->decContinuousError++;
+    if (!session->decSuccess && (session->decContinuousError > DEC_ERROR_MAX)) {
+        NotifyFileMsg(fileList, fileInfo->fileId, FILE_MANAGER_RECEIVE_FAIL);
+    }
+}
+
+static int32_t WriteSingleBlockFrame(FileManager *fileManager, FileListTask *fileListTask, BlockFrame *blockFrame)
+{
+    FileInfo *fileInfo = NULL;
+    uint16_t fileId, payloadLength = 0;
+    uint32_t blockSequence, originalCrc;
+    uint8_t *payLoad = NULL, *buffer = NULL;
+    int32_t ret = NSTACKX_EFAILED;
+    DFileSession *session = fileManager->context;
+    uint16_t headerEncLen = UseHeaderEnc(session) ? GetHeaderEncLen() : 0;
+
+    if (GetFrameHearderInfo(fileListTask, blockFrame, &fileId, &blockSequence, &payloadLength) != NSTACKX_EOK) {
+        fileListTask->errCode = FILE_MANAGER_LIST_EBLOCK;
+        return NSTACKX_EFAILED;
+    }
     if (payloadLength == 0) {
         return NSTACKX_EOK;
     }
 
-    fileInfo = &fileList->fileInfo[fileId - 1];
+    if ((session != NULL) && (CapsCrcCheck(session)) && (fileListTask->cryptPara.keylen > 0)) {
+        payloadLength = payloadLength - DFILE_CHECKSUM_LENGTH;
+    }
+
+    fileInfo = &fileListTask->fileInfo[fileId - 1];
     if (fileInfo->errCode != FILE_MANAGER_EOK) {
         return NSTACKX_EOK;
     }
 
-    payLoad = blockFrame->fileDataFrame->blockPayload;
-    uint32_t dataLen;
-    if (fileList->cryptPara.keylen > 0) {
-        buffer = (uint8_t *)calloc(payloadLength, 1);
-        if (buffer == NULL) {
-            fileList->errCode = FILE_MANAGER_ENOMEM;
+    payLoad = CalculatePayloadAddr(fileManager, blockFrame);
+
+    originalCrc = GetOriginalCrcValue(session, fileListTask, payLoad, payloadLength);
+    if (PayLoadDecrypt(&payLoad, &payloadLength, fileListTask, fileInfo, &buffer) != NSTACKX_EOK) {
+        DFILE_LOGE(TAG, "decrypt failed");
+        CheckNotifyKeyNotSame(session, fileListTask, fileInfo);
+        return NSTACKX_EFAILED;
+    }
+
+    if (headerEncLen > 0) {
+        if (payloadLength < headerEncLen || CheckHeaderEnc(blockFrame, payLoad, fileId, blockSequence) != NSTACKX_EOK) {
+            free(buffer);
+            DFILE_LOGE(TAG, "frame check failed, drop it");
             return NSTACKX_EFAILED;
         }
-        dataLen = AesGcmDecrypt(payLoad, payloadLength, &fileList->cryptPara, buffer, payloadLength);
-        if (dataLen == 0) {
-            fileInfo->errCode = FILE_MANAGER_FILE_EOTHER;
-            payLoad = NULL;
-            DFILE_LOGE(TAG, "data decrypt error");
-        } else {
-            payLoad = buffer;
-            payloadLength = (uint16_t)dataLen;
-        }
     }
+
+    if (!session->decSuccess) {
+        session->decSuccess = NSTACKX_TRUE;
+    }
+
+    if (CalculateCrcValue(fileListTask, blockFrame, payLoad, payloadLength, originalCrc) != NSTACKX_EOK) {
+        free(buffer);
+        return NSTACKX_EOK;
+    }
+
     if (payLoad != NULL) {
-        ret = WriteToFile(fileInfo, blockSequence, payloadLength, payLoad, fileList);
+        payloadLength -= headerEncLen;
+        ret = WriteToFile(fileInfo, blockSequence, payloadLength, payLoad + headerEncLen, fileListTask);
         if (ret == NSTACKX_EOK) {
             fileManager->iowBytes += (uint64_t)payloadLength;
         }
     }
-    /*
-     * When all blocks are received, fsync should be called before refreshing the receivedBlockNum.
-     */
-    if (fileList->noSyncFlag == NSTACKX_FALSE && fileInfo->isEndBlockReceived) {
-        FileSync(fileInfo);
-    }
+    UpdateFileListRecvStatus(fileManager, fileListTask, fileInfo, ret);
     free(buffer);
-    UpdateFileListRecvStatus(fileManager, fileList, fileInfo, ret);
     return ret;
 }
 
-static int32_t WriteBlockFrame(FileManager *fileManager, FileListTask *fileList)
+static int32_t WriteBlockFrame(FileManager *fileManager, FileListTask *fileListTask)
 {
     BlockFrame *blockFrame = NULL;
-    while (!ListIsEmpty(&fileList->innerRecvBlockHead)) {
-        if (CheckManager(fileManager) != NSTACKX_EOK || CheckFilelist(fileList) != NSTACKX_EOK) {
+    while (!ListIsEmpty(&fileListTask->ioBlockList)) {
+        if (CheckManager(fileManager) != NSTACKX_EOK || CheckFilelist(fileListTask) != NSTACKX_EOK) {
             break;
         }
-        blockFrame = (BlockFrame *)ListPopFront(&fileList->innerRecvBlockHead);
+        blockFrame = (BlockFrame *)ListPopFront(&fileListTask->ioBlockList);
         if (blockFrame == NULL) {
             DFILE_LOGE(TAG, "get a null block");
             continue;
         }
-        if (WriteSingleBlockFrame(fileManager, fileList, blockFrame) != NSTACKX_EOK) {
+        if (WriteSingleBlockFrame(fileManager, fileListTask, blockFrame) != NSTACKX_EOK) {
             DFILE_LOGE(TAG, "write block frame failed");
-            if (fileList->errCode != NSTACKX_EOK) {
+            if (fileListTask->errCode != NSTACKX_EOK) {
                 goto L_ERR_FILE_MANAGER;
             }
         }
@@ -679,8 +785,8 @@ static int32_t WriteBlockFrame(FileManager *fileManager, FileListTask *fileList)
         free(blockFrame);
         blockFrame = NULL;
 
-        if (fileList->innerRecvSize > 0) {
-            fileList->innerRecvSize--;
+        if (fileListTask->ioBlockListSize > 0) {
+            fileListTask->ioBlockListSize--;
         }
     }
     return NSTACKX_EOK;
@@ -719,6 +825,86 @@ static int32_t SwapRecvBlockListHead(MutexList *mutexList, uint8_t *isEmpty, Lis
     return NSTACKX_EOK;
 }
 
+static uint32_t SupSharePath(char *tmp, uint32_t tmpLen, const char *path, uint32_t pathLen)
+{
+    static const char SHARE_SEPARATOR = '\\';
+    static const uint8_t SHARE_SEPARATOR_NUM = 2;
+    if (pathLen < SHARE_SEPARATOR_NUM || path[0] != SHARE_SEPARATOR || path[1] != SHARE_SEPARATOR) {
+        return 0;
+    }
+
+    char* pos = strchr(path + SHARE_SEPARATOR_NUM, SHARE_SEPARATOR);
+    if (pos == NULL) {
+        LOGW(TAG, "unknown share path");
+        return 0;
+    }
+    uint32_t n = (uint32_t)(pos - path) + 1;
+    if (strncpy_s(tmp, tmpLen, path, n) != EOK) {
+        (void)memset_s(tmp, tmpLen, 0, tmpLen);
+        LOGE(TAG, "strcpy failed. errno %d", errno);
+        return 0;
+    }
+    return n;
+}
+
+int32_t TestAndCreateDirectory(const DFileSession *session, const char *path)
+{
+    uint32_t len, i;
+    char *tmp = NULL;
+    int32_t ret;
+
+    if (path == NULL || strlen(path) == 0) {
+        return NSTACKX_EINVAL;
+    }
+    if (CheckOpenAndCloseFdFunc(session)) {
+        return NSTACKX_EOK;
+    }
+    len = (uint32_t)strlen(path);
+
+    tmp = (char *)calloc(len + 1, sizeof(char));
+    if (tmp == NULL) {
+        LOGE(TAG, "tmp calloc error");
+        return NSTACKX_EFAILED;
+    }
+
+    for (i = SupSharePath(tmp, len + 1, path, len); i < len; i++) {
+        tmp[i] = path[i];
+        if (tmp[i] != PATH_SEPARATOR) {
+            continue;
+        }
+
+        if (DFileAccess(tmp, 0) == -1) {
+            ret = DFileMkdir(tmp, DEFAULT_NEW_PATH_AUTHORITY);
+            if (ret == -1 && errno != EEXIST) {
+                LOGI(TAG, "mkdir failed(%d)", errno);
+                free(tmp);
+                return NSTACKX_EFAILED;
+            }
+        }
+    }
+    free(tmp);
+    return NSTACKX_EOK;
+}
+
+static int32_t GenerateEmptyDir(FileListTask *fileList, FileInfo *fileInfo)
+{
+    char *dir = GetFullFilePath(fileList->storagePath, fileInfo->fileName);
+    if (dir == NULL) {
+        DFILE_LOGE(TAG, "Can't get full path");
+        return NSTACKX_EFAILED;
+    }
+
+    if (TestAndCreateDirectory((DFileSession *)fileList->context, dir) != NSTACKX_EOK) {
+        free(dir);
+        DFILE_LOGE(TAG, "create directory failed");
+        return NSTACKX_EFAILED;
+    }
+
+    int32_t ret = DFileCreateReceivedDir(dir, &(fileInfo->createDirStatus));
+    free(dir);
+    return ret;
+}
+
 static void GenerateAllEmptyFiles(FileListTask *fileList)
 {
     FileInfo *fileInfo = NULL;
@@ -728,16 +914,24 @@ static void GenerateAllEmptyFiles(FileListTask *fileList)
             continue;
         }
         fileInfo = &fileList->fileInfo[i];
-        ret = WriteToFile(fileInfo, 0, 0, NULL, fileList);
-        CloseFile(fileInfo);
+        if (fileInfo->specState == DFILE_SPEC_STATE_OPEN_FAIL) {
+            continue;
+        }
+        if (fileInfo->specState == DFILE_SPEC_STATE_ISDIR) {
+            ret = GenerateEmptyDir(fileList, fileInfo);
+        } else {
+            ret = WriteToFile(fileInfo, 0, 0, NULL, fileList);
+            CloseFile((DFileSession *)fileList->context, fileInfo);
+        }
         fileList->recvFileProcessed++;
 
         if (ret != NSTACKX_EOK) {
             DFILE_LOGE(TAG, "Create empty file error: transId %u, fileId %u", fileList->transId, fileInfo->fileId);
             NotifyFileMsg(fileList, fileInfo->fileId, FILE_MANAGER_RECEIVE_FAIL);
+            fileList->errCode = FILE_MANAGER_FILE_EOTHER;
+            return;
         } else {
-            DFILE_LOGI(TAG, "Create empty file successfully: transId %u, fileId %u", fileList->transId, 
-                    fileInfo->fileId);
+            DFILE_LOGI(TAG, "Create empty file success: transId %u, fileId %u", fileList->transId, fileInfo->fileId);
             NotifyFileMsg(fileList, fileList->fileInfo[i].fileId, FILE_MANAGER_RECEIVE_SUCCESS);
         }
     }
@@ -752,71 +946,93 @@ static void FileListRefreshFileRecvStatus(FileListTask *fileList)
     for (uint16_t i = 0; i < fileList->fileNum; i++) {
         if (FileGetRecvStatus(&fileList->fileInfo[i]) == STATE_RECEIVE_ONGOING) {
             fileList->fileInfo[i].errCode = FILE_MANAGER_FILE_EOTHER;
-            DFILE_LOGE(TAG, "file list will be stopped and set incompleted file %u to fail", 
-                    fileList->fileInfo[i].fileId);
+            DFILE_LOGE(TAG, "file list will be stopped and set incompleted file %u to fail",
+                       fileList->fileInfo[i].fileId);
             NotifyFileMsg(fileList, fileList->fileInfo[i].fileId, FILE_MANAGER_RECEIVE_FAIL);
         }
     }
     fileList->recvFileProcessed = fileList->fileNum;
 }
 
-static void RecvTaskProcess(FileManager *fileManager, FileListTask *fileList)
+static void RecvTaskProcess(FileManager *fileManager, FileListTask *fileListTask)
 {
     uint8_t isEmpty = NSTACKX_FALSE;
 
     while (NSTACKX_TRUE) {
-        if (CheckManager(fileManager) != NSTACKX_EOK || CheckFilelist(fileList) != NSTACKX_EOK ||
-            fileList->recvFileProcessed >= fileList->fileNum) {
+        if (CheckManager(fileManager) != NSTACKX_EOK || CheckFilelist(fileListTask) != NSTACKX_EOK ||
+            fileListTask->recvFileProcessed >= fileListTask->fileNum) {
             break;
         }
 
-        if (!fileList->isRecvEmptyFilesCreated) {
-            GenerateAllEmptyFiles(fileList);
-            fileList->isRecvEmptyFilesCreated = NSTACKX_TRUE;
+        if (!fileListTask->isRecvEmptyFilesCreated) {
+            GenerateAllEmptyFiles(fileListTask);
+            fileListTask->isRecvEmptyFilesCreated = NSTACKX_TRUE;
             continue;
         }
 
-        SemWait(&fileList->semStop);
-        if (CheckManager(fileManager) != NSTACKX_EOK || CheckFilelist(fileList) != NSTACKX_EOK) {
+        SemWait(&fileListTask->semStop);
+        if (CheckManager(fileManager) != NSTACKX_EOK || CheckFilelist(fileListTask) != NSTACKX_EOK) {
             break;
         }
-        if (SwapRecvBlockListHead(&fileList->recvBlockList, &isEmpty, &fileList->innerRecvBlockHead,
-            &(fileList->innerRecvSize)) != NSTACKX_EOK) {
-            DFILE_LOGE(TAG, "Swap receive block list head error:transId %u", fileList->transId);
-            fileList->errCode = FILE_MANAGER_EMUTEX;
+        if (SwapRecvBlockListHead(&fileListTask->mainloopBlockList, &isEmpty, &fileListTask->ioBlockList,
+            &(fileListTask->ioBlockListSize)) != NSTACKX_EOK) {
+            DFILE_LOGE(TAG, "Swap receive block list head error:transId %u", fileListTask->transId);
+            fileListTask->errCode = FILE_MANAGER_EMUTEX;
             break;
         }
         if (isEmpty) {
-            if (fileList->allFileDataReceived) {
-                fileList->dataWriteTimeoutCnt++;
+            if (fileListTask->allFileDataReceived) {
+                fileListTask->dataWriteTimeoutCnt++;
             }
-            if (fileList->dataWriteTimeoutCnt > NSTACKX_MAX_DATA_FWRITE_TIMEOUT_COUNT) {
+            if (fileListTask->dataWriteTimeoutCnt > NSTACKX_MAX_DATA_FWRITE_TIMEOUT_COUNT) {
+                fileListTask->errCode = FILE_MANAGER_FILE_EOTHER;
                 DFILE_LOGE(TAG, "some frames may lost or illegal and stop this file list");
                 break;
             }
             continue;
         } else {
-            fileList->dataWriteTimeoutCnt = 0;
+            fileListTask->dataWriteTimeoutCnt = 0;
         }
-        if (WriteBlockFrame(fileManager, fileList) != NSTACKX_EOK) {
+        if (WriteBlockFrame(fileManager, fileListTask) != NSTACKX_EOK) {
             DFILE_LOGE(TAG, "WriteBlockFrame error");
             continue;
         }
     }
-    FileListRefreshFileRecvStatus(fileList);
-    if (fileList->errCode != FILE_MANAGER_EOK) {
-        NotifyFileListMsg(fileList, FILE_MANAGER_RECEIVE_FAIL);
+    FileListRefreshFileRecvStatus(fileListTask);
+    if (fileListTask->errCode != FILE_MANAGER_EOK) {
+        NotifyFileListMsg(fileListTask, FILE_MANAGER_RECEIVE_FAIL);
         DFILE_LOGE(TAG, "recv task process failed");
     }
 }
 
-static void ClearFileList(FileManager *fileManager, FileListTask *fileList)
+static bool CheckAllFilesDone(FileListTask *fileListTask)
+{
+    bool allFilesDone = true;
+    for (uint32_t i = 0; i < fileListTask->fileNum; i++) {
+        if (fileListTask->fileInfo[i].errCode == FILE_MANAGER_EOK &&
+            fileListTask->fileInfo[i].receivedBlockNum == fileListTask->fileInfo[i].totalBlockNum) {
+            continue;
+        }
+        allFilesDone = false;
+        break;
+    }
+    return allFilesDone;
+}
+
+static void ClearFileList(FileManager *fileManager, FileListTask *fileListTask)
 {
     if (fileManager->isSender) {
-        ClearSendFileList(fileManager, fileList);
+        ClearSendFileList(fileManager, fileListTask);
     } else {
-        ClearIncompleteRecvFiles(fileList->storagePath, fileList);
-        ClearRecvFileList(fileList);
+        if (!CheckAllFilesDone(fileListTask)) {
+            DFileSession *session = (DFileSession *)fileManager->context;
+            if (session->clearPolicy == CLEAR_POLICY_ALL) {
+                ClearAllUnclearedRecvFiles(fileListTask->storagePath, fileListTask);
+            } else if (session->clearPolicy == CLEAR_POLICY_NOT_COMPLETE) {
+                ClearIncompleteRecvFiles(fileListTask->storagePath, fileListTask);
+            }
+        }
+        ClearRecvFileList(fileListTask);
     }
 }
 
@@ -861,6 +1077,7 @@ static void SetIOThreadName(uint32_t threadIdx)
 
 static void DoTaskProcess(FileManager *fileManager, FileListTask *fileList)
 {
+    ClockGetTime(CLOCK_MONOTONIC, &fileList->lastRecordTime);
     if (fileManager->isSender) {
         SendTaskProcess(fileManager, fileList);
     } else {
@@ -888,7 +1105,7 @@ static void *FileManagerThread(void *arg)
     uint32_t threadIdx = ctx->threadIdx;
     free(ctx);
     uint8_t isErrorOccurred = NSTACKX_FALSE;
-    FileListTask *fileList = NULL;
+    FileListTask *fileListTask = NULL;
     uint8_t isBind = NSTACKX_FALSE;
     FileManagerPre(fileManager, threadIdx);
     while (fileManager->runStatus == FILE_MANAGE_RUN) {
@@ -897,38 +1114,38 @@ static void *FileManagerThread(void *arg)
             break;
         }
         uint8_t isStopTaskDetached = NSTACKX_FALSE;
-        fileList = PrepareOneTaskByStatus(fileManager, FILE_LIST_STATUS_STOP, &isErrorOccurred);
+        fileListTask = PrepareOneTaskByStatus(fileManager, FILE_LIST_STATUS_STOP, &isErrorOccurred);
         if (isErrorOccurred) {
             fileManager->errCode = FILE_MANAGER_EMUTEX;
             NotifyFileManagerMsg(fileManager, FILE_MANAGER_INNER_ERROR);
             DFILE_LOGE(TAG, "error occuerd when get stop file list");
         }
-        if (fileList != NULL) {
+        if (fileListTask != NULL) {
             isStopTaskDetached = NSTACKX_TRUE;
-            DFILE_LOGI(TAG, "Thread %u is clearing fileList %u", threadIdx, fileList->transId);
-            ClearFileList(fileManager, fileList);
+            DFILE_LOGI(TAG, "Thread %u is clearing fileListTask %u", threadIdx, fileListTask->transId);
+            ClearFileList(fileManager, fileListTask);
         }
         if (isErrorOccurred || isStopTaskDetached) {
             continue;
         }
 
-        fileList = PrepareOneTaskByStatus(fileManager, FILE_LIST_STATUS_IDLE, &isErrorOccurred);
+        fileListTask = PrepareOneTaskByStatus(fileManager, FILE_LIST_STATUS_IDLE, &isErrorOccurred);
         if (isErrorOccurred) {
             fileManager->errCode = FILE_MANAGER_EMUTEX;
             NotifyFileManagerMsg(fileManager, FILE_MANAGER_INNER_ERROR);
             DFILE_LOGE(TAG, "error occuerd when get idle file list");
             continue;
         }
-        if (fileList == NULL || fileList->errCode != FILE_MANAGER_EOK) {
+        if (fileListTask == NULL || fileListTask->errCode != FILE_MANAGER_EOK) {
             continue;
         }
-        DFILE_LOGI(TAG, "Thread %u is processing for fileList %u", threadIdx, fileList->transId);
+        DFILE_LOGI(TAG, "Thread %u is processing for fileListTask %u", threadIdx, fileListTask->transId);
         if (isBind == NSTACKX_FALSE && fileManager->transFlag == NSTACKX_TRUE) {
             BindFileManagerThreadToTargetCpu(fileManager, threadIdx);
             isBind = NSTACKX_TRUE;
         }
-        DoTaskProcess(fileManager, fileList);
-        AfterTaskProcess(fileManager, fileList);
+        DoTaskProcess(fileManager, fileListTask);
+        AfterTaskProcess(fileManager, fileListTask);
     }
     return NULL;
 }
@@ -946,8 +1163,16 @@ static void WakeAllThread(FileManager *fileManager)
     LIST_FOR_EACH(list, &fileManager->taskList.head) {
         fileList = (FileListTask *)list;
         SemPost(&fileList->semStop);
-        para = &fileManager->sendBlockFrameListPara[fileList->bindedSendBlockListIdx];
-        SemPost(&para->semBlockListNotFull);
+        if (!CapsLinkSeq(fileManager->context)) {
+            para = &fileManager->sendBlockFrameListPara[fileList->bindedSendBlockListIdx];
+            SemPost(&para->semBlockListNotFull);
+        }
+    }
+    if (CapsLinkSeq(fileManager->context)) {
+        for (uint16_t j = 0; j < fileManager->sendFrameListNum; j++) {
+            para = &fileManager->sendBlockFrameListPara[j];
+            SemPost(&para->semBlockListNotFull);
+        }
     }
     if (PthreadMutexUnlock(&fileManager->taskList.lock) != 0) {
         DFILE_LOGE(TAG, "pthread mutex unlock error");
@@ -992,8 +1217,9 @@ static int32_t CreateFMThread(FileManager *fileManager)
         }
         ctx->fileManager = fileManager;
         ctx->threadIdx = i;
-        if ((PthreadCreate(&fileManager->fileManagerTid[i], NULL, FileManagerThread, ctx)) != 0) {
-            DFILE_LOGE(TAG, "the %u thread create failed", i + 1);
+        int ret = PthreadCreate(&fileManager->fileManagerTid[i], NULL, FileManagerThread, ctx);
+        if (ret != 0) {
+            DFILE_LOGE(TAG, "the %u thread create failed, ret %d", i + 1, ret);
             free(ctx);
             goto L_ERR_FILEMANAGER;
         }
@@ -1015,42 +1241,59 @@ L_ERR_FILEMANAGER:
 uint16_t GetStandardBlockSize(const FileManager *fileManager)
 {
     uint32_t standardBlockSize;
+    DFileSession *session = fileManager->context;
 
     if (fileManager->maxFrameLength <= offsetof(FileDataFrame, blockPayload)) {
         return 0;
     }
-
-    standardBlockSize = fileManager->maxFrameLength - offsetof(FileDataFrame, blockPayload);
-
+    if (CapsLinkSeq(fileManager->context)) {
+        standardBlockSize = fileManager->maxFrameLength - offsetof(FileDataFrameZS, blockPayload);
+    } else {
+        standardBlockSize = fileManager->maxFrameLength - offsetof(FileDataFrame, blockPayload);
+    }
     if (fileManager->keyLen > 0) {
-        if (standardBlockSize <= GCM_ADDED_LEN) {
+        if (standardBlockSize <= GCM_ADDED_LEN + DFILE_CHECKSUM_LENGTH) {
             return 0;
         }
         standardBlockSize -= GCM_ADDED_LEN;
+        if ((session != NULL) && CapsCrcCheck(session)) {
+            standardBlockSize -= DFILE_CHECKSUM_LENGTH;
+        }
+    }
+    if (UseHeaderEnc(session)) {
+        uint16_t headerEncLen = GetHeaderEncLen();
+        if (standardBlockSize < headerEncLen) {
+            DFILE_LOGE(TAG, "standardBlockSize/%u less than headerEncLen/%u", standardBlockSize, headerEncLen);
+            return 0;
+        }
+        standardBlockSize -= headerEncLen;
+    }
+    if (standardBlockSize == 0) {
+        DFILE_LOGE(TAG, "standardBlockSize is 0!");
     }
     return (uint16_t)standardBlockSize;
 }
 
+#if DFILE_SUPPORT_ENCRYPT
 int32_t SetCryptPara(FileListTask *fileList, const uint8_t key[], uint32_t keyLen)
 {
-    uint32_t aadLen;
-
+    uint32_t keyLenNew = keyLen;
     if (CapsChaCha(fileList->context)) {
         fileList->cryptPara.cipherType = CIPHER_CHACHA;
     } else {
         fileList->cryptPara.cipherType = CIPHER_AES_GCM;
-        keyLen = AES_128_KEY_LENGTH;
+        keyLenNew = AES_128_KEY_LENGTH;
     }
 
-    if (memcpy_s(fileList->cryptPara.key, sizeof(fileList->cryptPara.key), key, keyLen) != EOK) {
+    if (memcpy_s(fileList->cryptPara.key, sizeof(fileList->cryptPara.key), key, keyLenNew) != EOK) {
         DFILE_LOGE(TAG, "memcpy key failed");
         return NSTACKX_EFAILED;
     }
-    fileList->cryptPara.keylen = keyLen;
+    fileList->cryptPara.keylen = keyLenNew;
 
-    aadLen = sizeof(fileList->cryptPara.aad);
+    uint32_t aadLen = sizeof(fileList->cryptPara.aad);
     if (memset_s(fileList->cryptPara.aad, aadLen, GCM_AAD_CHAR, aadLen) != EOK) {
-        DFILE_LOGE(TAG, "memset aad failed");
+        LOGE(TAG, "memset aad failed");
         return NSTACKX_EFAILED;
     }
     fileList->cryptPara.aadLen = aadLen;
@@ -1059,9 +1302,10 @@ int32_t SetCryptPara(FileListTask *fileList, const uint8_t key[], uint32_t keyLe
         DFILE_LOGE(TAG, "failed to create crypt ctx");
         return NSTACKX_EFAILED;
     }
-    DFILE_LOGI(TAG, "set encrypt/decrypt type is %d", fileList->cryptPara.cipherType);
+    LOGI(TAG, "set encrypt/decrypt type is %d", fileList->cryptPara.cipherType);
     return NSTACKX_EOK;
 }
+#endif
 
 /*
  * Note that this interface is only called by dfile main thread now. If other thread wants to call it, must be very
@@ -1105,16 +1349,16 @@ L_ERR_FILE_MANAGER:
     return NULL;
 }
 
-int32_t GetFileBlockListSize(MutexList *taskList, uint32_t *recvListAllSize, uint32_t *recvInnerAllSize)
+int32_t GetFileBlockListSize(MutexList *taskList, uint32_t *mainloopListSize, uint32_t *ioListSize)
 {
     List *list = NULL;
     FileListTask *fileList = NULL;
-    uint32_t sum = 0;
-    uint32_t innerSum = 0;
+    uint32_t mainloopSum = 0;
+    uint32_t ioSum = 0;
 
     if (taskList == NULL) {
-        *recvListAllSize = 0;
-        *recvInnerAllSize = 0;
+        *mainloopListSize = 0;
+        *ioListSize = 0;
         return NSTACKX_EOK;
     }
     if (PthreadMutexLock(&taskList->lock) != 0) {
@@ -1125,16 +1369,16 @@ int32_t GetFileBlockListSize(MutexList *taskList, uint32_t *recvListAllSize, uin
         fileList = (FileListTask *)list;
         /* If the target filelist has been stopped, it will not be accessible by other thread. */
         if (fileList->runStatus != FILE_LIST_STATUS_STOP) {
-            sum += fileList->recvBlockList.size;
-            innerSum += fileList->innerRecvSize;
+            mainloopSum += fileList->mainloopBlockList.size;
+            ioSum += fileList->ioBlockListSize;
         }
     }
     if (PthreadMutexUnlock(&taskList->lock) != 0) {
         DFILE_LOGE(TAG, "pthread mutex unlock error");
         goto L_ERR_FILE_MANAGER;
     }
-    *recvListAllSize = sum;
-    *recvInnerAllSize = innerSum;
+    *mainloopListSize = mainloopSum;
+    *ioListSize = ioSum;
     return NSTACKX_EOK;
 L_ERR_FILE_MANAGER:
     return NSTACKX_EFAILED;
@@ -1148,7 +1392,11 @@ void RefreshBytesTransFerred(FileManager *fileManager, BlockFrame *block)
     while (block) {
         header = (DFileFrameHeader *)(void *)block->fileDataFrame;
         len += ntohs(header->length) + sizeof(DFileFrameHeader);
-        len -= sizeof(FileDataFrame);
+        if (CapsLinkSeq(fileManager->context)) {
+            len -= sizeof(FileDataFrameZS);
+        } else {
+            len -= sizeof(FileDataFrame);
+        }
         block = (BlockFrame *)(void *)(block->list.next);
     }
     if (len == 0) {
@@ -1186,7 +1434,8 @@ int32_t FileManagerStopTask(FileManager *fileManager, uint16_t transId, TaskStop
         } else {
             fileManager->stoppedTasksBytesTransferred += FileListGetBytesTransferred(fileList, fileManager->isSender);
         }
-        if (fileManager->isSender && fileList->bindedSendBlockListIdx < NSTACKX_MAX_CLIENT_SEND_THREAD_NUM) {
+        if (!CapsLinkSeq(fileManager->context) && fileManager->isSender &&
+            fileList->bindedSendBlockListIdx < NSTACKX_MAX_CLIENT_SEND_THREAD_NUM) {
             if (fileManager->sendBlockFrameListPara[fileList->bindedSendBlockListIdx].bandingTransNum > 0) {
                 fileManager->sendBlockFrameListPara[fileList->bindedSendBlockListIdx].bandingTransNum--;
             }
@@ -1213,14 +1462,14 @@ L_ERR_FILE_MANAGER:
     return NSTACKX_EFAILED;
 }
 
-int32_t FileManagerSetMaxFrameLength(FileManager *fileManager, uint16_t maxFrameLength)
+int32_t FileManagerSetMaxFrameLength(const DFileSession *session, FileManager *fileManager, uint16_t maxFrameLength)
 {
     uint32_t standardDataLength;
     if (CheckManager(fileManager) != NSTACKX_EOK) {
         DFILE_LOGE(TAG, "Invalid input");
         return NSTACKX_EINVAL;
     }
-    if (maxFrameLength <= offsetof(FileDataFrame, blockPayload) || maxFrameLength > NSTACKX_MAX_FRAME_SIZE) {
+    if (maxFrameLength <= offsetof(FileDataFrame, blockPayload) || maxFrameLength > session->maxFrameSize) {
         DFILE_LOGE(TAG, "max frame length is illegal");
         return NSTACKX_EINVAL;
     }
@@ -1235,6 +1484,7 @@ int32_t FileManagerSetMaxFrameLength(FileManager *fileManager, uint16_t maxFrame
     /* different peerInfo->dataFrameSize in two connection, choose a small one for fileManager */
     if (fileManager->maxFrameLength == 0) {
         fileManager->maxFrameLength = maxFrameLength;
+        DFILE_LOGE(TAG, "set fileManager->maxFrameLength %u", maxFrameLength);
         return NSTACKX_EOK;
     }
 
@@ -1271,18 +1521,18 @@ int32_t FileManagerSetWritePath(FileManager *fileManager, const char *storagePat
         return NSTACKX_EINVAL;
     }
 
-    if (fileManager->typedPathNum > 0) {
+    if (fileManager->typedPathNum > 0 || fileManager->commonStoragePath != NULL) {
         DFILE_LOGE(TAG, "typed storage paths has been set and can't set the common storage path");
         return NSTACKX_EINVAL;
     }
 
-    fileManager->commonStoragePath = realpath(storagePath, NULL);
+    fileManager->commonStoragePath = DFileRealPath((DFileSession *)fileManager->context, storagePath, NULL);
     if (fileManager->commonStoragePath == NULL) {
         DFILE_LOGE(TAG, "can't get canonicalized absolute pathname, error(%d)", errno);
         return NSTACKX_EFAILED;
     }
 
-    if (!IsAccessiblePath(storagePath, W_OK, S_IFDIR)) {
+    if (!IsAccessiblePath((DFileSession *)fileManager->context, storagePath, W_OK, S_IFDIR)) {
         DFILE_LOGE(TAG, "storage path is not a valid writable folder");
         free(fileManager->commonStoragePath);
         fileManager->commonStoragePath = NULL;
@@ -1300,7 +1550,7 @@ int32_t FileManagerSetWritePathList(FileManager *fileManager, char *path[], uint
         return NSTACKX_EINVAL;
     }
 
-    if (fileManager->commonStoragePath != NULL) {
+    if (fileManager->commonStoragePath != NULL || fileManager->typedPathNum > 0) {
         DFILE_LOGE(TAG, "common storage paths has been set and can't set the typed storage path");
         return NSTACKX_EFAILED;
     }
@@ -1318,7 +1568,6 @@ static int32_t AtomicParameterInit(FileManager *fileManager)
 {
     uint32_t i = 0;
     SendBlockFrameListPara *para = NULL;
-    uint32_t sendListSize = fileManager->maxSendBlockListSize;
 
     if (SemInit(&fileManager->semTaskListNotEmpty, 0, 0) != 0) {
         DFILE_LOGE(TAG, "semTaskListNotEmpty SemInit error");
@@ -1328,7 +1577,7 @@ static int32_t AtomicParameterInit(FileManager *fileManager)
     if (fileManager->isSender) {
         for (i = 0; i < fileManager->sendFrameListNum; i++) {
             para = &fileManager->sendBlockFrameListPara[i];
-            if (SemInit(&para->semBlockListNotFull, 0, sendListSize) != 0) {
+            if (SemInit(&para->semBlockListNotFull, 0, para->sendBlockFrameList.maxSize) != 0) {
                 DFILE_LOGE(TAG, "semTaskListNotEmpty SemInit error");
                 goto L_ERR_FILE_MANAGER;
             }
@@ -1373,20 +1622,21 @@ static int32_t InitAllCacheList(FileManager *fileManager)
 }
 
 static int32_t FileManagerInit(FileManager *fileManager, FileManagerMsgPara *msgPara, const uint8_t *key,
-                               uint32_t keyLen, uint16_t connType)
+                               uint32_t keyLen, ConnectType connType)
 {
+    DFileSession *session = (DFileSession *)msgPara->context;
+
     fileManager->runStatus = FILE_MANAGE_RUN;
     fileManager->errCode = FILE_MANAGER_EOK;
     fileManager->transFlag = NSTACKX_FALSE;
     if (fileManager->isSender) {
-        fileManager->sendFrameListNum = GetSendListNum();
-        fileManager->maxSendBlockListSize = GetMaxSendListSize(connType);
-        if (fileManager->maxSendBlockListSize == 0 || fileManager->sendFrameListNum == 0) {
+        fileManager->sendFrameListNum = GetSendListNum(connType, session);
+        if (fileManager->sendFrameListNum == 0) {
             DFILE_LOGE(TAG, "can't get valid send frame list num or size");
             return NSTACKX_EFAILED;
         }
-        DFILE_LOGI(TAG, "connect type is %u and send frame list number is %u max send list size is %u",
-             connType, fileManager->sendFrameListNum, fileManager->maxSendBlockListSize);
+        DFILE_LOGI(TAG, "connect type is %d and send frame list number is %u",
+                   connType, fileManager->sendFrameListNum);
     }
     if (IsEpollDescValid(msgPara->epollfd) && msgPara->msgReceiver != NULL) {
         fileManager->msgReceiver = msgPara->msgReceiver;
@@ -1396,18 +1646,28 @@ static int32_t FileManagerInit(FileManager *fileManager, FileManagerMsgPara *msg
     }
 
     if (keyLen > 0) {
+#if DFILE_SUPPORT_ENCRYPT
         if ((keyLen != AES_128_KEY_LENGTH && keyLen != CHACHA20_KEY_LENGTH) || key == NULL ||
             memcpy_s(fileManager->key, sizeof(fileManager->key), key, keyLen) != EOK) {
             DFILE_LOGE(TAG, "can't get valid key info.");
             return NSTACKX_EFAILED;
         }
         fileManager->keyLen = keyLen;
+        if (CapsZeroCopy(session)) {
+            DFILE_LOGE(TAG, "Encryption is not currently supported for zerocopy.");
+            return NSTACKX_EFAILED;
+        }
+#else
+        DFILE_LOGE(TAG, "DFile not support encrypt!");
+        (void)key;
+        return NSTACKX_EFAILED;
+#endif
     }
     return NSTACKX_EOK;
 }
 
 FileManager *FileManagerCreate(uint8_t isSender, FileManagerMsgPara *msgPara, const uint8_t *key,
-                               uint32_t keyLen, uint16_t connType)
+                               uint32_t keyLen, ConnectType connType)
 {
     FileManager *fileManager = NULL;
     if (isSender && (connType != CONNECT_TYPE_P2P && connType != CONNECT_TYPE_WLAN)) {
@@ -1458,12 +1718,13 @@ L_ERR_FILE_MANAGER:
 
 static int32_t AddRecvFileInfo(FileBaseInfo *fileBasicInfo, FileListTask *fmFileList, uint16_t standardBlockSize)
 {
-    uint32_t i;
+    int32_t i;
     char *fileName = NULL;
     FileInfo *fileInfo = NULL;
     for (i = 0; i < fmFileList->fileNum; i++) {
         if (fileBasicInfo[i].fileName == NULL || !IsFileNameLegal(fileBasicInfo[i].fileName)) {
-            DFILE_LOGE(TAG, "the %uth input fileName is NULL", i);
+            DFILE_LOGE(TAG, "the %uth input fileName is NULL or illegal", i);
+            i--;
             goto L_ERR_FILE_MANAGER;
         }
         fileName = fileBasicInfo[i].fileName;
@@ -1471,10 +1732,11 @@ static int32_t AddRecvFileInfo(FileBaseInfo *fileBasicInfo, FileListTask *fmFile
         fileInfo->fileName = (char *)calloc(strlen(fileName) + 1, sizeof(char));
         if (fileInfo->fileName == NULL) {
             DFILE_LOGE(TAG, "fileName calloc error");
+            i--;
             goto L_ERR_FILE_MANAGER;
         }
 
-        if (strcpy_s(fileInfo->fileName, strlen(fileName) + 1, fileName) != NSTACKX_EOK) {
+        if (strcpy_s(fileInfo->fileName, PATH_MAX, fileName) != NSTACKX_EOK) {
             DFILE_LOGE(TAG, "%uth fileName copy failed", i);
             goto L_ERR_FILE_MANAGER;
         }
@@ -1482,6 +1744,8 @@ static int32_t AddRecvFileInfo(FileBaseInfo *fileBasicInfo, FileListTask *fmFile
         fileInfo->fileSize = fileBasicInfo[i].fileSize;
         fileInfo->startOffset = fileBasicInfo[i].startOffset;
         fileInfo->fileId = fileBasicInfo[i].fileId;
+        fileInfo->specState = fileBasicInfo[i].specState;
+        fileInfo->toDelIfExist = false;
         fileInfo->standardBlockSize = standardBlockSize;
         fileInfo->totalBlockNum = (uint32_t)(fileInfo->fileSize / standardBlockSize);
         if (fileInfo->fileSize % standardBlockSize != 0) {
@@ -1495,9 +1759,10 @@ static int32_t AddRecvFileInfo(FileBaseInfo *fileBasicInfo, FileListTask *fmFile
     }
     return NSTACKX_EOK;
 L_ERR_FILE_MANAGER:
-    for (i = 0; i < fmFileList->fileNum; i++) {
+    while (i >= 0) {
         free(fmFileList->fileInfo[i].fileName);
         fmFileList->fileInfo[i].fileName = NULL;
+        i--;
     }
     return NSTACKX_EFAILED;
 }
@@ -1515,6 +1780,8 @@ static FileListTask *CreateRecvFileList(RecvFileListInfo *fileListInfo, const ch
     fmFileList->fileNum = fileListInfo->fileNum;
     fmFileList->storagePath = storagePath;
     fmFileList->noSyncFlag = fileListInfo->noSyncFlag;
+    fmFileList->pathType = fileListInfo->pathType;
+
     if (SemInit(&fmFileList->semStop, 0, 0) != 0) {
         DFILE_LOGE(TAG, "SemInit error");
         free(fmFileList);
@@ -1524,15 +1791,15 @@ static FileListTask *CreateRecvFileList(RecvFileListInfo *fileListInfo, const ch
     fmFileList->stopType = FILE_LIST_TRANSFER_FINISH;
     fmFileList->isOccupied = NSTACKX_FALSE;
     fmFileList->errCode = FILE_MANAGER_EOK;
-    ListInitHead(&fmFileList->innerRecvBlockHead);
-    if (MutexListInit(&fmFileList->recvBlockList, maxRecvBlockListSize) != NSTACKX_EOK) {
+    ListInitHead(&fmFileList->ioBlockList);
+    if (MutexListInit(&fmFileList->mainloopBlockList, maxRecvBlockListSize) != NSTACKX_EOK) {
         DFILE_LOGE(TAG, "receive block list init error");
         goto L_ERR_FILE_MANAGER;
     }
     fmFileList->recvFileProcessed = 0;
     fmFileList->isRecvEmptyFilesCreated = NSTACKX_FALSE;
     if (AddRecvFileInfo(fileListInfo->fileBasicInfo, fmFileList, standardBlockSize) != NSTACKX_EOK) {
-        MutexListDestory(&fmFileList->recvBlockList);
+        MutexListDestory(&fmFileList->mainloopBlockList);
         goto L_ERR_FILE_MANAGER;
     }
     if (msgPara != NULL) {
@@ -1560,6 +1827,15 @@ char *GetStoragePathByType(FileManager *fileManager, uint16_t pathType)
     return NULL;
 }
 
+static void SetMpPara(FileListTask *fmFileList, FileListMsgPara *msgPara)
+{
+    fmFileList->vtransFlag = msgPara->vtransFlag;
+    fmFileList->onRenameFile = msgPara->onRenameFile;
+    fmFileList->vtransRealFileId = msgPara->vtransRealFileId;
+    fmFileList->vtransRealTransId = msgPara->vtransRealTransId;
+    fmFileList->isFirstVtransOfFile = NSTACKX_FALSE;
+}
+
 int32_t FileManagerRecvFileTask(FileManager *fileManager, RecvFileListInfo *fileListInfo, FileListMsgPara *msgPara)
 {
     FileListTask *fmFileList = NULL;
@@ -1585,6 +1861,7 @@ int32_t FileManagerRecvFileTask(FileManager *fileManager, RecvFileListInfo *file
         DFILE_LOGE(TAG, "max frame length is too small");
         return NSTACKX_EFAILED;
     }
+    DFILE_LOGI(TAG, "standard block size is %hu", standardBlockSize);
     fmFileList = CreateRecvFileList(fileListInfo, storagePath, standardBlockSize, msgPara,
                                     fileManager->maxRecvBlockListSize);
     if (fmFileList == NULL) {
@@ -1594,11 +1871,14 @@ int32_t FileManagerRecvFileTask(FileManager *fileManager, RecvFileListInfo *file
     fmFileList->epollfd = fileManager->epollfd;
     fmFileList->eventNodeChain = fileManager->eventNodeChain;
     fmFileList->maxFrameLength = fileManager->maxFrameLength;
+    SetMpPara(fmFileList, msgPara);
+#if DFILE_SUPPORT_ENCRYPT
     if (fileManager->keyLen > 0 && SetCryptPara(fmFileList, fileManager->key, fileManager->keyLen) != NSTACKX_EOK) {
         ClearRecvFileList(fmFileList);
         DFILE_LOGE(TAG, "fail to set crypto para");
         return NSTACKX_EFAILED;
     }
+#endif
 
     if (MutexListAddNode(&fileManager->taskList, &fmFileList->list, NSTACKX_FALSE) != NSTACKX_EOK) {
         DFILE_LOGE(TAG, "Add task to list error");
@@ -1612,7 +1892,7 @@ int32_t FileManagerRecvFileTask(FileManager *fileManager, RecvFileListInfo *file
     return NSTACKX_EOK;
 }
 
-static int32_t PushRecvBlockFrame(FileListTask *fileList, FileDataFrame *frame)
+static int32_t PushRecvBlockFrame(FileListTask *fileList, FileDataFrame *frame, uint8_t socketIndex)
 {
     BlockFrame *blockFrame = NULL;
     int32_t ret;
@@ -1623,12 +1903,13 @@ static int32_t PushRecvBlockFrame(FileListTask *fileList, FileDataFrame *frame)
         DFILE_LOGE(TAG, "memory calloc failed");
         return FILE_MANAGER_ENOMEM;
     }
+    blockFrame->socketIndex = socketIndex;
     blockFrame->fileDataFrame = frame;
     isRetran = frame->header.flag & NSTACKX_DFILE_DATA_FRAME_RETRAN_FLAG;
     if (isRetran) {
-        ret = MutexListAddNode(&fileList->recvBlockList, &blockFrame->list, NSTACKX_TRUE);
+        ret = MutexListAddNode(&fileList->mainloopBlockList, &blockFrame->list, NSTACKX_TRUE);
     } else {
-        ret = MutexListAddNode(&fileList->recvBlockList, &blockFrame->list, NSTACKX_FALSE);
+        ret = MutexListAddNode(&fileList->mainloopBlockList, &blockFrame->list, NSTACKX_FALSE);
     }
     if (ret != NSTACKX_EOK) {
         free(blockFrame);
@@ -1639,29 +1920,57 @@ static int32_t PushRecvBlockFrame(FileListTask *fileList, FileDataFrame *frame)
     return FILE_MANAGER_EOK;
 }
 
-static int32_t CheckFileBlockListOverflow(FileManager *fileManager)
+static int32_t CheckFileBlockListOverflow(FileManager *fileManager, int32_t *errCode)
 {
-    uint32_t recvListAllSize;
-    uint32_t recvInnerAllSize;
+    uint32_t mainloopListSize;
+    uint32_t ioListSize;
 
-    if (GetFileBlockListSize(&fileManager->taskList, &recvListAllSize, &recvInnerAllSize) != NSTACKX_EOK) {
+    *errCode = NSTACKX_EOK;
+    if (GetFileBlockListSize(&fileManager->taskList, &mainloopListSize, &ioListSize) != NSTACKX_EOK) {
         fileManager->errCode = FILE_MANAGER_EMUTEX;
         NotifyFileManagerMsg(fileManager, FILE_MANAGER_INNER_ERROR);
         DFILE_LOGE(TAG, "failed to get GetFileBlockListSize");
+        *errCode = NSTACKX_EFAILED;
         return NSTACKX_EFAILED;
     }
-    if (recvListAllSize >= fileManager->maxRecvBlockListSize) {
+#ifdef ABM_SWITCH
+    SetWarningBufferWrite(mainloopListSize /
+        (fileManager->maxRecvBlockListSize / PERCENT_TIMES));
+    if (GetWarningBufferWrite() >= WARNING_BUFFER_WRITE_THRESHOLD) {
+        DFILE_LOGD(TAG, "current write buffer: %d", GetWarningBufferWrite());
+    }
+#endif
+    if (ioListSize == 0) {
+        *errCode = NSTACKX_EAGAIN;
+    }
+
+    if (mainloopListSize >= fileManager->maxRecvBlockListSize) {
+        DFILE_LOGE(TAG, "mainloop block frame list is too big");
+        *errCode = NSTACKX_OVERFLOW;
         return NSTACKX_EFAILED;
     }
+
+#if defined(NSTACKX_DEVICE_L1) || defined(NSTACKX_DEVICE_L2)
+    uint32_t recvListMem = (ioListSize + mainloopListSize) * GetBlockFrameSize(fileManager);
+    if (recvListMem > FILE_RECV_LIST_MAX_MEM) {
+        fileManager->frameListBigCount++;
+#ifndef NSTACKX_WITH_LITEOS
+        DFILE_LOGE(TAG, "total block frame list is too big");
+#endif
+        *errCode = NSTACKX_OVERFLOW;
+        return NSTACKX_EFAILED;
+    }
+#endif
 
     return NSTACKX_EOK;
 }
 
-int32_t FileManagerFileWrite(FileManager *fileManager, FileDataFrame *frame)
+int32_t FileManagerFileWrite(FileManager *fileManager, FileDataFrame *frame, uint8_t socketIndex)
 {
     uint16_t transId;
     FileListTask *fileList = NULL;
     uint8_t isErrorOccurred = NSTACKX_FALSE;
+    int32_t errcode = NSTACKX_EOK;
     BlockFrame block = {
         .list = {NULL, NULL},
         .fileDataFrame = frame,
@@ -1683,11 +1992,13 @@ int32_t FileManagerFileWrite(FileManager *fileManager, FileDataFrame *frame)
         return NSTACKX_EFAILED;
     }
 
-    if (CheckFileBlockListOverflow(fileManager) != NSTACKX_EOK) {
-        return NSTACKX_EFAILED;
+    if (CheckFileBlockListOverflow(fileManager, &errcode) != NSTACKX_EOK) {
+        NotifyTransAddRetryNode(fileManager->context, (DFileFrame *)frame, 0);
+        free(frame);
+        return NSTACKX_EOK;
     }
     RefreshBytesTransFerred(fileManager, &block);
-    fileList->errCode = PushRecvBlockFrame(fileList, frame);
+    fileList->errCode = PushRecvBlockFrame(fileList, frame, socketIndex);
     if (fileList->errCode != FILE_MANAGER_EOK) {
         DFILE_LOGE(TAG, "add frame to recv block list failed");
         NotifyFileListMsg(fileList, FILE_MANAGER_RECEIVE_FAIL);
@@ -1741,13 +2052,14 @@ void FileManagerDestroy(FileManager *fileManager)
     DFILE_LOGI(TAG, "Destroy successfully!");
 }
 
-uint8_t FileManagerIsRecvBlockWritable(FileManager *fileManager, uint16_t transId)
+uint8_t FileManagerIsRecvBlockWritable(FileManager *fileManager, uint16_t transId, int32_t *errCode)
 {
     if (fileManager == NULL || fileManager->isSender || transId == 0) {
+        DFILE_LOGE(TAG, "fileManager is not writable");
         return NSTACKX_FALSE;
     }
 
-    if (CheckFileBlockListOverflow(fileManager) != NSTACKX_EOK) {
+    if (CheckFileBlockListOverflow(fileManager, errCode) != NSTACKX_EOK) {
         return NSTACKX_FALSE;
     }
 
@@ -1795,8 +2107,8 @@ int32_t FileManagerGetBytesTransferred(FileManager *fileManager, uint64_t *bytes
     }
     /* for sender, can't return all bytes before there is unstopped task. */
     if (ret == fileManager->totalBytes && fileManager->isSender && runningTaskBytesTransferred > 0) {
-        if (ret > NSTACKX_DEFAULT_FRAME_SIZE) {
-            ret -= NSTACKX_DEFAULT_FRAME_SIZE;
+        if (ret > NSTACKX_DEFAULT_FRAME_SIZE_V6) {
+            ret -= NSTACKX_DEFAULT_FRAME_SIZE_V6;
         } else {
             ret = 0;
         }
@@ -1820,7 +2132,8 @@ int32_t FileManagerGetTransUpdateInfo(FileManager *fileManager, uint16_t transId
     FileListTask *fileList = NULL;
     uint8_t isFound = NSTACKX_FALSE;
     List *list = NULL;
-    uint64_t totalBytesPtr, bytesTransPtr;
+    uint64_t totalBytesPtr = 0;
+    uint64_t bytesTransPtr = 0;
     if (fileManager == NULL || totalBytes == NULL || bytesTransferred == NULL) {
         return NSTACKX_EFAILED;
     }
@@ -1856,39 +2169,10 @@ L_ERR_FILE_MANAGER:
     return NSTACKX_EFAILED;
 }
 
-uint8_t GetBlockHeadFlag(uint8_t isStartFrame, uint8_t isEndFrame)
-{
-    uint8_t headFlag;
-
-    if (isEndFrame) {
-        headFlag = NSTACKX_DFILE_DATA_FRAME_END_FLAG;
-    } else if (isStartFrame) {
-        headFlag = NSTACKX_DFILE_DATA_FRAME_START_FLAG;
-    } else {
-        headFlag = NSTACKX_DFILE_DATA_FRAME_CONTINUE_FLAG;
-    }
-    return headFlag;
-}
-
-void FileManagerCLearReadOutSet(FileListTask *fileList)
-{
-    if (PthreadMutexLock(&fileList->newReadOutSet.lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex lock error");
-        return;
-    }
-
-    fileList->newReadOutSet.blockSequence = 0;
-    fileList->newReadOutSet.fileId = 0;
-
-    if (PthreadMutexUnlock(&fileList->newReadOutSet.lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex unlock error");
-        return;
-    }
-}
-
 static FileRecvState FileGetRecvStatus(FileInfo *fileInfo)
 {
-    if (fileInfo->errCode != FILE_MANAGER_EOK) {
+    if (fileInfo->errCode != FILE_MANAGER_EOK ||
+        fileInfo->specState == DFILE_SPEC_STATE_OPEN_FAIL) {
         return STATE_RECEIVE_DONE_FAIL;
     } else {
         if (fileInfo->fileSize == 0 || fileInfo->receivedBlockNum == fileInfo->totalBlockNum) {
@@ -1993,129 +2277,5 @@ int32_t FileManagerSetAllDataReceived(FileManager *fileManager, uint16_t transId
 L_ERR_FILE_MANAGER:
     fileManager->errCode = FILE_MANAGER_EMUTEX;
     NotifyFileManagerMsg(fileManager, FILE_MANAGER_INNER_ERROR);
-    return NSTACKX_EFAILED;
-}
-
-void ClearTransStateList(DFileSession *session)
-{
-    List *tmp = NULL;
-    List *pos = NULL;
-    if (session == NULL || ListIsEmpty(&session->tranIdStateList.head))
-        return;
-
-    if (PthreadMutexLock(&session->tranIdStateList.lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex lock error");
-        return;
-    }
-
-    LIST_FOR_EACH_SAFE(pos, tmp, &session->tranIdStateList.head) {
-        TransStateNode *node = (TransStateNode *)pos;
-        ListRemoveNode(&node->list);
-        free(node);
-        session->tranIdStateList.size--;
-    }
-
-    if (PthreadMutexUnlock(&session->tranIdStateList.lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex unlock error");
-        return;
-    }
-
-    return;
-}
-
-int32_t SetTransIdState(DFileSession *session, uint16_t transId, TransIdState state)
-{
-    List *curFront = NULL;
-    uint8_t errorFlag = NSTACKX_FALSE;
-    uint8_t isPoped;
-
-    if (session == NULL)
-        return NSTACKX_EFAILED;
-
-    if (session->sessionType == DFILE_SESSION_TYPE_CLIENT) {
-        return NSTACKX_EOK;
-    }
-    TransIdState curState = STATE_TRANS_INIT;
-    TransStateNode *node = GetTransIdState(session, transId, &curState);
-    if (node == NULL) {
-        node = (TransStateNode *)calloc(1, sizeof(TransStateNode));
-        if (node == NULL) {
-            return NSTACKX_EFAILED;
-        }
-        node->transId = transId;
-        node->transIdState = state;
-        if (MutexListAddNode(&session->tranIdStateList, &node->list, 0) != NSTACKX_EOK) {
-            free(node);
-            return NSTACKX_EFAILED;
-        }
-        if (session->tranIdStateList.size == session->tranIdStateList.maxSize) {
-            if (MutexListPopFront(&session->tranIdStateList, &curFront, &isPoped) != NSTACKX_EOK) {
-                DFILE_LOGE(TAG, "Pop tranIdStateList head error");
-                errorFlag = NSTACKX_TRUE;
-            }
-            if (isPoped) {
-                TransStateNode *tmp = (TransStateNode *)curFront;
-                free(tmp);
-                tmp = NULL;
-            }
-        }
-        return (errorFlag ? NSTACKX_EFAILED : NSTACKX_EOK);
-    }
-
-    if (curState == state) {
-        return NSTACKX_EOK;
-    }
-
-    node->transIdState = state;
-    return NSTACKX_EOK;
-}
-
-TransStateNode *GetTransIdState(DFileSession *session, uint16_t transId, TransIdState *state)
-{
-    List *pos = NULL;
-    TransStateNode *node = NULL;
-    uint8_t find = NSTACKX_FALSE;
-
-    if (session == NULL || ListIsEmpty(&session->tranIdStateList.head))
-        return NULL;
-
-    if (PthreadMutexLock(&session->tranIdStateList.lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex lock error");
-        return NULL;
-    }
-    LIST_FOR_EACH(pos, &session->tranIdStateList.head) {
-        node = (TransStateNode *)pos;
-        if (node->transId == transId) {
-            *state = node->transIdState;
-            find = NSTACKX_TRUE;
-            break;
-        }
-    }
-
-    if (PthreadMutexUnlock(&session->tranIdStateList.lock) != 0) {
-        DFILE_LOGE(TAG, "pthread mutex unlock error");
-        return NULL;
-    }
-    return (find ? node : NULL);
-}
-
-int32_t IsTransIdDone(DFileSession *session, uint16_t transId)
-{
-    TransIdState state = STATE_TRANS_INIT;
-    TransStateNode *node = NULL;
-
-    if (session != NULL && session->sessionType == DFILE_SESSION_TYPE_CLIENT) {
-        return NSTACKX_EOK;
-    }
-    node = GetTransIdState(session, transId, &state);
-    if (node == NULL) {
-        return NSTACKX_EFAILED;
-    }
-
-    if (state == STATE_TRANS_DONE) {
-        DFILE_LOGE(TAG, "trans %u is transfer done already", transId);
-        return NSTACKX_EOK;
-    }
-
     return NSTACKX_EFAILED;
 }

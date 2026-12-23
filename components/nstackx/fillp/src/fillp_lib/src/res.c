@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -45,6 +45,7 @@ struct GlobalResource g_resource = {
         0,                                               /* common.reserve */
         FILLP_DYMM_INST_SEND_BUF_SIZE,                   /* common.sendCache */
         FILLP_DYMM_INST_RECV_BUF_SIZE,                   /* common.recvCache */
+        FILLP_DEFAULT_MAX_ASSIST_MSG_ITEM_NUM,           /* common.maxAssistMsgItemNum */
         0,                                               /* uint32_reserve */
     },
     {
@@ -55,10 +56,13 @@ struct GlobalResource g_resource = {
         FILLP_DEFAULT_MAX_RATE_PERCENTAGE,     /* flowControl.maxRatePercentage */
         FILLP_DEFAULT_NACK_REPEAT_TIMES,       /* flowControl.nackRepeatTimes */
         FILLP_DEFAULT_PKT_LOSS_ALLOW,          /* flowControl.pktLossAllow */
+        FILLP_DEFAULT_FEC_ENABLE,              /* flowControl.fecEnable */
         FILLP_ALG_DEFAULT_TYPE,                /* flowControl.fcAlg */
         FILLP_FAIRNESS_TYPE_NONE,              /* flowControl.supportFairness */
+        FILLP_DEFAULT_MAX_REDUNDANCY_NUM,      /* flowControl.maxRedundancyNumber */
         FILLP_DEFAULT_STACK_CORE_LIMIT_RATE    /* flowControl.limitRate */
     },
+    FILLP_ENABLE_10G_CONFIGS_FOR_EBACKUP_PDT,     /* enableDefault10gConfigsForEbackupPdt */
     FILLP_FC_PKT_LOSS_PROBE_THRESH_MAX_EXT,       /* pktLossThresHoldMax */
     FILLP_TIMING_WHEEL_ACCURACY_EXT,              /* timingWheelAccuracy */
     FILLP_MAXIMAL_ACK_NUM_LIMITATION_EXT,         /* maximalAckNumLimit */
@@ -76,11 +80,10 @@ struct GlobalResource g_resource = {
     FILLP_FLOW_CONTROL_MULTI_NUM_INITIAL_VAL_EXT, /* fcControlMultiNumInitialValue */
     FILLP_FC_MULTI_ADJUST_CONST_EXT,              /* fcMultiAdjustConst */
     FILLP_FLOW_CONTROL_MULTI_NUM_STEP_EXT,        /* fcMultiNumStep */
-    FILLP_FC_NINETY_PERCENT_VAL_EXT,               /* fcNightyPercentVal */
+    FILLP_FC_NINTY_PERCENT_VAL_EXT,               /* fcNightyPercentVal */
     FILLP_DEFAULT_BFULL_CPU_THRESHOLD_RATE_EXT,   /* fullCpuUseThresholdRate */
     0                                             /* uint32_reserve */
 };
-
 
 #if FILLP_DEFAULT_UDP_SEND_MSG_NUM > FILLP_VLEN /* refer to FillpSendOne function for more details */
 #error "FILLP_DEFAULT_UDP_SEND_MSG_NUM can't be greater then FILLP_VLEN"
@@ -101,6 +104,7 @@ void InitGlobalResourceDefault(void)
     g_resource.common.cpuCoreUse = FILLP_DEFAULT_CPU_CORE_USE;
     g_resource.common.sendCache = FILLP_DYMM_INST_SEND_BUF_SIZE;
     g_resource.common.recvCache = FILLP_DYMM_INST_RECV_BUF_SIZE;
+    g_resource.common.maxAssistMsgItemNum = FILLP_DEFAULT_MAX_ASSIST_MSG_ITEM_NUM;
 
     g_resource.flowControl.maxRate = FILLP_DEFAULT_MAX_RATE;
     g_resource.flowControl.maxRecvRate = FILLP_DEFAULT_MAX_RECV_RATE;
@@ -110,9 +114,12 @@ void InitGlobalResourceDefault(void)
     g_resource.flowControl.nackRepeatTimes = FILLP_DEFAULT_NACK_REPEAT_TIMES;
     g_resource.flowControl.pktLossAllow = FILLP_DEFAULT_PKT_LOSS_ALLOW;
 
+    g_resource.flowControl.fecEnable = FILLP_DEFAULT_FEC_ENABLE;
     g_resource.flowControl.supportFairness = FILLP_FAIRNESS_TYPE_NONE;
+    g_resource.flowControl.maxRedundancyNumber = FILLP_DEFAULT_MAX_REDUNDANCY_NUM;
     g_resource.flowControl.limitRate = FILLP_DEFAULT_STACK_CORE_LIMIT_RATE;
 
+    g_resource.enableDefault10gConfigsForEbackupPdt = FILLP_ENABLE_10G_CONFIGS_FOR_EBACKUP_PDT;
     g_resource.pktLossThresHoldMax = FILLP_FC_PKT_LOSS_PROBE_THRESH_MAX_EXT;
     g_resource.timingWheelAccuracy = FILLP_TIMING_WHEEL_ACCURACY_EXT;
     g_resource.maximalAckNumLimit = FILLP_MAXIMAL_ACK_NUM_LIMITATION_EXT;
@@ -127,7 +134,7 @@ void InitGlobalResourceDefault(void)
     g_resource.fcControlMultiNumInitialValue = FILLP_FLOW_CONTROL_MULTI_NUM_INITIAL_VAL_EXT;
     g_resource.fcMultiAdjustConst = FILLP_FC_MULTI_ADJUST_CONST_EXT;
     g_resource.fcMultiNumStep = FILLP_FLOW_CONTROL_MULTI_NUM_STEP_EXT;
-    g_resource.fcNightyPercentVal = FILLP_FC_NINETY_PERCENT_VAL_EXT;
+    g_resource.fcNightyPercentVal = FILLP_FC_NINTY_PERCENT_VAL_EXT;
     g_resource.fullCpuUseThresholdRate = FILLP_DEFAULT_BFULL_CPU_THRESHOLD_RATE_EXT;
 }
 #ifdef __cplusplus

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,6 +16,14 @@
 #ifndef FILLP_H
 #define FILLP_H
 
+#include "fillpinc.h"
+#include "fillp_os.h"
+#include "hlist.h"
+#include "lf_ring.h"
+#include "queue.h"
+#include "log.h"
+#include "opt.h"
+#include "skiplist.h"
 #include "fillp_pcb.h"
 #include "fillp_cookie.h"
 
@@ -65,12 +73,19 @@ extern "C" {
                                                                of the 1st fragment of the frame */
 #define FILLP_ITEM_FLAGS_FRAME_LAST_FRAG_START 0x00000002u /* mark the item is the 1st pkt
                                                               of the last fragment of the frame */
-
+#define FILLP_ITEM_FLAGS_LAYER_FIRST_FRAG_START 0x00000004u
+#define FILLP_ITEM_FLAGS_FRAME_LAST_FRAG_END 0x00000008u /* mark the item is the last pkt
+                                                            of the last fragment of the frame */
 #define FILLP_ITEM_FLAGS_APP_LIMITED 0x00000100
 #define FILLP_ITEM_FLAGS_FIRST_PKT 0x00000200
 #define FILLP_ITEM_FLAGS_LAST_PKT 0x00000400
 #define FILLP_ITEM_FLAGS_APP_LARGE_DATA 0x00000800
 #define FILLP_ITEM_FLAGS_REDUNDANT 0x00001000
+#define FILLP_ITEM_FLAGS_IN_FRAME_LIST 0x00002000
+#define FILLP_ITEM_FLAGS_DEL_FRAME_LIST 0x00004000
+#ifdef FILLP_SUPPORT_MP
+#define FILLP_ITEM_FLAGS_PKT_SUBFLOW 0x00008000
+#endif
 
 #define FILLP_ITEM_FLAGS_FIRST_PKT_FOR_CAL_COST (FILLP_ITEM_FLAGS_APP_LARGE_DATA | FILLP_ITEM_FLAGS_FIRST_PKT)
 #define FILLP_ITEM_FLAGS_LAST_PKT_FOR_CAL_COST (FILLP_ITEM_FLAGS_APP_LARGE_DATA | FILLP_ITEM_FLAGS_LAST_PKT)
@@ -88,15 +103,25 @@ struct FillpPcbItem {
     FILLP_UINT16 dataLen;    /* Data Len */
     FILLP_UINT16 dataOptLen; /* Data option Len */
     FILLP_UINT32 dataOptFlag;
+    FILLP_UINT16 redunCount; /* redundant count */
+    FILLP_UINT16 redunState;
+    FILLP_UINT16 rand;
     FILLP_UINT8 sendCount;
     FILLP_UINT8 resendTrigger;
     FILLP_UINT32 flags;
     FILLP_UINT32 infCount; /* send success and flight in cap count */
     FILLP_LLONG firstSendTimestamp;
     FILLP_LLONG lastSendTimestamp;
+    /* [[VPP-108][2016-05-03]] Added End: 64 Bit Padding Re-Check */
     FILLP_LLONG appSendTimestamp;
     FILLP_UINT32 appSendSize;
-
+#ifdef FILLP_SUPPORT_MP
+    FILLP_UINT32 subSeqNum;
+    void *mpHeader;
+    FILLP_UINT8 mpHeaderLen;
+    FILLP_UINT8 subflowIndex;
+    FILLP_BOOL fromMasterFlow;
+#endif
     FILLP_LLONG rxTimeStamp;
     struct FillpFrameItem *frame;
 };
@@ -147,6 +172,10 @@ struct FillpPktHead {
  */
 #define FILLP_PACK_OPT_HLEN 3
 #define FILLP_PACK_OPT_HRBB 0x01
+#ifdef FILLP_SUPPORT_BW_DET
+#define FILLP_PACK_OPT_PKT_IVAR 0x02
+#endif
+#define FILLP_PACK_OPT_FRAME_RTT 0x03
 
 typedef struct InnerfillpPackOption {
     FILLP_UINT8 type;
@@ -162,6 +191,11 @@ typedef struct {
     FILLP_UINT16 windowMean;
     FILLP_UINT32 windowVar;
 } FillpPackOptionPktIvarData;
+
+typedef struct {
+    FILLP_UINT32 frameSeq;
+    FILLP_UINT32 recvCost;
+} FillpPackOptionFrameRttInfo;
 
 #define FILLP_PACK_FLAG_WITH_RTT 0x0001
 #define FILLP_PACK_FLAG_REQURE_RTT 0x0002
@@ -222,7 +256,6 @@ struct FillpPktNack {
     FILLP_UINT32 lastPktNum;
 };
 
-
 struct FillpPktNackWithRandnum {
     struct FillpPktNack nack;
     FILLP_ULLONG randomNum;
@@ -241,9 +274,9 @@ struct FillpSeqPktNum {
 #define FILLP_SUPPORT_ALG_2   0X02
 #define FILLP_SUPPORT_ALG_3    0X04
 #define FILLP_SUPPORT_ALG_MSG    0X08
-#define FILLP_SUPPORT_ALG_HIGHEST_INDEX 3
+#define FILLP_SUPPORT_ALG_HIGHEST_INDEX 4
 #define FILLP_SUPPORT_ALG_HIGHEST FILLP_SUPPORT_ALG_N(FILLP_SUPPORT_ALG_HIGHEST_INDEX)
-#define FILLP_SUPPORT_ALGS FILLP_SUPPORT_ALG_3
+#define FILLP_SUPPORT_ALGS (FILLP_SUPPORT_ALG_1 | FILLP_SUPPORT_ALG_2 | FILLP_SUPPORT_ALG_3 | FILLP_SUPPORT_ALG_MSG)
 
 struct FillpPktConnReqAck {
     char head[FILLP_HLEN];
@@ -272,7 +305,10 @@ enum FillpPacketExt {
     FILLP_PKT_EXT_CONNECT_CONFIRM_CARRY_PKT_SIZE,
     FILLP_PKT_EXT_CONNECT_CARRY_CHARACTER,
     FILLP_PKT_EXT_CONNECT_CARRY_FC_ALG,
-    FILLP_PKT_EXT_BUTT = 0xff
+    FILLP_PKT_EXT_CONNECT_CARRY_MP_CAPABILITY,
+    FILLP_PKT_EXT_CONNECT_CARRY_MTP_MAC_ADDR,
+    FILLP_PKT_EXT_CONNECT_CARRY_MTP_PORT,
+    FILLP_PKT_EXT_BUTT,
 };
 
 struct FillpPktConnConfirm {
@@ -280,7 +316,7 @@ struct FillpPktConnConfirm {
     FILLP_UINT16 tagCookie;    /* for align to 8 bytes */
     FILLP_UINT16 cookieLength; /* client send to server cache , same as server recv cache */
     FillpCookieContent cookieContent;
-    struct sockaddr_in6 remoteAddr; /* 28bytes */ /* Not used, kept because of backward compatibility */
+    struct sockaddr_in6 remoteAddr; /* 28bytes */ /* Not used, kept because of backward compatiblity */
 };
 
 struct FillpPktConnConfirmAck {
@@ -297,6 +333,14 @@ typedef struct InnerfillpDataOption {
     FILLP_UINT8 value[1];
 } FillpDataOption;
 
+#ifdef FILLP_SUPPORT_MP
+struct FillpPktCtrl {
+    char head[FILLP_HLEN];
+    FILLP_UINT16 type;
+    FILLP_UINT16 flags;
+};
+#endif
+
 #pragma pack()
 
 #define FILLP_PKT_TYPE_DATA 0x1
@@ -308,6 +352,14 @@ typedef struct InnerfillpDataOption {
 #define FILLP_PKT_TYPE_CONN_CONFIRM 0XB
 #define FILLP_PKT_TYPE_CONN_CONFIRM_ACK 0XC
 #define FILLP_PKT_TYPE_HISTORY_NACK 0xD
+#define FILLP_PKT_TYPE_CTRL 0xE
+
+/*
+ * define fillp control option
+ */
+#ifdef FILLP_SUPPORT_MP
+#define FILLP_CTRL_TYPE_MP 0x0001
+#endif
 
 /*
  * define fillp data option
@@ -320,12 +372,17 @@ typedef struct InnerfillpDataOption {
  */
 #define FILLP_OPT_TIMESTAMP 0x01
 #define FILLP_OPT_FRAME_INFO 0x02
+#define FILLP_OPT_MP 0x03
+#define FILLP_OPT_FRAME_TX_REAL_TIME 0x4
 
 #define FILLP_OPT_FLAG_TIMESTAMP 0x0001
 #define FILLP_OPT_FLAG_FRAME_INFO 0x0002
+#define FILLP_OPT_FLAG_MP 0x0004
+#define FILLP_OPT_FLAG_FRAME_TX_REAL_TIME 0x0008
 
 #define FILLP_OPT_TIMESTAMP_LEN 8
 #define FILLP_OPT_FRAME_INFO_LEN sizeof(struct FillpFrameDataOption)
+#define FILLP_OPT_FRAME_TX_REAL_TIME_LEN sizeof(FILLP_UINT32)
 
 #define FILLP_COOKIE_TAG 0X1
 
@@ -389,7 +446,9 @@ FILLP_INT FillpSendConnReq(struct FillpPcb *pcb);
 void FillpSendFin(struct FillpPcb *pcb);
 void FillpSendFinAck(struct FillpPcb *pcb, struct sockaddr *remoteAddr);
 void FillpSendRst(struct FillpPcb *pcb, struct sockaddr *remoteAddr);
-void FillpSendRstWithVersionImcompatible(struct FillpPcb *pcb, struct sockaddr *remoteAddr);
+void FillpSendRstWithVersionIncompatible(struct FillpPcb *pcb, struct sockaddr *remoteAddr);
+
+void FillpHistoryNackTimer(void *arg);
 
 void FillpGenerateCookie(IN FILLP_CONST struct FillpPcb *pcb, IN struct FillpPktConnReq *req,
     IN FILLP_CONST struct sockaddr_in6 *remoteAddr, IN FILLP_UINT16 serverPort, OUT FillpCookieContent *stateCookie);
@@ -404,7 +463,10 @@ void FillpSendConnConfirm(struct FillpPcb *pcb, FILLP_CONST struct FillpConnReqA
 void FillpPackTimerCb(void *argPcb);
 void FillpFcTimerCb(void *argPcb);
 void FillpSendTimerCb(void *argPcb);
+void FillpFrameTimerCb(void *argPcb);
 
+void FillpEnableFrameTimer(struct FillpPcb *pcb);
+void FillpDisableFrameTimer(struct FillpPcb *pcb);
 void FillpEnableSendTimer(struct FillpPcb *pcb);
 void FillpDisableSendTimer(struct FillpPcb *pcb);
 void FillpEnablePackTimer(struct FillpPcb *pcb);
@@ -417,10 +479,46 @@ void FillpEnableDelayNackTimer(struct FillpPcb *pcb);
 void FillpDisableDelayNackTimer(struct FillpPcb *pcb);
 void FillpEnableDataBurstTimer(struct FillpPcb *pcb);
 void FillpDisableDataBurstTimer(struct FillpPcb *pcb);
+void FillpEnableHistoryNackTimer(struct FillpPcb *pcb);
+void FillpDisableHistoryNackTimer(struct FillpPcb *pcb);
 void FillpEnableConnRetryCheckTimer(struct FillpPcb *pcb);
 void FillpDisableConnRetryCheckTimer(struct FillpPcb *pcb);
 void FillpEnableFinCheckTimer(struct FillpPcb *pcb);
 void FillpDisableFinCheckTimer(struct FillpPcb *pcb);
+void FillpEnableMtpConnectTimer(struct FillpPcb *pcb);
+void FillpDisableMtpConnectTimer(struct FillpPcb *pcb);
+
+#ifdef FILLP_POWER_SAVE
+// Indicates how many keep_alive_pack maybe send during a keep_alive_interval
+#define FILLP_KEEP_ALIVE_SEND_PERIOD_SHIFT 2
+// Indicates the guard period which can tolerate the jitter
+#define FILLP_KEEP_ALIVE_GUARD_TIME_SHIFT 3
+
+// The Keep alive pack send period is (1 - 1/8) * keep_alive_interval / 4
+static __inline FILLP_UINT32 FillpGetKeepAliveSendInterval(FILLP_UINT32 keepAliveTime)
+{
+    FILLP_UINT32 interval = FILLP_UTILS_MS2US(keepAliveTime);
+    interval = (interval - (interval >> FILLP_KEEP_ALIVE_GUARD_TIME_SHIFT)) >> FILLP_KEEP_ALIVE_SEND_PERIOD_SHIFT;
+    return interval;
+}
+#endif
+
+void FillpRtoTimerCb(void *argPcb);
+void MtpConnectTimeoutCb(void *argPcb);
+void FillpEnableRtoTimer(struct FillpPcb *pcb);
+void FillpDisableRtoTimer(struct FillpPcb *pcb);
+
+#ifdef FILLP_SUPPORT_BW_DET
+void FillpEnableBwDetTimer(struct FillpPcb *pcb);
+void FillpDisableBwDetTimer(struct FillpPcb *pcb);
+void FillpBwDetTimerCb(void *argPcb);
+#endif
+
+#ifdef FILLP_SUPPORT_CQE
+void FillpEnableJitterDetTimer(struct FillpPcb *pcb);
+void FillpDisableJitterDetTimer(struct FillpPcb *pcb);
+void FillpJitterDetTimerCb(void *argPcb);
+#endif
 
 void FillpConnReqInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p);
 void FillpConnReqAckInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p);
@@ -432,6 +530,7 @@ void FillpFinInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p, FILLP_BOO
 struct FtNetconn;
 
 FILLP_INT32 FillpDecodeExtPara(FILLP_CONST FILLP_UCHAR *buf, FILLP_INT bufLen, struct FtNetconn *conn);
+void FillpConnConnectionRefused(struct FtNetconn *conn);
 
 #ifdef __cplusplus
 }

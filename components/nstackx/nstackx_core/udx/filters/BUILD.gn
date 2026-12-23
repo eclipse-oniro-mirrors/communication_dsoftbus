@@ -1,0 +1,81 @@
+# Copyright (c) 2021~2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+
+config("ohos_build") {
+    defines = [
+        "OHOS_BUILD",
+    ]
+}
+
+ohos_shared_library("udx_filters") {
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  branch_protector_ret = "pac_ret"
+
+  # use_rtti = true
+  use_exceptions = false
+
+  cflags_cc = [
+    "-std=c++17",
+    "-fPIC",
+    "-Werror",
+    "-Oz",
+    "-g"
+  ]
+
+  configs = [":ohos_build"]
+  
+  sources = [
+    # udx dfs_filter
+    "dfs_filter/udx_dfs_filter_factory.cpp",
+    "dfs_filter/udx_dfs_filter.cpp",
+    "dfs_filter/udx_dfs_sink_factory.cpp",
+    "dfs_filter/udx_dfs_sink.cpp",
+    "dfs_filter/udx_dfs_source_factory.cpp",
+    "dfs_filter/udx_dfs_source.cpp",
+
+    # udx dss_filter
+    "dss_filter/udx_dss_filter_factory.cpp",
+    "dss_filter/udx_dss_filter.cpp",
+    "dss_filter/udx_dss_sink_factory.cpp",
+    "dss_filter/udx_dss_sink.cpp",
+    "dss_filter/udx_dss_source_factory.cpp",
+    "dss_filter/udx_dss_source.cpp",
+  ]
+
+  include_dirs = [
+    "dfs_filter/include",
+    "dss_filter/include",
+    "../interfaces/inner_apis/include/udx_hdi"
+  ]
+
+  deps = [
+    "//foundation/communication/dsoftbus/components/nstackx/nstackx_core/udx/frameworks_hdi:udx_framework_hdi_client"
+  ]
+
+  external_deps = [
+    "hilog:libhilog",
+    "c_utils:utils",
+    "bounds_checking_function:libsec_shared",
+    "hdf_core:libhdf_utils",
+    "hdf_core:libhdi",
+    "drivers_interface_udx:libudx_proxy_1.0",
+  ]
+  install_enable = true
+  part_name = "dsoftbus"
+}

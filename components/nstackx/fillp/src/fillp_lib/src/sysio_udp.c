@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -20,6 +20,9 @@
 #include "opt.h"
 #include "res.h"
 #include "spunge.h"
+#ifdef FILLP_SUPPORT_MP
+#include "mp_adapter.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -31,10 +34,18 @@ static int SysioSendUdp(
     FILLP_SOCKADDR *dest,
     FILLP_UINT16 destAddrLen);
 
+#ifdef FILLP_SUPPORT_MP
+static struct SpungePcb *SysioGetSubFlowFromRemoteaddrUdp(
+    struct sockaddr *addr,
+    FILLP_CONST struct SockOsSocket *osSock,
+    FILLP_CONST struct Hlist *list,
+    void **subFlow);
+#else
 static struct SpungePcb*SysioGetPcbFromRemoteaddrUdp(
     struct sockaddr *addr,
     FILLP_CONST struct SockOsSocket *osSock,
     FILLP_CONST struct Hlist *list);
+#endif
 
 static int SysioDoSocketUdp(void *argSock);
 static void *SysioRecvUdp(void *arg, FILLP_CONST void *buf, void *databuf);
@@ -46,7 +57,7 @@ static int SysioDestroySocketUdp(void *arg);
 static int SysioBindUdp(void *argSock, void *argPcb, FILLP_SOCKADDR *addr, FILLP_UINT16 len);
 static int SysioCanSockReadUdp(void *arg);
 static int SysioSelectUdp(void *arg, FILLP_INT timeoutUs);
-static void *SysioFetchPacketUdp(void *sock, void *buf, void *count);
+static void *SysioFetchPacketUdp(void *sock, void *buf, void *count, void **subflow);
 static int SysioConnectUdp(void *argSock, void *argPcb);
 static void SysioRemovePcbUdp(void *argSock, void *argPcb);
 static void SysioAddPcbUdp(void *argSock, void *argPcb);
@@ -86,6 +97,9 @@ static int SysioSetsockoptUdp(
     FILLP_CONST void *optVal,
     socklen_t optLen);
 
+static FILLP_BOOL SysioGetSockFdErrorEvent(void *arg);
+static void SysioHandleSockFdErrorEvent(void *arg);
+
 SysioUdpT g_udpIo = {
     {
         SysioDoSocketUdp,
@@ -108,7 +122,9 @@ SysioUdpT g_udpIo = {
         SysioGetOsSocketUdp,
         SysioConnectedUdp,
         SysioGetsockoptUdp,
-        SysioSetsockoptUdp
+        SysioSetsockoptUdp,
+        SysioGetSockFdErrorEvent,
+        SysioHandleSockFdErrorEvent,
     },
     0,
     0,
@@ -148,7 +164,7 @@ static int SysioSendUdp(
 {
     int ret;
 
-#if defined(FILLP_LINUX) && !defined(FILLP_MAC)
+#ifdef FILLP_LINUX
     FILLP_INT flg = MSG_NOSIGNAL;
 #else
     FILLP_INT flg = 0;
@@ -202,8 +218,10 @@ static int SysioSelectUdp(void *arg, FILLP_INT timeoutUs)
     (void)FILLP_FD_COPY_FD_SET(g_udpIo.readableSet, g_udpIo.readSet);
 
     FILLP_UNUSED_PARA(arg);
-    FILLP_UNUSED_PARA(timeoutUs);
-    return ERR_OK;
+    struct timeval timeOut;
+    timeOut.tv_sec = timeoutUs / FILLP_SECOND_IN_US;
+    timeOut.tv_usec = timeoutUs % FILLP_SECOND_IN_US;
+    return FILLP_SELECT(g_udpIo.maxUdpSock + 1, g_udpIo.readableSet, FILLP_NULL_PTR, FILLP_NULL_PTR, &timeOut);
 }
 
 static void SysioFreeSocketUdp(void *argSock, void *argOsSock)
@@ -221,11 +239,51 @@ static void SysioFreeSocketUdp(void *argSock, void *argOsSock)
     }
 
     FILLP_UNUSED_PARA(argOsSock);
-
-    return;
 }
 
-static void *SysioFetchPacketUdp(void *sock, void *buf, void *count)
+#if defined(FILLP_LINUX) && defined(FILLP_SUPPORT_BW_DET)
+static FILLP_INT SysioFetchPacketUdpWithRecvTime(SysIoUdpSock *sysioUdpSock, struct NetBuf *netbuf,
+    FILLP_LLONG *recvTime)
+{
+    FILLP_INT len;
+    struct msghdr msg;
+    struct iovec msg_iov;
+    struct cmsghdr *cmsg = FILLP_NULL_PTR;
+    FILLP_CHAR control[CMSG_SPACE(sizeof(struct timeval))];
+    FILLP_SIZE_T addLen = sizeof(struct sockaddr_in6);
+
+    (void)memset_s(&msg, sizeof(msg), 0, sizeof(msg));
+    (void)memset_s(control, sizeof(control), 0, sizeof(control));
+    msg.msg_name  = &netbuf->addr;
+    msg.msg_namelen = (socklen_t)addLen;
+    msg_iov.iov_base = netbuf->p;
+    msg_iov.iov_len = FILLP_MAX_PKT_SIZE;
+    msg.msg_iov = &msg_iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = control;
+    msg.msg_controllen = sizeof(control);
+    len = (FILLP_INT)recvmsg(sysioUdpSock->udpSock, &msg, 0);
+    if (len <= 0) {
+        return 0;
+    }
+
+    if ((((FILLP_UINT32)msg.msg_flags) & MSG_TRUNC) != 0) {
+        return 0;
+    }
+
+    for (cmsg = CMSG_FIRSTHDR(&msg); cmsg != FILLP_NULL_PTR; cmsg = CMSG_NXTHDR(&msg, cmsg)) {
+        if ((cmsg->cmsg_level == SOL_SOCKET) && (cmsg->cmsg_type == SCM_TIMESTAMP)) {
+            struct timeval *ts = (struct timeval *)CMSG_DATA(cmsg);
+            *recvTime = FILLP_UTILS_S2US((FILLP_LLONG)ts->tv_sec) + (FILLP_LLONG)ts->tv_usec;
+            break;
+        }
+    }
+
+    return len;
+}
+#endif
+
+static void *SysioFetchPacketUdp(void *sock, void *buf, void *count, void **subflow)
 {
     struct SockOsSocket *osSock = (struct SockOsSocket *)sock;
     SysIoUdpSock *sysioUdpSock = (SysIoUdpSock *)osSock->ioSock;
@@ -238,9 +296,14 @@ static void *SysioFetchPacketUdp(void *sock, void *buf, void *count)
     struct Hlist *list = FILLP_NULL_PTR;
 
     FILLP_UNUSED_PARA(count);
+#if defined(FILLP_LINUX) && defined(FILLP_SUPPORT_BW_DET)
+    FILLP_UNUSED_PARA(addLen);
+    netbuf->len = SysioFetchPacketUdpWithRecvTime(sysioUdpSock, netbuf, &recvTime);
+#else
     FILLP_UNUSED_PARA(recvTime);
     netbuf->len = (int)FILLP_RECVFROM(sysioUdpSock->udpSock, netbuf->p,
         (size_t)FILLP_MAX_PKT_SIZE, 0, &netbuf->addr, (FILLP_SIZE_T *)&addLen);
+#endif
     if (netbuf->len <= FILLP_HLEN) {
         return FILLP_NULL_PTR; /* No data received */
     }
@@ -249,7 +312,19 @@ static void *SysioFetchPacketUdp(void *sock, void *buf, void *count)
 
     hashIndex = UtilsAddrHashKey((struct sockaddr_in *)&netbuf->addr);
     list = &(sysioUdpSock->pcbHash[hashIndex & (UDP_HASH_TABLE_SIZE - 1)].list);
+
+#ifdef FILLP_SUPPORT_MP
+    spcb = SysioGetSubFlowFromRemoteaddrUdp((struct sockaddr *)&netbuf->addr, osSock, list, subflow);
+#else
     spcb = SysioGetPcbFromRemoteaddrUdp((struct sockaddr *)&netbuf->addr, osSock, list);
+    FILLP_UNUSED_PARA(subflow);
+#endif
+
+#ifdef FILLP_SUPPORT_BW_DET
+    if (spcb != FILLP_NULL_PTR) {
+        spcb->fpcb.rxTimestamp = recvTime;
+    }
+#endif
     return spcb;
 }
 
@@ -343,9 +418,7 @@ static int SysioDestroySocketUdp(void *arg)
     SysIoUdpSock *udpSock = (SysIoUdpSock *)arg;
     if (udpSock->udpSock >= 0) {
         if (g_udpIo.readSet != FILLP_NULL_PTR) {
-            if (FILLP_FD_ISSET(udpSock->udpSock, g_udpIo.readSet)) {
-                FILLP_FD_CLR((FILLP_UINT32)udpSock->udpSock, g_udpIo.readSet);
-            }
+            FILLP_FD_CLR((FILLP_UINT32)udpSock->udpSock, g_udpIo.readSet);
         }
         (void)FILLP_CLOSE(udpSock->udpSock);
         FILLP_LOGINF("close udp socket %d", udpSock->udpSock);
@@ -378,30 +451,72 @@ static int SysioBindUdp(void *argSock, void *argPcb, FILLP_SOCKADDR *addr, FILLP
 
 static int SysioConnectUdp(void *argSock, void *argPcb)
 {
+    FILLP_UINT32 addrHashKey;
     SysIoUdpSock *udpSock = (SysIoUdpSock *)argSock;
+#ifdef FILLP_SUPPORT_MP
+    struct SpungeRecvHashNode *node = (struct SpungeRecvHashNode *)argPcb;
+    if (node->type == FILLP_RECV_HASH_TYPE_FLOW) {
+        struct SpungeSubFlow *flow = SpungeSubFlowHashNodeEntry(node);
+        addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&flow->remoteAddr);
+    } else if (node->type == FILLP_RECV_HASH_TYPE_PCB) {
+        struct SpungePcb *pcb = SpungePcbHashNodeEntry(node);
+        addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&pcb->remoteAddr);
+    } else {
+        FILLP_LOGERR("Unsupported message type");
+        return ERR_PARAM;
+    }
+
+    HlistAddTail(&udpSock->pcbHash[addrHashKey & (UDP_HASH_TABLE_SIZE - 1)].list, &node->hashNode);
+#else
     struct SpungePcb *pcb = (struct SpungePcb *)argPcb;
-
-    FILLP_UINT32 addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&pcb->remoteAddr);
+    addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&pcb->remoteAddr);
     HlistAddTail(&udpSock->pcbHash[addrHashKey & (UDP_HASH_TABLE_SIZE - 1)].list, &pcb->hashNode);
-
+#endif
     return ERR_OK;
 }
 
 static void SysioRemovePcbUdp(void *argSock, void *argPcb)
 {
+    FILLP_UINT32 addrHashKey;
     SysIoUdpSock *udpSock = (SysIoUdpSock *)argSock;
-    struct SpungePcb *pcb = (struct SpungePcb*)argPcb;
+    struct SpungePcb *pcb = NULL;
+#ifdef FILLP_SUPPORT_MP
+    struct SpungeRecvHashNode *recvNode = (struct SpungeRecvHashNode *)argPcb;
+#else
+    pcb = (struct SpungePcb *)argPcb;
+#endif
     if (udpSock->pcbHash == FILLP_NULL_PTR) {
         return;
     }
-    FILLP_UINT32 addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&pcb->remoteAddr);
+
+#ifdef FILLP_SUPPORT_MP
+    if (recvNode->type == FILLP_RECV_HASH_TYPE_FLOW) {
+        struct SpungeSubFlow *flow = SpungeSubFlowHashNodeEntry(recvNode);
+        pcb = (struct SpungePcb *)flow->mpPcb->pcb->spcb;
+        addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&flow->remoteAddr);
+    } else if (recvNode->type == FILLP_RECV_HASH_TYPE_PCB) {
+        pcb = SpungePcbHashNodeEntry(recvNode);
+        addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&pcb->remoteAddr);
+    } else {
+        FILLP_LOGERR("Unsupported message type");
+        return;
+    }
+#else
+    addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&pcb->remoteAddr);
+#endif
+
     struct Hlist *pcbHashList = &(udpSock->pcbHash[addrHashKey & (UDP_HASH_TABLE_SIZE - 1)].list);
     struct HlistNode *node = FILLP_NULL_PTR;
     /* Ipv6 is not supported for raw socket so check is not added */
     if ((pcbHashList != FILLP_NULL_PTR) && !HLIST_EMPTY(pcbHashList)) {
         node = HLIST_FIRST(pcbHashList);
         while (node != FILLP_NULL_PTR) {
-            if (node == &pcb->hashNode) {
+#ifdef FILLP_SUPPORT_MP
+            if (node == &recvNode->hashNode)
+#else
+            if (node == &pcb->hashNode)
+#endif
+            {
                 break;
             }
             node = node->next;
@@ -411,6 +526,10 @@ static void SysioRemovePcbUdp(void *argSock, void *argPcb)
     if (node != FILLP_NULL_PTR) {
         HlistDelete(pcbHashList, node);
     }
+
+#ifdef FILLP_WIN32
+    WinQosRemove((struct FtNetconn *)pcb->conn);
+#endif
 }
 
 static void SysioAddPcbUdp(void *argSock, void *argPcb)
@@ -419,11 +538,12 @@ static void SysioAddPcbUdp(void *argSock, void *argPcb)
     FILLP_UNUSED_PARA(argPcb);
 }
 
-
 static int SysioCanSockReadUdp(void *arg)
 {
     SysIoUdpSock *udpSock = (SysIoUdpSock *)arg;
-    return FILLP_FD_ISSET(udpSock->udpSock, g_udpIo.readableSet);
+    FILLP_INT readable = FILLP_FD_ISSET(udpSock->udpSock, g_udpIo.readableSet);
+    udpSock->fdErrorEvent = FillpFuncFdHasError(udpSock->udpSock, g_udpIo.readableSet);
+    return readable;
 }
 
 static int SysioHandlePacketUdp(
@@ -438,7 +558,11 @@ static int SysioHandlePacketUdp(
     switch (msgType) {
         case FILLP_PKT_TYPE_CONN_CONFIRM: {
             FILLP_UINT32 addrHashKey = UtilsAddrHashKey((struct sockaddr_in *)&pcb->remoteAddr);
+#ifdef FILLP_SUPPORT_MP
+            HlistAddTail(&udpSock->pcbHash[addrHashKey & (UDP_HASH_TABLE_SIZE - 1)].list, &pcb->hashNode.hashNode);
+#else
             HlistAddTail(&udpSock->pcbHash[addrHashKey & (UDP_HASH_TABLE_SIZE - 1)].list, &pcb->hashNode);
+#endif
             break;
         }
         default:
@@ -507,6 +631,67 @@ static struct SpungePcb *SysioGetListenSocketByOssock(
     return FILLP_NULL_PTR;
 }
 
+#ifdef FILLP_SUPPORT_MP
+static struct SpungePcb *SysioGetSubFlowFromHashNode(
+    struct SpungeRecvHashNode *recvNode,
+    void **subFlow)
+{
+    struct SpungePcb *spcb = FILLP_NULL_PTR;
+    struct SpungeSubFlow *sSubFlow = FILLP_NULL_PTR;
+
+    if (recvNode->type == FILLP_RECV_HASH_TYPE_FLOW) {
+        sSubFlow = SpungeSubFlowHashNodeEntry(recvNode);
+        spcb = (struct SpungePcb *)sSubFlow->mpPcb->pcb->spcb;
+    } else if (recvNode->type == FILLP_RECV_HASH_TYPE_PCB) {
+        spcb = SpungePcbHashNodeEntry(recvNode);
+    } else {
+        FILLP_LOGERR("Unsupported message type");
+        return FILLP_NULL_PTR;
+    }
+
+    if ((subFlow != FILLP_NULL_PTR) && (sSubFlow != FILLP_NULL_PTR)) {
+        *subFlow = sSubFlow;
+    }
+
+    return spcb;
+}
+
+static struct SpungePcb *SysioGetSubFlowFromRemoteaddrUdp(
+    struct sockaddr *addr,
+    FILLP_CONST struct SockOsSocket *osSock,
+    FILLP_CONST struct Hlist *list,
+    void **subFlow)
+{
+    struct HlistNode *node = FILLP_NULL_PTR;
+    struct sockaddr_in *nodeAddr = FILLP_NULL_PTR;
+    struct SpungeRecvHashNode *recvNode = FILLP_NULL_PTR;
+
+    if (list != FILLP_NULL_PTR) {
+        node = HLIST_FIRST(list);
+        while (node != FILLP_NULL_PTR) {
+            recvNode = SpungeRecvHashNodeEntry(node);
+            if (recvNode->type == FILLP_RECV_HASH_TYPE_FLOW) {
+                struct SpungeSubFlow *subflow = SpungeSubFlowHashNodeEntry(recvNode);
+                nodeAddr = (struct sockaddr_in *)&subflow->remoteAddr;
+            } else if (recvNode->type == FILLP_RECV_HASH_TYPE_PCB) {
+                struct SpungePcb *spcb = SpungePcbHashNodeEntry(recvNode);
+                nodeAddr = (struct sockaddr_in *)&spcb->remoteAddr;
+            } else {
+                FILLP_LOGERR("Unsupported recv hash type:%d", recvNode->type);
+                continue;
+            }
+
+            if (UtilsAddrMatch((struct sockaddr_in *)addr, nodeAddr)) {
+                return SysioGetSubFlowFromHashNode(recvNode, subFlow);
+            }
+
+            node = node->next;
+        }
+    }
+
+    return SysioGetListenSocketByOssock(osSock);
+}
+#else
 static struct SpungePcb *SysioGetPcbFromRemoteaddrUdp(
     struct sockaddr *addr,
     FILLP_CONST struct SockOsSocket *osSock,
@@ -530,6 +715,7 @@ static struct SpungePcb *SysioGetPcbFromRemoteaddrUdp(
     /* Now trying to find listen socket */
     return SysioGetListenSocketByOssock(osSock);
 }
+#endif
 
 static void SysioConnectedUdp(void *argSock, void *argOsSock)
 {
@@ -544,6 +730,204 @@ static void SysioConnectedUdp(void *argSock, void *argOsSock)
         FILLP_LOGERR("UDP Connect Failure !!!!");
     }
 }
+
+static FILLP_BOOL SysioGetSockFdErrorEvent(void *arg)
+{
+    SysIoUdpSock *udpSock = (SysIoUdpSock *)arg;
+    return udpSock->fdErrorEvent;
+}
+
+static void SysioHandleSockFdErrorEvent(void *arg)
+{
+    if (g_udpIo.readSet != FILLP_NULL_PTR) {
+        SysIoUdpSock *udpSock = (SysIoUdpSock *)arg;
+        FILLP_FD_CLR(udpSock->udpSock, g_udpIo.readSet);
+        FILLP_LOGERR("fd %d handle error event", udpSock->udpSock);
+    }
+}
+
+#ifdef FILLP_WIN32
+static HANDLE g_winQosHandle = NULL;
+static FILLP_INT WinQosHdlInit(void)
+{
+    QOS_VERSION Version = {1, 0};
+    if (!QOSCreateHandle(&Version, &g_winQosHandle)) {
+        FILLP_LOGERR("QOSCreateHandle failed, errno = %d !!!!", FtGetErrno());
+        return -1;
+    }
+    FILLP_LOGDBG("Qos handle create success!");
+    return ERR_OK;
+}
+
+void WinQosHdlDeinit(void)
+{
+    if (g_winQosHandle == NULL) {
+        return;
+    }
+
+    if (!QOSCloseHandle(g_winQosHandle)) {
+        FILLP_LOGERR("QOSCloseHandle failed, errno = %d", FtGetErrno());
+    } else {
+        FILLP_LOGDBG("Qos handle close success!");
+    }
+    g_winQosHandle = NULL;
+}
+
+FILLP_INT WinQosAdd(struct FtNetconn *conn)
+{
+    if (g_winQosHandle == NULL) {
+        return ERR_PARAM;
+    }
+    struct SockOsSocket *osSock = NETCONN_GET_OSSOCK(conn, SPUNGE_GET_CUR_INSTANCE()->instIndex);
+    SysIoUdpSock *udpSock = (SysIoUdpSock *)osSock->ioSock;
+    if (conn->flowId != 0) {
+        if (!QOSSetFlow(g_winQosHandle, conn->flowId, QOSSetTrafficType,
+            sizeof(conn->trafficType), &conn->trafficType, 0, NULL)) {
+            FILLP_LOGERR("QOSSetFlow failed, errno = %d !!!!", FtGetErrno());
+            return -1;
+        }
+        FILLP_LOGDBG("Qos add success!, conn udpSock %d trafficType %hhu flowId %u",
+            udpSock->udpSock, conn->trafficType, conn->flowId);
+        return ERR_OK;
+    }
+    if (!QOSAddSocketToFlow(g_winQosHandle, udpSock->udpSock, (struct sockaddr *)&conn->pcb->remoteAddr,
+        conn->trafficType, QOS_NON_ADAPTIVE_FLOW, &conn->flowId)) {
+        FILLP_LOGERR("QOSAddSocketToFlow failed, errno = %d !!!!", FtGetErrno());
+        return -1;
+    }
+    FILLP_LOGDBG("Qos add success!, conn udpSock %d trafficType %hhu flowId %u",
+        udpSock->udpSock, conn->trafficType, conn->flowId);
+    return ERR_OK;
+}
+
+void WinQosRemove(struct FtNetconn *conn)
+{
+    if (g_winQosHandle == NULL || conn->flowId == 0) {
+        return;
+    }
+    struct SockOsSocket *osSock = NETCONN_GET_OSSOCK(conn, SPUNGE_GET_CUR_INSTANCE()->instIndex);
+    SysIoUdpSock *udpSock = (SysIoUdpSock *)osSock->ioSock;
+    if (!QOSRemoveSocketFromFlow(g_winQosHandle, udpSock->udpSock, conn->flowId, 0)) {
+        FILLP_LOGERR("QOSRemoveSocketFromFlow failed, errno = %d", FtGetErrno());
+    } else {
+        FILLP_LOGDBG("Qos remove success!, conn udpSock %d trafficType %hhu flowId %u",
+            udpSock->udpSock, conn->trafficType, conn->flowId);
+    }
+    conn->trafficType = 0;
+    conn->flowId = 0;
+}
+
+void NetconnSetWinQos(struct FtNetconn *newConn, const struct FtNetconn *conn)
+{
+    newConn->trafficType = conn->trafficType;
+    newConn->flowId = conn->flowId;
+}
+
+#define WIN_QOS_TYPE_VOICE_VAL 0xe0         /* CS7 DSCP 0x38 */
+#define WIN_QOS_TYPE_AUDIO_VOICE_VAL 0xa0   /* CS5 DSCP 0x28 */
+#define WIN_QOS_TYPE_BACK_GROUND_VAL 0x20   /* CS1 DSCP 0x08 */
+#define WIN_QOS_TYPE_BEST_EFFORT_VAL 0x00   /* CS0 DSCP 0x00 */
+#define WIN_DSCP_TO_TOS(n) (n << 2)
+
+typedef struct {
+    FILLP_UINT8 tosVal;
+    QOS_TRAFFIC_TYPE qosType;
+} WinTosValToQosType;
+
+/* The 'tosVal' field must be in strictly decending order so that IpTosToQosTrafficType() will function properly */
+static const WinTosValToQosType g_qosTrafficType[] = {
+    {WIN_QOS_TYPE_VOICE_VAL, QOSTrafficTypeVoice},
+    {WIN_QOS_TYPE_AUDIO_VOICE_VAL, QOSTrafficTypeAudioVideo},
+    {WIN_QOS_TYPE_BACK_GROUND_VAL, QOSTrafficTypeBackground},
+    {WIN_QOS_TYPE_BEST_EFFORT_VAL, QOSTrafficTypeBestEffort},
+};
+
+static QOS_TRAFFIC_TYPE IpTosToQosTrafficType(FILLP_CONST void *optVal, socklen_t optLen)
+{
+    if (optLen == 0) {
+        return QOSTrafficTypeBestEffort;
+    }
+    optLen = (optLen >= sizeof(FILLP_UINT32)) ? sizeof(FILLP_UINT32) : sizeof(FILLP_UINT8);
+    FILLP_UINT32 val = 0;
+    (void)memcpy_s(&val, sizeof(FILLP_UINT32), optVal, optLen);
+    FILLP_UINT8 tos = (FILLP_UINT8)val;
+    FILLP_INT i;
+    FILLP_UINT8 winTrafficTypelev = sizeof(g_qosTrafficType) / sizeof(WinTosValToQosType);
+    for (i = 0; i < winTrafficTypelev; i++) {
+        if (tos >= g_qosTrafficType[i].tosVal) {
+            return g_qosTrafficType[i].qosType;
+        }
+    }
+    return QOSTrafficTypeBestEffort;
+}
+
+FILLP_INT WinQosCheckAndAdd(FILLP_INT level, FILLP_INT optName, FILLP_CONST void *optVal,
+    socklen_t optLen, struct FtNetconn *conn)
+{
+    FILLP_INT err = 0;
+    if (level != IPPROTO_IP || optName != IP_TOS) {
+        return ERR_OK;
+    }
+    conn->trafficType = IpTosToQosTrafficType(optVal, optLen);
+    if (g_winQosHandle == NULL) {
+        err = WinQosHdlInit();
+        if (err != ERR_OK) {
+            return err;
+        }
+    }
+
+    if (conn->state == CONN_STATE_CONNECTED) {
+        return WinQosAdd(conn);
+    }
+    return ERR_OK;
+}
+
+FILLP_INT WinQosCheckAndGet(FILLP_INT level, FILLP_INT optName, void *optVal,
+    FILLP_INT *optLen, const struct FtNetconn *conn)
+{
+    if (level != IPPROTO_IP || optName != IP_TOS) {
+        return ERR_OK;
+    }
+    if (*optLen <= 0) {
+        FILLP_LOGERR("input optLen %d invalid!", *optLen);
+        return ERR_PARAM;
+    }
+    FILLP_UINT32 tosVal = 0;
+    if (conn->state != CONN_STATE_CONNECTED) {
+        FILLP_INT i;
+        FILLP_UINT8 winTrafficTypelev = sizeof(g_qosTrafficType) / sizeof(WinTosValToQosType);
+        for (i = 0; i < winTrafficTypelev; i++) {
+            if (conn->trafficType == g_qosTrafficType[i].qosType) {
+                tosVal = g_qosTrafficType[i].tosVal;
+                break;
+            }
+        }
+        if (i == winTrafficTypelev) {
+            FILLP_LOGERR("conn trafficType %hhu error!", conn->trafficType);
+            return -1;
+        }
+    } else {
+        QOS_PACKET_PRIORITY pro;
+        FILLP_INT len = sizeof(pro);
+        if (!QOSQueryFlow(g_winQosHandle, conn->flowId, QOSQueryPacketPriority, &len, &pro, 0, NULL)) {
+            FILLP_LOGERR("QOSQueryFlow failed!, conn trafficType %hhu flowId %u, errno = %d",
+                conn->trafficType, conn->flowId, FtGetErrno());
+            return -1;
+        }
+        tosVal = WIN_DSCP_TO_TOS(pro.ConformantDSCPValue);
+    }
+    if (*optLen >= sizeof(FILLP_UINT32)) {
+        *(FILLP_UINT32 *)optVal = tosVal;
+        *optLen = sizeof(FILLP_UINT32);
+    } else {
+        *(FILLP_UINT8 *)optVal = (FILLP_UINT8)tosVal;
+        *optLen = sizeof(FILLP_UINT8);
+    }
+
+    return ERR_OK;
+}
+
+#endif /* FILLP_WIN32 */
 
 #ifdef __cplusplus
 }

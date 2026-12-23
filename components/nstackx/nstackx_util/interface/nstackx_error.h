@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -24,7 +24,7 @@ extern "C" {
 #define NSTACKX_EFAILED (-1) /* Operation failed */
 
 /*
- * Description:Invalid argument.
+ * Description: Invalid argument.
  * Solution: Verify that related input parameters are correctly set.
  */
 #define NSTACKX_EINVAL (-2)
@@ -38,7 +38,7 @@ extern "C" {
 
 /*
  * Description: Out of memory.
- * Solution: 1. Verify whether the memory has exceeded the threshold.
+ * Solution: 1. Verify whether the memory usage has exceeded the threshold.
  *           2. Release the memory and try again.
  */
 #define NSTACKX_ENOMEM (-5)
@@ -88,6 +88,13 @@ extern "C" {
 #define NSTACKX_ENETDOWN (-16)
 
 #define NSTACKX_ENOENT (-17)
+
+#define NSTACKX_CAPS_FAILED 1
+
+#define NSTACKX_NOT_INITED (-18)
+
+#define NSTACKX_FILE_SIZE_ERROR (-19)
+
 #ifdef __cplusplus
 }
 #endif

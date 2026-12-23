@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,30 +22,25 @@
 extern "C" {
 #endif
 
-#if defined(MIPS)
-#include <stdatomic.h>
-#endif
-
 #define PATH_SEPARATOR '/'
+#define PATH_SEPARATOR_STR "/"
 #define INVALID_TID (pthread_t)(-1)
 
 typedef uint64_t atomic_t;
+typedef int32_t atomic_t_int;
 
-#define NSTACKX_ATOM_FETCH(ptr) (*ptr)
-#define NSTACKX_ATOM_SET(ptr, i) ((*ptr) = (i))
-#if defined(MIPS)
+#define NSTACKX_ATOM_FETCH(ptr) __atomic_load_n(ptr, __ATOMIC_SEQ_CST)
+#define NSTACKX_ATOM_SET(ptr, i) __atomic_store_n(ptr, i, __ATOMIC_SEQ_CST)
 #define NSTACKX_ATOM_FETCH_INC(ptr) __atomic_fetch_add((ptr), 1, __ATOMIC_SEQ_CST)
 #define NSTACKX_ATOM_FETCH_DEC(ptr) __atomic_fetch_sub((ptr), 1, __ATOMIC_SEQ_CST)
 #define NSTACKX_ATOM_ADD_RETURN(ptr, i) __atomic_add_fetch((ptr), i, __ATOMIC_SEQ_CST)
 #define NSTACKX_ATOM_FETCH_ADD(ptr, val) __atomic_fetch_add((ptr), (val), __ATOMIC_SEQ_CST)
 #define NSTACKX_ATOM_FETCH_SUB(ptr, val) __atomic_fetch_sub((ptr), (val), __ATOMIC_SEQ_CST)
-#else
-#define NSTACKX_ATOM_FETCH_INC(ptr) __sync_fetch_and_add((ptr), 1)
-#define NSTACKX_ATOM_FETCH_DEC(ptr) __sync_fetch_and_sub((ptr), 1)
-#define NSTACKX_ATOM_ADD_RETURN(ptr, i) __sync_add_and_fetch((ptr), i)
-#define NSTACKX_ATOM_FETCH_ADD(ptr, val) __sync_fetch_and_add((ptr), (val))
-#define NSTACKX_ATOM_FETCH_SUB(ptr, val) __sync_fetch_and_sub((ptr), (val))
-#endif
+#define NSTACKX_ATOM_CMPXHG_WEAK(ptr, expected, desired) \
+    __atomic_compare_exchange_n(ptr, expected, desired, 1, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)
+#define NSTACKX_ATOM_CMPXHG_STRONG(ptr, expected, desired) \
+    __atomic_compare_exchange_n(ptr, expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)
+#define NSTACKX_ATOM_XHG(ptr, val) __atomic_exchange_n(ptr, val, __ATOMIC_SEQ_CST)
 
 static inline int32_t GetErrno(void)
 {
@@ -54,6 +49,12 @@ static inline int32_t GetErrno(void)
 
 #define CloseSocketInner CloseDesc
 #define gettid() (pid_t)syscall(__NR_gettid)
+
+static inline pthread_t PthreadSelf(void)
+{
+    return pthread_self();
+}
+
 NSTACKX_EXPORT void CloseDesc(int32_t desc);
 NSTACKX_EXPORT int32_t GetInterfaceList(struct ifconf *ifc, struct ifreq *buf, uint32_t size);
 NSTACKX_EXPORT int32_t GetInterfaceIP(int32_t fd, struct ifreq *interface);

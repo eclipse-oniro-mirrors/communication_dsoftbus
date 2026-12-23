@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -75,8 +75,6 @@ void SetThreadName(const char *name)
 
 void BindThreadToTargetMask(pid_t tid, uint32_t cpuMask)
 {
-    (void)tid;
-    (void)cpuMask;
 }
 
 void SetMaximumPriorityForThread(void)
@@ -122,6 +120,13 @@ void SemDestroy(sem_t *sem)
         LOGE(TAG, "sem destroy error: %d", errno);
     }
 }
+
+#ifndef NSTACKX_WITH_LITEOS_M
+void PthreadDetach(void)
+{
+    (void)pthread_detach(pthread_self());
+}
+#endif
 
 int32_t PthreadCreate(pthread_t *tid, const pthread_attr_t *attr, void *(*entry)(void *), void *arg)
 {

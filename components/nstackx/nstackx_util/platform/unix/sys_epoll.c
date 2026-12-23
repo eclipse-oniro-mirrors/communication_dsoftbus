@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -25,16 +25,11 @@ static List g_epollTaskList;
 static bool g_isInit = false;
 static pthread_mutex_t g_taskListMutex = PTHREAD_MUTEX_INITIALIZER;
 
-typedef struct {
-    List list;
-    EpollTask *task;
-} TaskList;
-
 static inline void PrintTaskInfo(EpollTask *task)
 {
     uint64_t taskAddress = (uint64_t)task;
     uint64_t readHandleAddress = (uint64_t)&task->readHandle;
-    LOGI(TAG, "task : %02x******%06x, task->epollfd: %d, task->taskFd: %d, task->readHandle: %02x******%06x",
+    LOGI(TAG, "task : %02x******%06x, task->epollfd: %d, task->taskfd: %d, task->readHandle: %02x******%06x",
          (taskAddress >> PRINT_RIGHT_MOVE) & 0xff, taskAddress & 0xffffff, task->epollfd, task->taskfd,
          (readHandleAddress >> PRINT_RIGHT_MOVE) & 0xff, readHandleAddress & 0xffffff);
 }
@@ -43,7 +38,7 @@ static inline void PrintTaskDebugInfo(EpollTask *task, const char *str)
 {
     uint64_t taskAddress = (uint64_t)task;
     uint64_t readHandleAddress = (uint64_t)&task->readHandle;
-    LOGD(TAG, "%s task : %02x******%06x, task->epollfd: %d, task->taskFd: %d, task->readHandle: %02x******%06x",
+    LOGD(TAG, "%s task : %02x******%06x, task->epollfd: %d, task->taskfd: %d, task->readHandle: %02x******%06x",
          str, (taskAddress >> PRINT_RIGHT_MOVE) & 0xff, taskAddress & 0xffffff, task->epollfd, task->taskfd,
          (readHandleAddress >> PRINT_RIGHT_MOVE) & 0xff, readHandleAddress & 0xffffff);
 }
