@@ -1442,7 +1442,7 @@ static GeneralConnectionManager g_manager = {
     .cleanupGeneralConnection = ClearAllGeneralConnection,
 };
 
-SOFTBUS_VISIBILITY GeneralConnectionManager *GetGeneralConnectionManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT GeneralConnectionManager *GetGeneralConnectionManager(void)
 {
     return &g_manager;
 }

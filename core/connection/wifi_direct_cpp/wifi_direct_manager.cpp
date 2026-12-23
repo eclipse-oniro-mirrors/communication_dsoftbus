@@ -868,7 +868,7 @@ static int32_t FastWakeUpByUuid(const char *remoteUuid, WakeUpLevel level)
     return OHOS::SoftBus::P2pAdapter::FastWakeUp(macAddrStr, level);
 }
 
-static int32_t SetEdcaParam(int scene, int speedMode)
+static int32_t SetEdcaParam(int32_t scene, int32_t speedMode)
 {
     return OHOS::SoftBus::P2pAdapter::SetEdcaParam(scene, speedMode);
 }
@@ -932,7 +932,7 @@ static struct WifiDirectManager g_manager = {
     
     .connCreateGroupOwner = ConnCreateGroupOwner,
     .connDestroyGroupOwner = ConnDestroyGroupOwner,
-    
+
     .registerRefreshNfcDataListener = RegisterRefreshNfcDataListener,
     .notifyRefreshNfcData = NotifyRefreshNfcData,
 

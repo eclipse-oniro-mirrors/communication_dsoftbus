@@ -24,7 +24,7 @@ static int32_t Publish(const PublishOption *option)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-static SOFTBUS_SYMBOL_EXPORT int32_t StartScan(const PublishOption *option)
+static int32_t StartScan(const PublishOption *option)
 {
     return SOFTBUS_NOT_IMPLEMENT;
 }
@@ -34,7 +34,7 @@ static int32_t Unpublish(const PublishOption *option)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-static SOFTBUS_SYMBOL_EXPORT int32_t StopScan(const PublishOption *option)
+static int32_t StopScan(const PublishOption *option)
 {
     return SOFTBUS_NOT_IMPLEMENT;
 }

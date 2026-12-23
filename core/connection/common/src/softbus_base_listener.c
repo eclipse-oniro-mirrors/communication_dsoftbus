@@ -299,7 +299,7 @@ static int32_t InitBaseListenerLock(void)
     return SOFTBUS_OK;
 }
 
-int32_t InitBaseListener(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t InitBaseListener(void)
 {
     if (atomic_load_explicit(&g_initBaseListener, memory_order_acquire)) {
         return SOFTBUS_OK;
@@ -347,7 +347,7 @@ void DeinitBaseListener(void)
     atomic_store_explicit(&g_initBaseListener, false, memory_order_release);
 }
 
-uint32_t CreateListenerModule(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t CreateListenerModule(void)
 {
     int32_t ret = SoftBusMutexLock(&g_listenerListLock);
     CONN_CHECK_AND_RETURN_RET_LOGE(
@@ -387,7 +387,8 @@ void DestroyBaseListener(ListenerModule module)
     ReturnListenerNode(&node);
 }
 
-int32_t StartBaseClient(ListenerModule module, const SoftbusBaseListener *listener)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t StartBaseClient(
+    ListenerModule module, const SoftbusBaseListener *listener)
 {
     CONN_CHECK_AND_RETURN_RET_LOGW(module >= 0 && module < UNUSE_BUTT, SOFTBUS_INVALID_PARAM, CONN_COMMON,
         "invalid module, module=%{public}d", module);
@@ -725,7 +726,7 @@ bool IsListenerNodeExist(ListenerModule module)
     return exist;
 }
 
-int32_t AddTrigger(ListenerModule module, int32_t fd, TriggerType trigger)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AddTrigger(ListenerModule module, int32_t fd, TriggerType trigger)
 {
     CONN_CHECK_AND_RETURN_RET_LOGW(module >= 0 && module < UNUSE_BUTT, SOFTBUS_INVALID_PARAM, CONN_COMMON,
         "invalid module, module=%{public}d", module);
@@ -812,7 +813,7 @@ int32_t AddTrigger(ListenerModule module, int32_t fd, TriggerType trigger)
     return ret;
 }
 
-int32_t DelTrigger(ListenerModule module, int32_t fd, TriggerType trigger)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t DelTrigger(ListenerModule module, int32_t fd, TriggerType trigger)
 {
     CONN_CHECK_AND_RETURN_RET_LOGW(module >= 0 && module < UNUSE_BUTT, SOFTBUS_INVALID_PARAM, CONN_COMMON,
         "invalid module, module=%{public}d", module);

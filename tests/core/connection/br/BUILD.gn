@@ -100,6 +100,7 @@ ohos_unittest("ConnectionBrTest") {
     "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/sdk:softbus_client",
   ]
+  deps += dsoftbus_log_label_deps
 
   external_deps = [
     "bluetooth:btframework",
@@ -309,7 +310,8 @@ ohos_unittest("ConnBrPendingPacketTest") {
   ]
   sources = [
     "$dsoftbus_root_path/core/connection/br/src/softbus_conn_br_pending_packet.c",
-    "$dsoftbus_root_path/tests/core/connection/br/unittest/connbrpendingpacket_test/mock/softbus_conn_br_pending_packet_mock.cpp",
+    "$dsoftbus_root_path/tests/core/connection/br/unittest/connbrpendingpacket_test/" +
+        "mock/softbus_conn_br_pending_packet_mock.cpp",
     "$dsoftbus_root_path/tests/core/connection/br/unittest/connbrpendingpacket_test/" +
         "softbus_conn_br_pending_packet_test.cpp",
   ]
@@ -353,7 +355,6 @@ ohos_unittest("ConnBrTransTest") {
     "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/sdk:softbus_client",
   ]
-  deps += dsoftbus_log_label_deps
 
   external_deps = [
     "bluetooth:btframework",
@@ -410,7 +411,8 @@ ohos_unittest("ConnBrSendQueueTest") {
   ]
   sources = [
     "$dsoftbus_root_path/core/connection/br/src/softbus_conn_br_send_queue.c",
-    "$dsoftbus_root_path/tests/core/connection/br/unittest/connbrsendqueue_test/mock/softbus_conn_br_send_queue_mock.cpp",
+    "$dsoftbus_root_path/tests/core/connection/br/unittest/connbrsendqueue_test/" +
+        "mock/softbus_conn_br_send_queue_mock.cpp",
     "$dsoftbus_root_path/tests/core/connection/br/unittest/connbrsendqueue_test/softbus_conn_br_send_queue_test.cpp",
   ]
 }
