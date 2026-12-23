@@ -278,6 +278,7 @@ private:
     void UnmarshallingIpv4Array(uint8_t *data, size_t size);
     void UnmarshallingInterfaceArray(WifiDirectProtocol &protocol, uint8_t *data, size_t size);
     void UnmarshallingLinkInfo(WifiDirectProtocol &protocol, uint8_t *data, size_t size);
+    void UnmarshallingRecord(WifiDirectProtocol &protocol, int key, uint8_t *data, size_t size);
 
     static std::set<NegotiateMessageKey> keyIgnoreTable_;
 };

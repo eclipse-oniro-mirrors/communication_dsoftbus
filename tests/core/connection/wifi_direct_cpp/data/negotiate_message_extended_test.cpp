@@ -761,4 +761,590 @@ HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingExceedsRecordLimit001, TestS
     EXPECT_EQ(msg.GetSessionId(), static_cast<uint32_t>(42));
     EXPECT_EQ(msg.GetResultCode(), NegotiateMessage::RESULT_CODE_INVALID);
 }
+
+/*
+ * @tc.name: UnmarshallingBoolWithZeroSize001
+ * @tc.desc: test Unmarshalling BOOL record with zero size does not Set
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingBoolWithZeroSize001, TestSize.Level1)
+{
+    std::vector<uint8_t> input;
+    auto addRecord = [&input](uint8_t tag, const std::vector<uint8_t> &value) {
+        input.push_back(tag);
+        input.push_back(static_cast<uint8_t>(value.size() & 0xFF));
+        input.push_back(static_cast<uint8_t>((value.size() >> 8) & 0xFF));
+        input.insert(input.end(), value.begin(), value.end());
+    };
+
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::IS_MODE_STRICT), {});
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::SESSION_ID), { 0x2A, 0x00, 0x00, 0x00 });
+
+    NegotiateMessage msg;
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg.Unmarshalling(*protocol, input);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_FALSE(msg.GetIsModeStrict());
+    EXPECT_EQ(msg.GetSessionId(), static_cast<uint32_t>(42));
+}
+
+/*
+ * @tc.name: UnmarshallingInterfaceInfoArray001
+ * @tc.desc: test Unmarshalling restores INTERFACE_INFO_ARRAY
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingInterfaceInfoArray001, TestSize.Level1)
+{
+    NegotiateMessage msg1;
+    InterfaceInfo info1;
+    info1.SetName("interface1");
+    info1.SetBandWidth(80);
+    msg1.SetInterfaceInfoArray({ info1 });
+
+    auto protocol1 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol1->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    msg1.Marshalling(*protocol1, output);
+
+    NegotiateMessage msg2;
+    auto protocol2 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol2->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg2.Unmarshalling(*protocol2, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    auto result = msg2.GetInterfaceInfoArray();
+    EXPECT_EQ(result.size(), 1);
+    EXPECT_EQ(result[0].GetName(), "interface1");
+}
+
+/*
+ * @tc.name: UnmarshallingInnerLinkDefault001
+ * @tc.desc: test Unmarshalling INNER_LINK record falls into default branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingInnerLinkDefault001, TestSize.Level1)
+{
+    std::vector<uint8_t> input;
+    auto addRecord = [&input](uint8_t tag, const std::vector<uint8_t> &value) {
+        input.push_back(tag);
+        input.push_back(static_cast<uint8_t>(value.size() & 0xFF));
+        input.push_back(static_cast<uint8_t>((value.size() >> 8) & 0xFF));
+        input.insert(input.end(), value.begin(), value.end());
+    };
+
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::INNER_LINK), { 0x01, 0x02 });
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::SESSION_ID), { 0x2A, 0x00, 0x00, 0x00 });
+
+    NegotiateMessage msg;
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg.Unmarshalling(*protocol, input);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(msg.GetSessionId(), static_cast<uint32_t>(42));
+}
+
+/*
+ * @tc.name: MarshallingWithInterfaceInfoArray001
+ * @tc.desc: test Marshalling with INTERFACE_INFO_ARRAY covers INTERFACE_INFO_ARRAY case
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, MarshallingWithInterfaceInfoArray001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    InterfaceInfo info1;
+    info1.SetName("wlan0");
+    info1.SetBandWidth(80);
+    info1.SetCenter20M(36);
+    msg.SetInterfaceInfoArray({ info1 });
+
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    int ret = msg.Marshalling(*protocol, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_FALSE(output.empty());
+}
+
+/*
+ * @tc.name: MarshallingWithRemoteDeviceIdIgnored001
+ * @tc.desc: test Marshalling skips REMOTE_DEVICE_ID via keyIgnoreTable
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, MarshallingWithRemoteDeviceIdIgnored001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    msg.SetRemoteDeviceId("remote_device_001");
+    msg.SetSessionId(42);
+
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    int ret = msg.Marshalling(*protocol, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_FALSE(output.empty());
+
+    NegotiateMessage msg2;
+    auto protocol2 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol2->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    msg2.Unmarshalling(*protocol2, output);
+
+    EXPECT_TRUE(msg2.GetRemoteDeviceId().empty());
+    EXPECT_EQ(msg2.GetSessionId(), static_cast<uint32_t>(42));
+}
+
+/*
+ * @tc.name: MarshallingWithEmptyInterfaceArray001
+ * @tc.desc: test Marshalling with empty INTERFACE_INFO_ARRAY does not write any record
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, MarshallingWithEmptyInterfaceArray001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    msg.SetInterfaceInfoArray({});
+    msg.SetSessionId(7);
+
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    int ret = msg.Marshalling(*protocol, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_FALSE(output.empty());
+}
+
+/*
+ * @tc.name: MarshallingWithEmptyIpv4Array001
+ * @tc.desc: test MarshallingIpv4Array with empty array writes zero-length payload
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, MarshallingWithEmptyIpv4Array001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    msg.SetIpv4InfoArray({});
+    msg.SetSessionId(7);
+
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    int ret = msg.Marshalling(*protocol, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_FALSE(output.empty());
+}
+
+/*
+ * @tc.name: UnmarshallingIpv4ArrayEmptyData001
+ * @tc.desc: test UnmarshallingIpv4Array with zero-length payload does not Set
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingIpv4ArrayEmptyData001, TestSize.Level1)
+{
+    std::vector<uint8_t> input;
+    auto addRecord = [&input](uint8_t tag, const std::vector<uint8_t> &value) {
+        input.push_back(tag);
+        input.push_back(static_cast<uint8_t>(value.size() & 0xFF));
+        input.push_back(static_cast<uint8_t>((value.size() >> 8) & 0xFF));
+        input.insert(input.end(), value.begin(), value.end());
+    };
+
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::IPV4_INFO_ARRAY), {});
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::SESSION_ID), { 0x2A, 0x00, 0x00, 0x00 });
+
+    NegotiateMessage msg;
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg.Unmarshalling(*protocol, input);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_TRUE(msg.GetIpv4InfoArray().empty());
+    EXPECT_EQ(msg.GetSessionId(), static_cast<uint32_t>(42));
+}
+
+/*
+ * @tc.name: UnmarshallingIpv4ArrayPartialData001
+ * @tc.desc: test UnmarshallingIpv4Array with payload smaller than Ipv4InfoSize does not Set
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingIpv4ArrayPartialData001, TestSize.Level1)
+{
+    std::vector<uint8_t> input;
+    auto addRecord = [&input](uint8_t tag, const std::vector<uint8_t> &value) {
+        input.push_back(tag);
+        input.push_back(static_cast<uint8_t>(value.size() & 0xFF));
+        input.push_back(static_cast<uint8_t>((value.size() >> 8) & 0xFF));
+        input.insert(input.end(), value.begin(), value.end());
+    };
+
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::IPV4_INFO_ARRAY), { 0x01 });
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::SESSION_ID), { 0x2A, 0x00, 0x00, 0x00 });
+
+    NegotiateMessage msg;
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg.Unmarshalling(*protocol, input);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_TRUE(msg.GetIpv4InfoArray().empty());
+    EXPECT_EQ(msg.GetSessionId(), static_cast<uint32_t>(42));
+}
+
+/*
+ * @tc.name: MessageTypeToStringUnknownLegacy001
+ * @tc.desc: test MessageTypeToString with unknown legacy command type returns empty
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, MessageTypeToStringUnknownLegacy001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    msg.SetLegacyP2pCommandType(static_cast<LegacyCommandType>(999));
+    EXPECT_TRUE(msg.MessageTypeToString().empty());
+}
+
+/*
+ * @tc.name: MessageTypeToStringUnknownMessage001
+ * @tc.desc: test MessageTypeToString with unknown message type returns empty
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, MessageTypeToStringUnknownMessage001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    msg.SetMessageType(static_cast<NegotiateMessageType>(999));
+    EXPECT_TRUE(msg.MessageTypeToString().empty());
+}
+
+/*
+ * @tc.name: SetAndGetNewPtkFrame001
+ * @tc.desc: test set and get NewPtkFrame
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, SetAndGetNewPtkFrame001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    EXPECT_FALSE(msg.GetNewPtkFrame());
+
+    msg.SetNewPtkFrame(true);
+    EXPECT_TRUE(msg.GetNewPtkFrame());
+
+    msg.SetNewPtkFrame(false);
+    EXPECT_FALSE(msg.GetNewPtkFrame());
+}
+
+/*
+ * @tc.name: SetAndGetIsProxyEnable001
+ * @tc.desc: test set and get IsProxyEnable
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, SetAndGetIsProxyEnable001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    EXPECT_FALSE(msg.GetIsProxyEnable());
+
+    msg.SetIsProxyEnable(true);
+    EXPECT_TRUE(msg.GetIsProxyEnable());
+
+    msg.SetIsProxyEnable(false);
+    EXPECT_FALSE(msg.GetIsProxyEnable());
+}
+
+/*
+ * @tc.name: SetAndGetIsBridgeSupported001
+ * @tc.desc: test set and get IsBridgeSupported
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, SetAndGetIsBridgeSupported001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    EXPECT_FALSE(msg.GetIsBridgeSupported());
+
+    msg.SetIsBridgeSupported(true);
+    EXPECT_TRUE(msg.GetIsBridgeSupported());
+
+    msg.SetIsBridgeSupported(false);
+    EXPECT_FALSE(msg.GetIsBridgeSupported());
+}
+
+/*
+ * @tc.name: SetAndGetRemoteNetworkId001
+ * @tc.desc: test set and get RemoteNetworkId
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, SetAndGetRemoteNetworkId001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    EXPECT_TRUE(msg.GetRemoteNetworkId().empty());
+
+    msg.SetRemoteNetworkId("network_id_123");
+    EXPECT_EQ(msg.GetRemoteNetworkId(), "network_id_123");
+}
+
+/*
+ * @tc.name: LegacyP2pExpectedRoleTest001
+ * @tc.desc: test set and get LegacyP2pExpectedRole
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, LegacyP2pExpectedRoleTest001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    EXPECT_EQ(msg.GetLegacyP2pExpectedRole(), WifiDirectRole::WIFI_DIRECT_ROLE_INVALID);
+
+    msg.SetLegacyP2pExpectedRole(WifiDirectRole::WIFI_DIRECT_ROLE_GO);
+    EXPECT_EQ(msg.GetLegacyP2pExpectedRole(), WifiDirectRole::WIFI_DIRECT_ROLE_GO);
+
+    msg.SetLegacyP2pExpectedRole(WifiDirectRole::WIFI_DIRECT_ROLE_GC);
+    EXPECT_EQ(msg.GetLegacyP2pExpectedRole(), WifiDirectRole::WIFI_DIRECT_ROLE_GC);
+}
+
+/*
+ * @tc.name: LegacyP2pVersionAndFrequencyTest001
+ * @tc.desc: test set and get LegacyP2pVersion and StationFrequency
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, LegacyP2pVersionAndFrequencyTest001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    EXPECT_EQ(msg.GetLegacyP2pVersion(), 0);
+    EXPECT_EQ(msg.GetLegacyP2pStationFrequency(), 0);
+
+    msg.SetLegacyP2pVersion(3);
+    EXPECT_EQ(msg.GetLegacyP2pVersion(), 3);
+
+    msg.SetLegacyP2pStationFrequency(5180);
+    EXPECT_EQ(msg.GetLegacyP2pStationFrequency(), 5180);
+}
+
+/*
+ * @tc.name: LegacyP2pWideBandAndBridgeTest001
+ * @tc.desc: test set and get WideBandSupported and BridgeSupport
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, LegacyP2pWideBandAndBridgeTest001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    EXPECT_FALSE(msg.GetLegacyP2pWideBandSupported());
+    EXPECT_FALSE(msg.GetLegacyP2pBridgeSupport());
+
+    msg.SetLegacyP2pWideBandSupported(true);
+    EXPECT_TRUE(msg.GetLegacyP2pWideBandSupported());
+
+    msg.SetLegacyP2pBridgeSupport(true);
+    EXPECT_TRUE(msg.GetLegacyP2pBridgeSupport());
+}
+
+/*
+ * @tc.name: SetAndGetLegacyP2pGcChannelList001
+ * @tc.desc: test set and get LegacyP2pGcChannelList
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, SetAndGetLegacyP2pGcChannelList001, TestSize.Level1)
+{
+    NegotiateMessage msg;
+    EXPECT_TRUE(msg.GetLegacyP2pGcChannelList().empty());
+
+    msg.SetLegacyP2pGcChannelList("36#40#44#48");
+    EXPECT_EQ(msg.GetLegacyP2pGcChannelList(), "36#40#44#48");
+}
+
+/*
+ * @tc.name: UnmarshallingUnknownKey001
+ * @tc.desc: test Unmarshalling skips unknown key not in keyTypeTable_
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingUnknownKey001, TestSize.Level1)
+{
+    std::vector<uint8_t> input;
+    auto addRecord = [&input](uint8_t tag, const std::vector<uint8_t> &value) {
+        input.push_back(tag);
+        input.push_back(static_cast<uint8_t>(value.size() & 0xFF));
+        input.push_back(static_cast<uint8_t>((value.size() >> 8) & 0xFF));
+        input.insert(input.end(), value.begin(), value.end());
+    };
+
+    addRecord(0xFE, { 0x01, 0x02 });
+    addRecord(static_cast<uint8_t>(NegotiateMessageKey::SESSION_ID), { 0x2A, 0x00, 0x00, 0x00 });
+
+    NegotiateMessage msg;
+    auto protocol = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg.Unmarshalling(*protocol, input);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(msg.GetSessionId(), static_cast<uint32_t>(42));
+}
+
+/*
+ * @tc.name: FullTlvCycleWithInterfaceInfoArray001
+ * @tc.desc: test full TLV marshal/unmarshal cycle with InterfaceInfoArray
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, FullTlvCycleWithInterfaceInfoArray001, TestSize.Level1)
+{
+    NegotiateMessage msg1;
+    InterfaceInfo info1;
+    info1.SetName("wlan0");
+    info1.SetBandWidth(80);
+    info1.SetCenter20M(36);
+
+    InterfaceInfo info2;
+    info2.SetName("wlan1");
+    info2.SetBandWidth(160);
+    info2.SetCenter20M(149);
+    msg1.SetInterfaceInfoArray({ info1, info2 });
+    msg1.SetSessionId(5555);
+    msg1.SetMessageType(NegotiateMessageType::CMD_CONN_V2_REQ_1);
+    msg1.SetIsModeStrict(true);
+
+    auto protocol1 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol1->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    msg1.Marshalling(*protocol1, output);
+
+    NegotiateMessage msg2;
+    auto protocol2 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol2->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg2.Unmarshalling(*protocol2, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(msg2.GetSessionId(), static_cast<uint32_t>(5555));
+    EXPECT_EQ(msg2.GetMessageType(), NegotiateMessageType::CMD_CONN_V2_REQ_1);
+    EXPECT_TRUE(msg2.GetIsModeStrict());
+    auto result = msg2.GetInterfaceInfoArray();
+    EXPECT_EQ(result.size(), 2);
+    EXPECT_EQ(result[0].GetName(), "wlan0");
+    EXPECT_EQ(result[1].GetName(), "wlan1");
+}
+
+/*
+ * @tc.name: ConstructorWithLegacyCommandType001
+ * @tc.desc: test constructor with LegacyCommandType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, ConstructorWithLegacyCommandType001, TestSize.Level1)
+{
+    NegotiateMessage msg(LegacyCommandType::CMD_CONN_V1_REQ);
+    EXPECT_EQ(msg.GetMessageType(), static_cast<NegotiateMessageType>(LegacyCommandType::CMD_CONN_V1_REQ));
+
+    NegotiateMessage msg2(LegacyCommandType::CMD_DISCONNECT_V1_REQ);
+    EXPECT_EQ(msg2.GetMessageType(), static_cast<NegotiateMessageType>(LegacyCommandType::CMD_DISCONNECT_V1_REQ));
+
+    NegotiateMessage msg3;
+    msg3.SetLegacyP2pCommandType(LegacyCommandType::CMD_CONN_V1_REQ);
+    EXPECT_EQ(msg3.GetLegacyP2pCommandType(), LegacyCommandType::CMD_CONN_V1_REQ);
+
+    msg3.SetLegacyP2pCommandType(LegacyCommandType::CMD_DISCONNECT_V1_REQ);
+    EXPECT_EQ(msg3.GetLegacyP2pCommandType(), LegacyCommandType::CMD_DISCONNECT_V1_REQ);
+}
+
+/*
+ * @tc.name: UnmarshallingStringField001
+ * @tc.desc: test Unmarshalling STRING type field via TLV
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingStringField001, TestSize.Level1)
+{
+    NegotiateMessage msg1;
+    msg1.Set5GChannelList("36#40#44#48");
+    msg1.Set5GChannelScore("100#90#80#70");
+    msg1.SetSessionId(333);
+
+    auto protocol1 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol1->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    msg1.Marshalling(*protocol1, output);
+
+    NegotiateMessage msg2;
+    auto protocol2 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol2->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg2.Unmarshalling(*protocol2, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(msg2.GetSessionId(), static_cast<uint32_t>(333));
+    EXPECT_EQ(msg2.Get5GChannelList(), "36#40#44#48");
+    EXPECT_EQ(msg2.Get5GChannelScore(), "100#90#80#70");
+}
+
+/*
+ * @tc.name: UnmarshallingBoolTrueValue001
+ * @tc.desc: test Unmarshalling BOOL type with value true
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingBoolTrueValue001, TestSize.Level1)
+{
+    NegotiateMessage msg1;
+    msg1.SetIsModeStrict(true);
+    msg1.SetIsBridgeSupported(true);
+    msg1.SetIsProxyEnable(true);
+
+    auto protocol1 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol1->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    msg1.Marshalling(*protocol1, output);
+
+    NegotiateMessage msg2;
+    auto protocol2 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol2->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg2.Unmarshalling(*protocol2, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_TRUE(msg2.GetIsModeStrict());
+    EXPECT_TRUE(msg2.GetIsBridgeSupported());
+    EXPECT_TRUE(msg2.GetIsProxyEnable());
+}
+
+/*
+ * @tc.name: UnmarshallingBoolFalseValue001
+ * @tc.desc: test Unmarshalling BOOL type with value false
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(NegotiateMessageExtendedTest, UnmarshallingBoolFalseValue001, TestSize.Level1)
+{
+    NegotiateMessage msg1;
+    msg1.SetIsModeStrict(false);
+    msg1.SetIsBridgeSupported(false);
+    msg1.SetNewPtkFrame(false);
+
+    auto protocol1 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol1->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    msg1.Marshalling(*protocol1, output);
+
+    NegotiateMessage msg2;
+    auto protocol2 = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    protocol2->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    int ret = msg2.Unmarshalling(*protocol2, output);
+
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_FALSE(msg2.GetIsModeStrict());
+    EXPECT_FALSE(msg2.GetIsBridgeSupported());
+    EXPECT_FALSE(msg2.GetNewPtkFrame());
+}
 } // namespace OHOS::SoftBus

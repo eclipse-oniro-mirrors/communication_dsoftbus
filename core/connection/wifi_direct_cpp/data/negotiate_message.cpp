@@ -275,49 +275,53 @@ int NegotiateMessage::Unmarshalling(WifiDirectProtocol &protocol, const std::vec
         if (keyTypeTable_.find(static_cast<NegotiateMessageKey>(key)) == keyTypeTable_.end()) {
             continue;
         }
-
-        auto type = keyTypeTable_[static_cast<NegotiateMessageKey>(key)];
-        switch (Serializable::ValueType(type)) {
-            case Serializable::ValueType::BOOL: {
-                // Consistent with where data is added, use the uint8_t type
-                if (size >= sizeof(uint8_t)) {
-                    bool value = *reinterpret_cast<uint8_t *>(data);
-                    Set(NegotiateMessageKey(key), value);
-                }
-                break;
-            }
-            case Serializable::ValueType::INT: {
-                int intKey = (int)WifiDirectUtils::BytesToInt((uint8_t *)data, size);
-                Set(NegotiateMessageKey(key), intKey);
-                break;
-            }
-            case Serializable::ValueType::UINT: {
-                uint32_t uintKey = (uint32_t)WifiDirectUtils::BytesToInt((uint8_t *)data, size);
-                Set(NegotiateMessageKey(key), uintKey);
-                break;
-            }
-            case Serializable::ValueType::STRING:
-                size = WifiDirectUtils::CalculateStringLength((char *)data, size);
-                Set(NegotiateMessageKey(key), std::string(reinterpret_cast<const char *>(data), size));
-                break;
-            case Serializable::ValueType::BYTE_ARRAY:
-                Set(NegotiateMessageKey(key), std::vector<uint8_t>(data, data + size));
-                break;
-            case Serializable::ValueType::IPV4_INFO_ARRAY:
-                UnmarshallingIpv4Array(data, size);
-                break;
-            case Serializable::ValueType::INTERFACE_INFO_ARRAY:
-                UnmarshallingInterfaceArray(protocol, data, size);
-                break;
-            case Serializable::ValueType::LINK_INFO:
-                UnmarshallingLinkInfo(protocol, data, size);
-                break;
-            default:
-                continue;
-        }
+        UnmarshallingRecord(protocol, key, data, size);
     }
 
     return SOFTBUS_OK;
+}
+
+void NegotiateMessage::UnmarshallingRecord(WifiDirectProtocol &protocol, int key, uint8_t *data, size_t size)
+{
+    auto type = keyTypeTable_[static_cast<NegotiateMessageKey>(key)];
+    switch (Serializable::ValueType(type)) {
+        case Serializable::ValueType::BOOL: {
+            // Consistent with where data is added, use the uint8_t type
+            if (size >= sizeof(uint8_t)) {
+                bool value = *reinterpret_cast<uint8_t *>(data);
+                Set(NegotiateMessageKey(key), value);
+            }
+            break;
+        }
+        case Serializable::ValueType::INT: {
+            int intKey = (int)WifiDirectUtils::BytesToInt((uint8_t *)data, size);
+            Set(NegotiateMessageKey(key), intKey);
+            break;
+        }
+        case Serializable::ValueType::UINT: {
+            uint32_t uintKey = (uint32_t)WifiDirectUtils::BytesToInt((uint8_t *)data, size);
+            Set(NegotiateMessageKey(key), uintKey);
+            break;
+        }
+        case Serializable::ValueType::STRING:
+            size = WifiDirectUtils::CalculateStringLength((char *)data, size);
+            Set(NegotiateMessageKey(key), std::string(reinterpret_cast<const char *>(data), size));
+            break;
+        case Serializable::ValueType::BYTE_ARRAY:
+            Set(NegotiateMessageKey(key), std::vector<uint8_t>(data, data + size));
+            break;
+        case Serializable::ValueType::IPV4_INFO_ARRAY:
+            UnmarshallingIpv4Array(data, size);
+            break;
+        case Serializable::ValueType::INTERFACE_INFO_ARRAY:
+            UnmarshallingInterfaceArray(protocol, data, size);
+            break;
+        case Serializable::ValueType::LINK_INFO:
+            UnmarshallingLinkInfo(protocol, data, size);
+            break;
+        default:
+            break;
+    }
 }
 
 void NegotiateMessage::UnmarshallingIpv4Array(uint8_t *data, size_t size)
