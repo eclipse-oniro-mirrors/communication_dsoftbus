@@ -831,7 +831,7 @@ SOFTBUS_DEFAULT_USED_EXPORT int WifiDirectUtils::GetLocalScreenStatus()
 
 SOFTBUS_DEFAULT_USED_EXPORT int32_t WifiDirectUtils::ConvertPassiveErrorCode(int32_t code)
 {
-    if (code > SOFTBUS_CONN_SHORT_RANGE_BASE && code <= SOFTBUS_CONN_PASSIVE_TYPE_STA_P2P_HML_CHIP_CONFLICT) {
+    if (code > SOFTBUS_CONN_SHORT_RANGE_BASE && code <= SOFTBUS_CONN_PASSIVE_TYPE_HWDL_STA_55_CONFLICT) {
         // active code convert passive errorcode offset is 1
         code += 1;
     }
