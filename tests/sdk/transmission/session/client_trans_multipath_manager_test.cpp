@@ -1015,4 +1015,190 @@ HWTEST_F(TransMultipathManagerTest, TransMultipathClearReserveChannelSuccessTest
     EXPECT_EQ(ret, SOFTBUS_OK);
     SoftBusFree(sessionParam);
 }
+
+/*
+ * @tc.name: TransMultipathSwapPrimaryAndReserveOnNodeSuccessTest001
+ * @tc.desc: test TransMultipathSwapPrimaryAndReserveOnNode swaps channel and route slots
+ *           when the dead channel is the primary
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathSwapPrimaryAndReserveOnNodeSuccessTest001, TestSize.Level1)
+{
+    SessionInfo node = {};
+    node.channelId = TEST_PRIMARY_CH_ID;
+    node.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    node.routeType = WIFI_USB;
+    node.channelIdReserve = TEST_RESERVE_CH_ID;
+    node.channelTypeReserve = CHANNEL_TYPE_PROXY;
+    node.routeTypeReserve = WIFI_P2P;
+
+    int32_t ret = TransMultipathSwapPrimaryAndReserveOnNode(&node, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(node.channelId, TEST_RESERVE_CH_ID);
+    EXPECT_EQ(node.channelType, CHANNEL_TYPE_PROXY);
+    EXPECT_EQ(node.routeType, WIFI_P2P);
+    EXPECT_EQ(node.channelIdReserve, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(node.channelTypeReserve, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(node.routeTypeReserve, WIFI_USB);
+}
+
+/*
+ * @tc.name: TransMultipathSwapPrimaryAndReserveOnNodeReserveDeadTest001
+ * @tc.desc: test TransMultipathSwapPrimaryAndReserveOnNode keeps slots unchanged
+ *           when the dead channel is the reserve
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathSwapPrimaryAndReserveOnNodeReserveDeadTest001, TestSize.Level1)
+{
+    SessionInfo node = {};
+    node.channelId = TEST_PRIMARY_CH_ID;
+    node.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    node.routeType = WIFI_USB;
+    node.channelIdReserve = TEST_RESERVE_CH_ID;
+    node.channelTypeReserve = CHANNEL_TYPE_PROXY;
+    node.routeTypeReserve = WIFI_P2P;
+
+    int32_t ret = TransMultipathSwapPrimaryAndReserveOnNode(&node, TEST_RESERVE_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(node.channelId, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(node.channelType, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(node.routeType, WIFI_USB);
+    EXPECT_EQ(node.channelIdReserve, TEST_RESERVE_CH_ID);
+    EXPECT_EQ(node.channelTypeReserve, CHANNEL_TYPE_PROXY);
+    EXPECT_EQ(node.routeTypeReserve, WIFI_P2P);
+}
+
+/*
+ * @tc.name: TransMultipathSwapPrimaryAndReserveOnNodeInvalidParamTest001
+ * @tc.desc: test TransMultipathSwapPrimaryAndReserveOnNode returns SOFTBUS_INVALID_PARAM for null node,
+ *           unknown channelId or missing reserve channel without swapping
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathSwapPrimaryAndReserveOnNodeInvalidParamTest001, TestSize.Level1)
+{
+    SessionInfo node = {};
+    node.channelId = TEST_PRIMARY_CH_ID;
+    node.channelIdReserve = TEST_RESERVE_CH_ID;
+
+    EXPECT_EQ(TransMultipathSwapPrimaryAndReserveOnNode(nullptr, TEST_PRIMARY_CH_ID), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(TransMultipathSwapPrimaryAndReserveOnNode(&node, TEST_INVALID_CH_ID), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(node.channelId, TEST_PRIMARY_CH_ID);
+
+    node.channelIdReserve = INVALID_CHANNEL_ID;
+    EXPECT_EQ(TransMultipathSwapPrimaryAndReserveOnNode(&node, node.channelId), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(node.channelId, TEST_PRIMARY_CH_ID);
+}
+
+/*
+ * @tc.name: TransMultipathSwapPrimaryAndReserveUnregisteredTest001
+ * @tc.desc: test TransMultipathSwapPrimaryAndReserve with unregistered sessionId returns not found
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathSwapPrimaryAndReserveUnregisteredTest001, TestSize.Level1)
+{
+    int32_t ret = TransMultipathSwapPrimaryAndReserve(TEST_UNREGISTERED_SESSION_ID, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND);
+}
+
+/*
+ * @tc.name: TransMultipathSwapPrimaryAndReserveSuccessTest001
+ * @tc.desc: test TransMultipathSwapPrimaryAndReserve swaps slots of a registered session
+ *           when the dead channel is the primary
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathSwapPrimaryAndReserveSuccessTest001, TestSize.Level1)
+{
+    ISessionListener listener = {};
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_PKG_NAME, MULTIPATH_SESSION_NAME,
+        &listener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SessionParam *sessionParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(sessionParam != nullptr);
+    TestGenerateMultipathCommParam(sessionParam);
+    SessionInfo *session = TestGenerateMultipathSession(sessionParam);
+    ASSERT_TRUE(session != nullptr);
+    session->channelId = TEST_PRIMARY_CH_ID;
+    session->channelType = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeType = WIFI_USB;
+    session->channelIdReserve = TEST_RESERVE_CH_ID;
+    session->channelTypeReserve = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeTypeReserve = WIFI_P2P;
+    session->enableMultipath = true;
+    ret = ClientAddNewSession(MULTIPATH_SESSION_NAME, session);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ret = TransMultipathSwapPrimaryAndReserve(session->sessionId, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(session->channelId, TEST_RESERVE_CH_ID);
+    EXPECT_EQ(session->channelType, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(session->routeType, WIFI_P2P);
+    EXPECT_EQ(session->channelIdReserve, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(session->channelTypeReserve, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(session->routeTypeReserve, WIFI_USB);
+
+    ret = ClientDeleteSession(session->sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_SESSION_NAME);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(sessionParam);
+}
+
+/*
+ * @tc.name: TransMultipathSwapPrimaryAndReserveReserveDeadTest001
+ * @tc.desc: test TransMultipathSwapPrimaryAndReserve keeps slots of a registered session unchanged
+ *           when the dead channel is the reserve
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransMultipathManagerTest, TransMultipathSwapPrimaryAndReserveReserveDeadTest001, TestSize.Level1)
+{
+    ISessionListener listener = {};
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_PKG_NAME, MULTIPATH_SESSION_NAME,
+        &listener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SessionParam *sessionParam = reinterpret_cast<SessionParam *>(SoftBusCalloc(sizeof(SessionParam)));
+    ASSERT_TRUE(sessionParam != nullptr);
+    TestGenerateMultipathCommParam(sessionParam);
+    SessionInfo *session = TestGenerateMultipathSession(sessionParam);
+    ASSERT_TRUE(session != nullptr);
+    session->channelId = TEST_PRIMARY_CH_ID;
+    session->channelType = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeType = WIFI_USB;
+    session->channelIdReserve = TEST_RESERVE_CH_ID;
+    session->channelTypeReserve = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeTypeReserve = WIFI_P2P;
+    session->enableMultipath = true;
+    ret = ClientAddNewSession(MULTIPATH_SESSION_NAME, session);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ret = TransMultipathSwapPrimaryAndReserve(session->sessionId, TEST_RESERVE_CH_ID);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(session->channelId, TEST_PRIMARY_CH_ID);
+    EXPECT_EQ(session->channelType, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(session->routeType, WIFI_USB);
+    EXPECT_EQ(session->channelIdReserve, TEST_RESERVE_CH_ID);
+    EXPECT_EQ(session->channelTypeReserve, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(session->routeTypeReserve, WIFI_P2P);
+
+    ret = ClientDeleteSession(session->sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, MULTIPATH_SESSION_NAME);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(sessionParam);
+}
 } // namespace OHOS
