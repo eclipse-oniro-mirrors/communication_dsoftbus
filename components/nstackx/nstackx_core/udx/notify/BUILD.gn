@@ -67,6 +67,7 @@ ohos_shared_library("udx_notify_client") {
 
   install_enable = true
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
 
 config("udx_notify_public_config") {

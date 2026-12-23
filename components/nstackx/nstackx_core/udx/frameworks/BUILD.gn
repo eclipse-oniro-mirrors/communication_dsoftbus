@@ -66,6 +66,7 @@ ohos_shared_library("udx_framework_client") {
   install_enable = true
   
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
 
 config("udx_framework_public_config") {
