@@ -67,8 +67,12 @@ void SetScreenStatus(bool isScreenOn)
 }
 #endif
 
-static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char **remoteUrl, DeviceInfo *deviceInfo)
+static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size,
+    char **remoteUrl, DeviceInfo *deviceInfo, const struct in_addr *srcIp)
 {
+    if (deviceInfo == NULL || srcIp == NULL) {
+        return NSTACKX_EFAILED;
+    }
     if (GetServiceDiscoverInfo(buf, size, deviceInfo, remoteUrl) != NSTACKX_EOK) {
         return NSTACKX_EFAILED;
     }
@@ -91,6 +95,13 @@ static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char
             DFINDER_LOGE(TAG, "GetNotifyDeviceInfo failed");
         }
         free(deviceList);
+        return NSTACKX_EFAILED;
+    }
+    if (deviceInfo->netChannelInfo.wifiApInfo.af != AF_INET) {
+        return NSTACKX_EFAILED;
+    }
+    if ((deviceInfo->netChannelInfo.wifiApInfo.addr.in.s_addr == srcIp->s_addr) == NSTACKX_FALSE) {
+        DFINDER_LOGE(TAG, "wlan ip does not match src ip of discover msg,  match failed");
         return NSTACKX_EFAILED;
     }
     return NSTACKX_EOK;
@@ -141,17 +152,6 @@ static void CoapResponseServiceDiscovery(const char *remoteUrl, const CoapPacket
     }
 }
 
-static bool IsWlanIpMatchSrcIp(const DeviceInfo *deviceInfo, const struct in_addr *srcIp)
-{
-    if (deviceInfo == NULL || srcIp == NULL) {
-        return false;
-    }
-    if (deviceInfo->netChannelInfo.wifiApInfo.af != AF_INET) {
-        return false;
-    }
-    return deviceInfo->netChannelInfo.wifiApInfo.addr.in.s_addr == srcIp->s_addr;
-}
-
 static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt, const struct in_addr *srcIp)
 {
     int32_t ret = NSTACKX_EFAILED;
@@ -178,11 +178,7 @@ static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt, const struct in_a
         goto FAIL;
     }
 
-    if (HndPostServiceDiscoverInner(pkt->payload.buffer, pkt->payload.len, &remoteUrl, deviceInfo) != NSTACKX_EOK) {
-        goto FAIL;
-    }
-    if (!IsWlanIpMatchSrcIp(deviceInfo, srcIp)) {
-        DFINDER_LOGE(TAG, "wlan ip does not match src ip of discover msg, drop it");
+    if (HndPostServiceDiscoverInner(pkt->payload.buffer, pkt->payload.len, &remoteUrl, deviceInfo, srcIp) != NSTACKX_EOK) {
         goto FAIL;
     }
     if (GetModeInfo() == PUBLISH_MODE_UPLINE || GetModeInfo() == PUBLISH_MODE_OFFLINE) {
