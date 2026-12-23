@@ -100,7 +100,7 @@ static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size,
     if (deviceInfo->netChannelInfo.wifiApInfo.af != AF_INET) {
         return NSTACKX_EFAILED;
     }
-    if ((deviceInfo->netChannelInfo.wifiApInfo.addr.in.s_addr == srcIp->s_addr) == NSTACKX_FALSE) {
+    if ((deviceInfo->netChannelInfo.wifiApInfo.addr.in.s_addr == srcIp->s_addr) != NSTACKX_TRUE) {
         DFINDER_LOGE(TAG, "wlan ip does not match src ip of discover msg,  match failed");
         return NSTACKX_EFAILED;
     }
@@ -178,7 +178,8 @@ static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt, const struct in_a
         goto FAIL;
     }
 
-    if (HndPostServiceDiscoverInner(pkt->payload.buffer, pkt->payload.len, &remoteUrl, deviceInfo, srcIp) != NSTACKX_EOK) {
+    if (HndPostServiceDiscoverInner(pkt->payload.buffer, pkt->payload.len, &remoteUrl,
+        deviceInfo, srcIp) != NSTACKX_EOK) {
         goto FAIL;
     }
     if (GetModeInfo() == PUBLISH_MODE_UPLINE || GetModeInfo() == PUBLISH_MODE_OFFLINE) {
