@@ -141,7 +141,18 @@ static void CoapResponseServiceDiscovery(const char *remoteUrl, const CoapPacket
     }
 }
 
-static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt)
+static bool IsWlanIpMatchSrcIp(const DeviceInfo *deviceInfo, const struct in_addr *srcIp)
+{
+    if (deviceInfo == NULL || srcIp == NULL) {
+        return true;
+    }
+    if (deviceInfo->netChannelInfo.wifiApInfo.af != AF_INET) {
+        return false;
+    }
+    return deviceInfo->netChannelInfo.wifiApInfo.addr.in.s_addr == srcIp->s_addr;
+}
+
+static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt, const struct in_addr *srcIp)
 {
     int32_t ret = NSTACKX_EFAILED;
     if (pkt == NULL) {
@@ -168,6 +179,10 @@ static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt)
     }
 
     if (HndPostServiceDiscoverInner(pkt->payload.buffer, pkt->payload.len, &remoteUrl, deviceInfo) != NSTACKX_EOK) {
+        goto FAIL;
+    }
+    if (!IsWlanIpMatchSrcIp(deviceInfo, srcIp)) {
+        DFINDER_LOGE(TAG, "wlan ip does not match src ip of discover msg, drop it");
         goto FAIL;
     }
     if (GetModeInfo() == PUBLISH_MODE_UPLINE || GetModeInfo() == PUBLISH_MODE_OFFLINE) {
@@ -199,9 +214,9 @@ FAIL:
     return ret;
 }
 
-void HndPostServiceDiscover(const CoapPacket *pkt)
+void HndPostServiceDiscover(const CoapPacket *pkt, const struct in_addr *srcIp)
 {
-    if (HndPostServiceDiscoverEx(pkt) != NSTACKX_EOK) {
+    if (HndPostServiceDiscoverEx(pkt, srcIp) != NSTACKX_EOK) {
         IncStatistics(STATS_HANDLE_DEVICE_DISCOVER_MSG_FAILED);
     }
 }

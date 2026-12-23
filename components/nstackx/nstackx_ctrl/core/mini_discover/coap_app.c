@@ -115,7 +115,7 @@ static void HandleReadEvent(int32_t fd)
     (void)memset_s(&decodePacket, sizeof(CoapPacket), 0, sizeof(CoapPacket));
     decodePacket.protocol = COAP_UDP;
     CoapSoftBusDecode(&decodePacket, recvBuffer, nRead);
-    HndPostServiceDiscover(&decodePacket);
+    HndPostServiceDiscover(&decodePacket, &remoteAddr.sin_addr);
     free(recvBuffer);
 }
 
