@@ -1458,6 +1458,11 @@ static int32_t ProcessExternalReceivedData(int32_t channelId)
     uint8_t *data = NULL;
     uint32_t dataLen = 0;
 
+    if (((flags & FLAG_EXTERNAL_DEVICE) == 0) || ((flags & FLAG_AUTH_META) == 0)) {
+        TRANS_LOGE(TRANS_CTRL, "srv process recv data: invalid flags=%{public}d.", flags);
+        (void)SoftBusMutexUnlock(&g_tcpSrvDataList->lock);
+        return SOFTBUS_TRANS_UNPACK_PACKAGE_HEAD_FAILED;
+    }
     TRANS_LOGI(TRANS_CTRL, "recv external tdc packet. channelId=%{public}d, flags=%{public}d, seq=%{public}" PRIu64,
         channelId, flags, seq);
     if (DecryptExternalMessage(channelId, pktHead, pktData, &data, &dataLen) != SOFTBUS_OK) {
