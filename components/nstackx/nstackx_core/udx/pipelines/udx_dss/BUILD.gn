@@ -72,6 +72,7 @@ if (defined(global_parts_info) &&
     ]
     install_enable = true
     part_name = "dsoftbus"
+    subsystem_name = "communication"
   }
 } else {
   ohos_shared_library("udx_dss") {
@@ -100,6 +101,7 @@ if (defined(global_parts_info) &&
 
     install_enable = true
     part_name = "dsoftbus"
+    subsystem_name = "communication"
   }
 }
 
@@ -145,6 +147,7 @@ ohos_executable("udx_dss_bench") {
  
   install_enable = false
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
 
 ohos_executable("udx_dss_server") {
@@ -185,6 +188,7 @@ ohos_executable("udx_dss_server") {
 
   install_enable = false
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
 
 ohos_executable("udx_dss_client") {
@@ -225,6 +229,7 @@ ohos_executable("udx_dss_client") {
 
   install_enable = false
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
 
 ohos_executable("udx_socket_server") {
@@ -266,6 +271,7 @@ ohos_executable("udx_socket_server") {
 
   install_enable = false
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
 
 ohos_executable("udx_socket_client") {
@@ -307,6 +313,7 @@ ohos_executable("udx_socket_client") {
 
   install_enable = false
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
 
 ohos_executable("udx_dfs_test") {
@@ -347,6 +354,7 @@ ohos_executable("udx_dfs_test") {
 
   install_enable = false
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
 
 ohos_executable("udx_read_test") {
@@ -388,4 +396,5 @@ ohos_executable("udx_read_test") {
 
   install_enable = false
   part_name = "dsoftbus"
+  subsystem_name = "communication"
 }
