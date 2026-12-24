@@ -110,6 +110,21 @@ HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpv6ByIfName003, TestSize.Level1)
 }
 
 /*
+ * @tc.name: GetNetworkIpv6ByIfName004
+ * @tc.desc: ifName not exist
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(AdapterDsoftbusOtherTest, GetNetworkIpv6ByIfName004, TestSize.Level1)
+{
+    const char *ifName = "dsoftbus_ut_ifname01";
+    char ip[46] = { 0 };
+    uint32_t len = 46;
+    int32_t ret = GetNetworkIpv6ByIfName(ifName, ip, len);
+    EXPECT_EQ(SOFTBUS_NETWORK_GET_IP_ADDR_FAILED, ret);
+}
+
+/*
  * @tc.name: GetLinkUpStateByIfName001
  * @tc.desc: ifname is nullptr
  * @tc.type: FUNC

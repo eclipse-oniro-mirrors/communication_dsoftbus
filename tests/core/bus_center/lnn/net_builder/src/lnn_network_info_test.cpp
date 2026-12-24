@@ -1609,4 +1609,159 @@ HWTEST_F(LNNNetworkInfoTest, SLE_STATE_CHANGE_EVENT_HANDLE_TEST_001, TestSize.Le
     EXPECT_CALL(netBuilderMock, LnnSetLocalByteInfo).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_NO_FATAL_FAILURE(SleStateChangeEventHandle(info));
 }
+
+/*
+ * @tc.name: SEND_SLE_CAPABILITY_TO_REMOTE_TEST_001
+ * @tc.desc: test SendSleCapabilityToRemote with BLE/BR online, WIFI online and
+ *           no matched discovery type conditions
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetworkInfoTest, SEND_SLE_CAPABILITY_TO_REMOTE_TEST_001, TestSize.Level1)
+{
+    NiceMock<LnnNetLedgertInterfaceMock> netLedgerMock;
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    NiceMock<LnnSyncInfoInterfaceMock> syncInfoMock;
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    NodeBasicInfo netInfo;
+    (void)memset_s(&netInfo, sizeof(NodeBasicInfo), 0, sizeof(NodeBasicInfo));
+    EXPECT_EQ(EOK, strcpy_s(netInfo.networkId, NETWORK_ID_BUF_LEN, NETWORKID));
+    uint8_t *msg = ConvertCapabilityToMsg(TYPE_63);
+    ASSERT_TRUE(msg != nullptr);
+    /* BLE or BR online, start heartbeat by type and strategy */
+    EXPECT_CALL(netLedgerMock, LnnHasDiscoveryType).WillOnce(Return(true));
+    EXPECT_CALL(serviceMock, LnnStartHbByTypeAndStrategy).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(SendSleCapabilityToRemote(&nodeInfo, netInfo, msg, TYPE_63));
+    /* WIFI online, send sync info msg */
+    EXPECT_CALL(netLedgerMock, LnnHasDiscoveryType)
+        .WillOnce(Return(false))
+        .WillOnce(Return(false))
+        .WillOnce(Return(true));
+    EXPECT_CALL(syncInfoMock, LnnSendSyncInfoMsg).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(SendSleCapabilityToRemote(&nodeInfo, netInfo, msg, TYPE_63));
+    /* no matched discovery type, send p2p sync info msg */
+    EXPECT_CALL(netLedgerMock, LnnHasDiscoveryType)
+        .WillOnce(Return(false))
+        .WillOnce(Return(false))
+        .WillOnce(Return(false));
+    EXPECT_CALL(syncInfoMock, LnnSendP2pSyncInfoMsg).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(SendSleCapabilityToRemote(&nodeInfo, netInfo, msg, TYPE_63));
+    SoftBusFree(msg);
+}
+
+/*
+ * @tc.name: SEND_NET_CAPABILITY_TO_REMOTE_TEST_001
+ * @tc.desc: test SendNetCapabilityToRemote skips node when get remote node info
+ *           fail and sends capability when node info is valid
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetworkInfoTest, SEND_NET_CAPABILITY_TO_REMOTE_TEST_001, TestSize.Level1)
+{
+    NiceMock<LnnNetLedgertInterfaceMock> netLedgerMock;
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    NiceMock<LnnSyncInfoInterfaceMock> syncInfoMock;
+    EXPECT_CALL(netLedgerMock, LnnGetAllOnlineNodeInfo)
+        .WillRepeatedly(LnnNetLedgertInterfaceMock::ActionOfLnnGetAllOnlineNodeInfo);
+    EXPECT_CALL(netLedgerMock, LnnIsLSANode).WillRepeatedly(Return(false));
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    /* get remote node info fail, skip current node */
+    EXPECT_CALL(netLedgerMock, LnnGetRemoteNodeInfoById)
+        .WillOnce(Return(SOFTBUS_INVALID_PARAM))
+        .WillRepeatedly(DoAll(SetArgPointee<2>(nodeInfo), Return(SOFTBUS_OK)));
+    EXPECT_NO_FATAL_FAILURE(SendNetCapabilityToRemote(TYPE_63, TYPE_2, false, false));
+    /* node info valid and not watch roaming, send capability to remote */
+    EXPECT_CALL(netLedgerMock, LnnHasDiscoveryType).WillRepeatedly(Return(true));
+    EXPECT_CALL(serviceMock, IsFeatureSupport).WillRepeatedly(Return(false));
+    EXPECT_CALL(syncInfoMock, LnnSendSyncInfoMsg).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(SendNetCapabilityToRemote(TYPE_63, TYPE_2, false, false));
+}
+
+/*
+ * @tc.name: SEND_NET_CAPABILITY_TO_REMOTE_TEST_002
+ * @tc.desc: test SendNetCapabilityToRemote skips watch device when wifi roaming
+ *           and sends sle capability when isSyncSle is true
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetworkInfoTest, SEND_NET_CAPABILITY_TO_REMOTE_TEST_002, TestSize.Level1)
+{
+    NiceMock<LnnNetLedgertInterfaceMock> netLedgerMock;
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    NiceMock<LnnSyncInfoInterfaceMock> syncInfoMock;
+    EXPECT_CALL(netLedgerMock, LnnGetAllOnlineNodeInfo)
+        .WillRepeatedly(LnnNetLedgertInterfaceMock::ActionOfLnnGetAllOnlineNodeInfo);
+    EXPECT_CALL(netLedgerMock, LnnIsLSANode).WillRepeatedly(Return(false));
+    /* watch device with wifi roaming, skip current node */
+    NodeInfo watchNodeInfo;
+    (void)memset_s(&watchNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    watchNodeInfo.deviceInfo.deviceTypeId = TYPE_WATCH_ID;
+    watchNodeInfo.deviceInfo.osType = OH_OS_TYPE;
+    EXPECT_CALL(netLedgerMock, LnnGetRemoteNodeInfoById)
+        .WillRepeatedly(DoAll(SetArgPointee<2>(watchNodeInfo), Return(SOFTBUS_OK)));
+    EXPECT_NO_FATAL_FAILURE(SendNetCapabilityToRemote(TYPE_63, TYPE_2, false, true));
+    /* isSyncSle is true, send sle capability to remote */
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_CALL(netLedgerMock, LnnGetRemoteNodeInfoById)
+        .WillRepeatedly(DoAll(SetArgPointee<2>(nodeInfo), Return(SOFTBUS_OK)));
+    EXPECT_CALL(netLedgerMock, LnnHasDiscoveryType).WillRepeatedly(Return(true));
+    EXPECT_CALL(serviceMock, LnnStartHbByTypeAndStrategy).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(SendNetCapabilityToRemote(TYPE_63, TYPE_2, true, false));
+}
+
+/*
+ * @tc.name: ON_HML_SERVICE_START_TEST_001
+ * @tc.desc: test OnHmlServiceStart with null state, hml enabled state and
+ *           hml disabled state
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetworkInfoTest, ON_HML_SERVICE_START_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(OnHmlServiceStart(nullptr));
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    EXPECT_CALL(serviceMock, GetWifiDirectManager).WillRepeatedly(Return(nullptr));
+    /* hml enabled, update local feature by wifi vsp res */
+    SoftBusHmlState *enabledState = static_cast<SoftBusHmlState *>(SoftBusCalloc(sizeof(SoftBusHmlState)));
+    ASSERT_TRUE(enabledState != nullptr);
+    *enabledState = CONN_HML_ENABLED;
+    EXPECT_NO_FATAL_FAILURE(OnHmlServiceStart(static_cast<void *>(enabledState)));
+    /* hml not enabled, only free state */
+    SoftBusHmlState *disabledState = static_cast<SoftBusHmlState *>(SoftBusCalloc(sizeof(SoftBusHmlState)));
+    ASSERT_TRUE(disabledState != nullptr);
+    *disabledState = CONN_HML_DISABLED;
+    EXPECT_NO_FATAL_FAILURE(OnHmlServiceStart(static_cast<void *>(disabledState)));
+}
+
+/*
+ * @tc.name: HML_STATE_ON_START_CB_TEST_001
+ * @tc.desc: test HmlStateOnStartCb with hml disabled state, async callback
+ *           fail and success conditions
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetworkInfoTest, HML_STATE_ON_START_CB_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(HmlStateOnStartCb(CONN_HML_DISABLED));
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    /* async callback fail, notify state should be freed */
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackHelper).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_NO_FATAL_FAILURE(HmlStateOnStartCb(CONN_HML_ENABLED));
+    /* async callback success, invoke callback directly to free notify state */
+    EXPECT_CALL(serviceMock, GetWifiDirectManager).WillRepeatedly(Return(nullptr));
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackHelper)
+        .WillRepeatedly(Invoke([](SoftBusLooper *looper, LnnAsyncCallbackFunc callback, void *para) {
+            callback(para);
+            return SOFTBUS_OK;
+        }));
+    EXPECT_NO_FATAL_FAILURE(HmlStateOnStartCb(CONN_HML_ENABLED));
+}
 } // namespace OHOS
