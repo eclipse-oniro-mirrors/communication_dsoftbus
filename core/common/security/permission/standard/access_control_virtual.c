@@ -38,7 +38,7 @@ SOFTBUS_VISIBILITY int32_t TransCheckServerAccessControl(const AppInfo *appInfo)
     return SOFTBUS_OK;
 }
 
-void TransGetTokenInfo(uint64_t callingId, char *tokenName, int32_t nameLen, int32_t *tokenType)
+SOFTBUS_SYMBOL_EXPORT void TransGetTokenInfo(uint64_t callingId, char *tokenName, int32_t nameLen, int32_t *tokenType)
 {
     (void)callingId;
     (void)tokenName;

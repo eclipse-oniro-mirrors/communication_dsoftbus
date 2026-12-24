@@ -19,6 +19,7 @@
 #include "c_header/ohos_bt_socket.h"
 #include "conn_log.h"
 #include "securec.h"
+#include "softbus_def.h"
 
 #define IS_BR_ENCRYPT false
 
@@ -207,7 +208,7 @@ bool IsAclConnected(const BT_ADDR mac)
     return false;
 }
 
-SppSocketDriver *InitSppSocketDriver(void)
+SOFTBUS_SYMBOL_EXPORT SppSocketDriver *InitSppSocketDriver(void)
 {
     CONN_LOGI(CONN_INIT, "[InitSppSocketDriver]");
     Init(&g_sppSocketDriver);

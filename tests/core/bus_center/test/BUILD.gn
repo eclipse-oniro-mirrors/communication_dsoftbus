@@ -326,22 +326,20 @@ ohos_unittest("HeartBeatStrategyTest") {
   if (dsoftbus_feature_lnn_ble) {
     cflags = [ "-DENABLE_FEATURE_LNN_BLE" ]
   }
+  if (dsoftbus_feature_multi_foreground_user) {
+    defines += [ "DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER" ]
+  }
   sources = [
     "$dsoftbus_root_path/tests/core/bus_center/test/heartbeat/hb_strategy_test.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_fsm_strategy_mock.cpp",
   ]
-
-  if (dsoftbus_feature_multi_foreground_user) {
-    sources += [ "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_channel_mgr.c" ]
-  } else {
-    sources += [ "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_channel_mgr_virtual.c" ]
-  }
 
   sources += [
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_adapter_virtual.cpp",
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_virtual.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_sle_stubs.c",
   ]
+
 
   include_dirs = [
     "$dsoftbus_dfx_path/interface/include/form",
@@ -410,6 +408,7 @@ ohos_unittest("HeartBeatUtilsTest") {
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_deviceinfo_to_profile_virtual.c",
     "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_utils.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/src/lnn_feature_capability.c",
+    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_state_machine.c",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_builder/src/lnn_net_ledger_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/distribute_net_ledger_mock.cpp",

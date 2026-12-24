@@ -29,7 +29,7 @@
 #define Z_MEM_LEVEL 8
 
 /* compress data by GZIP  */
-int32_t DataCompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT int32_t DataCompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
 {
     if ((in == NULL) || (inLen == 0) || (out == NULL) || (outLen == NULL)) {
         LNN_LOGE(LNN_STATE, "param invalid");
@@ -125,7 +125,7 @@ static int32_t PerformInflate(z_stream *strm, uint8_t *in, uint32_t inLen, uint8
 }
 
 /* decompress data by GZIP */
-SOFTBUS_VISIBILITY int32_t DataDecompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT int32_t DataDecompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
 {
     if ((in == NULL) || (inLen == 0) || (out == NULL) || (outLen == NULL)) {
         LNN_LOGE(LNN_STATE, "param invalid");

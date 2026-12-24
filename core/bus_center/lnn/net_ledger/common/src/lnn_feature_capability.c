@@ -22,7 +22,7 @@
 
 #define DEFAUTL_LNN_FEATURE 0x3E2 // 0x3EA
 
-int32_t LnnSetFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
 {
     if (feature == NULL || capaBit >= BIT_FEATURE_COUNT) {
         LNN_LOGE(LNN_LEDGER, "in para error");
@@ -32,7 +32,7 @@ int32_t LnnSetFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
     return SOFTBUS_OK;
 }
 
-int32_t LnnClearFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnClearFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
 {
     if (feature == NULL || capaBit >= BIT_FEATURE_COUNT) {
         LNN_LOGE(LNN_LEDGER, "in para error");
@@ -42,12 +42,12 @@ int32_t LnnClearFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool IsFeatureSupport(uint64_t feature, FeatureCapability capaBit)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsFeatureSupport(uint64_t feature, FeatureCapability capaBit)
 {
     return ((feature & (1 << (uint64_t)capaBit)) != 0);
 }
 
-SOFTBUS_VISIBILITY uint64_t LnnGetFeatureCapabilty(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint64_t LnnGetFeatureCapabilty(void)
 {
     uint64_t configValue;
     if (SoftbusGetConfig(SOFTBUS_INT_LNN_SUPPORT_FEATURE,

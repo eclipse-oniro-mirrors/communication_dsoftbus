@@ -201,7 +201,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnMapSet(Map *map, const char *key, const void *v
  *          key Map key
  * @return : value of key or NULL
  */
-SOFTBUS_VISIBILITY void* LnnMapGet(const Map *map, const char *key)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void* LnnMapGet(const Map *map, const char *key)
 {
     if (map == NULL || key == NULL || map->nodeSize == 0 || map->nodes == NULL) {
         LNN_LOGD(LNN_STATE, "invalid param");
@@ -298,7 +298,7 @@ SOFTBUS_SYMBOL_EXPORT void LnnMapInit(Map *map)
  *
  * @param : map Map see details in type Map
  */
-SOFTBUS_VISIBILITY void LnnMapDelete(Map *map)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnMapDelete(Map *map)
 {
     uint32_t i;
     MapNode *node = NULL;
@@ -330,7 +330,7 @@ SOFTBUS_VISIBILITY void LnnMapDelete(Map *map)
  *
  * @param : map Map see details in type Map
  */
-MapIterator *LnnMapInitIterator(Map *map)
+SOFTBUS_SYMBOL_EXPORT MapIterator *LnnMapInitIterator(Map *map)
 {
     MapIterator *it = NULL;
     if (map == NULL) {
@@ -364,7 +364,7 @@ SOFTBUS_SYMBOL_EXPORT bool LnnMapHasNext(MapIterator *it)
  *
  * @param : it Iterator see details in type Iterator
  */
-MapIterator *LnnMapNext(MapIterator *it)
+SOFTBUS_SYMBOL_EXPORT MapIterator *LnnMapNext(MapIterator *it)
 {
     MapNode *node = NULL;
     if (it == NULL) {

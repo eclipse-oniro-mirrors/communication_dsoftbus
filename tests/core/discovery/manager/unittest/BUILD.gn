@@ -74,6 +74,7 @@ ohos_unittest("DiscManagerMockTest") {
     "coap_mock.cpp",
     "constraint_mock.cpp",
     "disc_manager_mock_test.cpp",
+    "lnn_devicename_mock.cpp",
     "nfc_mock.cpp",
     "usb_mock.cpp",
   ]

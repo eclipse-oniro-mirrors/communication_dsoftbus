@@ -17,33 +17,35 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY int32_t LnnRegistPhysicalSubnet(LnnPhysicalSubnet *manager)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnRegistPhysicalSubnet(LnnPhysicalSubnet *manager)
 {
     (void)manager;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnUnregistPhysicalSubnetByType(ProtocolType type)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnUnregistPhysicalSubnetByType(ProtocolType type)
 {
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyPhysicalSubnetStatusChanged(const char *ifName, ProtocolType type, void *status)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyPhysicalSubnetStatusChanged(
+    const char *ifName, ProtocolType type, void *status)
 {
     (void)ifName;
     (void)type;
     (void)status;
 }
 
-SOFTBUS_VISIBILITY bool LnnVisitPhysicalSubnet(LnnVisitPhysicalSubnetCallback callback, void *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnVisitPhysicalSubnet(
+    LnnVisitPhysicalSubnetCallback callback, void *data)
 {
     (void)callback;
     (void)data;
     return false;
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyAllTypeOffline(ConnectionAddrType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyAllTypeOffline(ConnectionAddrType type)
 {
     (void)type;
 }

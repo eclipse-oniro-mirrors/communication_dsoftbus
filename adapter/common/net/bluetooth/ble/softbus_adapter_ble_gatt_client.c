@@ -352,7 +352,7 @@ static void SoftbusGattcDeleteMacAddrFromList(int32_t clientId)
     (void)SoftBusMutexUnlock(&g_btAddrs->lock);
 }
 
-SOFTBUS_VISIBILITY int32_t SoftbusGattcConnect(int32_t clientId, SoftBusBtAddr *addr)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftbusGattcConnect(int32_t clientId, SoftBusBtAddr *addr)
 {
     CONN_CHECK_AND_RETURN_RET_LOGE(addr != NULL, SOFTBUS_INVALID_PARAM, CONN_BLE, "addr is NULL");
     BdAddr bdAddr = {0};
@@ -388,7 +388,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftbusBleGattcDisconnect(int32_t clientId, bool r
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftbusGattcSearchServices(int32_t clientId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftbusGattcSearchServices(int32_t clientId)
 {
     CONN_LOGI(CONN_BLE, "input param clientId=%{public}d", clientId);
     int32_t status = BleOhosStatusToSoftBus(BleGattcSearchServices(clientId));
@@ -399,7 +399,7 @@ SOFTBUS_VISIBILITY int32_t SoftbusGattcSearchServices(int32_t clientId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftbusGattcRefreshServices(int32_t clientId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftbusGattcRefreshServices(int32_t clientId)
 {
     CONN_LOGI(CONN_BLE, "input param clientId = %{public}d", clientId);
     return SOFTBUS_NOT_IMPLEMENT;
@@ -422,7 +422,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftbusGattcGetService(int32_t clientId, SoftBusBt
 }
 
 
-int32_t SoftbusGattcRegisterNotification(
+SOFTBUS_SYMBOL_EXPORT int32_t SoftbusGattcRegisterNotification(
     int32_t clientId, SoftBusBtUuid *serverUuid, SoftBusBtUuid *charaUuid, SoftBusBtUuid *descriptorUuid)
 {
     (void)descriptorUuid;
@@ -473,7 +473,7 @@ static BtGattWriteType ConvertBtWriteType(SoftBusGattWriteType writeType)
     }
 }
 
-int32_t SoftbusGattcWriteCharacteristic(int32_t clientId, SoftBusGattcData *clientData)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftbusGattcWriteCharacteristic(int32_t clientId, SoftBusGattcData *clientData)
 {
     if (clientId <= 0 || clientData == NULL) {
         CONN_LOGE(CONN_BLE, "invalid param");

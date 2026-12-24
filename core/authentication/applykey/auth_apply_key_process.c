@@ -1211,7 +1211,7 @@ static void RegisterD2DConnectListener(void)
     AUTH_LOGI(AUTH_CONN, "ConnSetConnectCallback, ret=%{public}d", ret);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthFindApplyKey(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthFindApplyKey(
     const RequestBusinessInfo *info, uint8_t *applyKey, char *accountHash, uint32_t accountHashLen)
 {
     if (info == NULL || applyKey == NULL || accountHash == NULL) {
@@ -1226,7 +1226,7 @@ SOFTBUS_VISIBILITY int32_t AuthFindApplyKey(
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGenApplyKey(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGenApplyKey(
     const RequestBusinessInfo *info, uint32_t requestId, uint32_t connId, const GenApplyKeyCallback *genCb)
 {
     if (info == NULL || genCb == NULL) {

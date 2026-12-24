@@ -1952,7 +1952,7 @@ static int32_t ProcessReceivedCloudQueryData(const ProcessReceivedDataInput *inp
     return ret;
 }
 
-void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
+SOFTBUS_SYMBOL_EXPORT void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
 {
     if (udid == nullptr || data == nullptr || length == 0) {
         LNN_LOGE(LNN_EVENT, "param invalid");

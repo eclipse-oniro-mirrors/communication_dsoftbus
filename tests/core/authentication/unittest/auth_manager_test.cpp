@@ -51,6 +51,8 @@ constexpr int32_t TMP_DATA_LEN = 10;
 constexpr char UDID_TEST[UDID_BUF_LEN] = "123456789udidtest";
 constexpr char INVALID_UDID_TEST[UDID_BUF_LEN] = "nullptr";
 constexpr char UUID_TEST[UUID_BUF_LEN] = "123456789uuidtest";
+constexpr char COV_UUID[UUID_BUF_LEN] = "coverage_uuid_001";
+constexpr char COV_UDID[UDID_BUF_LEN] = "coverage_udid_001";
 constexpr char IP_TEST[IP_LEN] = "192.168.51.170";
 constexpr char INVALID_IP_TEST[IP_LEN] = "127.0.0.0";
 constexpr char BR_MAC[BT_MAC_LEN] = "00:15:5d:de:d4:23";
@@ -1178,6 +1180,29 @@ HWTEST_F(AuthManagerTest, IS_AUTH_NODE_DISCONNECT_TEST_001, TestSize.Level1)
 }
 
 /*
+ * @tc.name: REPORT_AUTH_REQUEST_PASSED_TEST_002
+ * @tc.desc: Set credInfo success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthManagerTest, SET_CRED_INFO_TO_AUTH_MANAGER_TEST_002, TestSize.Level1)
+{
+    AuthManager auth;
+    auth.credIdType = 1;
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
+    char id[] = { 'a', 'b', 'c', 'd', 'e', 'f'};
+    info.credId = id;
+    int32_t result = strcpy_s(info.nodeInfo.shareCredId, CRED_ID_STR_LEN, "13579");
+    EXPECT_EQ(result, EOK);
+    result = strcpy_s(info.nodeInfo.accountUid, ACCOUNT_UID_STR_LEN, "24680");
+    EXPECT_EQ(result, EOK);
+    info.credIdType = 2;
+    SetCredInfoToAuthManager(&auth, &info);
+    EXPECT_EQ(auth.credIdType, info.credIdType);
+}
+
+/*
  * @tc.name: RAW_LINK_NEED_UPDATE_AUTH_MANAGER_TEST_001
  * @tc.desc: Verify that RawLinkNeedUpdateAuthManager correctly determines if a raw link needs to
  *           update the authentication manager, handling null UDID and various authentication
@@ -1507,6 +1532,179 @@ HWTEST_F(AuthManagerTest, AUTH_UPDATE_TCP_KEEPALIVE_TEST_001, TestSize.Level1)
 HWTEST_F(AuthManagerTest, AUTH_DEVICE_INIT_TEST_001, TestSize.Level1)
 {
     EXPECT_EQ(AuthDeviceInit(nullptr), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: HANDLE_BLE_DISCONNECT_DELAY_TEST_001
+ * @tc.desc: HandleBleDisconnectDelay: null param early return and valid connId dispatch.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthManagerTest, HANDLE_BLE_DISCONNECT_DELAY_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(HandleBleDisconnectDelay(nullptr));
+    uint64_t connId = CONN_ID;
+    EXPECT_NO_FATAL_FAILURE(HandleBleDisconnectDelay(&connId));
+}
+
+/*
+ * @tc.name: ON_DISCONNECTED_TEST_001
+ * @tc.desc: OnDisconnected posts the disconnect event for both null and valid connInfo.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthManagerTest, ON_DISCONNECTED_TEST_001, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(connInfo), 0, sizeof(connInfo));
+    connInfo.type = AUTH_LINK_TYPE_WIFI;
+    EXPECT_NO_FATAL_FAILURE(OnDisconnected(CONN_ID, nullptr));
+    EXPECT_NO_FATAL_FAILURE(OnDisconnected(CONN_ID_1, &connInfo));
+}
+
+/*
+ * @tc.name: SET_LOCAL_TCP_KEEPALIVE_TEST_001
+ * @tc.desc: SetLocalTcpKeepalive: null uuid, uuid without manager, and manager with invalid fd.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthManagerTest, SET_LOCAL_TCP_KEEPALIVE_TEST_001, TestSize.Level1)
+{
+    DestroyAuthManagerList();
+    EXPECT_EQ(SetLocalTcpKeepalive(nullptr, HIGH_FREQ_CYCLE), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(SetLocalTcpKeepalive(COV_UUID, HIGH_FREQ_CYCLE), SOFTBUS_AUTH_NOT_FOUND);
+
+    AuthSessionInfo info;
+    SetAuthSessionInfo(&info, 0, false, AUTH_LINK_TYPE_WIFI);
+    ASSERT_EQ(strcpy_s(info.uuid, sizeof(info.uuid), COV_UUID), EOK);
+    ASSERT_EQ(strcpy_s(info.udid, sizeof(info.udid), COV_UDID), EOK);
+    AuthManager *auth = NewAuthManager(AUTH_SEQ, &info);
+    ASSERT_NE(auth, nullptr);
+    auth->hasAuthPassed[AUTH_LINK_TYPE_WIFI] = true;
+    EXPECT_EQ(SetLocalTcpKeepalive(COV_UUID, HIGH_FREQ_CYCLE), SOFTBUS_INVALID_PARAM);
+    DelAuthManager(auth, AUTH_LINK_TYPE_MAX);
+}
+
+/*
+ * @tc.name: AUTH_SEND_KEEPALIVE_OPTION_TEST_001
+ * @tc.desc: AuthSendKeepaliveOption: invalid params, not-found uuid, and keepalive set failure.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthManagerTest, AUTH_SEND_KEEPALIVE_OPTION_TEST_001, TestSize.Level1)
+{
+    DestroyAuthManagerList();
+    EXPECT_EQ(AuthSendKeepaliveOption(nullptr, HIGH_FREQ_CYCLE), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(AuthSendKeepaliveOption("", HIGH_FREQ_CYCLE), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(AuthSendKeepaliveOption(COV_UUID, (ModeCycle)(DEFAULT_FREQ_CYCLE + 1)), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(AuthSendKeepaliveOption(COV_UUID, HIGH_FREQ_CYCLE), SOFTBUS_NETWORK_SET_KEEPALIVE_OPTION_FAIL);
+
+    AuthSessionInfo info;
+    SetAuthSessionInfo(&info, 0, false, AUTH_LINK_TYPE_WIFI);
+    ASSERT_EQ(strcpy_s(info.uuid, sizeof(info.uuid), COV_UUID), EOK);
+    ASSERT_EQ(strcpy_s(info.udid, sizeof(info.udid), COV_UDID), EOK);
+    AuthManager *auth = NewAuthManager(AUTH_SEQ, &info);
+    ASSERT_NE(auth, nullptr);
+    auth->hasAuthPassed[AUTH_LINK_TYPE_WIFI] = true;
+    EXPECT_EQ(AuthSendKeepaliveOption(COV_UUID, HIGH_FREQ_CYCLE), SOFTBUS_NETWORK_SET_KEEPALIVE_OPTION_FAIL);
+    DelAuthManager(auth, AUTH_LINK_TYPE_MAX);
+}
+
+/*
+ * @tc.name: AUTH_GET_ENCRYPT_SIZE_TEST_001
+ * @tc.desc: AuthGetEncryptSize: not-found authId uses OVERHEAD_LEN, existing authId uses ENCRYPT_OVER_HEAD_LEN.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthManagerTest, AUTH_GET_ENCRYPT_SIZE_TEST_001, TestSize.Level1)
+{
+    DestroyAuthManagerList();
+    EXPECT_EQ(AuthGetEncryptSize(AUTH_SEQ_5, TMP_DATA_LEN), (uint32_t)(TMP_DATA_LEN + OVERHEAD_LEN));
+
+    AuthSessionInfo info;
+    SetAuthSessionInfo(&info, CONN_ID, false, AUTH_LINK_TYPE_WIFI);
+    AuthManager *auth = NewAuthManager(AUTH_SEQ, &info);
+    ASSERT_NE(auth, nullptr);
+    EXPECT_EQ(AuthGetEncryptSize(AUTH_SEQ, TMP_DATA_LEN), (uint32_t)(TMP_DATA_LEN + ENCRYPT_OVER_HEAD_LEN));
+    DelAuthManager(auth, AUTH_LINK_TYPE_MAX);
+}
+/*
+ * @tc.name: DEL_AUTH_MANAGER_BY_CONNECTION_ID_TEST_001
+ * @tc.desc: DelAuthManagerByConnectionId: no matching manager and matching session-key manager removal.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthManagerTest, DEL_AUTH_MANAGER_BY_CONNECTION_ID_TEST_001, TestSize.Level1)
+{
+    DestroyAuthManagerList();
+    EXPECT_NO_FATAL_FAILURE(DelAuthManagerByConnectionId(1000));
+
+    uint32_t connectionId = 100;
+    uint64_t connId = GenConnId(AUTH_LINK_TYPE_SESSION_KEY, connectionId);
+    AuthSessionInfo info;
+    SetAuthSessionInfo(&info, connId, false, AUTH_LINK_TYPE_SESSION_KEY);
+    ASSERT_EQ(strcpy_s(info.uuid, sizeof(info.uuid), COV_UUID), EOK);
+    ASSERT_EQ(strcpy_s(info.udid, sizeof(info.udid), COV_UDID), EOK);
+    AuthManager *auth = NewAuthManager(AUTH_SEQ, &info);
+    ASSERT_NE(auth, nullptr);
+    EXPECT_NE(FindAuthManagerByAuthId(AUTH_SEQ), nullptr);
+
+    DelAuthManagerByConnectionId(connectionId);
+    EXPECT_EQ(FindAuthManagerByAuthId(AUTH_SEQ), nullptr);
+}
+
+/*
+ * @tc.name: IS_NEED_REOPEN_AUTH_CONNECTION_TEST_001
+ * @tc.desc: IsNeedReOpenAuthConnection: null uuid and uuid that cannot be converted to a networkId.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthManagerTest, IS_NEED_REOPEN_AUTH_CONNECTION_TEST_001, TestSize.Level1)
+{
+    EXPECT_FALSE(IsNeedReOpenAuthConnection(nullptr));
+    EXPECT_FALSE(IsNeedReOpenAuthConnection(COV_UUID));
+}
+
+/*
+ * @tc.name: SET_AUTH_CONN_ID_AND_P2P_MAC_TEST_001
+ * @tc.desc: SetAuthConnId/SetAuthP2pMac: copy success and strcpy_s failure path.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthManagerTest, SET_AUTH_CONN_ID_AND_P2P_MAC_TEST_001, TestSize.Level1)
+{
+    DestroyAuthManagerList();
+    AuthSessionInfo info1;
+    AuthSessionInfo info2;
+    SetAuthSessionInfo(&info1, CONN_ID, false, AUTH_LINK_TYPE_WIFI);
+    SetAuthSessionInfo(&info2, CONN_ID_1, false, AUTH_LINK_TYPE_WIFI);
+    AuthManager *auth1 = NewAuthManager(AUTH_SEQ, &info1);
+    ASSERT_NE(auth1, nullptr);
+    AuthManager *auth2 = NewAuthManager(AUTH_SEQ_1, &info2);
+    if (auth2 == nullptr) {
+        DelAuthManager(auth1, AUTH_LINK_TYPE_MAX);
+        ADD_FAILURE() << "NewAuthManager failed for auth2";
+        return;
+    }
+
+    EXPECT_EQ(SetAuthConnId(auth1, auth2, AUTH_LINK_TYPE_WIFI), SOFTBUS_OK);
+    EXPECT_EQ(auth1->connId[AUTH_LINK_TYPE_WIFI], auth2->connId[AUTH_LINK_TYPE_WIFI]);
+
+    const char *p2pMac = "11:22:33:44:55:66";
+    if (strcpy_s(auth2->p2pMac, sizeof(auth2->p2pMac), p2pMac) != EOK) {
+        DelAuthManager(auth1, AUTH_LINK_TYPE_MAX);
+        DelAuthManager(auth2, AUTH_LINK_TYPE_MAX);
+        ADD_FAILURE() << "strcpy_s p2pMac failed";
+        return;
+    }
+    EXPECT_EQ(SetAuthP2pMac(auth1, auth2, AUTH_LINK_TYPE_P2P), SOFTBUS_OK);
+    EXPECT_STREQ(auth1->p2pMac, p2pMac);
+
+    (void)memset_s(auth2->p2pMac, sizeof(auth2->p2pMac), 'a', sizeof(auth2->p2pMac));
+    EXPECT_EQ(SetAuthP2pMac(auth1, auth2, AUTH_LINK_TYPE_P2P), SOFTBUS_MEM_ERR);
+
+    DelAuthManager(auth1, AUTH_LINK_TYPE_MAX);
+    DelAuthManager(auth2, AUTH_LINK_TYPE_MAX);
 }
 
 /*

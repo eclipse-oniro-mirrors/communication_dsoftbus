@@ -129,7 +129,7 @@ static int32_t GetNodeFromAuthLimitMap(const char *udidHash, uint64_t *time)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool IsNeedAuthLimit(const char *udidHash)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsNeedAuthLimit(const char *udidHash)
 {
     if (udidHash == NULL) {
         AUTH_LOGE(AUTH_FSM, "invalid param");
@@ -171,7 +171,7 @@ void AuthDeleteLimitMap(const char *udidHash)
     (void)SoftBusMutexUnlock(&g_authLimitMutex);
 }
 
-SOFTBUS_VISIBILITY void ClearAuthLimitMap(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void ClearAuthLimitMap(void)
 {
     if (!g_isInit) {
         return;
@@ -274,8 +274,7 @@ int32_t AuthDeviceEncrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthDeviceDecrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLen,
-    uint8_t *outData,
+int32_t AuthDeviceDecrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLen, uint8_t *outData,
     uint32_t *outLen)
 {
     if (authHandle == NULL || inData == NULL || inLen == 0 || outData == NULL || outLen == NULL ||
@@ -379,7 +378,11 @@ void AuthDeviceNotTrust(const char *peerUdid, int32_t localUserId)
     }
     RemoveNotPassedAuthManagerByUdid(peerUdid);
     AuthSessionHandleDeviceNotTrusted(peerUdid);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    LnnDeleteSpecificTrustedDevInfoByUser(peerUdid, localUserId);
+#else
     LnnDeleteSpecificTrustedDevInfo(peerUdid);
+#endif
     LnnHbOnTrustedRelationReduced();
     AuthRemoveDeviceKeyByUdidPacked(peerUdid);
     if (LnnRequestLeaveSpecific(networkId, CONNECTION_ADDR_MAX, DEVICE_LEAVE_REASON_DEFAULT) != SOFTBUS_OK) {
@@ -431,7 +434,11 @@ static void OnDeviceNotTrusted(const char *peerUdid, int32_t localUserId, Handle
     }
     if (type == DP_DEVICE_TYPE) {
         if (!DpHasAccessControlProfile(peerUdid, true, localUserId)) {
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+            LnnDeleteSpecificTrustedDevInfoByUser(peerUdid, localUserId);
+#else
             LnnDeleteSpecificTrustedDevInfo(peerUdid);
+#endif
         }
         char networkId[NETWORK_ID_BUF_LEN] = {0};
         if (LnnGetNetworkIdByUdid(peerUdid, networkId, NETWORK_ID_BUF_LEN) == SOFTBUS_OK) {
@@ -442,7 +449,11 @@ static void OnDeviceNotTrusted(const char *peerUdid, int32_t localUserId, Handle
         return;
     }
     if (!DpHasAccessControlProfile(peerUdid, true, localUserId)) {
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+        LnnDeleteSpecificTrustedDevInfoByUser(peerUdid, localUserId);
+#else
         LnnDeleteSpecificTrustedDevInfo(peerUdid);
+#endif
     }
     if (g_verifyListener.onDeviceNotTrusted == NULL) {
         AUTH_LOGW(AUTH_HICHAIN, "onDeviceNotTrusted not set");
@@ -469,7 +480,7 @@ int32_t AuthNotifyDeviceNotTrusted(const char *peerUdid, int32_t localUserId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t RegAuthVerifyListener(const AuthVerifyListener *listener)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RegAuthVerifyListener(const AuthVerifyListener *listener)
 {
     if (listener == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid listener");
@@ -479,7 +490,7 @@ SOFTBUS_VISIBILITY int32_t RegAuthVerifyListener(const AuthVerifyListener *liste
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void UnregAuthVerifyListener(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void UnregAuthVerifyListener(void)
 {
     (void)memset_s(&g_verifyListener, sizeof(AuthVerifyListener), 0, sizeof(AuthVerifyListener));
 }
@@ -500,7 +511,9 @@ static void OnGroupDeleted(const char *groupId, int32_t groupType, int32_t userI
 
 static void OnDeviceBound(const char *udid, const char *groupInfo)
 {
+#ifndef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     LnnInsertSpecificTrustedDevInfo(udid);
+#endif
     if (g_groupChangeListener.onDeviceBound != NULL) {
         g_groupChangeListener.onDeviceBound(udid, groupInfo);
     }
@@ -544,7 +557,7 @@ int32_t RegTrustListenerOnHichainSaStart(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t RegGroupChangeListener(const GroupChangeListener *listener)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RegGroupChangeListener(const GroupChangeListener *listener)
 {
     if (listener == NULL) {
         AUTH_LOGE(AUTH_CONN, "listener is null");
@@ -556,7 +569,7 @@ SOFTBUS_VISIBILITY int32_t RegGroupChangeListener(const GroupChangeListener *lis
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void UnregGroupChangeListener(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void UnregGroupChangeListener(void)
 {
     g_groupChangeListener.onGroupCreated = NULL;
     g_groupChangeListener.onGroupDeleted = NULL;
@@ -654,7 +667,7 @@ static int32_t VerifyDevice(AuthRequest *request)
 static int32_t StartConnVerifyDevice(uint32_t requestId, const AuthConnInfo *connInfo,
     const AuthConnCallback *connCb, const AuthConnVerifyParam *param)
 {
-    if (connInfo == NULL || connCb == NULL) {
+    if (connInfo == NULL || connCb == NULL || param == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
@@ -849,7 +862,8 @@ void AuthDeviceCloseConn(AuthHandle authHandle)
     return;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthStartVerify(const AuthConnInfo *connInfo, const AuthVerifyParam *authVerifyParam,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthStartVerify(
+    const AuthConnInfo *connInfo, const AuthVerifyParam *authVerifyParam,
     const AuthVerifyCallback *callback)
 {
     if (connInfo == NULL || authVerifyParam == NULL || !CheckVerifyCallback(callback)) {
@@ -864,7 +878,7 @@ SOFTBUS_VISIBILITY int32_t AuthStartVerify(const AuthConnInfo *connInfo, const A
 int32_t AuthStartConnVerify(const AuthConnInfo *connInfo, uint32_t requestId, const AuthConnCallback *connCallback,
     const AuthConnVerifyParam *param)
 {
-    if (connInfo == NULL || !CheckAuthConnCallback(connCallback)) {
+    if (connInfo == NULL || !CheckAuthConnCallback(connCallback) || param == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }

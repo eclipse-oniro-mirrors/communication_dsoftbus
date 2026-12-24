@@ -132,7 +132,7 @@ static int32_t TransCheckSinkAccessControl(const std::map<std::string, std::stri
     return SOFTBUS_OK;
 }
 
-int32_t TransCheckClientAccessControl(const char *peerNetworkId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransCheckClientAccessControl(const char *peerNetworkId)
 {
     if (peerNetworkId == nullptr) {
         COMM_LOGE(COMM_PERM, "peerNetworkId is null");
@@ -188,7 +188,8 @@ int32_t TransCheckClientAccessControl(const char *peerNetworkId)
     return TransCheckSourceAccessControl(callingTokenId, myDeviceId, appUserId, accountId, peerDeviceId);
 }
 
-int32_t CheckSecLevelPublic(const char *mySessionName, const char *peerSessionName)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t CheckSecLevelPublic(
+    const char *mySessionName, const char *peerSessionName)
 {
     if (mySessionName == nullptr || peerSessionName == nullptr) {
         COMM_LOGE(COMM_PERM, "param is null");
@@ -306,7 +307,7 @@ static int32_t TranCheckSinkAccessControl(const AppInfo *appInfo, uint64_t myTok
     return CheckSinkAccessControl(appInfo, myTokenId, appUserId, myDeviceId);
 }
 
-SOFTBUS_VISIBILITY int32_t TransCheckServerAccessControl(const AppInfo *appInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransCheckServerAccessControl(const AppInfo *appInfo)
 {
     if (appInfo == nullptr) {
         return SOFTBUS_INVALID_PARAM;
@@ -423,7 +424,8 @@ static void GetForegroundApplications(uint64_t firstTokenId, int32_t *tokenType)
 }
 #endif
 
-void TransGetTokenInfo(uint64_t callingId, char *tokenName, int32_t nameLen, int32_t *tokenType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void TransGetTokenInfo(
+    uint64_t callingId, char *tokenName, int32_t nameLen, int32_t *tokenType)
 {
     if (callingId == TOKENID_NOT_SET || tokenName == nullptr || tokenType == nullptr) {
         COMM_LOGE(COMM_PERM, "param is invalid");

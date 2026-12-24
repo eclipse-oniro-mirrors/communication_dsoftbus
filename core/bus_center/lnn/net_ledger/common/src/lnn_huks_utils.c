@@ -468,7 +468,7 @@ static int32_t InitCeParamSetByHuks(void)
     return SOFTBUS_OK;
 }
 
-int32_t LnnInitHuksInterface(void)
+SOFTBUS_VISIBILITY int32_t LnnInitHuksInterface(void)
 {
     int32_t ret = HksInitialize();
     if (ret != HKS_SUCCESS) {
@@ -498,7 +498,7 @@ static void DeinitHuksCeInterface(void)
     }
 }
 
-void LnnDeinitHuksInterface(void)
+SOFTBUS_VISIBILITY void LnnDeinitHuksInterface(void)
 {
     if (g_genParamSet != NULL) {
         HksFreeParamSet(&g_genParamSet);

@@ -1764,4 +1764,44 @@ HWTEST_F(LNNNetworkInfoTest, HML_STATE_ON_START_CB_TEST_001, TestSize.Level1)
         }));
     EXPECT_NO_FATAL_FAILURE(HmlStateOnStartCb(CONN_HML_ENABLED));
 }
+/*
+ * @tc.name: SendCapabilityMsg_Test_001
+ * @tc.desc: SendCapabilityMsg test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetworkInfoTest, SendCapabilityMsg_Test_001, TestSize.Level1)
+{
+    uint32_t type = ((1 << (uint32_t)DISCOVERY_TYPE_BLE) | (1 << (uint32_t)DISCOVERY_TYPE_BR));
+    uint8_t *msg = nullptr;
+    NodeInfo nodeInfo;
+    NodeBasicInfo netInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    (void)memset_s(&netInfo, sizeof(NodeBasicInfo), 0, sizeof(NodeBasicInfo));
+
+    NiceMock<LnnNetLedgertInterfaceMock> netLedgerMock;
+    EXPECT_CALL(netLedgerMock, LnnHasDiscoveryType).WillRepeatedly(Return(true));
+    EXPECT_CALL(netLedgerMock, LnnGetLocalNumInfo).WillOnce(Return(SOFTBUS_INVALID_PARAM)).WillOnce(
+        DoAll(SetArgPointee<1>(TYPE_GLASS_ID), Return(SOFTBUS_OK))).WillOnce(
+        DoAll(SetArgPointee<1>(TYPE_PAD_ID), Return(SOFTBUS_OK))).WillOnce(
+        DoAll(SetArgPointee<1>(TYPE_WATCH_ID), Return(SOFTBUS_OK))).WillOnce(
+        DoAll(SetArgPointee<1>(TYPE_PAD_ID), Return(SOFTBUS_OK)));
+    NiceMock<LnnSyncInfoInterfaceMock> syncInfoMock;
+    EXPECT_CALL(syncInfoMock, LnnSendSyncInfoMsg).WillOnce(Return(SOFTBUS_INVALID_PARAM)).
+        WillRepeatedly(Return(SOFTBUS_OK));
+
+    int32_t ret = SendCapabilityMsg(nodeInfo, netInfo, msg, type);
+    EXPECT_EQ(ret, SOFTBUS_NETWORK_GET_LOCAL_NODE_INFO_ERR);
+    ret = SendCapabilityMsg(nodeInfo, netInfo, msg, type);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    nodeInfo.deviceInfo.deviceTypeId = TYPE_GLASS_ID;
+    ret = SendCapabilityMsg(nodeInfo, netInfo, msg, type);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    nodeInfo.deviceInfo.deviceTypeId = TYPE_UNKNOW_ID;
+    ret = SendCapabilityMsg(nodeInfo, netInfo, msg, type);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    nodeInfo.deviceInfo.deviceTypeId = TYPE_WATCH_ID;
+    ret = SendCapabilityMsg(nodeInfo, netInfo, msg, type);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
 } // namespace OHOS
