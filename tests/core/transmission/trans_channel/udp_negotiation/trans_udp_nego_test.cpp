@@ -28,6 +28,7 @@
 #include "trans_udp_negotiation_exchange.c"
 #include "trans_udp_nego_test_mock.h"
 #include "g_enhance_lnn_func.h"
+#include "g_enhance_trans_func.h"
 #include "dsoftbus_enhance_interface.h"
 
 using namespace testing;
@@ -1200,5 +1201,254 @@ HWTEST_F(TransUdpNegoTest, TransPackExtDeviceReplyInfoTest001, TestSize.Level1)
     ret = TransUnpackExtDeviceReplyInfo(msg, &appInfo);
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
     cJSON_Delete(msg);
+}
+
+namespace {
+constexpr int32_t TEST_COLLABORATION_FWK_UID = 5520;
+constexpr uint32_t TEST_CANCEL_ENCRYPTION_CAPABILITY = 1u << UDP_CHANNEL_CANCEL_ENCRYPTION;
+
+class TransCancelEncryptionEnhanceGuard {
+public:
+    TransCancelEncryptionEnhanceGuard() = default;
+    ~TransCancelEncryptionEnhanceGuard()
+    {
+        TransEnhanceFuncList *list = TransEnhanceFuncListGet();
+        if (list != nullptr) {
+            list->cancelEncryptionCheck = nullptr;
+        }
+    }
+};
+}
+
+static void FillCancelEncryptionAppInfo(
+    AppInfo *appInfo, int32_t uid, UdpConnType udpConnType, BusinessType businessType)
+{
+    (void)memset_s(appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo->osType = OTHER_OS_TYPE;
+    appInfo->metaType = META_SDK;
+    appInfo->myData.uid = uid;
+    appInfo->udpConnType = udpConnType;
+    appInfo->businessType = businessType;
+    appInfo->udpChannelCapability = TEST_CANCEL_ENCRYPTION_CAPABILITY;
+}
+
+/*
+ * @tc.name: TransMetaCheckCancelEncryptionPermissionTest001
+ * @tc.desc: test TransMetaCheckCancelEncryptionPermission returns true when
+ *           uid is collaboration framework, udpConnType is P2P and businessType is FILE
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransMetaCheckCancelEncryptionPermissionTest001, TestSize.Level1)
+{
+    EXPECT_TRUE(
+        TransMetaCheckCancelEncryptionPermission(TEST_COLLABORATION_FWK_UID, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_FILE));
+}
+
+/*
+ * @tc.name: TransMetaCheckCancelEncryptionPermissionTest002
+ * @tc.desc: test TransMetaCheckCancelEncryptionPermission returns false when
+ *           uid is not collaboration framework uid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransMetaCheckCancelEncryptionPermissionTest002, TestSize.Level1)
+{
+    EXPECT_FALSE(TransMetaCheckCancelEncryptionPermission(
+        TEST_COLLABORATION_FWK_UID + 1, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_FILE));
+}
+
+/*
+ * @tc.name: TransMetaCheckCancelEncryptionPermissionTest003
+ * @tc.desc: test TransMetaCheckCancelEncryptionPermission returns false when
+ *           udpConnType is not P2P
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransMetaCheckCancelEncryptionPermissionTest003, TestSize.Level1)
+{
+    EXPECT_FALSE(
+        TransMetaCheckCancelEncryptionPermission(TEST_COLLABORATION_FWK_UID, UDP_CONN_TYPE_WIFI, BUSINESS_TYPE_FILE));
+}
+
+/*
+ * @tc.name: TransMetaCheckCancelEncryptionPermissionTest004
+ * @tc.desc: test TransMetaCheckCancelEncryptionPermission returns false when
+ *           businessType is not FILE
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransMetaCheckCancelEncryptionPermissionTest004, TestSize.Level1)
+{
+    EXPECT_FALSE(
+        TransMetaCheckCancelEncryptionPermission(TEST_COLLABORATION_FWK_UID, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_STREAM));
+}
+
+/*
+ * @tc.name: TransProcessUdpCapabilityMetaTest001
+ * @tc.desc: test TransProcessUdpCapability keeps cancel encryption capability for
+ *           meta device when uid, connType and businessType are all valid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransProcessUdpCapabilityMetaTest001, TestSize.Level1)
+{
+    AppInfo appInfo;
+    FillCancelEncryptionAppInfo(&appInfo, TEST_COLLABORATION_FWK_UID, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_FILE);
+    TransProcessUdpCapability(&appInfo);
+    EXPECT_EQ(TEST_CANCEL_ENCRYPTION_CAPABILITY, appInfo.udpChannelCapability & TEST_CANCEL_ENCRYPTION_CAPABILITY);
+}
+
+/*
+ * @tc.name: TransProcessUdpCapabilityMetaTest002
+ * @tc.desc: test TransProcessUdpCapability clears cancel encryption capability for
+ *           meta device when uid is not collaboration framework uid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransProcessUdpCapabilityMetaTest002, TestSize.Level1)
+{
+    AppInfo appInfo;
+    FillCancelEncryptionAppInfo(&appInfo, TEST_COLLABORATION_FWK_UID + 1, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_FILE);
+    TransProcessUdpCapability(&appInfo);
+    EXPECT_EQ(0, appInfo.udpChannelCapability & TEST_CANCEL_ENCRYPTION_CAPABILITY);
+}
+
+/*
+ * @tc.name: TransProcessUdpCapabilityMetaTest003
+ * @tc.desc: test TransProcessUdpCapability clears cancel encryption capability for
+ *           meta device when udpConnType is not P2P
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransProcessUdpCapabilityMetaTest003, TestSize.Level1)
+{
+    AppInfo appInfo;
+    FillCancelEncryptionAppInfo(&appInfo, TEST_COLLABORATION_FWK_UID, UDP_CONN_TYPE_WIFI, BUSINESS_TYPE_FILE);
+    TransProcessUdpCapability(&appInfo);
+    EXPECT_EQ(0, appInfo.udpChannelCapability & TEST_CANCEL_ENCRYPTION_CAPABILITY);
+}
+
+/*
+ * @tc.name: TransProcessUdpCapabilityMetaTest004
+ * @tc.desc: test TransProcessUdpCapability clears cancel encryption capability for
+ *           meta device when businessType is not FILE
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransProcessUdpCapabilityMetaTest004, TestSize.Level1)
+{
+    AppInfo appInfo;
+    FillCancelEncryptionAppInfo(&appInfo, TEST_COLLABORATION_FWK_UID, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_STREAM);
+    TransProcessUdpCapability(&appInfo);
+    EXPECT_EQ(0, appInfo.udpChannelCapability & TEST_CANCEL_ENCRYPTION_CAPABILITY);
+}
+
+/*
+ * @tc.name: TransProcessUdpCapabilityNonMetaTest001
+ * @tc.desc: test TransProcessUdpCapability keeps cancel encryption capability for
+ *           non-meta device when businessType is FILE and permission check passes
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransProcessUdpCapabilityNonMetaTest001, TestSize.Level1)
+{
+    TransCancelEncryptionEnhanceGuard enhanceGuard;
+    TransEnhanceFuncList *enhanceList = TransEnhanceFuncListGet();
+    ASSERT_NE(nullptr, enhanceList);
+    enhanceList->cancelEncryptionCheck = [](const char *processName, pid_t callingUid) -> bool {
+        (void)processName;
+        (void)callingUid;
+        return true;
+    };
+
+    AppInfo appInfo;
+    FillCancelEncryptionAppInfo(&appInfo, TEST_COLLABORATION_FWK_UID + 1, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_FILE);
+    appInfo.osType = OH_OS_TYPE;
+    appInfo.metaType = META_HA;
+    TransProcessUdpCapability(&appInfo);
+    EXPECT_EQ(TEST_CANCEL_ENCRYPTION_CAPABILITY, appInfo.udpChannelCapability & TEST_CANCEL_ENCRYPTION_CAPABILITY);
+}
+
+/*
+ * @tc.name: TransProcessUdpCapabilityNonMetaTest002
+ * @tc.desc: test TransProcessUdpCapability clears cancel encryption capability for
+ *           non-meta device when permission check fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransProcessUdpCapabilityNonMetaTest002, TestSize.Level1)
+{
+    TransCancelEncryptionEnhanceGuard enhanceGuard;
+    TransEnhanceFuncList *enhanceList = TransEnhanceFuncListGet();
+    ASSERT_NE(nullptr, enhanceList);
+    enhanceList->cancelEncryptionCheck = [](const char *processName, pid_t callingUid) -> bool {
+        (void)processName;
+        (void)callingUid;
+        return false;
+    };
+
+    AppInfo appInfo;
+    FillCancelEncryptionAppInfo(&appInfo, TEST_COLLABORATION_FWK_UID, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_FILE);
+    appInfo.osType = OH_OS_TYPE;
+    appInfo.metaType = META_HA;
+    TransProcessUdpCapability(&appInfo);
+    EXPECT_EQ(0, appInfo.udpChannelCapability & TEST_CANCEL_ENCRYPTION_CAPABILITY);
+}
+
+/*
+ * @tc.name: TransProcessUdpCapabilityNonMetaTest003
+ * @tc.desc: test TransProcessUdpCapability clears cancel encryption capability for
+ *           non-meta device when businessType is not FILE
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransProcessUdpCapabilityNonMetaTest003, TestSize.Level1)
+{
+    TransCancelEncryptionEnhanceGuard enhanceGuard;
+    TransEnhanceFuncList *enhanceList = TransEnhanceFuncListGet();
+    ASSERT_NE(nullptr, enhanceList);
+    enhanceList->cancelEncryptionCheck = [](const char *processName, pid_t callingUid) -> bool {
+        (void)processName;
+        (void)callingUid;
+        return true;
+    };
+
+    AppInfo appInfo;
+    FillCancelEncryptionAppInfo(&appInfo, TEST_COLLABORATION_FWK_UID, UDP_CONN_TYPE_P2P, BUSINESS_TYPE_STREAM);
+    appInfo.osType = OH_OS_TYPE;
+    appInfo.metaType = META_HA;
+    TransProcessUdpCapability(&appInfo);
+    EXPECT_EQ(0, appInfo.udpChannelCapability & TEST_CANCEL_ENCRYPTION_CAPABILITY);
+}
+
+/*
+ * @tc.name: TransProcessUdpCapabilityNoBitTest001
+ * @tc.desc: test TransProcessUdpCapability keeps capability zero when cancel
+ *           encryption capability bit is not set and check is not invoked
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpNegoTest, TransProcessUdpCapabilityNoBitTest001, TestSize.Level1)
+{
+    static int32_t checkInvokeCount = 0;
+    TransCancelEncryptionEnhanceGuard enhanceGuard;
+    TransEnhanceFuncList *enhanceList = TransEnhanceFuncListGet();
+    ASSERT_NE(nullptr, enhanceList);
+    enhanceList->cancelEncryptionCheck = [](const char *processName, pid_t callingUid) -> bool {
+        (void)processName;
+        (void)callingUid;
+        checkInvokeCount++;
+        return true;
+    };
+
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.osType = OH_OS_TYPE;
+    appInfo.businessType = BUSINESS_TYPE_FILE;
+    appInfo.udpChannelCapability = 0;
+    TransProcessUdpCapability(&appInfo);
+    EXPECT_EQ(0, appInfo.udpChannelCapability & TEST_CANCEL_ENCRYPTION_CAPABILITY);
+    EXPECT_EQ(0, checkInvokeCount);
 }
 } // namespace OHOS

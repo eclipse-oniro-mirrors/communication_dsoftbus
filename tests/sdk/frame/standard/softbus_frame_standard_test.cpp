@@ -50,6 +50,9 @@ using namespace testing::ext;
 using namespace OHOS;
 
 namespace OHOS {
+static bool g_channelOpenedCaptureValid = false;
+static bool g_channelOpenedCancelEncryption = false;
+
 class SoftBusServerProxyFrameTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -74,6 +77,9 @@ public:
     }
     int32_t OnChannelOpened(const char *sessionName, const ChannelInfo *info) override
     {
+        (void)sessionName;
+        g_channelOpenedCaptureValid = true;
+        g_channelOpenedCancelEncryption = (info != nullptr) && info->cancelEncryption;
         return SOFTBUS_OK;
     }
     int32_t OnJoinLNNResult(void *addr, uint32_t addrTypeLen, const char *networkId, int retCode) override
@@ -1016,6 +1022,86 @@ HWTEST_F(SoftBusServerProxyFrameTest, OnChannelOpenedInnerTest002, TestSize.Leve
     data.WriteInt32(0);
     data.WriteCString("OnChannelOpenedInnerTest");
     EXPECT_EQ(g_stub->OnChannelOpenedInner(data, reply), SOFTBUS_IPC_ERR);
+}
+
+static void WriteFullUdpChannelOpenedParcel(MessageParcel &data, bool cancelEncryption)
+{
+    data.WriteCString("OnChannelOpenedCancelEncryptionTest");
+    data.WriteBool(false);
+    data.WriteInt32(1);
+    data.WriteInt32(1);
+    data.WriteInt32(CHANNEL_TYPE_UDP);
+    data.WriteUint64(1);
+    data.WriteInt32(0);
+    data.WriteBool(true);
+    data.WriteBool(true);
+    data.WriteBool(true);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteUint32(SESSION_KEY_LENGTH);
+    data.WriteCString("peer.session.name");
+    data.WriteInt32(BUSINESS_TYPE_FILE);
+    data.WriteCString("192.168.1.1");
+    data.WriteInt32(0);
+    data.WriteBool(true);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteUint32(0);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteBool(false);
+    data.WriteCString("ABCDEF00ABCDEF00");
+    data.WriteBool(false);
+    data.WriteInt32(0);
+    char sessionKey[SESSION_KEY_LENGTH] = { 0 };
+    data.WriteRawData(sessionKey, SESSION_KEY_LENGTH);
+    data.WriteCString("test.group");
+    data.WriteBool(cancelEncryption);
+    data.WriteBool(false);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+}
+
+/**
+ * @tc.name: OnChannelOpenedInnerCancelEncryptionTest001
+ * @tc.desc: OnChannelOpenedInner decodes cancelEncryption=true from a full UDP channel parcel
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, OnChannelOpenedInnerCancelEncryptionTest001, TestSize.Level1)
+{
+    ASSERT_TRUE(g_stub != nullptr);
+    g_channelOpenedCaptureValid = false;
+    g_channelOpenedCancelEncryption = false;
+    MessageParcel data;
+    MessageParcel reply;
+    WriteFullUdpChannelOpenedParcel(data, true);
+
+    EXPECT_EQ(g_stub->OnChannelOpenedInner(data, reply), SOFTBUS_OK);
+    EXPECT_TRUE(g_channelOpenedCaptureValid);
+    EXPECT_TRUE(g_channelOpenedCancelEncryption);
+}
+
+/**
+ * @tc.name: OnChannelOpenedInnerCancelEncryptionTest002
+ * @tc.desc: OnChannelOpenedInner decodes cancelEncryption=false from a full UDP channel parcel
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, OnChannelOpenedInnerCancelEncryptionTest002, TestSize.Level1)
+{
+    ASSERT_TRUE(g_stub != nullptr);
+    g_channelOpenedCaptureValid = false;
+    g_channelOpenedCancelEncryption = false;
+    MessageParcel data;
+    MessageParcel reply;
+    WriteFullUdpChannelOpenedParcel(data, false);
+
+    EXPECT_EQ(g_stub->OnChannelOpenedInner(data, reply), SOFTBUS_OK);
+    EXPECT_TRUE(g_channelOpenedCaptureValid);
+    EXPECT_FALSE(g_channelOpenedCancelEncryption);
 }
 
 /**

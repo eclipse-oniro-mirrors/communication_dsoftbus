@@ -21,6 +21,7 @@
 #include "auth_interface.h"
 #include "device_auth.h"
 #include "disc_log.h"
+#include "g_enhance_trans_func.h"
 #include "ipc_skeleton.h"
 #include "iservice_registry.h"
 #include "message_option.h"
@@ -191,7 +192,8 @@ HWTEST_F(SoftbusServerStubTest, SoftbusServerStubTest001, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_PERMISSION_DENIED, ret);
     DeGenerateSessionParam(sessionParam003);
 
-    DeGenerateSessionServer(sessionServer);
+    ret = TransSessionServerDelItem(g_mySessionName, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
     TransSessionMgrDeinit();
 }
 
@@ -2333,11 +2335,14 @@ HWTEST_F(SoftbusServerStubTest, SoftbusServerStubTest060, TestSize.Level1)
 
     ret = softBusServer->CheckOpenSessionPermission(sessionParam001);
     EXPECT_EQ(ret, SOFTBUS_PERMISSION_DENIED);
-
-
     SoftbusReportPermissionFaultEvt(SERVER_OPEN_SESSION);
     ret = softBusServer->CheckOpenSessionPermission(sessionParam001);
     EXPECT_EQ(ret, SOFTBUS_TRANS_CHECK_PID_ERROR);
+
+    DeGenerateSessionParam(sessionParam001);
+    ret = TransSessionServerDelItem(g_mySessionName, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransSessionMgrDeinit();
 }
 
 /*
@@ -3167,5 +3172,161 @@ HWTEST_F(SoftbusServerStubTest, OpenSessionInnerInvalidLinkTypeTest001, TestSize
     TransSerializer *serializer = (TransSerializer *)reply.ReadRawData(sizeof(TransSerializer));
     ASSERT_NE(nullptr, serializer);
     EXPECT_EQ(serializer->ret, SOFTBUS_INVALID_PARAM);
+}
+
+namespace {
+constexpr uint32_t TEST_CANCEL_ENCRYPTION_BIT = 1u << LINK_TYPE_WIFI;
+
+class SoftBusServerOpenSessionCapture : public OHOS::SoftBusServer {
+public:
+    SoftBusServerOpenSessionCapture() : OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true) { }
+    ~SoftBusServerOpenSessionCapture() override = default;
+
+    int32_t OpenSession(const SessionParam *param, TransInfo *info) override
+    {
+        if (param != nullptr) {
+            cancelEncryptionBit = param->cancelEncryptionBit;
+        }
+        return SOFTBUS_OK;
+    }
+
+    uint32_t cancelEncryptionBit = 0xFFFFFFFF;
+};
+
+class TransEnhanceFuncGuard {
+public:
+    TransEnhanceFuncGuard() = default;
+    ~TransEnhanceFuncGuard()
+    {
+        TransEnhanceFuncList *list = TransEnhanceFuncListGet();
+        if (list != nullptr) {
+            list->permissionCheck = nullptr;
+            list->cancelEncryptionCheck = nullptr;
+        }
+    }
+};
+}
+
+static void WriteOpenSessionCancelEncryptionParcel(MessageParcel &datas, uint32_t cancelEncryptionBit)
+{
+    datas.WriteCString(g_mySessionName);
+    datas.WriteCString(g_peerSessionName);
+    datas.WriteCString(g_peerDeviceId);
+    datas.WriteCString(g_groupId);
+    datas.WriteBool(false);
+    datas.WriteInt32(1);
+    datas.WriteBool(false);
+    datas.WriteUint32(0);
+    datas.WriteBool(false);
+    datas.WriteUint64(0);
+    datas.WriteUint32(0);
+    datas.WriteUint32(0);
+    datas.WriteUint32(cancelEncryptionBit);
+    datas.WriteInt32(KEY_TYPE_DEFAULT);
+    datas.WriteInt32(0);
+    datas.WriteInt32(0);
+    datas.WriteInt32(TYPE_FILE);
+    datas.WriteInt32(0);
+    datas.WriteInt32(0);
+    datas.WriteBool(false);
+}
+
+/*
+ * @tc.name: OpenSessionInnerCancelEncryptionPermissionTest001
+ * @tc.desc: OpenSessionInner keeps cancelEncryptionBit when the caller passes
+ *           the cancel encryption permission check.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerStubTest, OpenSessionInnerCancelEncryptionPermissionTest001, TestSize.Level1)
+{
+    int32_t ret = TransSessionMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    SessionServer *sessionServer = GenerateSessionServer();
+    EXPECT_NE(nullptr, sessionServer);
+    ret = TransSessionServerAddItem(sessionServer);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    TransEnhanceFuncGuard enhanceGuard;
+    TransEnhanceFuncList *enhanceList = TransEnhanceFuncListGet();
+    ASSERT_NE(nullptr, enhanceList);
+    enhanceList->permissionCheck = []() -> bool {
+        return true;
+    };
+
+    NiceMock<SoftbusServerStubTestInterfaceMock> softbusServerStubMock;
+    EXPECT_CALL(softbusServerStubMock, CheckTransPermission).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(softbusServerStubMock, CheckTransSecLevel).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(softbusServerStubMock, CheckUidAndPid).WillRepeatedly(Return(true));
+
+    sptr<SoftBusServerOpenSessionCapture> softBusServer = new SoftBusServerOpenSessionCapture();
+    ASSERT_NE(nullptr, softBusServer);
+    MessageParcel datas;
+    MessageParcel reply;
+    WriteOpenSessionCancelEncryptionParcel(datas, TEST_CANCEL_ENCRYPTION_BIT);
+
+    ret = softBusServer->OpenSessionInner(datas, reply);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(TEST_CANCEL_ENCRYPTION_BIT, softBusServer->cancelEncryptionBit);
+    TransSerializer *serializer = (TransSerializer *)reply.ReadRawData(sizeof(TransSerializer));
+    ASSERT_NE(nullptr, serializer);
+    EXPECT_EQ(serializer->ret, SOFTBUS_OK);
+
+    ret = TransSessionServerDelItem(g_mySessionName, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransSessionMgrDeinit();
+}
+
+/*
+ * @tc.name: OpenSessionInnerCancelEncryptionPermissionTest002
+ * @tc.desc: OpenSessionInner clears cancelEncryptionBit when the caller fails
+ *           the cancel encryption permission check.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerStubTest, OpenSessionInnerCancelEncryptionPermissionTest002, TestSize.Level1)
+{
+    int32_t ret = TransSessionMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    SessionServer *sessionServer = GenerateSessionServer();
+    EXPECT_NE(nullptr, sessionServer);
+    ret = TransSessionServerAddItem(sessionServer);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    TransEnhanceFuncGuard enhanceGuard;
+    TransEnhanceFuncList *enhanceList = TransEnhanceFuncListGet();
+    ASSERT_NE(nullptr, enhanceList);
+    enhanceList->permissionCheck = []() -> bool {
+        return false;
+    };
+    enhanceList->cancelEncryptionCheck = [](const char *processName, pid_t callingUid) -> bool {
+        (void)processName;
+        (void)callingUid;
+        return false;
+    };
+
+    NiceMock<SoftbusServerStubTestInterfaceMock> softbusServerStubMock;
+    EXPECT_CALL(softbusServerStubMock, CheckTransPermission).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(softbusServerStubMock, CheckTransSecLevel).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(softbusServerStubMock, CheckUidAndPid).WillRepeatedly(Return(true));
+
+    sptr<SoftBusServerOpenSessionCapture> softBusServer = new SoftBusServerOpenSessionCapture();
+    ASSERT_NE(nullptr, softBusServer);
+    MessageParcel datas;
+    MessageParcel reply;
+    WriteOpenSessionCancelEncryptionParcel(datas, TEST_CANCEL_ENCRYPTION_BIT);
+
+    ret = softBusServer->OpenSessionInner(datas, reply);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(0, softBusServer->cancelEncryptionBit);
+    TransSerializer *serializer = (TransSerializer *)reply.ReadRawData(sizeof(TransSerializer));
+    ASSERT_NE(nullptr, serializer);
+    EXPECT_EQ(serializer->ret, SOFTBUS_OK);
+
+    ret = TransSessionServerDelItem(g_mySessionName, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransSessionMgrDeinit();
 }
 }

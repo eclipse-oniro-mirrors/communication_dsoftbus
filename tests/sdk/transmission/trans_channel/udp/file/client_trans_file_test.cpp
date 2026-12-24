@@ -1103,4 +1103,153 @@ HWTEST_F(ClientTransFileTest, NotifySendRateNullParamTest002, TestSize.Level1)
 
     SoftBusFree(udpChannel);
 }
+
+/*
+ * @tc.name: TransOnFileChannelOpenedCancelEncryptionServerTest001
+ * @tc.desc: Test TransOnFileChannelOpened as server passes cancelEncryption=true
+ *           to StartNStackXDFileServer when channel requests cancel encryption
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransFileTest, TransOnFileChannelOpenedCancelEncryptionServerTest001, TestSize.Level1)
+{
+    ChannelInfo *channelInfo = CreateTestChannelInfo();
+    ASSERT_NE(channelInfo, nullptr);
+    channelInfo->isServer = true;
+    channelInfo->enableMultipath = false;
+    channelInfo->cancelEncryption = true;
+
+    NiceMock<ClientTransFileInterfaceMock> mock;
+
+    EXPECT_CALL(mock, TransGetFileListener(_, _)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, StartNStackXDFileServer(Pointee(Field(&ChannelInfo::cancelEncryption, true)), _, _, _))
+        .WillOnce(Return(TEST_DFILE_ID));
+
+    const char *sessionName = TEST_SESSION_NAME;
+    int32_t filePort = TEST_PORT;
+    SocketAccessInfo accessInfo = { };
+    int32_t ret = TransOnFileChannelOpened(sessionName, channelInfo, &filePort, &accessInfo);
+    EXPECT_EQ(TEST_DFILE_ID, ret);
+
+    FreeTestChannelInfo(channelInfo);
+}
+
+/*
+ * @tc.name: TransOnFileChannelOpenedCancelEncryptionServerTest002
+ * @tc.desc: Test TransOnFileChannelOpened as server passes cancelEncryption=false
+ *           to StartNStackXDFileServer when channel keeps encryption
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransFileTest, TransOnFileChannelOpenedCancelEncryptionServerTest002, TestSize.Level1)
+{
+    ChannelInfo *channelInfo = CreateTestChannelInfo();
+    ASSERT_NE(channelInfo, nullptr);
+    channelInfo->isServer = true;
+    channelInfo->enableMultipath = false;
+    channelInfo->cancelEncryption = false;
+
+    NiceMock<ClientTransFileInterfaceMock> mock;
+
+    EXPECT_CALL(mock, TransGetFileListener(_, _)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, StartNStackXDFileServer(Pointee(Field(&ChannelInfo::cancelEncryption, false)), _, _, _))
+        .WillOnce(Return(TEST_DFILE_ID));
+
+    const char *sessionName = TEST_SESSION_NAME;
+    int32_t filePort = TEST_PORT;
+    SocketAccessInfo accessInfo = { };
+    int32_t ret = TransOnFileChannelOpened(sessionName, channelInfo, &filePort, &accessInfo);
+    EXPECT_EQ(TEST_DFILE_ID, ret);
+
+    FreeTestChannelInfo(channelInfo);
+}
+
+/*
+ * @tc.name: TransOnFileChannelOpenedCancelEncryptionClientTest001
+ * @tc.desc: Test TransOnFileChannelOpened as client passes cancelEncryption=true
+ *           to StartNStackXDFileClient when channel requests cancel encryption
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransFileTest, TransOnFileChannelOpenedCancelEncryptionClientTest001, TestSize.Level1)
+{
+    ChannelInfo *channelInfo = CreateTestChannelInfo();
+    ASSERT_NE(channelInfo, nullptr);
+    channelInfo->isServer = false;
+    channelInfo->enableMultipath = false;
+    channelInfo->cancelEncryption = true;
+
+    NiceMock<ClientTransFileInterfaceMock> mock;
+
+    EXPECT_CALL(mock, StartNStackXDFileClient(Pointee(Field(&ChannelInfo::cancelEncryption, true)), _, _))
+        .WillOnce(Return(TEST_DFILE_ID));
+
+    const char *sessionName = TEST_SESSION_NAME;
+    int32_t filePort = TEST_PORT;
+    SocketAccessInfo accessInfo = { };
+    int32_t ret = TransOnFileChannelOpened(sessionName, channelInfo, &filePort, &accessInfo);
+    EXPECT_EQ(TEST_DFILE_ID, ret);
+
+    FreeTestChannelInfo(channelInfo);
+}
+
+/*
+ * @tc.name: TransOnFileChannelOpenedCancelEncryptionClientTest002
+ * @tc.desc: Test TransOnFileChannelOpened as client passes cancelEncryption=false
+ *           to StartNStackXDFileClient when channel keeps encryption
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransFileTest, TransOnFileChannelOpenedCancelEncryptionClientTest002, TestSize.Level1)
+{
+    ChannelInfo *channelInfo = CreateTestChannelInfo();
+    ASSERT_NE(channelInfo, nullptr);
+    channelInfo->isServer = false;
+    channelInfo->enableMultipath = false;
+    channelInfo->cancelEncryption = false;
+
+    NiceMock<ClientTransFileInterfaceMock> mock;
+
+    EXPECT_CALL(mock, StartNStackXDFileClient(Pointee(Field(&ChannelInfo::cancelEncryption, false)), _, _))
+        .WillOnce(Return(TEST_DFILE_ID));
+
+    const char *sessionName = TEST_SESSION_NAME;
+    int32_t filePort = TEST_PORT;
+    SocketAccessInfo accessInfo = { };
+    int32_t ret = TransOnFileChannelOpened(sessionName, channelInfo, &filePort, &accessInfo);
+    EXPECT_EQ(TEST_DFILE_ID, ret);
+
+    FreeTestChannelInfo(channelInfo);
+}
+
+/*
+ * @tc.name: TransOnFileChannelOpenedCancelEncryptionMultipathTest001
+ * @tc.desc: Test TransOnFileChannelOpened as server with multipath and
+ *           cancelEncryption=true succeeds via StartNStackXDFileServerV2
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(ClientTransFileTest, TransOnFileChannelOpenedCancelEncryptionMultipathTest001, TestSize.Level1)
+{
+    ChannelInfo *channelInfo = CreateTestChannelInfo();
+    ASSERT_NE(channelInfo, nullptr);
+    channelInfo->isServer = true;
+    channelInfo->enableMultipath = true;
+    channelInfo->isMultiNeg = false;
+    channelInfo->linkType = WIFI_P2P;
+    channelInfo->cancelEncryption = true;
+
+    NiceMock<ClientTransFileInterfaceMock> mock;
+
+    EXPECT_CALL(mock, TransGetFileListener(_, _)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, StartNStackXDFileServerV2(_, _, _, _, _, _)).WillOnce(Return(TEST_DFILE_ID));
+
+    const char *sessionName = TEST_SESSION_NAME;
+    int32_t filePort = TEST_PORT;
+    SocketAccessInfo accessInfo = { };
+    int32_t ret = TransOnFileChannelOpened(sessionName, channelInfo, &filePort, &accessInfo);
+    EXPECT_EQ(TEST_DFILE_ID, ret);
+
+    FreeTestChannelInfo(channelInfo);
+}
 } // namespace OHOS
