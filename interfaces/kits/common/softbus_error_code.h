@@ -115,7 +115,11 @@ enum LnnSubModule {
 };
 
 enum TransSubModule {
-    TRANS_NSTACKX_SUB_MODULE_CODE = 15,
+    /* Sub-module 0 (offsets 0x000..0xFFF, the bottom 4096 slots) is reserved
+     * for nstackx. The flat Trans error codes (SOFTBUS_ERRNO) auto-increment
+     * downward from offset 0xFFFF, so sub-module 15 (0xF000..0xFFFF) overlaps
+     * them; sub-module 0 avoids the collision. */
+    TRANS_NSTACKX_SUB_MODULE_CODE = 0,
 };
 
 #define SOFTBUS_TRANS_NSTACKX_ERR_BASE \
@@ -576,6 +580,15 @@ enum SoftBusErrNo {
     SOFTBUS_TRANS_LINK_INFO_NOT_SUPPORT, // current link/channel info not support link info query
     SOFTBUS_TRANS_GET_USB_INFO_FAILED, // get usb link info failed
     SOFTBUS_TRANS_GET_WIFI_INFO_FAILED, // get wifi link info failed
+
+    /* Reserved range for TransConvertNstackxErrCode (nstackx sub-module 0,
+     * offsets 0x000..0xFFF, 4096 slots). Do NOT add flat Trans error codes in
+     * this range -- it is reserved for nstackx error code conversion. Flat
+     * Trans codes (auto-incremented downward from SOFTBUS_TRANS_ERR_BASE at
+     * offset 0xFFFF) must stay at offset >= 0x1000. The sentinels below mark
+     * the nstackx range bounds. */
+    SOFTBUS_TRANS_NSTACKX_ERR_UPPER_LIMIT = SOFTBUS_TRANS_NSTACKX_ERR_BASE,
+    SOFTBUS_TRANS_NSTACKX_ERR_LOWER_LIMIT = SOFTBUS_TRANS_NSTACKX_ERR_BASE + SOFTBUS_TRANS_NSTACKX_ERR_MAX_OFFSET,
 
     /* errno begin: -((203 << 21) | (3 << 16) | 0xFFFF) */
     SOFTBUS_AUTH_ERR_BASE = SOFTBUS_ERRNO(AUTH_SUB_MODULE_CODE),
