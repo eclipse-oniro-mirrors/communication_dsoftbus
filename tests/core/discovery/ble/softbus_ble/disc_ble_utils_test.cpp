@@ -64,13 +64,13 @@ extern "C" int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len)
     switch (key) {
         case STRING_KEY_DEV_UDID:
             if (g_testDevUdid[0] == '\0') {
-                return SOFTBUS_ERR;
+                return SOFTBUS_INVALID_PARAM;
             }
             return strncpy_s(info, len, g_testDevUdid, strlen(g_testDevUdid)) == EOK ?
                 SOFTBUS_OK : SOFTBUS_MEM_ERR;
         case STRING_KEY_DEV_TYPE:
             if (g_testDevType[0] == '\0') {
-                return SOFTBUS_ERR;
+                return SOFTBUS_INVALID_PARAM;
             }
             return strncpy_s(info, len, g_testDevType, strlen(g_testDevType)) == EOK ?
                 SOFTBUS_OK : SOFTBUS_MEM_ERR;
@@ -113,9 +113,9 @@ public:
     void SetUp() override
     {
         /* reset the ledger test doubles so every case starts from a clean state */
-        (void)memset_s(g_testDevUdid, sizeof(g_testDevUdid), 0, sizeof(g_testDevUdid));
-        (void)memset_s(g_testDevType, sizeof(g_testDevType), 0, sizeof(g_testDevType));
-        (void)memset_s(g_testAccountHash, sizeof(g_testAccountHash), 0, sizeof(g_testAccountHash));
+        EXPECT_EQ(memset_s(g_testDevUdid, sizeof(g_testDevUdid), 0, sizeof(g_testDevUdid)), EOK);
+        EXPECT_EQ(memset_s(g_testDevType, sizeof(g_testDevType), 0, sizeof(g_testDevType)), EOK);
+        EXPECT_EQ(memset_s(g_testAccountHash, sizeof(g_testAccountHash), 0, sizeof(g_testAccountHash)), EOK);
     }
     void TearDown() override { }
 };
@@ -631,16 +631,22 @@ static uint8_t g_supRspPayload[REAL_RESP_DATA_MAX_LEN] = {0};
 static void BuildTlvReportInfo(BroadcastReportInfo &reportInfo, const uint8_t *tlv, uint32_t tlvLen,
     uint16_t userIdHash)
 {
-    (void)memset_s(g_supAdvPayload, sizeof(g_supAdvPayload), 0, sizeof(g_supAdvPayload));
-    (void)memset_s(g_supRspPayload, sizeof(g_supRspPayload), 0, sizeof(g_supRspPayload));
+    if (memset_s(g_supAdvPayload, sizeof(g_supAdvPayload), 0, sizeof(g_supAdvPayload)) != EOK ||
+        memset_s(g_supRspPayload, sizeof(g_supRspPayload), 0, sizeof(g_supRspPayload)) != EOK) {
+        reportInfo.packet.bcData.payload = nullptr;
+        reportInfo.packet.rspData.payload = nullptr;
+        return;
+    }
     g_supAdvPayload[POS_VERSION] = 0x04;
     g_supAdvPayload[POS_USER_ID_HASH] = static_cast<uint8_t>(userIdHash);
     g_supAdvPayload[POS_USER_ID_HASH + 1] = static_cast<uint8_t>(userIdHash >> ONE_BYTE_LENGTH);
     g_supAdvPayload[POS_CAPABILITY] = 0x02;
     uint32_t advTlvCap = ADV_DATA_MAX_LEN - POS_TLV;
     uint32_t advTlvLen = (tlvLen > advTlvCap) ? advTlvCap : tlvLen;
-    if (advTlvLen > 0) {
-        (void)memcpy_s(&g_supAdvPayload[POS_TLV], advTlvCap, tlv, advTlvLen);
+    if (advTlvLen > 0 && memcpy_s(&g_supAdvPayload[POS_TLV], advTlvCap, tlv, advTlvLen) != EOK) {
+        reportInfo.packet.bcData.payload = nullptr;
+        reportInfo.packet.rspData.payload = nullptr;
+        return;
     }
     reportInfo.packet.bcData.payload = g_supAdvPayload;
     reportInfo.packet.bcData.payloadLen = POS_TLV + advTlvLen;
@@ -651,7 +657,11 @@ static void BuildTlvReportInfo(BroadcastReportInfo &reportInfo, const uint8_t *t
         if (rspTlvLen > REAL_RESP_DATA_MAX_LEN) {
             rspTlvLen = REAL_RESP_DATA_MAX_LEN;
         }
-        (void)memcpy_s(g_supRspPayload, sizeof(g_supRspPayload), tlv + advTlvLen, rspTlvLen);
+        if (memcpy_s(g_supRspPayload, sizeof(g_supRspPayload), tlv + advTlvLen, rspTlvLen) != EOK) {
+            reportInfo.packet.bcData.payload = nullptr;
+            reportInfo.packet.rspData.payload = nullptr;
+            return;
+        }
         reportInfo.packet.rspData.payloadLen = rspTlvLen;
     }
 }

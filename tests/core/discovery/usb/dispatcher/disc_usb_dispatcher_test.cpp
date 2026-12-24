@@ -219,7 +219,8 @@ static void UsbResetFunCnt(void)
 static DiscoveryFuncInterface *UsbInitForTest(DiscoveryUsbDispatcherInterface *interface)
 {
     g_dispatcherSize = 0;
-    g_usbDispatchers[g_dispatcherSize++] = interface;
+    g_usbDispatchers[0] = interface;
+    g_dispatcherSize = 1;
     return &g_discUsbFrameFuncInterface;
 }
 

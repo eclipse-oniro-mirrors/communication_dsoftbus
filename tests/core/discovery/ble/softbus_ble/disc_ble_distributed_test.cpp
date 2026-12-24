@@ -899,7 +899,7 @@ HWTEST_F(DiscDistributedBleTest, TestDistBleUpdateConAdv001, TestSize.Level1)
     ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
 
     SoftBusMessage msg;
-    (void)memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage));
+    ASSERT_EQ(memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage)), EOK);
     msg.arg1 = 1;
     EXPECT_NO_FATAL_FAILURE(ProcessStartAction(&msg));
 
@@ -967,7 +967,7 @@ HWTEST_F(DiscDistributedBleTest, TestDiscBleMsgHandlerExt001, TestSize.Level1)
     ASSERT_NE(g_testDiscBleDispatcherInterface, nullptr);
 
     SoftBusMessage msg;
-    (void)memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage));
+    ASSERT_EQ(memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage)), EOK);
     msg.what = DFX_DELAY_RECORD;
     EXPECT_NO_FATAL_FAILURE(DiscBleMsgHandlerExt(&msg));
     msg.what = UPDATE_CON_ADV;
@@ -998,7 +998,9 @@ HWTEST_F(DiscDistributedBleTest, TestDiscFreeBleScanFilter001, TestSize.Level1)
     BcScanFilter *filter = static_cast<BcScanFilter *>(SoftBusCalloc(sizeof(BcScanFilter) * 2));
     ASSERT_NE(filter, nullptr);
     filter[0].serviceData = static_cast<uint8_t *>(SoftBusCalloc(4));
+    ASSERT_NE(filter[0].serviceData, nullptr);
     filter[1].serviceDataMask = static_cast<uint8_t *>(SoftBusCalloc(4));
+    ASSERT_NE(filter[1].serviceDataMask, nullptr);
     EXPECT_NO_FATAL_FAILURE(DiscFreeBleScanFilter(filter, 2));
     DISC_LOGI(DISC_TEST, "DiscDistributedBleTest, TestDiscFreeBleScanFilter001, End");
 }
@@ -1034,7 +1036,7 @@ HWTEST_F(DiscDistributedBleTest, TestReportHandleWithHandleId001, TestSize.Level
 
     DiscSoftbusBleSetHandleId(0x5678);
     SoftBusMessage msg;
-    (void)memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage));
+    ASSERT_EQ(memset_s(&msg, sizeof(SoftBusMessage), 0, sizeof(SoftBusMessage)), EOK);
     msg.what = HANDLE_REPORT;
     EXPECT_NO_FATAL_FAILURE(DiscBleMsgHandlerExt(&msg));
     sleep(1);
