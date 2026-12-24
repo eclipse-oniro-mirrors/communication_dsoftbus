@@ -67,8 +67,8 @@ void SetScreenStatus(bool isScreenOn)
 }
 #endif
 
-static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size,
-    char **remoteUrl, DeviceInfo *deviceInfo, const struct in_addr *srcIp)
+static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char **remoteUrl,
+    DeviceInfo *deviceInfo, const struct in_addr *srcIp, CoapCtxType *coapCtx)
 {
     if (deviceInfo == NULL || srcIp == NULL) {
         return NSTACKX_EFAILED;
@@ -178,7 +178,7 @@ static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt, const struct in_a
     }
 
     if (HndPostServiceDiscoverInner(pkt->payload.buffer, pkt->payload.len, &remoteUrl,
-        deviceInfo, srcIp) != NSTACKX_EOK) {
+        deviceInfo, srcIp, coapCtx) != NSTACKX_EOK) {
         goto FAIL;
     }
     if (GetModeInfo() == PUBLISH_MODE_UPLINE || GetModeInfo() == PUBLISH_MODE_OFFLINE) {
