@@ -33,7 +33,7 @@ int32_t CoapDiscoverInit(EpollDesc epollfd);
 void SetCoapDiscoverType(CoapBroadcastType type);
 void SetCoapUserDiscoverInfo(uint32_t advCount, uint32_t advDuration);
 int32_t SetCoapDiscConfig(const DFinderDiscConfig *discConfig);
-void HndPostServiceDiscover(const CoapPacket *pkt);
+void HndPostServiceDiscover(const CoapPacket *pkt, const struct in_addr *srcIp);
 void CoapServiceDiscoverInner(uint8_t userRequest);
 void CoapServiceDiscoverInnerAn(uint8_t userRequest);
 void CoapServiceDiscoverInnerConfigurable(uint8_t userRequest);

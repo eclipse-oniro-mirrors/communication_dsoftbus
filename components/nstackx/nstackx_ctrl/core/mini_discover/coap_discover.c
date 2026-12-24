@@ -67,9 +67,29 @@ void SetScreenStatus(bool isScreenOn)
 }
 #endif
 
-static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char **remoteUrl, DeviceInfo *deviceInfo)
+static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char **remoteUrl,
+    DeviceInfo *deviceInfo, const struct in_addr *srcIp, const CoapCtxType *coapCtx)
 {
+    if (deviceInfo == NULL || srcIp == NULL) {
+        return NSTACKX_EFAILED;
+    }
+
+    if (GetLocalIfaceName(coapCtx->iface) == NULL) {
+        DFINDER_LOGE(TAG, "get local iface failed");
+        return NSTACKX_EFAILED;
+    }
+
+    if (strcpy_s(deviceInfo->networkName, sizeof(deviceInfo->networkName),
+        GetLocalIfaceName(coapCtx->iface)) != EOK) {
+        DFINDER_LOGE(TAG, "copy network name failed");
+        return NSTACKX_EFAILED;
+    }
     if (GetServiceDiscoverInfo(buf, size, deviceInfo, remoteUrl) != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "get discover info and uri failed");
+        return NSTACKX_EFAILED;
+    }
+    if (deviceInfo->netChannelInfo.wifiApInfo.af != AF_INET) {
+        DFINDER_LOGE(TAG, "device wlan is invalid");
         return NSTACKX_EFAILED;
     }
     /* receive coap broadcast, set peer device's discovery type to passive,
@@ -91,6 +111,10 @@ static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char
             DFINDER_LOGE(TAG, "GetNotifyDeviceInfo failed");
         }
         free(deviceList);
+        return NSTACKX_EFAILED;
+    }
+    if (deviceInfo->netChannelInfo.wifiApInfo.addr.in.s_addr != srcIp->s_addr) {
+        DFINDER_LOGE(TAG, "wlan ip does not match src ip of discover msg,  match failed");
         return NSTACKX_EFAILED;
     }
     return NSTACKX_EOK;
@@ -141,7 +165,7 @@ static void CoapResponseServiceDiscovery(const char *remoteUrl, const CoapPacket
     }
 }
 
-static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt)
+static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt, const struct in_addr *srcIp)
 {
     int32_t ret = NSTACKX_EFAILED;
     if (pkt == NULL) {
@@ -161,13 +185,9 @@ static int32_t HndPostServiceDiscoverEx(const CoapPacket *pkt)
         return ret;
     }
 
-    if (strcpy_s(deviceInfo->networkName, sizeof(deviceInfo->networkName),
-        GetLocalIfaceName(coapCtx->iface)) != EOK) {
-        DFINDER_LOGE(TAG, "copy network name failed");
-        goto FAIL;
-    }
-
-    if (HndPostServiceDiscoverInner(pkt->payload.buffer, pkt->payload.len, &remoteUrl, deviceInfo) != NSTACKX_EOK) {
+    if (HndPostServiceDiscoverInner(pkt->payload.buffer, pkt->payload.len, &remoteUrl,
+        deviceInfo, srcIp, coapCtx) != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "get service discover info failed");
         goto FAIL;
     }
     if (GetModeInfo() == PUBLISH_MODE_UPLINE || GetModeInfo() == PUBLISH_MODE_OFFLINE) {
@@ -199,9 +219,9 @@ FAIL:
     return ret;
 }
 
-void HndPostServiceDiscover(const CoapPacket *pkt)
+void HndPostServiceDiscover(const CoapPacket *pkt, const struct in_addr *srcIp)
 {
-    if (HndPostServiceDiscoverEx(pkt) != NSTACKX_EOK) {
+    if (HndPostServiceDiscoverEx(pkt, srcIp) != NSTACKX_EOK) {
         IncStatistics(STATS_HANDLE_DEVICE_DISCOVER_MSG_FAILED);
     }
 }
