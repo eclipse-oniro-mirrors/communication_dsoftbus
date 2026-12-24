@@ -116,24 +116,6 @@ static int32_t CheckBusinessTypeAndOsTypeBySessionId(int32_t sessionId, int32_t 
     return SOFTBUS_OK;
 }
 
-static void NotifyOnShutdownBySessionId(int32_t sessionId)
-{
-    SessionListenerAdapter callback;
-    bool isServer = false;
-    (void)memset_s(&callback, sizeof(SessionListenerAdapter), 0, sizeof(SessionListenerAdapter));
-    if (ClientGetSessionCallbackAdapterById(sessionId, &callback, &isServer) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_BYTES, "get callback fail, sessionId=%{public}d", sessionId);
-        return;
-    }
-    ISocketListener *listener = isServer ? &callback.socketServer : &callback.socketClient;
-    if (listener->OnShutdown == NULL) {
-        TRANS_LOGE(TRANS_BYTES, "OnShutdown is null, sessionId=%{public}d", sessionId);
-        return;
-    }
-    listener->OnShutdown(sessionId, SHUTDOWN_REASON_UNEXPECTED);
-    (void)ClientDeleteSocketSession(sessionId);
-}
-
 int SendBytes(int sessionId, const void *data, unsigned int len)
 {
     if (data == NULL || len == 0) {
@@ -171,19 +153,8 @@ int SendBytes(int sessionId, const void *data, unsigned int len)
         (void)TransMultipathMarkDown(sessionId, channelId);
         int32_t altId = INVALID_CHANNEL_ID, altType = CHANNEL_TYPE_BUTT;
         if (TransMultipathGetOtherCtrlChannel(sessionId, channelId, &altId, &altType) == SOFTBUS_OK) {
-            int32_t fbRet = ClientTransChannelSendBytes(altId, altType, data, len);
-            if (fbRet == SOFTBUS_OK) {
-                (void)TransMultipathCloseDeadChannel(sessionId, channelId, channelType, true);
-                return SOFTBUS_OK;
-            }
-            (void)TransMultipathMarkDown(sessionId, altId);
-            (void)TransMultipathCloseDeadChannel(sessionId, channelId, channelType, false);
-            (void)TransMultipathCloseDeadChannel(sessionId, altId, altType, false);
-            NotifyOnShutdownBySessionId(sessionId);
-            return fbRet;
+            return ClientTransChannelSendBytes(altId, altType, data, len);
         }
-        (void)TransMultipathCloseDeadChannel(sessionId, channelId, channelType, false);
-        NotifyOnShutdownBySessionId(sessionId);
     }
     return ret;
 }
@@ -241,17 +212,8 @@ int32_t SendBytesAsync(int32_t socket, uint32_t dataSeq, const void *data, uint3
         (void)TransMultipathMarkDown(socket, channelId);
         int32_t altId = INVALID_CHANNEL_ID, altType = CHANNEL_TYPE_BUTT;
         if (TransMultipathGetOtherCtrlChannel(socket, channelId, &altId, &altType) == SOFTBUS_OK) {
-            int32_t fbRet = ClientTransChannelAsyncSendBytes(altId, altType, data, len, dataSeq);
-            if (fbRet == SOFTBUS_OK) {
-                (void)TransMultipathCloseDeadChannel(socket, channelId, channelType, true);
-                return SOFTBUS_OK;
-            }
-            (void)TransMultipathMarkDown(socket, altId);
-            (void)TransMultipathCloseDeadChannel(socket, channelId, channelType, false);
-            (void)TransMultipathCloseDeadChannel(socket, altId, altType, false);
-            return fbRet;
+            return ClientTransChannelAsyncSendBytes(altId, altType, data, len, dataSeq);
         }
-        (void)TransMultipathCloseDeadChannel(socket, channelId, channelType, false);
     }
     return ret;
 }
