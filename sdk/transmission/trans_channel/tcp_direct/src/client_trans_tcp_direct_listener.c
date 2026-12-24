@@ -99,6 +99,7 @@ static int32_t ClientTdcOnDataEvent(ListenerModule module, int events, int32_t f
                 int32_t altId = INVALID_CHANNEL_ID;
                 int32_t altType = CHANNEL_TYPE_BUTT;
                 if (TransMultipathGetOtherCtrlChannel(sessionId, channelId, &altId, &altType) == SOFTBUS_OK) {
+                    (void)TransMultipathSwapPrimaryAndReserve(sessionId, channelId);
                     (void)TransMultipathCloseDeadChannel(sessionId, channelId, CHANNEL_TYPE_TCP_DIRECT, true);
                     return ret;
                 }
