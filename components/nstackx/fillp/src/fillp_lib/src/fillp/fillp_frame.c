@@ -627,7 +627,7 @@ static void FillpFrameTxStatCalc(struct FillpPcb *fpcb, struct FillpFrameStats *
     if (dev < 0) {
         dev = -dev; /* dev is now abs(dev) */
     }
-    dev -= ((FILLP_UINT32)stats->frameIntervalDev >> FILLP_SHIFT_16X);
+    dev -= (stats->frameIntervalDev >> FILLP_SHIFT_16X);
     stats->frameIntervalDev += dev; /* frameIntervalDev = 15/16 frameIntervalDev + 1/16 new */
     FILLP_LOGDBG("curInterval %d frameIntervalAvg %d frameIntervalDevAvg %d", curInterval,
         (fpcb->miracastVideoInfo.fps == 0) ? stats->frameIntervalSmooth >> FILLP_SHIFT_8X : stats->frameInterval,

@@ -40,8 +40,9 @@ void SpungeAssistWakeUp(struct SpungeInstance *inst)
     FILLP_INT ret;
     FILLP_LLONG curTime = SYS_ARCH_GET_CUR_TIME_LONGLONG();
     FILLP_UINT32 lastWokenTimeMs = (FILLP_UINT32)(SYS_ARCH_ATOMIC_READ(&inst->lastWokenTimeMs));
-    if ((inst->lastWakeUpTimeMs - lastWokenTimeMs <= (FILLP_UINT32)FILLP_MAX_INT_VALUE) &&
-        (inst->lastWakeUpTimeMs - lastWokenTimeMs >= ASSIST_THREAD_DOWN_DETECT_THRESH)) {
+	FILLP_LLONG diffMs = (FILLP_LLONG)inst->lastWakeUpTimeMs - (FILLP_LLONG)lastWokenTimeMs;
+    if (diffMs >= 0 && diffMs <= (FILLP_LLONG)FILLP_MAX_INT_VALUE &&
+        diffMs >= (FILLP_LLONG)ASSIST_THREAD_DOWN_DETECT_THRESH) {
         FILLP_LOGWAR("lastWakeUpTime: %u, lastWokenTime: %u", inst->lastWakeUpTimeMs, lastWokenTimeMs);
         FILLP_LOGWAR("assist thread did not wake for a long time, report FT_EVT_ASSIST_THREAD_DOWN");
         FILLP_LLONG cbkInvokeTime = SYS_ARCH_GET_CUR_TIME_LONGLONG();
