@@ -76,6 +76,7 @@ static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char
 
     if (GetLocalIfaceName(coapCtx->iface) == NULL) {
         DFINDER_LOGE(TAG, "get local iface failed");
+        return NSTACKX_EFAILED;
     }
 
     if (strcpy_s(deviceInfo->networkName, sizeof(deviceInfo->networkName),
