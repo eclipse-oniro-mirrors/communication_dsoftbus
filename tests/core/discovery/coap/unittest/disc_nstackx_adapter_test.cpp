@@ -515,6 +515,9 @@ static DeviceInfo g_spliceResultDevice = {};
 static void OnSpliceDeviceFound(const DeviceInfo *device, const InnerDeviceInfoAddtions *additions)
 {
     (void)additions;
+    if (device == nullptr) {
+        return;
+    }
     g_spliceResultDevice = *device;
 }
 
