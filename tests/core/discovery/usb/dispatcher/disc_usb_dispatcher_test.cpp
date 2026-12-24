@@ -40,7 +40,7 @@ typedef struct {
     int32_t updateLocalDeviceInfoCnt;
 } InterfaceFunCnt;
 
-#define IS_CONCERNA 1
+#define CONCERNED_CAPABILITY 1
 
 static InterfaceFunCnt g_interfaceFunCnt = {
     .publishCnt = 0,
@@ -57,7 +57,7 @@ static InterfaceFunCnt g_interfaceFunCnt = {
 
 static bool IsConcernA(uint32_t capability)
 {
-    return capability == IS_CONCERNA;
+    return capability == CONCERNED_CAPABILITY;
 }
 
 static int32_t PublishA(const PublishOption *option)
@@ -164,7 +164,7 @@ static SubscribeOption g_sOption0 = {
 
 static PublishOption g_pOption1 = {
     .freq = 1,
-    .capabilityBitmap = {IS_CONCERNA},
+    .capabilityBitmap = {CONCERNED_CAPABILITY},
     .capabilityData = nullptr,
     .dataLen = 0,
     .ranging = true
@@ -174,7 +174,7 @@ static SubscribeOption g_sOption1 = {
     .freq = 1,
     .isSameAccount = true,
     .isWakeRemote = false,
-    .capabilityBitmap = { IS_CONCERNA },
+    .capabilityBitmap = { CONCERNED_CAPABILITY },
     .capabilityData = nullptr,
     .dataLen = 0
 };
@@ -472,20 +472,20 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnconcernedCapabil
 HWTEST_F(DiscUsbDispatcherTest, FindUsbFuncInterface001, TestSize.Level1)
 {
     g_dispatcherSize = 0;
-    DiscoveryFuncInterface *disItf = FindDiscoveryFuncInterface(IS_CONCERNA);
+    DiscoveryFuncInterface *disItf = FindDiscoveryFuncInterface(CONCERNED_CAPABILITY);
     EXPECT_EQ(disItf, nullptr);
 
     g_usbDispatchers[0] = nullptr;
     g_dispatcherSize = 1;
-    disItf = FindDiscoveryFuncInterface(IS_CONCERNA);
+    disItf = FindDiscoveryFuncInterface(CONCERNED_CAPABILITY);
     EXPECT_EQ(disItf, nullptr);
 
     g_usbDispatchers[0] = &g_usbInterfaceC;
-    disItf = FindDiscoveryFuncInterface(IS_CONCERNA);
+    disItf = FindDiscoveryFuncInterface(CONCERNED_CAPABILITY);
     EXPECT_EQ(disItf, nullptr);
 
     g_usbDispatchers[0] = &g_usbInterfaceA;
-    disItf = FindDiscoveryFuncInterface(IS_CONCERNA);
+    disItf = FindDiscoveryFuncInterface(CONCERNED_CAPABILITY);
     EXPECT_EQ(disItf, &g_discoveryFuncA);
     g_usbDispatchers[0] = nullptr;
 }

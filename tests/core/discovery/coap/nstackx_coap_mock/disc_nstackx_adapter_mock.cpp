@@ -19,7 +19,6 @@
 #include "softbus_error_code.h"
 
 using testing::_;
-using testing::Invoke;
 using testing::Return;
 
 AdapterMock::AdapterMock()

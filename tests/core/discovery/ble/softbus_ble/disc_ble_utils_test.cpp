@@ -718,8 +718,8 @@ HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceName_002, TestSize.Level1)
 HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceName_003, TestSize.Level1)
 {
     DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceName_003, Start");
-    char deviceName[DISC_MAX_DEVICE_NAME_LEN] = { 0 };
-    int32_t ret = DiscBleGetDeviceName(deviceName, DISC_MAX_DEVICE_NAME_LEN + 100);
+    char deviceName[DISC_MAX_DEVICE_NAME_LEN + 100] = { 0 };
+    int32_t ret = DiscBleGetDeviceName(deviceName, sizeof(deviceName));
     EXPECT_NE(ret, SOFTBUS_OK);
     DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceName_003, End");
 }
