@@ -113,7 +113,7 @@ static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char
         free(deviceList);
         return NSTACKX_EFAILED;
     }
-    if ((deviceInfo->netChannelInfo.wifiApInfo.addr.in.s_addr != srcIp->s_addr)) {
+    if (deviceInfo->netChannelInfo.wifiApInfo.addr.in.s_addr != srcIp->s_addr) {
         DFINDER_LOGE(TAG, "wlan ip does not match src ip of discover msg,  match failed");
         return NSTACKX_EFAILED;
     }
