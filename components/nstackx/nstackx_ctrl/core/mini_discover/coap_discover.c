@@ -89,6 +89,7 @@ static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char
         return NSTACKX_EFAILED;
     }
     if (deviceInfo->netChannelInfo.wifiApInfo.af != AF_INET) {
+        DFINDER_LOGE(TAG, "device wlan is invalid");
         return NSTACKX_EFAILED;
     }
     /* receive coap broadcast, set peer device's discovery type to passive,
