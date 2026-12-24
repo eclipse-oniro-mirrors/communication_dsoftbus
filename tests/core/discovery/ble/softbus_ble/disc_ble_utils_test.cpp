@@ -110,7 +110,13 @@ public:
     ~DiscBleUtilsTest() { }
     static void SetUpTestCase(void);
     static void TearDownTestCase(void);
-    void SetUp() override { }
+    void SetUp() override
+    {
+        /* reset the ledger test doubles so every case starts from a clean state */
+        (void)memset_s(g_testDevUdid, sizeof(g_testDevUdid), 0, sizeof(g_testDevUdid));
+        (void)memset_s(g_testDevType, sizeof(g_testDevType), 0, sizeof(g_testDevType));
+        (void)memset_s(g_testAccountHash, sizeof(g_testAccountHash), 0, sizeof(g_testAccountHash));
+    }
     void TearDown() override { }
 };
 void DiscBleUtilsTest::SetUpTestCase(void) { }
@@ -641,8 +647,12 @@ static void BuildTlvReportInfo(BroadcastReportInfo &reportInfo, const uint8_t *t
     reportInfo.packet.rspData.payload = g_supRspPayload;
     reportInfo.packet.rspData.payloadLen = 0;
     if (tlvLen > advTlvLen) {
-        (void)memcpy_s(g_supRspPayload, sizeof(g_supRspPayload), tlv + advTlvLen, tlvLen - advTlvLen);
-        reportInfo.packet.rspData.payloadLen = tlvLen - advTlvLen;
+        uint32_t rspTlvLen = tlvLen - advTlvLen;
+        if (rspTlvLen > REAL_RESP_DATA_MAX_LEN) {
+            rspTlvLen = REAL_RESP_DATA_MAX_LEN;
+        }
+        (void)memcpy_s(g_supRspPayload, sizeof(g_supRspPayload), tlv + advTlvLen, rspTlvLen);
+        reportInfo.packet.rspData.payloadLen = rspTlvLen;
     }
 }
 
@@ -745,8 +755,10 @@ HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceIdHash_002, TestSize.Level1)
 HWTEST_F(DiscBleUtilsTest, DiscBleGetDeviceIdHash_003, TestSize.Level1)
 {
     DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceIdHash_003, Start");
+    int32_t ret = LnnSetLocalStrInfo(STRING_KEY_DEV_UDID, "1234567890");
+    EXPECT_EQ(ret, SOFTBUS_OK);
     uint8_t devIdHash[DISC_MAX_DEVICE_ID_LEN] = {0};
-    int32_t ret = DiscBleGetDeviceIdHash(devIdHash, SHORT_DEVICE_ID_HASH_LENGTH - 1);
+    ret = DiscBleGetDeviceIdHash(devIdHash, SHORT_DEVICE_ID_HASH_LENGTH - 1);
     EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
     DISC_LOGI(DISC_TEST, "DiscBleUtilsTest, DiscBleGetDeviceIdHash_003, End");
 }

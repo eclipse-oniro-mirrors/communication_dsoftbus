@@ -363,12 +363,12 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithNoInterface001, Test
 }
 
 /*
- * @tc.name: UsbDispatchPublishOptionWithUnsupportType001
+ * @tc.name: UsbDispatchPublishOptionWithUnsupportedType001
  * @tc.desc: test UsbDispatchPublishOption with subscribe type
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnsupportType001, TestSize.Level1)
+HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnsupportedType001, TestSize.Level1)
 {
     (void)UsbInitForTest(&g_usbInterfaceA);
     int32_t ret = UsbDispatchPublishOption(&g_pOption1, DISCOVER_MODE_ACTIVE, STARTDISCOVERTY_FUNC);
@@ -380,12 +380,12 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnsupportType001, Te
 }
 
 /*
- * @tc.name: UsbDispatchPublishOptionWithUnconcern001
+ * @tc.name: UsbDispatchPublishOptionWithUnconcernedCapability001
  * @tc.desc: test UsbDispatchPublishOption with capability unconcerned
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnconcern001, TestSize.Level1)
+HWTEST_F(DiscUsbDispatcherTest, UsbDispatchPublishOptionWithUnconcernedCapability001, TestSize.Level1)
 {
     (void)UsbInitForTest(&g_usbInterfaceA);
     int32_t ret = UsbDispatchPublishOption(&g_pOption0, DISCOVER_MODE_ACTIVE, PUBLISH_FUNC);
@@ -430,12 +430,12 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithNoInterface001, Te
 }
 
 /*
- * @tc.name: UsbDispatchSubscribeOptionWithUnsupportType001
+ * @tc.name: UsbDispatchSubscribeOptionWithUnsupportedType001
  * @tc.desc: test UsbDispatchSubscribeOption with publish type
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnsupportType001, TestSize.Level1)
+HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnsupportedType001, TestSize.Level1)
 {
     (void)UsbInitForTest(&g_usbInterfaceA);
     int32_t ret = UsbDispatchSubscribeOption(&g_sOption1, DISCOVER_MODE_ACTIVE, PUBLISH_FUNC);
@@ -447,12 +447,12 @@ HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnsupportType001, 
 }
 
 /*
- * @tc.name: UsbDispatchSubscribeOptionWithUnconcern001
+ * @tc.name: UsbDispatchSubscribeOptionWithUnconcernedCapability001
  * @tc.desc: test UsbDispatchSubscribeOption with capability unconcerned
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnconcern001, TestSize.Level1)
+HWTEST_F(DiscUsbDispatcherTest, UsbDispatchSubscribeOptionWithUnconcernedCapability001, TestSize.Level1)
 {
     (void)UsbInitForTest(&g_usbInterfaceA);
     int32_t ret = UsbDispatchSubscribeOption(&g_sOption0, DISCOVER_MODE_ACTIVE, STARTDISCOVERTY_FUNC);
@@ -593,11 +593,11 @@ DiscoveryUsbDispatcherInterface *DiscUsbInitStub(DiscInnerCallback *discInnerCb)
  */
 HWTEST_F(DiscUsbDispatcherTest, DiscUsbDispatcherInit002, TestSize.Level1)
 {
-    DiscInnerCallback discMgrMediumCb;
+    DiscInnerCallback discInnerCb = {};
     DiscEnhanceFuncList *pfnDiscEnhanceFuncList = DiscEnhanceFuncListGet();
     ASSERT_NE(pfnDiscEnhanceFuncList, nullptr);
     pfnDiscEnhanceFuncList->discUsbInit = DiscUsbInitStub;
-    DiscoveryFuncInterface *interface = DiscUsbDispatcherInit(&discMgrMediumCb);
+    DiscoveryFuncInterface *interface = DiscUsbDispatcherInit(&discInnerCb);
     EXPECT_NE(interface, nullptr);
     EXPECT_EQ(g_dispatcherSize, 1);
     ASSERT_EQ(g_usbDispatchers[0], &g_usbInterfaceA);
@@ -619,11 +619,11 @@ HWTEST_F(DiscUsbDispatcherTest, DiscUsbDispatcherInit002, TestSize.Level1)
  */
 HWTEST_F(DiscUsbDispatcherTest, DiscUsbDispatcherInit003, TestSize.Level1)
 {
-    DiscInnerCallback discMgrMediumCb;
+    DiscInnerCallback discInnerCb = {};
     DiscEnhanceFuncList *pfnDiscEnhanceFuncList = DiscEnhanceFuncListGet();
     ASSERT_NE(pfnDiscEnhanceFuncList, nullptr);
     pfnDiscEnhanceFuncList->discUsbInit = nullptr;
-    DiscoveryFuncInterface *interface = DiscUsbDispatcherInit(&discMgrMediumCb);
+    DiscoveryFuncInterface *interface = DiscUsbDispatcherInit(&discInnerCb);
     EXPECT_NE(interface, nullptr);
     EXPECT_EQ(g_dispatcherSize, 1);
     EXPECT_NE(g_usbDispatchers[0], nullptr);

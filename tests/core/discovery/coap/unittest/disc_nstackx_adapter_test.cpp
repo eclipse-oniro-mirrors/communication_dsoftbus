@@ -694,27 +694,33 @@ HWTEST_F(DiscNstackxAdapterTest, DiscCoapUpdateLocalIp002, TestSize.Level1)
     AdapterMock adapterMock;
     ON_CALL(adapterMock, LnnGetLocalNumInfo(testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, int32_t *info) -> int32_t {
-            if (key == NUM_KEY_DEV_TYPE_ID) {
-                *info = 0x0E;
+            if (key != NUM_KEY_DEV_TYPE_ID) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 0x0E;
             return SOFTBUS_OK;
         }));
     ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, int64_t *info) -> int32_t {
-            if (key == NUM_KEY_ACCOUNT_LONG) {
-                *info = 1234567890L;
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 1234567890L;
             return SOFTBUS_OK;
         }));
     ON_CALL(adapterMock, LnnGetLocalNumInfoByIfnameIdx(testing::_, testing::_, testing::_)).WillByDefault(
         testing::Invoke([](InfoKey key, int32_t *info, int32_t ifIdx) -> int32_t {
-            if (key == NUM_KEY_AUTH_PORT) {
-                *info = 1234;
+            if (key != NUM_KEY_AUTH_PORT) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 1234;
             return SOFTBUS_OK;
         }));
     ON_CALL(adapterMock, LnnGetLocalStrInfo(testing::_, testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, char *info, uint32_t len) -> int32_t {
+            if (key != STRING_KEY_DEV_NAME && key != STRING_KEY_DEV_UDID) {
+                return SOFTBUS_INVALID_PARAM;
+            }
             const char *value = (key == STRING_KEY_DEV_NAME) ? "MyDevice" : "1111222233334444";
             return strncpy_s(info, len, value, strlen(value)) == EOK ? SOFTBUS_OK : SOFTBUS_MEM_ERR;
         }));
@@ -743,27 +749,33 @@ HWTEST_F(DiscNstackxAdapterTest, DiscCoapUpdateLocalIp003, TestSize.Level1)
     AdapterMock adapterMock;
     ON_CALL(adapterMock, LnnGetLocalNumInfo(testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, int32_t *info) -> int32_t {
-            if (key == NUM_KEY_DEV_TYPE_ID) {
-                *info = 0x0E;
+            if (key != NUM_KEY_DEV_TYPE_ID) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 0x0E;
             return SOFTBUS_OK;
         }));
     ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, int64_t *info) -> int32_t {
-            if (key == NUM_KEY_ACCOUNT_LONG) {
-                *info = 0L;
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 0L;
             return SOFTBUS_OK;
         }));
     ON_CALL(adapterMock, LnnGetLocalNumInfoByIfnameIdx(testing::_, testing::_, testing::_)).WillByDefault(
         testing::Invoke([](InfoKey key, int32_t *info, int32_t ifIdx) -> int32_t {
-            if (key == NUM_KEY_AUTH_PORT) {
-                *info = 0;
+            if (key != NUM_KEY_AUTH_PORT) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 0;
             return SOFTBUS_OK;
         }));
     ON_CALL(adapterMock, LnnGetLocalStrInfo(testing::_, testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, char *info, uint32_t len) -> int32_t {
+            if (key != STRING_KEY_DEV_NAME && key != STRING_KEY_DEV_UDID) {
+                return SOFTBUS_INVALID_PARAM;
+            }
             const char *value = (key == STRING_KEY_DEV_NAME) ? "" : "1111222233334444";
             return strncpy_s(info, len, value, strlen(value)) == EOK ? SOFTBUS_OK : SOFTBUS_MEM_ERR;
         }));
@@ -814,9 +826,10 @@ HWTEST_F(DiscNstackxAdapterTest, DiscCoapUpdateAccount001, TestSize.Level1)
 
     ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, int64_t *info) -> int32_t {
-            if (key == NUM_KEY_ACCOUNT_LONG) {
-                *info = 9876543210L;
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 9876543210L;
             return SOFTBUS_OK;
         }));
     ON_CALL(adapterMock, NSTACKX_RegisterDeviceHash(testing::_)).WillByDefault(Return(SOFTBUS_OK));
@@ -895,9 +908,10 @@ HWTEST_F(DiscNstackxAdapterTest, DiscCoapSpliceDisplayName001, TestSize.Level1)
     ON_CALL(adapterMock, LnnIsDefaultOhosAccount()).WillByDefault(Return(false));
     ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, int64_t *info) -> int32_t {
-            if (key == NUM_KEY_ACCOUNT_LONG) {
-                *info = 1234567890L;
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 1234567890L;
             return SOFTBUS_OK;
         }));
 
@@ -939,9 +953,10 @@ HWTEST_F(DiscNstackxAdapterTest, DiscCoapSpliceDisplayName002, TestSize.Level1)
     ON_CALL(adapterMock, LnnIsDefaultOhosAccount()).WillByDefault(Return(false));
     ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
         [](InfoKey key, int64_t *info) -> int32_t {
-            if (key == NUM_KEY_ACCOUNT_LONG) {
-                *info = 1234567890L;
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
             }
+            *info = 1234567890L;
             return SOFTBUS_OK;
         }));
 

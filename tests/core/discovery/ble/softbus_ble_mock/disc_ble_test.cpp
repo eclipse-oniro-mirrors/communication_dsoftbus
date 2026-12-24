@@ -2359,19 +2359,21 @@ HWTEST_F(DiscBleTest, HeartBitConPacket001, TestSize.Level1)
     ASSERT_TRUE(CopyAdvPacket(advData, sizeof(advData), BleMock::activeDiscoveryAdvData,
         sizeof(BleMock::activeDiscoveryAdvData)));
     ASSERT_TRUE(SetAdvPacketByte(advData, sizeof(advData), 2, 0xB0));
-    if (BleMock::scanListener != nullptr && BleMock::scanListener->OnReportScanDataCallback != nullptr) {
-        BroadcastReportInfo reportInfo = {};
-        reportInfo.packet.bcData.id = SERVICE_UUID;
-        reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
-        reportInfo.packet.rspData.id = MANU_COMPANY_ID;
-        reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
-        reportInfo.packet.bcData.payload = advData;
-        reportInfo.packet.bcData.payloadLen = sizeof(advData);
-        reportInfo.packet.rspData.payload = BleMock::activeDiscoveryRspData;
-        reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activeDiscoveryRspData);
-        EXPECT_NO_FATAL_FAILURE(
-            BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo));
-    }
+    ASSERT_NE(BleMock::scanListener, nullptr);
+    ASSERT_NE(BleMock::scanListener->OnReportScanDataCallback, nullptr);
+    BroadcastReportInfo reportInfo = {};
+    reportInfo.packet.bcData.id = SERVICE_UUID;
+    reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+    reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+    reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+    reportInfo.packet.bcData.payload = advData;
+    reportInfo.packet.bcData.payloadLen = sizeof(advData);
+    reportInfo.packet.rspData.payload = BleMock::activeDiscoveryRspData;
+    reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activeDiscoveryRspData);
+    DiscBleTest::g_foundDeviceInfo = DeviceInfo {};
+    BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo);
+    /* the heart bit packet is discarded and no device is reported */
+    EXPECT_EQ(DiscBleTest::g_foundDeviceInfo.devId[0], '\0');
 
     BleMock::TurnOffBt();
     BleMock::WaitForBleMockSafeDestruction();
@@ -2403,19 +2405,21 @@ HWTEST_F(DiscBleTest, IgnoreOtherBusinessPacket001, TestSize.Level1)
     ASSERT_TRUE(CopyAdvPacket(advData, sizeof(advData), BleMock::activePublishAdvData,
         sizeof(BleMock::activePublishAdvData)));
     ASSERT_TRUE(SetAdvPacketByte(advData, sizeof(advData), 1, 0x99));
-    if (BleMock::scanListener != nullptr && BleMock::scanListener->OnReportScanDataCallback != nullptr) {
-        BroadcastReportInfo reportInfo = {};
-        reportInfo.packet.bcData.id = SERVICE_UUID;
-        reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
-        reportInfo.packet.rspData.id = MANU_COMPANY_ID;
-        reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
-        reportInfo.packet.bcData.payload = advData;
-        reportInfo.packet.bcData.payloadLen = sizeof(advData);
-        reportInfo.packet.rspData.payload = BleMock::activePublishRspData;
-        reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activePublishRspData);
-        EXPECT_NO_FATAL_FAILURE(
-            BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo));
-    }
+    ASSERT_NE(BleMock::scanListener, nullptr);
+    ASSERT_NE(BleMock::scanListener->OnReportScanDataCallback, nullptr);
+    BroadcastReportInfo reportInfo = {};
+    reportInfo.packet.bcData.id = SERVICE_UUID;
+    reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+    reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+    reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+    reportInfo.packet.bcData.payload = advData;
+    reportInfo.packet.bcData.payloadLen = sizeof(advData);
+    reportInfo.packet.rspData.payload = BleMock::activePublishRspData;
+    reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activePublishRspData);
+    DiscBleTest::g_foundDeviceInfo = DeviceInfo {};
+    BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo);
+    /* other business packets are ignored and no device is reported */
+    EXPECT_EQ(DiscBleTest::g_foundDeviceInfo.devId[0], '\0');
 
     BleMock::TurnOffBt();
     BleMock::WaitForBleMockSafeDestruction();
@@ -2443,19 +2447,21 @@ HWTEST_F(DiscBleTest, ScanListenerIdMismatch001, TestSize.Level1)
     EXPECT_NE(g_interface, nullptr);
     BleMock::TurnOnBt();
 
-    if (BleMock::scanListener != nullptr && BleMock::scanListener->OnReportScanDataCallback != nullptr) {
-        BroadcastReportInfo reportInfo = {};
-        reportInfo.packet.bcData.id = SERVICE_UUID;
-        reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
-        reportInfo.packet.rspData.id = MANU_COMPANY_ID;
-        reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
-        reportInfo.packet.bcData.payload = BleMock::activePublishAdvData;
-        reportInfo.packet.bcData.payloadLen = sizeof(BleMock::activePublishAdvData);
-        reportInfo.packet.rspData.payload = BleMock::activePublishRspData;
-        reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activePublishRspData);
-        EXPECT_NO_FATAL_FAILURE(
-            BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID + 1, &reportInfo));
-    }
+    ASSERT_NE(BleMock::scanListener, nullptr);
+    ASSERT_NE(BleMock::scanListener->OnReportScanDataCallback, nullptr);
+    BroadcastReportInfo reportInfo = {};
+    reportInfo.packet.bcData.id = SERVICE_UUID;
+    reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+    reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+    reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+    reportInfo.packet.bcData.payload = BleMock::activePublishAdvData;
+    reportInfo.packet.bcData.payloadLen = sizeof(BleMock::activePublishAdvData);
+    reportInfo.packet.rspData.payload = BleMock::activePublishRspData;
+    reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activePublishRspData);
+    DiscBleTest::g_foundDeviceInfo = DeviceInfo {};
+    BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID + 1, &reportInfo);
+    /* a mismatched listener id is rejected and no device is reported */
+    EXPECT_EQ(DiscBleTest::g_foundDeviceInfo.devId[0], '\0');
 
     BleMock::TurnOffBt();
     BleMock::WaitForBleMockSafeDestruction();

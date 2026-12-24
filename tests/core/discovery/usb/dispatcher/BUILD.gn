@@ -27,7 +27,6 @@ ohos_unittest("DiscUsbDispatcherTest") {
   sources = [ "disc_usb_dispatcher_test.cpp" ]
 
   include_dirs = [
-    "$dsoftbus_root_path/core/common/include",
     "$dsoftbus_root_path/adapter/common/include",
     "$dsoftbus_root_path/core/discovery/ble/dispatcher/include",
     "$dsoftbus_root_path/core/discovery/usb/dispatcher/include",
