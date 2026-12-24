@@ -179,6 +179,10 @@ void FillpPackTimerCb(void *argPcb)
             FillpSendAdhocpackToDetectRtt(pcb);
             pack->packRttDetectTime = curTime;
         }
+        pack->packTimePassed = curTime - pack->packSendTime;
+        pack->packSendTime = curTime;
+        FillpCalRecvRate(pcb);
+        (void)FillpSendPackWithPcbBuffer(pcb);
         // When ADHOC has been replied during this keep alive period, it's unnecessary to send another PACK
         FillpEnablePackTimerInCb(pcb, FILLP_FALSE);
         return;
