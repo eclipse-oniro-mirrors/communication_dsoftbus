@@ -49,6 +49,7 @@ ohos_unittest("SoftbusServerStubTest") {
     "$dsoftbus_root_path/core/discovery/interface",
     "$dsoftbus_root_path/core/discovery/manager/include",
     "$dsoftbus_root_path/core/frame/common/include",
+    "$dsoftbus_root_path/core/frame/init/include",
     "$dsoftbus_root_path/core/frame/standard/init/include",
     "$dsoftbus_root_path/core/frame/standard/init/src",
     "$dsoftbus_root_path/core/transmission/common/include",
