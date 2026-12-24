@@ -68,7 +68,7 @@ void SetScreenStatus(bool isScreenOn)
 #endif
 
 static int32_t HndPostServiceDiscoverInner(const uint8_t *buf, size_t size, char **remoteUrl,
-    DeviceInfo *deviceInfo, const struct in_addr *srcIp, CoapCtxType *coapCtx)
+    DeviceInfo *deviceInfo, const struct in_addr *srcIp, const CoapCtxType *coapCtx)
 {
     if (deviceInfo == NULL || srcIp == NULL) {
         return NSTACKX_EFAILED;
