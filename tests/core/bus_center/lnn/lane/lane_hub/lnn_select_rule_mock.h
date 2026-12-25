@@ -22,7 +22,9 @@
 #include "lnn_lane_link.h"
 #include "lnn_lane_link_ledger.h"
 #include "lnn_lane_score_struct.h"
+#include "lnn_lane_select.h"
 #include "lnn_node_info.h"
+#include "softbus_adapter_thread.h"
 #include "softbus_wifi_api_adapter.h"
 
 typedef enum {
@@ -62,6 +64,14 @@ public:
     virtual int32_t GetAllLinkWithDevId(const char *peerUdid, LaneLinkType **linkList, uint8_t *linkCnt) = 0;
     virtual int32_t LnnGetWlanLinkedInfoPacked(LnnWlanLinkedInfo *info) = 0;
     virtual int32_t LnnSetLocalByteInfo(InfoKey key, const uint8_t *info, uint32_t len) = 0;
+    virtual void *SoftBusCalloc(unsigned int size) = 0;
+    virtual void SoftBusFree(void *pt) = 0;
+    virtual int32_t SoftBusMutexInit(SoftBusMutex *mutex, SoftBusMutexAttr *mutexAttr) = 0;
+    virtual int32_t SoftBusMutexDestroy(SoftBusMutex *mutex) = 0;
+    virtual int32_t SoftBusMutexLockInner(SoftBusMutex *mutex) = 0;
+    virtual int32_t SoftBusMutexUnlockInner(SoftBusMutex *mutex) = 0;
+    virtual uint64_t SoftBusGetSysTimeMs(void) = 0;
+    virtual int32_t GetErrCodeOfLink(const char *networkId, LaneLinkType linkType) = 0;
 };
 
 class LnnSelectRuleInterfaceMock : public LnnSelectRuleInterface {
@@ -91,6 +101,14 @@ public:
     MOCK_METHOD3(GetAllLinkWithDevId, int32_t (const char *peerUdid, LaneLinkType **linkList, uint8_t *linkCnt));
     MOCK_METHOD1(LnnGetWlanLinkedInfoPacked, int32_t (LnnWlanLinkedInfo *info));
     MOCK_METHOD3(LnnSetLocalByteInfo, int32_t (InfoKey, const uint8_t *, uint32_t));
+    MOCK_METHOD1(SoftBusCalloc, void *(unsigned int));
+    MOCK_METHOD1(SoftBusFree, void(void *));
+    MOCK_METHOD2(SoftBusMutexInit, int32_t (SoftBusMutex *, SoftBusMutexAttr *));
+    MOCK_METHOD1(SoftBusMutexDestroy, int32_t (SoftBusMutex *));
+    MOCK_METHOD1(SoftBusMutexLockInner, int32_t (SoftBusMutex *));
+    MOCK_METHOD1(SoftBusMutexUnlockInner, int32_t (SoftBusMutex *));
+    MOCK_METHOD0(SoftBusGetSysTimeMs, uint64_t(void));
+    MOCK_METHOD2(GetErrCodeOfLink, int32_t (const char *, LaneLinkType));
 };
 } // namespace OHOS
 #endif // LNN_SELECT_RULE_MOCK_H
