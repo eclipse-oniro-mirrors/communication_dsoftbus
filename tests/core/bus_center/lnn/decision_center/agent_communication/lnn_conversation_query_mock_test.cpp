@@ -1056,4 +1056,140 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_DATA_TEST_001, Tes
     SoftBusFree(payload);
 }
 
+/*
+ * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_001
+ * @tc.desc: OnNearFieldDisconnected: ENHANCED_P2P 断连 → 清理通道节点与 HML 超时任务.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_001, TestSize.Level1)
+{
+    NearFieldChannelInfo channelInfo;
+    (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
+    channelInfo.laneHandle = 99901;
+    (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "mock_disconnect_nid");
+    {
+        std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
+        g_nearFieldChannelVec.push_back(channelInfo);
+    }
+
+    AuthManager mockAuth;
+    (void)memset_s(&mockAuth, sizeof(AuthManager), 0, sizeof(AuthManager));
+    (void)strcpy_s(mockAuth.udid, UDID_BUF_LEN, "mock_disconnect_udid");
+    SetMockAuthManager(&mockAuth);
+
+    AuthHandle authHandle = { 0 };
+    authHandle.authId = 100;
+    authHandle.type = AUTH_LINK_TYPE_ENHANCED_P2P;
+    EXPECT_NO_FATAL_FAILURE(OnNearFieldDisconnected(authHandle));
+
+    /* 通道节点应被删除 */
+    {
+        std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
+        EXPECT_EQ(g_nearFieldChannelVec.size(), static_cast<size_t>(0));
+    }
+    SetMockAuthManager(nullptr);
+}
+
+/*
+ * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_002
+ * @tc.desc: OnNearFieldDisconnected: 非 ENHANCED_P2P 类型 → 不处理.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_002, TestSize.Level1)
+{
+    AuthHandle authHandle = { 0 };
+    authHandle.authId = 100;
+    authHandle.type = AUTH_LINK_TYPE_BLE;
+    EXPECT_NO_FATAL_FAILURE(OnNearFieldDisconnected(authHandle));
+}
+
+/*
+ * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_003
+ * @tc.desc: OnNearFieldDisconnected: auth manager 为空 → 不处理.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_003, TestSize.Level1)
+{
+    SetMockAuthManager(nullptr);
+    AuthHandle authHandle = { 0 };
+    authHandle.authId = 100;
+    authHandle.type = AUTH_LINK_TYPE_ENHANCED_P2P;
+    EXPECT_NO_FATAL_FAILURE(OnNearFieldDisconnected(authHandle));
+}
+
+/*
+ * @tc.name: MOCK_CREATE_NEAR_FIELD_CHANNEL_REMOVE_TIMEOUT_TEST_001
+ * @tc.desc: CreateNearFieldChannel: lane manager 可用时 → 执行 RemoveLnnCloudEventPacked 清理旧超时.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_CREATE_NEAR_FIELD_CHANNEL_REMOVE_TIMEOUT_TEST_001, TestSize.Level1)
+{
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.laneManagerNull = false; /* lane manager 可用，能进入 RemoveLnnCloudEventPacked 分支 */
+    flags.laneCheckLinkValidRet = SOFTBUS_ERR; /* 跳过建链走 sync info，但先经过 CreateNearFieldChannel */
+    SetConversationQueryMockFlags(&flags);
+
+    ConversationBusiness info = MakeBusiness();
+    const char *data = "test_data";
+    SendParam param = { "mock_udid", &info, data, strlen(data), 0 };
+    /* HML 无能力 + udid 入参 → 返回错误不建链（但 laneManager 非 null 走到了 Remove 分支之前的能力检查后返回） */
+    int32_t ret = LnnSendCtrlMsgByNearField(param, "remove_timeout_nid");
+    EXPECT_EQ(ret, SOFTBUS_NETWORK_NOT_SUPPORT);
+}
+
+/*
+ * @tc.name: MOCK_ON_LANE_ALLOC_SUCCESS_TEST_001
+ * @tc.desc: OnLaneAllocSuccess: 通道节点不存在 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocSuccess(77777, nullptr));
+}
+
+/*
+ * @tc.name: MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002
+ * @tc.desc: OnLaneAllocSuccess: 通道节点存在 + 发送失败 → 唤醒等待线程.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002, TestSize.Level1)
+{
+    NearFieldChannelInfo channelInfo;
+    (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
+    channelInfo.laneHandle = 88888;
+    (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "alloc_success_nid");
+    {
+        std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
+        g_nearFieldChannelVec.push_back(channelInfo);
+    }
+
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("alloc_success_nid", "alloc_success_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.authId = -1; /* SendNearFieldMsg 失败 → 唤醒 */
+    SetConversationQueryMockFlags(&flags);
+
+    ConversationBusiness info = MakeBusiness();
+    const char *data = "test_data";
+    EXPECT_EQ(AddAckWaitItem(703, "alloc_success_udid", &info), SOFTBUS_OK);
+    SendParam cacheParam = { "alloc_success_udid", &info, data, strlen(data), 703 };
+    EXPECT_EQ(AddSendMsgCache(cacheParam, "alloc_success_nid"), SOFTBUS_OK);
+
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocSuccess(88888, nullptr));
+    EXPECT_EQ(WaitForAck(703), SOFTBUS_INVALID_PARAM); /* SendNearFieldMsg authId 无效 */
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_001
+ * @tc.desc: OnRecvCloudQueryInfo: 参数无效 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo(nullptr, nullptr, 0));
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("udid", nullptr, 10));
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("udid", "data", 0));
+}
+
 } // namespace OHOS

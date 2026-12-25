@@ -246,6 +246,44 @@ void AuthDeviceGetLatestIdByUuid(const char *uuid, AuthLinkType type, AuthHandle
     }
 }
 
+static AuthManager g_mockAuthManager;
+static bool g_mockAuthManagerValid = false;
+
+void SetMockAuthManager(const AuthManager *auth)
+{
+    if (auth != nullptr) {
+        g_mockAuthManager = *auth;
+        g_mockAuthManagerValid = true;
+    } else {
+        g_mockAuthManagerValid = false;
+    }
+}
+
+AuthManager *GetAuthManagerByAuthId(int64_t authId)
+{
+    if (!g_mockAuthManagerValid) {
+        return nullptr;
+    }
+    return &g_mockAuthManager;
+}
+
+void DelDupAuthManager(AuthManager *auth)
+{
+    (void)auth;
+}
+
+int32_t LnnGetNetworkIdByUdid(const char *udid, char *networkId, uint32_t len)
+{
+    if (udid == nullptr || networkId == nullptr || len == 0) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (!g_mockAuthManagerValid) {
+        return SOFTBUS_NOT_FIND;
+    }
+    (void)strcpy_s(networkId, len, "mock_disconnect_nid");
+    return SOFTBUS_OK;
+}
+
 int32_t DataCompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
 {
     if (out == nullptr || outLen == nullptr) {
@@ -393,8 +431,9 @@ extern "C" int32_t LnnRetrieveDeviceInfoByUdidPacked(const char *udid, NodeInfo 
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-extern "C" bool IsMultiScreenDevicePacked(void)
+extern "C" bool IsNeedSpecifiedMainScreenPacked(const char *bundleName)
 {
+    (void)bundleName;
     return false;
 }
 

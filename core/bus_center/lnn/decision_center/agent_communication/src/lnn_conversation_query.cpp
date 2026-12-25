@@ -1030,7 +1030,7 @@ static int32_t PullUpHap(const ConversationBusiness *info)
     }
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
     AbilityDisplayOption displayOption;
-    displayOption.isSpecifiedScreen = IsMultiScreenDevicePacked();
+    displayOption.isSpecifiedScreen = IsNeedSpecifiedMainScreenPacked(info->bundleName);
     displayOption.displayId = MAIN_DISPLAY_ID;
     ret = g_adapterLoader.startAbility(info->bundleName, info->abilityName, userId, displayOption);
     if (ret != SOFTBUS_OK) {
@@ -2280,6 +2280,9 @@ static void OnNearFieldDisconnected(AuthHandle authHandle)
     LNN_LOGI(LNN_EVENT, "destroy near field channel, laneHandle=%{public}u, networkId=%{public}s",
         laneHandle, AnonymizeWrapper(anonyNetworkId));
     AnonymizeFree(anonyNetworkId);
+    /* 断连时清理 HML 超时任务，防止销毁已不存在的通道 */
+    RemoveLnnCloudEventPacked(MSG_TYPE_HML_TIMEOUT, RemoveMessageHmlLinkTimeOutCustom,
+        const_cast<char *>(networkId));
     DelNearFieldChannelNodeByLaneHandle(laneHandle);
 }
 
@@ -2443,6 +2446,9 @@ static int32_t CreateNearFieldChannel(const char *networkId)
         LNN_LOGE(LNN_EVENT, "get lane manager failed");
         return SOFTBUS_INVALID_PARAM;
     }
+    /* 清理残留的 HML 超时任务，防止旧超时误销毁新建通道 */
+    RemoveLnnCloudEventPacked(MSG_TYPE_HML_TIMEOUT, RemoveMessageHmlLinkTimeOutCustom,
+        const_cast<char *>(networkId));
     uint32_t laneHandle = GetLaneManager()->lnnGetLaneHandle(LANE_TYPE_TRANS);
     if (AddNearFieldChannelNode(networkId, laneHandle) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "add near field channel node failed");
