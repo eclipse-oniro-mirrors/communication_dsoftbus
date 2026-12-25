@@ -72,6 +72,21 @@ static ConversationBusiness MakeBusiness()
     return info;
 }
 
+static bool IsRunningProcessStub(const char *bundleName, int32_t userId)
+{
+    (void)bundleName;
+    (void)userId;
+    return true;
+}
+
+static bool IsExtensionAbilityStub(const char *bundleName, const char *abilityName, int32_t upperLimit)
+{
+    (void)bundleName;
+    (void)abilityName;
+    (void)upperLimit;
+    return true;
+}
+
 /*
  * @tc.name: MOCK_IS_SUPPORT_NEAR_FIELD_TEST_001
  * @tc.desc: IsSupportNearField returns true (online + same account + acl + feature).
@@ -1190,6 +1205,360 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
     EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo(nullptr, nullptr, 0));
     EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("udid", nullptr, 10));
     EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("udid", "data", 0));
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_002
+ * @tc.desc: OnRecvCloudQueryInfo: 聚合失败(aggregateComplete=false) → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_002, TestSize.Level1)
+{
+    /* aggregateComplete 默认 false → TryAggregateFragment 返回 DATA_NOT_ENOUGH */
+    const char *data = "fragment_header_placeholder_data";
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", data, strlen(data)));
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_003
+ * @tc.desc: OnRecvCloudQueryInfo: 聚合成功但解包失败 → 释放聚合缓冲安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_003, TestSize.Level1)
+{
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.aggregateComplete = true;
+    flags.aggregateMsgId = 801;
+    SetConversationQueryMockFlags(&flags);
+    /* 构造带分片头的无效负载数据（解包会失败） */
+    uint8_t badData[FRAGMENT_HEADER_LEN + 8] = {0};
+    DataFragmentInfo header = {801, 8, 0, 8};
+    WriteFragmentHeader(badData, sizeof(badData), &header);
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", reinterpret_cast<const char *>(badData),
+        sizeof(badData)));
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_004
+ * @tc.desc: OnRecvCloudQueryInfo: 远场数据消息完整链路 → 防重放+主用户+投递+ACK.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_004, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("ff_nid", "ff_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.aggregateComplete = true;
+    flags.aggregateMsgId = 802;
+    flags.judgeUserRet = PRIMARY_USER_ID;
+    SetConversationQueryMockFlags(&flags);
+    /* 进程不存在 → 走缓存分支 */
+    g_adapterLoader.handle = reinterpret_cast<void *>(1);
+    g_adapterLoader.startAbility = nullptr;
+    g_adapterLoader.isRunningProcess = nullptr;
+    g_adapterLoader.isExtensionAbility = nullptr;
+
+    ConversationBusiness info = MakeBusiness();
+    uint32_t payloadLen = 0;
+    uint8_t *payload = BuildSyncInfoPayload(&info, "ff_test_data", strlen("ff_test_data"), nullptr, &payloadLen);
+    ASSERT_NE(payload, nullptr);
+
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", reinterpret_cast<const char *>(payload), payloadLen));
+    /* 进程不存在 → 消息进入接收缓存 */
+    EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(1));
+    for (auto &item : g_recvMsgCacheVec) {
+        SoftBusFree(item.data);
+    }
+    g_recvMsgCacheVec.clear();
+    g_adapterLoader.handle = nullptr;
+    SoftBusFree(payload);
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_005
+ * @tc.desc: OnRecvCloudQueryInfo: 远场数据消息重放 → 丢弃不投递.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_005, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("ff_nid", "ff_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.aggregateComplete = true;
+    flags.aggregateMsgId = 803;
+    flags.judgeUserRet = PRIMARY_USER_ID;
+    SetConversationQueryMockFlags(&flags);
+    g_adapterLoader.handle = reinterpret_cast<void *>(1);
+    g_adapterLoader.isRunningProcess = nullptr;
+    g_adapterLoader.isExtensionAbility = nullptr;
+
+    ConversationBusiness info = MakeBusiness();
+    uint32_t payloadLen = 0;
+    uint8_t *payload = BuildSyncInfoPayload(&info, "ff_replay_data", strlen("ff_replay_data"), nullptr, &payloadLen);
+    ASSERT_NE(payload, nullptr);
+
+    /* 第一次发送（非重放） */
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", reinterpret_cast<const char *>(payload), payloadLen));
+    EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(1));
+    for (auto &item : g_recvMsgCacheVec) {
+        SoftBusFree(item.data);
+    }
+    g_recvMsgCacheVec.clear();
+
+    /* 第二次发送相同 msgId → 重放，不投递不缓存 */
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", reinterpret_cast<const char *>(payload), payloadLen));
+    EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(0));
+    g_adapterLoader.handle = nullptr;
+    SoftBusFree(payload);
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_006
+ * @tc.desc: OnRecvCloudQueryInfo: 非主用户 → 经远场回异常 ACK，不投递.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_006, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("ff_nid", "ff_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.aggregateComplete = true;
+    flags.aggregateMsgId = 804;
+    flags.judgeUserRet = 1; /* 非主用户 */
+    SetConversationQueryMockFlags(&flags);
+    g_adapterLoader.handle = reinterpret_cast<void *>(1);
+    g_adapterLoader.isRunningProcess = nullptr;
+    g_adapterLoader.isExtensionAbility = nullptr;
+
+    ConversationBusiness info = MakeBusiness();
+    uint32_t payloadLen = 0;
+    uint8_t *payload = BuildSyncInfoPayload(&info, "ff_primary_user_data",
+        strlen("ff_primary_user_data"), nullptr, &payloadLen);
+    ASSERT_NE(payload, nullptr);
+
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", reinterpret_cast<const char *>(payload), payloadLen));
+    /* 非主用户 → 不投递不缓存 */
+    EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(0));
+    g_adapterLoader.handle = nullptr;
+    SoftBusFree(payload);
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_SYNC_INFO_NODE_LOOKUP_FAIL_TEST_001
+ * @tc.desc: OnRecvConversationSyncInfo: 账本查询失败 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_NODE_LOOKUP_FAIL_TEST_001, TestSize.Level1)
+{
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_ERR;
+    SetConversationQueryMockFlags(&flags);
+    uint8_t data[FRAGMENT_HEADER_LEN] = {0};
+    EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION,
+        "lookup_fail_nid", data, FRAGMENT_HEADER_LEN));
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_SYNC_INFO_ACL_FAIL_TEST_001
+ * @tc.desc: OnRecvConversationSyncInfo: ACL 不可写 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_ACL_FAIL_TEST_001, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("acl_fail_nid", "acl_fail_udid");
+    remoteInfo.aclState = ACL_WRITE_DEFAULT;
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    SetConversationQueryMockFlags(&flags);
+    uint8_t data[FRAGMENT_HEADER_LEN] = {0};
+    EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION,
+        "acl_fail_nid", data, FRAGMENT_HEADER_LEN));
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_SYNC_INFO_INVALID_FRAGMENT_TEST_001
+ * @tc.desc: OnRecvConversationSyncInfo: 分片头校验失败 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_INVALID_FRAGMENT_TEST_001, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("frag_fail_nid", "frag_fail_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    SetConversationQueryMockFlags(&flags);
+    /* 构造 size 与 len 不匹配的分片（size=100 但实际只有 16 字节头 + 0 数据） */
+    uint8_t data[FRAGMENT_HEADER_LEN] = {0};
+    DataFragmentInfo header = {901, 100, 0, 100};
+    WriteFragmentHeader(data, sizeof(data), &header);
+    EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION,
+        "frag_fail_nid", data, sizeof(data)));
+}
+
+/*
+ * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_LOOKUP_FAIL_TEST_001
+ * @tc.desc: OnNearFieldDisconnected: networkId 查询失败 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_LOOKUP_FAIL_TEST_001, TestSize.Level1)
+{
+    /* 不设置 mock auth manager → LnnGetNetworkIdByUdid 返回 NOT_FIND */
+    SetMockAuthManager(nullptr);
+    AuthHandle authHandle = { 0 };
+    authHandle.authId = 100;
+    authHandle.type = AUTH_LINK_TYPE_ENHANCED_P2P;
+    EXPECT_NO_FATAL_FAILURE(OnNearFieldDisconnected(authHandle));
+}
+
+/*
+ * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_NO_CHANNEL_TEST_001
+ * @tc.desc: OnNearFieldDisconnected: 通道不存在 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_NO_CHANNEL_TEST_001, TestSize.Level1)
+{
+    AuthManager mockAuth;
+    (void)memset_s(&mockAuth, sizeof(AuthManager), 0, sizeof(AuthManager));
+    (void)strcpy_s(mockAuth.udid, UDID_BUF_LEN, "no_channel_udid");
+    SetMockAuthManager(&mockAuth);
+    /* 不设置通道表条目 → GetNearFieldLaneHandleByNetworkId 返回 NOT_FIND */
+    AuthHandle authHandle = { 0 };
+    authHandle.authId = 100;
+    authHandle.type = AUTH_LINK_TYPE_ENHANCED_P2P;
+    EXPECT_NO_FATAL_FAILURE(OnNearFieldDisconnected(authHandle));
+    SetMockAuthManager(nullptr);
+}
+
+/*
+ * @tc.name: MOCK_DELIVER_MSG_TO_BUSINESS_LISTENER_PATH_TEST_001
+ * @tc.desc: DeliverMsgToBusiness: 进程存在但未注册监听 → 消息缓存.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_LISTENER_PATH_TEST_001, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("deliver_nid", "deliver_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.aggregateComplete = true;
+    flags.aggregateMsgId = 910;
+    SetConversationQueryMockFlags(&flags);
+    /* 设置 adapter 函数指针使 IsProcExist 返回 true */
+    g_adapterLoader.handle = reinterpret_cast<void *>(1);
+    g_adapterLoader.isRunningProcess = IsRunningProcessStub;
+    g_adapterLoader.isExtensionAbility = IsExtensionAbilityStub;
+    /* 不注册监听 → IsRegisterListener 返回 false → 走缓存分支 */
+
+    ConversationBusiness info = MakeBusiness();
+    uint32_t payloadLen = 0;
+    uint8_t *payload = BuildSyncInfoPayload(&info, "deliver_test_data",
+        strlen("deliver_test_data"), nullptr, &payloadLen);
+    ASSERT_NE(payload, nullptr);
+
+    EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION,
+        "deliver_nid", payload, payloadLen));
+    /* 进程存在但未注册监听 → 消息入缓存 */
+    EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(1));
+    for (auto &item : g_recvMsgCacheVec) {
+        SoftBusFree(item.data);
+    }
+    g_recvMsgCacheVec.clear();
+    g_adapterLoader.handle = nullptr;
+    SoftBusFree(payload);
+}
+
+/*
+ * @tc.name: MOCK_DELIVER_MSG_TO_BUSINESS_NOTIFY_PATH_TEST_001
+ * @tc.desc: DeliverMsgToBusiness: 进程存在且已注册监听 → 直接通知业务.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_NOTIFY_PATH_TEST_001, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("notify_nid", "notify_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    flags.aggregateComplete = true;
+    flags.aggregateMsgId = 911;
+    SetConversationQueryMockFlags(&flags);
+    g_adapterLoader.handle = reinterpret_cast<void *>(1);
+    g_adapterLoader.isRunningProcess = IsRunningProcessStub;
+    g_adapterLoader.isExtensionAbility = IsExtensionAbilityStub;
+
+    ConversationBusiness info = MakeBusiness();
+    /* 注册监听 → IsRegisterListener 返回 true → 走通知分支 */
+    EXPECT_EQ(LnnRegisterConversationListener(&info), SOFTBUS_OK);
+    uint32_t recvCountBefore = GetOnRecvMsgCallCount();
+
+    uint32_t payloadLen = 0;
+    uint8_t *payload = BuildSyncInfoPayload(&info, "notify_test_data",
+        strlen("notify_test_data"), nullptr, &payloadLen);
+    ASSERT_NE(payload, nullptr);
+
+    EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION,
+        "notify_nid", payload, payloadLen));
+    /* 已注册监听 → 直接通知（不入缓存） */
+    EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(0));
+    EXPECT_GT(GetOnRecvMsgCallCount(), recvCountBefore);
+
+    LnnUnregisterConversationListener(&info);
+    g_adapterLoader.handle = nullptr;
+    SoftBusFree(payload);
+}
+
+/*
+ * @tc.name: MOCK_IS_REPLAY_MSG_LOOKUP_FAIL_TEST_001
+ * @tc.desc: IsReplayMsg: 账本查询失败 → fail-open 返回非重放.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_REPLAY_MSG_LOOKUP_FAIL_TEST_001, TestSize.Level1)
+{
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_ERR;
+    SetConversationQueryMockFlags(&flags);
+    /* remoteNodeInfoRet 非 OK → IsReplayMsg 走 fail-open 返回 false */
+    EXPECT_FALSE(IsReplayMsg("replay_fail_nid", 999));
+}
+
+/*
+ * @tc.name: MOCK_PROCESS_NEAR_FIELD_EMPTY_MSG_TEST_001
+ * @tc.desc: ProcessNearFieldUnpackedMsg: 空消息 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_PROCESS_NEAR_FIELD_EMPTY_MSG_TEST_001, TestSize.Level1)
+{
+    UnpackedMsg result;
+    (void)memset_s(&result, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
+    /* 非 ACK 但 msg 为空 → 空消息分支 */
+    result.isAckMsg = false;
+    result.msg = nullptr;
+    result.msgLen = 0;
+    EXPECT_NO_FATAL_FAILURE(ProcessNearFieldUnpackedMsg("empty_msg_nid",
+        CONVERSATION_NEAR_FIELD_SYNC_INFO, 999, &result));
+    FreeUnpackedMsg(&result);
+}
+
+/*
+ * @tc.name: MOCK_ON_NEAR_FIELD_DATA_RECV_NULL_AUTH_TEST_001
+ * @tc.desc: OnNearFieldDataRecv: auth 为空 → 安全返回.
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DATA_RECV_NULL_AUTH_TEST_001, TestSize.Level1)
+{
+    SetMockAuthManager(nullptr);
+    AuthTransData data = { 0 };
+    data.module = MODULE_AGENT_COMMUNICATION;
+    data.len = FRAGMENT_HEADER_LEN + 8;
+    uint8_t buf[FRAGMENT_HEADER_LEN + 8] = {0};
+    data.data = reinterpret_cast<const char *>(buf);
+    AuthHandle authHandle = { 0 };
+    authHandle.authId = 100;
+    authHandle.type = AUTH_LINK_TYPE_ENHANCED_P2P;
+    EXPECT_NO_FATAL_FAILURE(OnNearFieldDataRecv(authHandle, &data));
 }
 
 } // namespace OHOS

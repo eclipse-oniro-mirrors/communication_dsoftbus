@@ -49,6 +49,8 @@ typedef struct {
     int32_t dataSliceRet;          /* DataSlice 返回值 */
     bool aggregateComplete;        /* DataAggregate 模拟单片聚合完成 */
     uint32_t aggregateMsgId;       /* DataAggregate 模拟返回的 msgId */
+    bool isProcExist;              /* IsProcExist 控制投递分支 */
+    bool isRegisterListener;       /* IsRegisterListener 控制投递分支 */
 } ConversationQueryMockFlags;
 
 void SetConversationQueryMockFlags(const ConversationQueryMockFlags *flags);
