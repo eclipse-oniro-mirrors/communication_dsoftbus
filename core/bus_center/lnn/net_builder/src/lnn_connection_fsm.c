@@ -570,7 +570,8 @@ static void SetLnnConnNodeInfo(
     }
     LNN_LOGI(LNN_BUILDER, "peer feature=%{public}" PRIu64 ", local=%{public}" PRIu64 "",
         connInfo->nodeInfo->feature, localFeature);
-    if (IsFeatureSupport(connInfo->nodeInfo->feature, BIT_BLE_SUPPORT_LP_HEARTBEAT) &&
+    if ((GetScreenState() == SOFTBUS_SCREEN_OFF ||
+        IsFeatureSupport(connInfo->nodeInfo->feature, BIT_BLE_SUPPORT_LP_HEARTBEAT)) &&
         IsFeatureSupport(localFeature, BIT_BLE_SUPPORT_LP_HEARTBEAT) && isNeedUpdateLp) {
         UpdateDeviceInfoToMlps(connInfo->nodeInfo->deviceInfo.deviceUdid);
     } else if (IsFeatureSupport(localFeature, BIT_BLE_SUPPORT_LP_MCU_CAPABILITY) && isNeedUpdateLp) {

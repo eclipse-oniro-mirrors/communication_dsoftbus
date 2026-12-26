@@ -434,5 +434,7 @@ LNN_ENHANCE_FUNC(actionListenDeathCallback, ActionListenDeathCallback, void,
     (const char *pkgName, int32_t pid), (pkgName, pid), );
 LNN_ENHANCE_FUNC(
     isServiceIdPreLinkByActionId, IsServiceIdPreLinkByActionId, bool, (uint32_t actionId), (actionId), false);
+LNN_ENHANCE_FUNC(lnnSyncDeviceTrustInfo, LnnSyncDeviceTrustInfo, void,
+    (const char *udid, uint32_t action), (udid, action),);
 
 #endif /* G_ENHANCE_LNN_FUNC_TABLE_H */

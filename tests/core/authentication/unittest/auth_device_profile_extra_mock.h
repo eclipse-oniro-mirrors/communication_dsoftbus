@@ -21,6 +21,7 @@
 #include "auth_identity_service_adapter.h"
 #include "auth_uk_manager.h"
 #include "auth_user_common_key.h"
+#include "bus_center_event_struct.h"
 #include "bus_center_info_key.h"
 #include "lnn_node_info.h"
 
@@ -50,6 +51,8 @@ public:
     virtual int32_t GetOsAccountUidByUserId(char *id, uint32_t idLen, uint32_t *len, int32_t userId) = 0;
     virtual int32_t LnnGetLocalNumInfo(InfoKey key, int32_t *info) = 0;
     virtual int32_t LnnRetrieveDeviceInfoByUdidPacked(const char *udid, NodeInfo *deviceInfo) = 0;
+    virtual SoftBusScreenState GetScreenState(void) = 0;
+    virtual void LnnSyncDeviceTrustInfoPacked(const char *udid, uint32_t action) = 0;
 };
 
 class AuthDeviceProfileExtraInterfaceMock : public AuthDeviceProfileExtraInterface {
@@ -75,6 +78,8 @@ public:
     MOCK_METHOD4(GetOsAccountUidByUserId, int32_t(char *, uint32_t, uint32_t *, int32_t));
     MOCK_METHOD2(LnnGetLocalNumInfo, int32_t(InfoKey, int32_t *));
     MOCK_METHOD2(LnnRetrieveDeviceInfoByUdidPacked, int32_t(const char *, NodeInfo *));
+    MOCK_METHOD0(GetScreenState, SoftBusScreenState(void));
+    MOCK_METHOD2(LnnSyncDeviceTrustInfoPacked, void(const char *, uint32_t));
 };
 } // namespace OHOS
 #endif

@@ -117,5 +117,13 @@ void DelDupAuthManager(AuthManager *auth)
 {
     return LnnSyncInfoManagerInstance()->DelDupAuthManager(auth);
 }
+
+SoftBusScreenState GetScreenState(void)
+{
+    if (LnnSyncInfoManagerInstance() == nullptr) {
+        return SOFTBUS_SCREEN_ON;
+    }
+    return LnnSyncInfoManagerInstance()->GetScreenState();
+}
 }
 } // namespace OHOS

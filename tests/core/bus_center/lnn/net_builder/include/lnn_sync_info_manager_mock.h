@@ -20,6 +20,7 @@
 
 #include "auth_manager.h"
 #include "lnn_distributed_net_ledger.h"
+#include "lnn_heartbeat_ctrl.h"
 #include "softbus_adapter_json.h"
 
 namespace OHOS {
@@ -43,6 +44,7 @@ public:
     virtual int32_t GetHmlOrP2pAuthHandle(AuthHandle **authHandle, int32_t *num) = 0;
     virtual bool JSON_AddStringToObject(JsonObj *obj, const char *key, const char *value) = 0;
     virtual void DelDupAuthManager(AuthManager *auth);
+    virtual SoftBusScreenState GetScreenState(void) = 0;
 };
 
 class LnnSyncInfoManagerInterfaceMock : public LnnSyncInfoManagerInterface {
@@ -67,6 +69,7 @@ public:
     MOCK_METHOD2(GetHmlOrP2pAuthHandle, int32_t(AuthHandle **authHandle, int32_t *num));
     MOCK_METHOD3(JSON_AddStringToObject, bool(JsonObj *obj, const char *key, const char *value));
     MOCK_METHOD1(DelDupAuthManager, void(AuthManager *auth));
+    MOCK_METHOD0(GetScreenState, SoftBusScreenState(void));
 };
 } // namespace OHOS
 
