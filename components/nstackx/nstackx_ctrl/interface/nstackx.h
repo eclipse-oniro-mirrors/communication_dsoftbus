@@ -184,6 +184,12 @@ DFINDER_EXPORT int32_t NSTACKX_SendMsgDirect(const char *moduleName, const char 
     uint32_t len, const char *ipaddr, uint8_t sendType);
 
 /*
+ * Send raw service data to remote peer through COAP service_data URI.
+ * return 0 when the send event is submitted, negative value on failure.
+ */
+DFINDER_EXPORT int32_t NSTACKX_SendServiceData(const NSTACKX_ServiceDataParam *data);
+
+/*
  * Get device list from cache
  * param: deviceList - Device list return from NSTACKX, user should prepare sufficient buffer to store
  *                     device list.

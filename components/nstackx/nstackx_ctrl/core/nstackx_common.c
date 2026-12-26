@@ -569,6 +569,7 @@ void NSTACKX_Deinit(void)
     ResetStatistics();
     ResetEventFunc();
     ResetSequenceNumber();
+    g_parameter.onServiceDataReceived = NULL;
     g_nstackInitState = NSTACKX_INIT_STATE_START;
     DFINDER_LOGI(TAG, "deinit successfully");
 }
@@ -1219,6 +1220,101 @@ static int32_t NSTACKX_PostEventBlock(EventHandle handle, void *arg, FreeArg cb)
     }
     NSTACKX_FreeSem((void *)sem);
     DFINDER_LOGD(TAG, "post event success");
+    return NSTACKX_EOK;
+}
+
+typedef struct {
+    char localNetworkName[NSTACKX_MAX_INTERFACE_NAME_LEN];
+    char remoteIp[NSTACKX_MAX_IP_STRING_LEN];
+    uint8_t *msg;
+    uint32_t length;
+    uint8_t af;
+} ServiceDataCtx;
+
+static void FreeServiceDataCtx(void *arg)
+{
+    ServiceDataCtx *serviceData = (ServiceDataCtx *)arg;
+    if (serviceData == NULL) {
+        return;
+    }
+    if (serviceData->msg != NULL) {
+        free(serviceData->msg);
+        serviceData->msg = NULL;
+    }
+    free(serviceData);
+}
+
+static void SendServiceDataInner(void *arg)
+{
+#ifndef DFINDER_USE_MINI_NSTACKX
+    ServiceDataCtx *serviceData = (ServiceDataCtx *)arg;
+    if (serviceData == NULL) {
+        return;
+    }
+    int32_t ret = CoapSendServiceData(serviceData->localNetworkName, serviceData->remoteIp,
+        serviceData->msg, serviceData->length, serviceData->af);
+    if (ret != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "send service data failed, ret=%d", ret);
+    }
+    FreeServiceDataCtx(serviceData);
+#else
+    (void)arg;
+#endif
+}
+
+static int32_t ServiceDataSendParamCheck(const NSTACKX_ServiceDataParam *data, uint8_t *af)
+{
+    union InetAddr addr;
+    size_t ifNameLen;
+    size_t ipLen;
+
+    if (data == NULL) {
+        DFINDER_LOGE(TAG, "invalid service data argument");
+        return NSTACKX_EINVAL;
+    }
+    if (g_nstackThreadInitState != NSTACKX_INIT_STATE_DONE) {
+        DFINDER_LOGE(TAG, "NSTACKX_Ctrl is not initiated yet");
+        return NSTACKX_EFAILED;
+    }
+    ifNameLen = strnlen(data->localNetworkName, sizeof(data->localNetworkName));
+    ipLen = strnlen(data->remoteIp, sizeof(data->remoteIp));
+    if (ifNameLen == 0 || ifNameLen >= sizeof(data->localNetworkName) || ipLen == 0 ||
+        ipLen >= sizeof(data->remoteIp) || data->msg == NULL || data->length == 0 ||
+        data->length > NSTACKX_MAX_SERVICE_DATA_SEND_LEN) {
+        DFINDER_LOGE(TAG, "invalid service data argument");
+        return NSTACKX_EINVAL;
+    }
+    *af = InetGetAfType(data->remoteIp, &addr);
+    if (*af == AF_ERROR) {
+        DFINDER_LOGE(TAG, "invalid remote ip address");
+        return NSTACKX_EINVAL;
+    }
+    return NSTACKX_EOK;
+}
+
+static int32_t ServiceDataCtxCreate(const NSTACKX_ServiceDataParam *data, uint8_t af, ServiceDataCtx **outCtx)
+{
+    ServiceDataCtx *serviceData = (ServiceDataCtx *)calloc(1U, sizeof(ServiceDataCtx));
+    if (serviceData == NULL) {
+        DFINDER_LOGE(TAG, "calloc service data ctx failed");
+        return NSTACKX_ENOMEM;
+    }
+    serviceData->msg = (uint8_t *)calloc(1U, data->length);
+    if (serviceData->msg == NULL) {
+        DFINDER_LOGE(TAG, "calloc service data msg failed");
+        free(serviceData);
+        return NSTACKX_ENOMEM;
+    }
+    if (memcpy_s(serviceData->msg, data->length, data->msg, data->length) != EOK ||
+        strcpy_s(serviceData->localNetworkName, sizeof(serviceData->localNetworkName), data->localNetworkName) != EOK ||
+        strcpy_s(serviceData->remoteIp, sizeof(serviceData->remoteIp), data->remoteIp) != EOK) {
+        DFINDER_LOGE(TAG, "copy service data argument failed");
+        FreeServiceDataCtx(serviceData);
+        return NSTACKX_EFAILED;
+    }
+    serviceData->length = data->length;
+    serviceData->af = af;
+    *outCtx = serviceData;
     return NSTACKX_EOK;
 }
 
@@ -1973,6 +2069,36 @@ int32_t NSTACKX_SendMsg(const char *moduleName, const char *deviceId, const uint
 #endif
 }
 
+int32_t NSTACKX_SendServiceData(const NSTACKX_ServiceDataParam *data)
+{
+#ifndef DFINDER_USE_MINI_NSTACKX
+    int32_t ret;
+    uint8_t af = AF_UNSPEC;
+    ServiceDataCtx *serviceData = NULL;
+
+    ret = ServiceDataSendParamCheck(data, &af);
+    if (ret != NSTACKX_EOK) {
+        return ret;
+    }
+    ret = ServiceDataCtxCreate(data, af, &serviceData);
+    if (ret != NSTACKX_EOK) {
+        return ret;
+    }
+    /* 异步投递：成功后 arg 由 SendServiceDataInner 末尾自释放；失败则此处兜底释放 */
+    ret = PostEvent(&g_eventNodeChain, g_epollfd, SendServiceDataInner, (void *)serviceData);
+    if (ret != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "failed to post service data send event");
+        FreeServiceDataCtx(serviceData);
+        return ret;
+    }
+    return NSTACKX_EOK;
+#else
+    (void)data;
+    DFINDER_LOGI(TAG, "SendServiceData not supported");
+    return NSTACKX_EFAILED;
+#endif
+}
+
 static void SendDiscoveryRspInner(void *arg)
 {
     NSTACKX_ResponseSettings *responseSettings = arg;
@@ -2166,6 +2292,17 @@ void NotificationReceived(const NSTACKX_NotificationConfig *notification)
         DFINDER_LOGI(TAG, "finish to notify notification received");
     } else {
         DFINDER_LOGI(TAG, "notify callback: notification received callback is null");
+    }
+}
+
+void NotifyServiceDataReceived(const NSTACKX_ReportServiceData *data)
+{
+    if (g_parameter.onServiceDataReceived != NULL) {
+        DFINDER_LOGI(TAG, "notify callback: service data received, data length %u", data->length);
+        g_parameter.onServiceDataReceived(data);
+        DFINDER_LOGI(TAG, "finish to notify service data received");
+    } else {
+        DFINDER_LOGI(TAG, "notify callback: service data received callback is null");
     }
 }
 

@@ -43,6 +43,7 @@ bool GetIsNotifyPerDevice(void);
 void NotifyDeviceListChanged(const NSTACKX_DeviceInfo *deviceList, uint32_t deviceCount);
 void NotifyDeviceFound(const NSTACKX_DeviceInfo *deviceList, uint32_t deviceCount);
 void NotificationReceived(const NSTACKX_NotificationConfig *notification);
+void NotifyServiceDataReceived(const NSTACKX_ReportServiceData *data);
 
 #ifndef DFINDER_USE_MINI_NSTACKX
 void NotifyMsgReceived(const char *moduleName, const char *deviceId, const uint8_t *data,

@@ -184,6 +184,12 @@ int32_t NSTACKX_SendMsgDirect(const char *moduleName, const char *deviceId, cons
     return NSTACKX_EOK;
 }
 
+int32_t NSTACKX_SendServiceData(const NSTACKX_ServiceDataParam *data)
+{
+    (void)data;
+    return NSTACKX_EOK;
+}
+
 int32_t NSTACKX_GetDeviceList(NSTACKX_DeviceInfo *deviceList, uint32_t *deviceCountPtr)
 {
     (void)deviceList;

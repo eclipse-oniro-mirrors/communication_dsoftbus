@@ -27,6 +27,7 @@ extern "C" {
 #define COAP_SERVICE_DISCOVER_URI "service_discover"
 #define COAP_SERVICE_MSG_URI "service_msg"
 #define COAP_SERVICE_NOTIFICATION_URI "short_notification_message"
+#define COAP_SERVICE_DATA_URI "service_data"
 
 typedef struct {
     coap_proto_t proto;

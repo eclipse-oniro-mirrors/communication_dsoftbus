@@ -136,6 +136,10 @@ ohos_unittest("NstackxInnerTest") {
     "-DDFINDER_DISTINGUISH_ACTIVE_PASSIVE_DISCOVERY",
     "-DDFINDER_MGT_MSG_LOG",
     "-DNSTACKX_DFINDER_HIDUMP",
+    # Expose libcoap internal structs (coap_session_t full definition via
+    # coap_internal.h) so HndPostServiceData can be invoked directly with a
+    # stack-allocated coap_session_t for branch coverage.
+    "-DCOAP_SUPPORT_SOCKET_BROADCAST",
   ]
 
   include_dirs = [
