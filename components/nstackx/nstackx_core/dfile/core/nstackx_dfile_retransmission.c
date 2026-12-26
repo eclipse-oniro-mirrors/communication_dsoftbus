@@ -928,22 +928,36 @@ void SendFileDataAck(DFileTrans *dFileTrans, DFileReceiveState *nextState, int32
             }
         }
     } else {
-        if (!CapsTcp(dFileTrans->session) ||
-            (dFileTrans->session->mpSingleMode != MP_SINGLE_MODE_OFF &&
-            dFileTrans->oriPeerInfo && ((PeerInfo *)dFileTrans->oriPeerInfo)->socketIndex !=
-            dFileTrans->session->mpSingleMode)) {
-            ret = SendDataAckRetransFile(dFileTrans, nextState);
-            if (ret != NSTACKX_EOK) {
-                DFILE_LOGE(TAG, "SendDataAckRetransFile failed %d", ret);
-                *nextState = STATE_RECEIVE_FILE_FAIL;
-                return;
-            }
-        }
-
-        if (ListIsEmpty(&dFileTrans->retryList)) {
-            ret = SendDataAckListEmpty(dFileTrans, nextState);
+        /**
+         * Old senders have no DATA_ACK (type 5) case and would re-queue the frame at the
+         * head of their inbound list, starving all following frames and deadlocking both
+         * sides (see tcp_negotiate_tcp_not_encrypted_send_4M_file_swap). Old receivers
+         * never send per-block ACKs over TCP either, so suppress type-5 frames for old
+         * TCP peers. Local build version is intentionally not checked: only the peer's
+         * version decides whether it can process the frame.
+         */
+        bool oldTcpPeer = CapsTcp(dFileTrans->session) && peerInfo->remoteDFileVersion < NSTACKX_DFILE_ABM_MIN_VERSION;
+        if (oldTcpPeer) {
+            DFILE_LOGD(TAG, "old peer over tcp, skip sending data ack, transId %u", dFileTrans->transId);
+            ret = NSTACKX_EOK;
         } else {
-            ret = SendDataAckFromRetryList(dFileTrans, nextState, flag);
+            if (!CapsTcp(dFileTrans->session) ||
+                (dFileTrans->session->mpSingleMode != MP_SINGLE_MODE_OFF &&
+                dFileTrans->oriPeerInfo && ((PeerInfo *)dFileTrans->oriPeerInfo)->socketIndex !=
+                dFileTrans->session->mpSingleMode)) {
+                ret = SendDataAckRetransFile(dFileTrans, nextState);
+                if (ret != NSTACKX_EOK) {
+                    DFILE_LOGE(TAG, "SendDataAckRetransFile failed %d", ret);
+                    *nextState = STATE_RECEIVE_FILE_FAIL;
+                    return;
+                }
+            }
+
+            if (ListIsEmpty(&dFileTrans->retryList)) {
+                ret = SendDataAckListEmpty(dFileTrans, nextState);
+            } else {
+                ret = SendDataAckFromRetryList(dFileTrans, nextState, flag);
+            }
         }
         dFileTrans->recvCount = 0;
     }

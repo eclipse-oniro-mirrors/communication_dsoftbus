@@ -823,6 +823,18 @@ static int32_t AddNodeToTransferDoneAckList(DFileTrans *dFileTrans)
 static void SendFileTransferDoneAckFrame(DFileTrans *dFileTrans, DFileSendState *nextState)
 {
     uint32_t i;
+    PeerInfo *peerInfo = dFileTrans->context;
+    /**
+     * Old peers reject late type-7 frames (trans already deleted) with EFAILED and
+     * re-queue them at the head of their inbound list, starving all following frames
+     * (e.g. the next FILE_HEADER, see send_four_450M_file). They are always TCP where
+     * a single ACK is delivered reliably, and if it gets lost the receiver re-sends
+     * TRANSFER_DONE which re-enters this state, so repeating and list-based resend
+     * can be skipped. Local build version is intentionally not checked: whether the
+     * peer can process the frame depends solely on the peer's version.
+     */
+    bool oldTcpPeer = CapsTcp(dFileTrans->session) && peerInfo->remoteDFileVersion < NSTACKX_DFILE_ABM_MIN_VERSION;
+    uint32_t repeatedTimes = oldTcpPeer ? 1 : TRANSFER_DONE_ACK_REPEATED_TIMES;
     uint16_t encodeLen = CapsEncryptCtrlMsg(dFileTrans->session) ?
         (dFileTrans->mtu - DFILE_CTRL_FRAME_EXT_LEN - GCM_ADDED_LEN) : dFileTrans->mtu;
     uint8_t *encodeBuff = CapsEncryptCtrlMsg(dFileTrans->session) ?
@@ -836,7 +848,7 @@ static void SendFileTransferDoneAckFrame(DFileTrans *dFileTrans, DFileSendState 
         *nextState = STATE_SEND_FILE_FAIL;
         return;
     }
-    for (i = 0; i < TRANSFER_DONE_ACK_REPEATED_TIMES; i++) {
+    for (i = 0; i < repeatedTimes; i++) {
         struct iovec iov = {
             .iov_base = dFileTrans->sendBuffer,
             .iov_len = dFileTrans->sendBufferLength,
@@ -846,17 +858,22 @@ static void SendFileTransferDoneAckFrame(DFileTrans *dFileTrans, DFileSendState 
             break;
         }
     }
+    if (oldTcpPeer) {
+        DFILE_LOGI(TAG, "old peer over tcp, send done ack once only, transId %u session %d",
+            dFileTrans->transId, dFileTrans->session->sessionId);
+    } else {
 #ifdef DFILE_ADAPT_MTP
-    if (!dFileTrans->session->useMtpFlag && AddNodeToTransferDoneAckList(dFileTrans) != NSTACKX_EOK) {
-        return;
-    }
+        if (!dFileTrans->session->useMtpFlag && AddNodeToTransferDoneAckList(dFileTrans) != NSTACKX_EOK) {
+            return;
+        }
 #else
-    if (AddNodeToTransferDoneAckList(dFileTrans) != NSTACKX_EOK) {
-        return;
-    }
+        if (AddNodeToTransferDoneAckList(dFileTrans) != NSTACKX_EOK) {
+            return;
+        }
 #endif
-    DFILE_LOGI(TAG, "transferDoneAckNode add transId %u session %d", dFileTrans->transId,
-        dFileTrans->session->sessionId);
+        DFILE_LOGI(TAG, "transferDoneAckNode add transId %u session %d", dFileTrans->transId,
+            dFileTrans->session->sessionId);
+    }
     if (i == 0) {
         return;
     }
