@@ -1188,7 +1188,7 @@ void DiscOnScreenStatusChanged(int32_t screenId, bool onScreen)
     }
 
     bool allScreenOff = onScreen ? false : LnnIsAllMultiScreenOff();
-    if (!onScreen && allScreenOff && isFirstScreenOn) {
+    if (allScreenOff && isFirstScreenOn) {
         DISC_LOGI(DISC_CONTROL, "ignore duplicate all screen off event");
         (void)SoftBusMutexUnlock(&g_screenStateLock);
         return;
@@ -1421,7 +1421,8 @@ static int32_t InnerSetDiscoveryCallback(const char *packageName, const DiscInne
     return SOFTBUS_OK;
 }
 
-int32_t DiscSetDiscoverCallback(DiscModule moduleId, const DiscInnerCallback *callback)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DiscSetDiscoverCallback(
+    DiscModule moduleId, const DiscInnerCallback *callback)
 {
     DISC_CHECK_AND_RETURN_RET_LOGW(moduleId >= MODULE_MIN && moduleId <= MODULE_MAX && callback != NULL,
         SOFTBUS_INVALID_PARAM, DISC_CONTROL, "invalid parameters");
@@ -1452,7 +1453,8 @@ int32_t DiscPublish(DiscModule moduleId, const PublishInfo *info)
     return ret;
 }
 
-int32_t DiscStartScan(DiscModule moduleId, const PublishInfo *info, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DiscStartScan(
+    DiscModule moduleId, const PublishInfo *info, int32_t callingPid)
 {
     DISC_CHECK_AND_RETURN_RET_LOGW(moduleId >= MODULE_MIN && moduleId <= MODULE_MAX && info != NULL,
         SOFTBUS_INVALID_PARAM, DISC_CONTROL, "invalid parameters");
@@ -1474,7 +1476,8 @@ int32_t DiscStartScan(DiscModule moduleId, const PublishInfo *info, int32_t call
     return ret;
 }
 
-int32_t DiscUnpublish(DiscModule moduleId, int32_t publishId, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DiscUnpublish(
+    DiscModule moduleId, int32_t publishId, int32_t callingPid)
 {
     DISC_CHECK_AND_RETURN_RET_LOGW(moduleId >= MODULE_MIN && moduleId <= MODULE_MAX,
         SOFTBUS_INVALID_PARAM, DISC_CONTROL, "invalid moduleId");
@@ -1485,7 +1488,8 @@ int32_t DiscUnpublish(DiscModule moduleId, int32_t publishId, int32_t callingPid
         callingPid);
 }
 
-int32_t DiscStartAdvertise(DiscModule moduleId, const SubscribeInfo *info, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DiscStartAdvertise(
+    DiscModule moduleId, const SubscribeInfo *info, int32_t callingPid)
 {
     DISC_CHECK_AND_RETURN_RET_LOGW(moduleId >= MODULE_MIN && moduleId <= MODULE_MAX && info != NULL,
         SOFTBUS_INVALID_PARAM, DISC_CONTROL, "invalid parameters");
@@ -1529,7 +1533,8 @@ int32_t DiscSubscribe(DiscModule moduleId, const SubscribeInfo *info)
     return ret;
 }
 
-int32_t DiscStopAdvertise(DiscModule moduleId, int32_t subscribeId, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DiscStopAdvertise(
+    DiscModule moduleId, int32_t subscribeId, int32_t callingPid)
 {
     DISC_CHECK_AND_RETURN_RET_LOGW(moduleId >= MODULE_MIN && moduleId <= MODULE_MAX,
         SOFTBUS_INVALID_PARAM, DISC_CONTROL, "invalid moduleId");
@@ -1552,7 +1557,8 @@ static bool IsInnerPackageName(const char *packageName)
     return false;
 }
 
-int32_t DiscPublishService(const char *packageName, const PublishInfo *info, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DiscPublishService(
+    const char *packageName, const PublishInfo *info, int32_t callingPid)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(packageName != NULL && info != NULL, SOFTBUS_INVALID_PARAM, DISC_CONTROL,
         "invalid parameters");
@@ -1576,7 +1582,8 @@ int32_t DiscPublishService(const char *packageName, const PublishInfo *info, int
     return ret;
 }
 
-int32_t DiscUnPublishService(const char *packageName, int32_t publishId, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DiscUnPublishService(
+    const char *packageName, int32_t publishId, int32_t callingPid)
 {
     DISC_CHECK_AND_RETURN_RET_LOGW(packageName != NULL && strlen(packageName) < PKG_NAME_SIZE_MAX,
         SOFTBUS_INVALID_PARAM, DISC_CONTROL, "invalid parameters");
@@ -1588,7 +1595,7 @@ int32_t DiscUnPublishService(const char *packageName, int32_t publishId, int32_t
     return InnerUnPublishService(packageName, publishId, PUBLISH_SERVICE, callingPid);
 }
 
-int32_t DiscStartDiscovery(const char *packageName, const SubscribeInfo *info,
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t DiscStartDiscovery(const char *packageName, const SubscribeInfo *info,
     const IServerDiscInnerCallback *cb, int32_t callingPid)
 {
     DISC_CHECK_AND_RETURN_RET_LOGW(packageName != NULL && strlen(packageName) < PKG_NAME_SIZE_MAX,
@@ -1615,7 +1622,8 @@ int32_t DiscStartDiscovery(const char *packageName, const SubscribeInfo *info,
     return ret;
 }
 
-int32_t DiscStopDiscovery(const char *packageName, int32_t subscribeId, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t DiscStopDiscovery(
+    const char *packageName, int32_t subscribeId, int32_t callingPid)
 {
     DISC_CHECK_AND_RETURN_RET_LOGW(packageName != NULL && strlen(packageName) < PKG_NAME_SIZE_MAX,
         SOFTBUS_INVALID_PARAM, DISC_CONTROL, "invalid parameters");
@@ -1627,7 +1635,8 @@ int32_t DiscStopDiscovery(const char *packageName, int32_t subscribeId, int32_t 
     return InnerStopDiscovery(packageName, subscribeId, SUBSCRIBE_SERVICE, callingPid);
 }
 
-SOFTBUS_VISIBILITY void DiscLinkStatusChanged(LinkStatus status, ExchangeMedium medium, int32_t ifnameIdx)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void DiscLinkStatusChanged(
+    LinkStatus status, ExchangeMedium medium, int32_t ifnameIdx)
 {
     DISC_LOGI(DISC_CONTROL, "link status changed, status=%{public}d, medium=%{public}d, ifnameIdx=%{public}d",
         status, medium, ifnameIdx);
@@ -1786,7 +1795,7 @@ void DiscMgrDeathCallback(const char *pkgName, int32_t pid)
     RemoveDiscInfoForDiscovery(pkgName, pid);
 }
 
-bool DiscIsOsAccountConstraint()
+SOFTBUS_SYMBOL_EXPORT bool DiscIsOsAccountConstraint()
 {
     return LnnIsOsAccountConstraint();
 }
@@ -1996,7 +2005,7 @@ void DiscMgrDeinit(void)
     DISC_LOGI(DISC_INIT, "disc manager deinit success");
 }
 
-int32_t DiscSetDisplayName(const char *pkgName, const char *nameData, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT int32_t DiscSetDisplayName(const char *pkgName, const char *nameData, uint32_t len)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(
         (pkgName != NULL && nameData != NULL && len > 0), SOFTBUS_INVALID_PARAM, DISC_CONTROL, "invalid param");

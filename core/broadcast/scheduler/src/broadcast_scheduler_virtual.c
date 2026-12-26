@@ -59,9 +59,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t SchedulerUnregisterListener(int32_t listenerId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t SchedulerStartBroadcast(int32_t bcId, BroadcastContentType contentType,
-    const BroadcastParam *param,
-    const BroadcastPacket *packet)
+SOFTBUS_SYMBOL_EXPORT int32_t SchedulerStartBroadcast(
+    int32_t bcId, BroadcastContentType contentType, const BroadcastParam *param, const BroadcastPacket *packet)
 {
     (void)bcId;
     (void)contentType;
@@ -70,8 +69,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t SchedulerStartBroadcast(int32_t bcId, BroadcastCon
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t SchedulerUpdateBroadcast(int32_t bcId, const BroadcastParam *param,
-    const BroadcastPacket *packet)
+SOFTBUS_SYMBOL_EXPORT int32_t SchedulerUpdateBroadcast(
+    int32_t bcId, const BroadcastParam *param, const BroadcastPacket *packet)
 {
     (void)bcId;
     (void)param;

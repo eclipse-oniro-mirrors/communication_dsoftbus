@@ -52,6 +52,7 @@ ohos_unittest("ConnectionManagerTest") {
     "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/sdk:softbus_client",
   ]
+  deps += dsoftbus_log_label_deps
 
   external_deps = [
     "bounds_checking_function:libsec_shared",
@@ -64,7 +65,6 @@ ohos_unittest("ConnectionManagerTest") {
     "$dsoftbus_root_path/tests/core/connection/manager/unittest/softbus_conn_flow_control_test.cpp",
     "$dsoftbus_root_path/tests/core/connection/manager/unittest/softbus_conn_manager_test.cpp",
   ]
-  deps += dsoftbus_log_label_deps
 }
 
 ohos_unittest("SoftbusConnectionManagerTest") {

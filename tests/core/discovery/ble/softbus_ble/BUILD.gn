@@ -66,7 +66,7 @@ ohos_unittest("DiscDistributedBleTest") {
   deps = [
     "$dsoftbus_dfx_path:softbus_dfx",
     "$dsoftbus_root_path/adapter:softbus_adapter",
-    "$dsoftbus_root_path/components/nstackx/nstackx_ctrl",
+    "$dsoftbus_root_path/components/nstackx/nstackx_ctrl:nstackx_ctrl",
     "$dsoftbus_root_path/core/common:softbus_utils",
     "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/sdk:softbus_client",
@@ -86,6 +86,7 @@ ohos_unittest("DiscBleUtilsTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   sources = [
     "$dsoftbus_root_path/core/discovery/ble/softbus_ble/src/disc_ble_utils.c",
     "disc_ble_utils_test.cpp",

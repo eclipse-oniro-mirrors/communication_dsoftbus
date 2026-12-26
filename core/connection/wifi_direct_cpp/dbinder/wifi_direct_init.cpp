@@ -63,7 +63,8 @@ bool DBinderSoftbusServer::OpenSoftbusServerSo()
     return true;
 }
 
-int32_t DBinderSoftbusServer::RegAuthTransListener(int32_t module, const AuthTransListener *listener)
+SOFTBUS_DEFAULT_USED_EXPORT int32_t DBinderSoftbusServer::RegAuthTransListener(int32_t module,
+    const AuthTransListener *listener)
 {
     CHECK_INSTANCE_EXIT_WITH_RETVAL(exitFlag_, SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     if (regAuthTransListenerFunc_ != nullptr) {
@@ -83,7 +84,7 @@ int32_t DBinderSoftbusServer::RegAuthTransListener(int32_t module, const AuthTra
     return regAuthTransListenerFunc_(module, listener);
 }
 
-int32_t DBinderSoftbusServer::AuthGetDeviceUuid(int64_t authId, char *uuid, uint16_t size)
+SOFTBUS_DEFAULT_USED_EXPORT int32_t DBinderSoftbusServer::AuthGetDeviceUuid(int64_t authId, char *uuid, uint16_t size)
 {
     CHECK_INSTANCE_EXIT_WITH_RETVAL(exitFlag_, SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     if (authGetDeviceUuidFunc_ != nullptr) {
@@ -103,7 +104,8 @@ int32_t DBinderSoftbusServer::AuthGetDeviceUuid(int64_t authId, char *uuid, uint
     return authGetDeviceUuidFunc_(authId, uuid, size);
 }
 
-int32_t DBinderSoftbusServer::AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
+SOFTBUS_DEFAULT_USED_EXPORT int32_t DBinderSoftbusServer::AuthPostTransData(AuthHandle authHandle,
+    const AuthTransData *dataInfo)
 {
     CHECK_INSTANCE_EXIT_WITH_RETVAL(exitFlag_, SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     if (authPostTransDataFunc_ != nullptr) {
@@ -143,7 +145,7 @@ void DBinderSoftbusServer::AuthCloseConn(AuthHandle authHandle)
     return authCloseConnFunc_(authHandle);
 }
 
-int32_t DBinderSoftbusServer::AuthGetMetaType(int64_t authId, bool *isMetaAuth)
+SOFTBUS_DEFAULT_USED_EXPORT int32_t DBinderSoftbusServer::AuthGetMetaType(int64_t authId, bool *isMetaAuth)
 {
     CHECK_INSTANCE_EXIT_WITH_RETVAL(exitFlag_, SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     if (authGetMetaTypeFunc_ != nullptr) {
@@ -226,7 +228,7 @@ uint32_t DBinderSoftbusServer::AuthGenRequestId(void)
     return authGenRequestIdFunc_();
 }
 
-int32_t DBinderSoftbusServer::AuthOpenConn(const AuthConnInfo *info, uint32_t requestId,
+SOFTBUS_DEFAULT_USED_EXPORT int32_t DBinderSoftbusServer::AuthOpenConn(const AuthConnInfo *info, uint32_t requestId,
     const AuthConnCallback *callback, bool isMeta)
 {
     CHECK_INSTANCE_EXIT_WITH_RETVAL(exitFlag_, SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
@@ -247,7 +249,8 @@ int32_t DBinderSoftbusServer::AuthOpenConn(const AuthConnInfo *info, uint32_t re
     return authOpenConnFunc_(info, requestId, callback, isMeta);
 }
 
-int32_t DBinderSoftbusServer::LnnConvertDLidToUdid(const char *id, IdCategory type, char *udid, uint32_t len)
+SOFTBUS_DEFAULT_USED_EXPORT int32_t DBinderSoftbusServer::LnnConvertDLidToUdid(const char *id, IdCategory type,
+    char *udid, uint32_t len)
 {
     CHECK_INSTANCE_EXIT_WITH_RETVAL(exitFlag_, SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     if (lnnConvertDLidToUdidFunc_ != nullptr) {
@@ -285,8 +288,8 @@ void DBinderSoftbusServer::AuthStopListening(AuthLinkType type)
 
     return authStopListeningFunc_(type);
 }
-int32_t DBinderSoftbusServer::TransProxyPipelineRegisterListener(TransProxyPipelineMsgType type,
-    const ITransProxyPipelineListener *listener)
+SOFTBUS_DEFAULT_USED_EXPORT int32_t DBinderSoftbusServer::TransProxyPipelineRegisterListener(
+    TransProxyPipelineMsgType type, const ITransProxyPipelineListener *listener)
 {
     CHECK_INSTANCE_EXIT_WITH_RETVAL(exitFlag_, SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     if (transProxyPipelineRegisterListenerFunc_ != nullptr) {
@@ -306,7 +309,8 @@ int32_t DBinderSoftbusServer::TransProxyPipelineRegisterListener(TransProxyPipel
 
     return transProxyPipelineRegisterListenerFunc_(type, listener);
 }
-int32_t DBinderSoftbusServer::TransProxyPipelineGetUuidByChannelId(int32_t channelId, char *uuid, uint32_t uuidLen)
+SOFTBUS_DEFAULT_USED_EXPORT int32_t DBinderSoftbusServer::TransProxyPipelineGetUuidByChannelId(int32_t channelId,
+    char *uuid, uint32_t uuidLen)
 {
     CHECK_INSTANCE_EXIT_WITH_RETVAL(exitFlag_, SOFTBUS_WIFI_DIRECT_INSTANCE_EXIT);
     if (transProxyPipelineGetUuidByChannelIdFunc_ != nullptr) {

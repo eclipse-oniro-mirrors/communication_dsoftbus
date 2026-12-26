@@ -112,6 +112,8 @@
         ConnBleGetConnectionById;
         ConnBleReturnConnection;
         ConnBleSaveConnection;
+        ConnCoapStartServerListen;
+        ConnCoapStopServerListen;
         ConnCocTransRecv;
         ConnConfigPostLimit;
         ConnConnectDevice;
@@ -182,9 +184,15 @@
         DiscSoftbusBleSetHandleId;
         DiscStartDiscovery;
         DiscStopDiscovery;
+        DiscTouchBleDeinit;
+        DiscTouchBleEventDeinit;
+        DiscTouchBleEventInit;
+        DiscTouchBleInit;
         DiscUnPublishService;
+        DiscUsbDeinit;
         DiscUsbDispatcherDeinit;
         DiscUsbDispatcherInit;
+        DiscUsbInit;
         DiscVirlinkLinklessRegisterListener;
         DiscVirlinkLinklessRegisterRecvCallback;
         DiscVirlinkLinklessVirtualSend;

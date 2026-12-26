@@ -179,6 +179,7 @@ ohos_unittest("LaneTest") {
 
 ohos_unittest("PerceptionAdvTest") {
   module_out_path = module_output_path
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   sources = [
     "unittest/perception_advertiser_test.cpp",
     "$dsoftbus_root_path/core/broadcast/scheduler/src/broadcast_scheduler_virtual.c",
@@ -3988,7 +3989,7 @@ if (!defined(ohos_lite)) {
     cfi_cross_dso = true
     debug = false
   }
-    defines += [ "ENABLE_OS_ACCOUNT_CONSTRAINT" ]
+    defines += [ "DSOFTBUS_TEST_BUILD", "ENABLE_OS_ACCOUNT_CONSTRAINT" ]
     sources = [
       "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_adapter_virtual.cpp",
       "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_virtual.cpp",

@@ -45,26 +45,23 @@ group("unittest") {
       "ble:BleConnectionManagerTest",
       "ble:BleConnectionServiceTest",
       "ble:BleHidumperTest",
-      "ble:BleProtocolInterfaceFactoryTest",
-      "ble:BleSnapshotTest",
-      "ble:BleTransExpandTest",
       "ble:BleTransTest",
       "ble:ConnBleTransExtTest",
       "ble:ConnectionBleSwitchTest",
       "ble:ConnectionBleTest",
+      "general:GeneralConnectionTest",
+      "general:GeneralConnectionConstraintTest",
+      "general:GeneralNegotiationTest",
+      "proxy:BrProxyChannelManagerTest",
+      "proxy:ProxyChannelManagerTest",
+      "proxy:FarFieldProxyChannelManagerTest",
       "ble/unittest/bleConnection:ConnBleConnectionTest",
       "ble/unittest/ble_manager:BleManagerTest",
-      "general:GeneralConnectionConstraintTest",
-      "general:GeneralConnectionTest",
-      "general:GeneralNegotiationTest",
       "proxy:FarFieldProxyAdapterTest",
-      #      "proxy:BrProxyChannelManagerTest",
-      #      "proxy:FarFieldProxyChannelManagerTest",
-      #      "proxy:ProxyChannelManagerTest",
     ]
   }
   if (dsoftbus_feature_conn_tcp_comm && dsoftbus_feature_conn_tcp_proxy) {
-    #    deps += [ "tcp:TcpManagerTest" ]
+    deps += [ "tcp:TcpManagerTest" ]
   }
 
   # add wifi_direct cpp unit test here

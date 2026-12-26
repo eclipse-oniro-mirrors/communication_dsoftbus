@@ -73,8 +73,8 @@ void DiscCoapParseWifiIpAddr(const cJSON *data, DeviceInfo *device)
     AnonymizeFree(anonymizedStr);
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapParseKeyValueStr(const char *src, const char *key, char *outValue,
-    uint32_t outLen)
+SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapParseKeyValueStr(
+    const char *src, const char *key, char *outValue, uint32_t outLen)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(src != NULL, SOFTBUS_INVALID_PARAM, DISC_COAP, "src is NULL");
     DISC_CHECK_AND_RETURN_RET_LOGE(key != NULL, SOFTBUS_INVALID_PARAM, DISC_COAP, "key is NULL");
