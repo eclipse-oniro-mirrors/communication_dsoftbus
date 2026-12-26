@@ -14,6 +14,7 @@
  */
 
 #include <securec.h>
+#include <unistd.h>
 
 #include "lnn_lane_interface.h"
 #include "gtest/gtest.h"
@@ -412,8 +413,12 @@ HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingMsgReceived001, TestSize.Level
     SoftbusTransProxyNetworkMock networkObj;
     EXPECT_CALL(networkObj, TransProxyGetSessionKeyByChanId)
         .WillRepeatedly(DoAll(SetArgPointee<1>(channelCapability), Return(SOFTBUS_OK)));
+    EXPECT_CALL(networkObj, TransProxyGetChannelCapaByChanId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(0u), Return(SOFTBUS_OK)));
 
     EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived(TEST_VALID_SESSIONNAME, 1024, data, 256));
+    // 等待异步回调在 mock 存活期内完成，避免 mock 析构后迟到回调空指针
+    usleep(10000);
 }
 
 int32_t TestChannelClosedCb(const char *pkgName, int32_t pid, int32_t channelId,
@@ -596,5 +601,146 @@ HWTEST_F(SoftbusProxyNetworkTest, TransRegisterNetworkingListenerErrorTest001, T
     TransRegisterNetworkingChannelListener("max_exceed_second", &listener);
     ret = TransRegisterNetworkingChannelListener("max_exceed_third", &listener);
     EXPECT_EQ(ret, SOFTBUS_TRANS_REGISTER_LISTENER_FAILED);
+}
+
+static int32_t TestFailNetworkChannelOpened(int32_t channelId, const char *uuid, unsigned char isServer)
+{
+    (void)channelId;
+    (void)uuid;
+    (void)isServer;
+    return SOFTBUS_TRANS_CHANNEL_OPEN_FAILED;
+}
+
+/**
+ * @tc.name: NotifyNetworkingChannelOpenedInvalidParamTest001
+ * @tc.desc: Verify NotifyNetworkingChannelOpened rejects null params and unregistered sessionName.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingChannelOpenedInvalidParamTest001, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    int32_t ret = NotifyNetworkingChannelOpened(nullptr, TEST_CHANNEL_ID, &appInfo, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = NotifyNetworkingChannelOpened(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID, nullptr, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = NotifyNetworkingChannelOpened("unregistered_net_session", TEST_CHANNEL_ID, &appInfo, 0);
+    EXPECT_EQ(ret, SOFTBUS_NO_INIT);
+}
+
+/**
+ * @tc.name: NotifyNetworkingChannelOpenedCbFailTest001
+ * @tc.desc: Verify NotifyNetworkingChannelOpened returns error when onChannelOpened is null or fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingChannelOpenedCbFailTest001, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    INetworkingListenerEntry backup = g_listeners[0];
+    g_listeners[0].listener.onChannelOpened = nullptr;
+    int32_t ret = NotifyNetworkingChannelOpened(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID, &appInfo, 0);
+    EXPECT_EQ(ret, SOFTBUS_NO_INIT);
+    g_listeners[0].listener.onChannelOpened = TestFailNetworkChannelOpened;
+    ret = NotifyNetworkingChannelOpened(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID, &appInfo, 0);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_CHANNEL_OPEN_FAILED);
+    g_listeners[0] = backup;
+}
+
+/**
+ * @tc.name: NotifyNetworkingChannelOpenFailedNullCbTest001
+ * @tc.desc: Verify NotifyNetworkingChannelOpenFailed returns early when entry missing or callback is null.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingChannelOpenFailedNullCbTest001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingChannelOpenFailed("unregistered_net_session", TEST_CHANNEL_ID, nullptr));
+    INetworkingListenerEntry backup = g_listeners[0];
+    g_listeners[0].listener.onChannelOpenFailed = nullptr;
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingChannelOpenFailed(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID, nullptr));
+    g_listeners[0] = backup;
+}
+
+/**
+ * @tc.name: NotifyNetworkingChannelClosedNullCbTest001
+ * @tc.desc: Verify NotifyNetworkingChannelClosed returns early when entry missing or callback is null.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingChannelClosedNullCbTest001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingChannelClosed("unregistered_net_session", TEST_CHANNEL_ID));
+    INetworkingListenerEntry backup = g_listeners[0];
+    g_listeners[0].listener.onChannelClosed = nullptr;
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingChannelClosed(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID));
+    g_listeners[0] = backup;
+}
+
+/**
+ * @tc.name: NotifyNetworkingMsgReceivedPlainTest001
+ * @tc.desc: Verify NotifyNetworkingMsgReceived dispatches plain message directly without inner encrypt.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingMsgReceivedPlainTest001, TestSize.Level1)
+{
+    const char *data = "plain_network_data";
+    uint32_t len = static_cast<uint32_t>(strlen(data)) + 1;
+    SoftbusTransProxyNetworkMock networkObj;
+    EXPECT_CALL(networkObj, TransProxyGetChannelCapaByChanId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(0u), Return(SOFTBUS_OK)));
+
+    SoftbusProxyNetworkTest::m_messageReceivedFlag = false;
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID, data, len));
+    EXPECT_EQ(true, SoftbusProxyNetworkTest::m_messageReceivedFlag);
+
+    SoftbusProxyNetworkTest::m_messageReceivedFlag = false;
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived("unregistered_net_session", TEST_CHANNEL_ID, data, len));
+    EXPECT_EQ(false, SoftbusProxyNetworkTest::m_messageReceivedFlag);
+}
+
+/**
+ * @tc.name: NotifyNetworkingMsgReceivedDecryptFailTest001
+ * @tc.desc: Verify NotifyNetworkingMsgReceived drops message when session key query fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingMsgReceivedDecryptFailTest001, TestSize.Level1)
+{
+    const char *data = "encrypted_network_data_with_enough_length_overhead_check_padding";
+    uint32_t len = static_cast<uint32_t>(strlen(data)) + 1;
+    SoftbusTransProxyNetworkMock networkObj;
+    EXPECT_CALL(networkObj, TransProxyGetChannelCapaByChanId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(TRANS_CHANNEL_INNER_ENCRYPT), Return(SOFTBUS_OK)));
+    EXPECT_CALL(networkObj, TransProxyGetSessionKeyByChanId)
+        .WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+
+    SoftbusProxyNetworkTest::m_messageReceivedFlag = false;
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID, data, len));
+    EXPECT_EQ(false, SoftbusProxyNetworkTest::m_messageReceivedFlag);
+}
+
+/**
+ * @tc.name: NotifyNetworkingMsgReceivedDecryptOkTest001
+ * @tc.desc: Verify NotifyNetworkingMsgReceived decrypts and dispatches message when decryption succeeds.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingMsgReceivedDecryptOkTest001, TestSize.Level1)
+{
+    const char *data = "encrypted_network_data_with_enough_length_overhead_check_padding";
+    uint32_t len = static_cast<uint32_t>(strlen(data)) + 1;
+    SoftbusTransProxyNetworkMock networkObj;
+    EXPECT_CALL(networkObj, TransProxyGetChannelCapaByChanId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(TRANS_CHANNEL_INNER_ENCRYPT), Return(SOFTBUS_OK)));
+    EXPECT_CALL(networkObj, TransProxyGetSessionKeyByChanId)
+        .WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(networkObj, SoftBusDecryptData)
+        .WillRepeatedly(DoAll(SetArgPointee<4>(TEST_NUMBER_256), Return(SOFTBUS_OK)));
+
+    SoftbusProxyNetworkTest::m_messageReceivedFlag = false;
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID, data, len));
+    EXPECT_EQ(true, SoftbusProxyNetworkTest::m_messageReceivedFlag);
 }
 } // namespace OHOS

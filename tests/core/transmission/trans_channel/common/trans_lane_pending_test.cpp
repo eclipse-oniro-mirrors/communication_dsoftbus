@@ -2938,4 +2938,78 @@ HWTEST_F(TransLanePendingTest, RecordFailOpenSessionKpiTest002, TestSize.Level1)
     EXPECT_NO_FATAL_FAILURE(RecordFailOpenSessionKpi(&appInfo, &connInfo, -1));
 }
 
+/*
+ * @tc.name: TransNotifyLaneQosEventTest003
+ * @tc.desc: trans notify lane qos event returns err when trans lane info is not found by lane handle,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransNotifyLaneQosEventTest003, TestSize.Level1)
+{
+    int32_t ret = TransNotifyLaneQosEvent(TEST_LANE_ID, LANE_OWNER_OTHER, LANE_QOS_BW_HIGH);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+}
+
+/*
+ * @tc.name: TransOnLaneFreeFailTest003
+ * @tc.desc: trans on lane free fail logs err when free lane request is not in the initialized pending
+ *           list, static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransOnLaneFreeFailTest003, TestSize.Level1)
+{
+    SoftBusList *list = TestCreateSessionList();
+    ASSERT_NE(list, nullptr);
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Return(list));
+    ASSERT_EQ(SOFTBUS_OK, TransFreeLanePendingInit());
+    EXPECT_NO_FATAL_FAILURE(TransOnLaneFreeFail(TEST_LANE_ID, SOFTBUS_ERR));
+    EXPECT_NO_FATAL_FAILURE(TransFreeLanePendingDeinit());
+}
+
+/*
+ * @tc.name: CheckLaneHandleIsExitedTest001
+ * @tc.desc: check lane handle is exited returns false when list is null, true when lane handle exists
+ *           and false when lane handle is absent, static function is called directly since the product
+ *           source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, CheckLaneHandleIsExitedTest001, TestSize.Level1)
+{
+    SoftBusList *savedList = g_freeLanePendingList;
+    g_freeLanePendingList = nullptr;
+    EXPECT_FALSE(CheckLaneHandleIsExited(TEST_LANE_ID));
+    g_freeLanePendingList = savedList;
+
+    SoftBusList *list = TestCreateSessionList();
+    ASSERT_NE(list, nullptr);
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Return(list));
+    ASSERT_EQ(SOFTBUS_OK, TransFreeLanePendingInit());
+    ASSERT_EQ(SOFTBUS_OK, TransAddFreeLaneToPending(TEST_LANE_ID));
+    EXPECT_TRUE(CheckLaneHandleIsExited(TEST_LANE_ID));
+    EXPECT_FALSE(CheckLaneHandleIsExited(TEST_NEW_LANE_ID));
+    EXPECT_EQ(SOFTBUS_OK, TransDelLaneFreeFromPending(TEST_LANE_ID, false));
+    EXPECT_NO_FATAL_FAILURE(TransFreeLanePendingDeinit());
+}
+
+/*
+ * @tc.name: TransAddFreeLaneToPendingTest001
+ * @tc.desc: trans add free lane to pending returns no init when free lane pending list is null,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransAddFreeLaneToPendingTest001, TestSize.Level1)
+{
+    SoftBusList *savedList = g_freeLanePendingList;
+    g_freeLanePendingList = nullptr;
+    int32_t ret = TransAddFreeLaneToPending(TEST_LANE_ID);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    g_freeLanePendingList = savedList;
+}
+
 } // namespace OHOS

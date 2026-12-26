@@ -54,8 +54,8 @@ namespace OHOS {
 
 static const char *g_addr = "192.168.8.119";
 static const char *g_hmlAddr = "172.30.1.2";
-static const char *g_ip = "192.168.8.1";
-static const char *g_localIp = "127.0.0.1";
+static char g_ip[] = "192.168.8.1";
+static char g_localIp[] = "127.0.0.1";
 static int32_t g_port = 6000;
 static const char *g_sessionName = "com.test.trans.auth.demo";
 static const char *g_pkgName = "dms";
@@ -1491,5 +1491,588 @@ HWTEST_F(TransTcpDirectP2pTest, CheckNeedStopMintp001, TestSize.Level1)
     EXPECT_FALSE(ret);
     ret = CheckNeedStopMintp(nullptr);
     EXPECT_FALSE(ret);
+}
+
+/*
+ * @tc.name: FillVerifyP2pInfo001
+ * @tc.desc: test FillVerifyP2pInfo
+ *           Should return directly when given invalid param
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, FillVerifyP2pInfo001, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    char myIp[IP_LEN] = MY_IP;
+    char peerIp[IP_LEN] = "192.168.8.1";
+    VerifyP2pInfo info = { 0 };
+
+    FillVerifyP2pInfo(nullptr, myIp, peerIp, MY_PORT, &info);
+    FillVerifyP2pInfo(conn, nullptr, peerIp, MY_PORT, &info);
+    FillVerifyP2pInfo(conn, myIp, nullptr, MY_PORT, &info);
+    FillVerifyP2pInfo(conn, myIp, peerIp, MY_PORT, nullptr);
+    EXPECT_EQ(info.myIp, nullptr);
+    EXPECT_EQ(info.peerIp, nullptr);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: FillVerifyP2pInfo002
+ * @tc.desc: test FillVerifyP2pInfo
+ *           Should fill peerIp and degrade protocol to LNN_PROTOCOL_IP when peer osType is OH_OS_TYPE
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, FillVerifyP2pInfo002, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->appInfo.osType = OH_OS_TYPE;
+    conn->appInfo.fdProtocol = LNN_PROTOCOL_MINTP;
+    char myIp[IP_LEN] = MY_IP;
+    char peerIp[IP_LEN] = "192.168.8.1";
+    VerifyP2pInfo info = { 0 };
+
+    FillVerifyP2pInfo(conn, myIp, peerIp, MY_PORT, &info);
+    EXPECT_EQ(info.myIp, myIp);
+    EXPECT_EQ(info.myPort, MY_PORT);
+    EXPECT_EQ(info.peerIp, peerIp);
+    EXPECT_EQ(info.protocol, LNN_PROTOCOL_IP);
+    EXPECT_EQ(info.myUid, conn->appInfo.myData.uid);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: FillVerifyP2pInfo003
+ * @tc.desc: test FillVerifyP2pInfo
+ *           Should fill peerIp with null when peer osType is OTHER_OS_TYPE
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, FillVerifyP2pInfo003, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->appInfo.osType = OTHER_OS_TYPE;
+    conn->appInfo.fdProtocol = LNN_PROTOCOL_HTP;
+    char myIp[IP_LEN] = MY_IP;
+    char peerIp[IP_LEN] = "192.168.8.1";
+    VerifyP2pInfo info = { 0 };
+
+    FillVerifyP2pInfo(conn, myIp, peerIp, MY_PORT, &info);
+    EXPECT_EQ(info.myIp, myIp);
+    EXPECT_EQ(info.peerIp, nullptr);
+    EXPECT_EQ(info.protocol, LNN_PROTOCOL_HTP);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: TransStartTimeSync001
+ * @tc.desc: test TransStartTimeSync
+ *           Should return SOFTBUS_OK without time sync when peer not support deterministic trans
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, TransStartTimeSync001, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->appInfo.isFlashLight = false;
+    conn->appInfo.isLowLatency = true;
+    conn->appInfo.businessType = BUSINESS_TYPE_BYTE;
+    (void)memcpy_s(conn->appInfo.myData.addr, IP_LEN, HML_ADDR, strlen(HML_ADDR) + 1);
+
+    int32_t ret = TransStartTimeSync(conn);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: ClearP2pSessionConn001
+ * @tc.desc: test ClearP2pSessionConn
+ *           Should keep session conn when status connected or routeType is not WIFI_P2P
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, ClearP2pSessionConn001, TestSize.Level1)
+{
+    IServerChannelCallBack *testCallBack = TestTransServerGetChannelCb();
+    ASSERT_NE(testCallBack, nullptr);
+    int32_t ret = TransTdcSetCallBack(testCallBack);
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    ret = CreatSessionConnList();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    int32_t channelId = TEST_CHANNEL_ID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = channelId;
+    conn->status = TCP_DIRECT_CHANNEL_STATUS_CONNECTED;
+    conn->appInfo.routeType = WIFI_P2P;
+    ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    SessionConn *conn2 = TestSetSessionConn();
+    ASSERT_NE(conn2, nullptr);
+    conn2->channelId = channelId + 1;
+    conn2->status = TCP_DIRECT_CHANNEL_STATUS_INIT;
+    conn2->appInfo.routeType = WIFI_STA;
+    ret = TransTdcAddSessionConn(conn2);
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ClearP2pSessionConn();
+    SessionConn *connOut = (SessionConn *)SoftBusCalloc(sizeof(SessionConn));
+    ASSERT_NE(connOut, nullptr);
+    ret = GetSessionConnById(channelId, connOut);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = GetSessionConnById(channelId + 1, connOut);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(connOut);
+    (void)TransDelSessionConnById(channelId);
+    (void)TransDelSessionConnById(channelId + 1);
+}
+
+/*
+ * @tc.name: ClearP2pSessionConn002
+ * @tc.desc: test ClearP2pSessionConn
+ *           Should clear session conn when status not connected and routeType is WIFI_P2P
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, ClearP2pSessionConn002, TestSize.Level1)
+{
+    IServerChannelCallBack *testCallBack = TestTransServerGetChannelCb();
+    ASSERT_NE(testCallBack, nullptr);
+    int32_t ret = TransTdcSetCallBack(testCallBack);
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    ret = CreatSessionConnList();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    int32_t channelId = TEST_CHANNEL_ID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = channelId;
+    conn->status = TCP_DIRECT_CHANNEL_STATUS_INIT;
+    conn->appInfo.routeType = WIFI_P2P;
+    ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    ClearP2pSessionConn();
+    SessionConn *connOut = (SessionConn *)SoftBusCalloc(sizeof(SessionConn));
+    ASSERT_NE(connOut, nullptr);
+    ret = GetSessionConnById(channelId, connOut);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    SoftBusFree(connOut);
+}
+
+/*
+ * @tc.name: GetModuleByHmlIpTest002
+ * @tc.desc: test GetModuleByHmlIp with null ip and unmatched ip in the hml listener list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, GetModuleByHmlIpTest002, TestSize.Level1)
+{
+    int32_t ret = CreatHmlListenerList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    /* ip is null */
+    EXPECT_EQ(GetModuleByHmlIp(nullptr), UNUSE_BUTT);
+    /* no item matched in the list */
+    EXPECT_EQ(GetModuleByHmlIp("1.2.3.4"), UNUSE_BUTT);
+}
+
+/*
+ * @tc.name: ClearAllHmlListenerTest001
+ * @tc.desc: test ClearAllHmlListener with empty list and with one created hml listener
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, ClearAllHmlListenerTest001, TestSize.Level1)
+{
+    int32_t ret = CreatHmlListenerList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    /* empty list: loop body is not executed */
+    ClearAllHmlListener();
+    /* create one hml listener then clear all */
+    int32_t port = g_port;
+    ret = StartHmlListener(g_localIp, &port, g_peerUuid, LNN_PROTOCOL_IP);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NE(GetModuleByHmlIp(g_localIp), UNUSE_BUTT);
+    ClearAllHmlListener();
+    EXPECT_EQ(GetModuleByHmlIp(g_localIp), UNUSE_BUTT);
+}
+
+/*
+ * @tc.name: StartP2pListenerTest002
+ * @tc.desc: test StartP2pListener when session ip changed,
+ *           old listener is stopped and session conn is cleared
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, StartP2pListenerTest002, TestSize.Level1)
+{
+    int32_t ret = CreateP2pListenerList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    StopP2pSessionListener();
+    int32_t port = g_port;
+    ret = StartP2pListener(g_localIp, &port, g_uuid);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(g_p2pSessionInfo.p2pSessionPort, port);
+    /* ip changed: clear session conn, stop old listener, then start new listener fail */
+    int32_t newPort = g_port;
+    ret = StartP2pListener(g_ip, &newPort, g_peerUuid);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_TDC_START_SESSION_LISTENER_FAILED);
+    EXPECT_EQ(g_p2pSessionInfo.p2pSessionPort, -1);
+    /* old peer device info is cleared, only the new peerUuid is added */
+    EXPECT_EQ(g_p2pSessionInfo.peerDeviceInfoList->cnt, 1);
+    StopP2pSessionListener();
+}
+
+/*
+ * @tc.name: CheckAndAddPeerDeviceInfoTest001
+ * @tc.desc: test CheckAndAddPeerDeviceInfo with duplicated uuid and null list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, CheckAndAddPeerDeviceInfoTest001, TestSize.Level1)
+{
+    int32_t ret = CreateP2pListenerList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ClearTestP2pListenerList();
+    CheckAndAddPeerDeviceInfo(g_uuid);
+    EXPECT_EQ(g_p2pSessionInfo.peerDeviceInfoList->cnt, 1);
+    /* duplicated uuid is not added again */
+    CheckAndAddPeerDeviceInfo(g_uuid);
+    EXPECT_EQ(g_p2pSessionInfo.peerDeviceInfoList->cnt, 1);
+    /* peerDeviceInfoList is null: return directly */
+    DestroySoftBusList(g_p2pSessionInfo.peerDeviceInfoList);
+    g_p2pSessionInfo.peerDeviceInfoList = nullptr;
+    CheckAndAddPeerDeviceInfo(g_uuid);
+    /* restore list for following cases */
+    ret = CreateP2pListenerList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: StopP2pListenerByRemoteUuidTest002
+ * @tc.desc: test StopP2pListenerByRemoteUuid when peerUuid is not found
+ *           and when list count is still above zero after deleting
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, StopP2pListenerByRemoteUuidTest002, TestSize.Level1)
+{
+    int32_t ret = CreateP2pListenerList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    StopP2pSessionListener();
+    int32_t port = g_port;
+    ret = StartP2pListener(g_localIp, &port, g_uuid);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    CheckAndAddPeerDeviceInfo(g_peerUuid);
+    EXPECT_EQ(g_p2pSessionInfo.peerDeviceInfoList->cnt, 2);
+    /* peerUuid not found in the list */
+    /* g_udid 与 g_uuid 取值相同会误删节点，改用链表中不存在的 uuid */
+    StopP2pListenerByRemoteUuid("ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF02");
+    EXPECT_EQ(g_p2pSessionInfo.peerDeviceInfoList->cnt, 2);
+    /* matched but count is still above zero: listener keeps running */
+    StopP2pListenerByRemoteUuid(g_peerUuid);
+    EXPECT_EQ(g_p2pSessionInfo.peerDeviceInfoList->cnt, 1);
+    EXPECT_GT(g_p2pSessionInfo.p2pSessionPort, 0);
+    /* matched and count becomes zero: stop listener and clear session info */
+    StopP2pListenerByRemoteUuid(g_uuid);
+    EXPECT_EQ(g_p2pSessionInfo.peerDeviceInfoList->cnt, 0);
+    EXPECT_EQ(g_p2pSessionInfo.p2pSessionPort, -1);
+}
+
+/*
+ * @tc.name: NotifyP2pSessionConnClearTest002
+ * @tc.desc: test NotifyP2pSessionConnClear to traverse the list,
+ *           notify open failed and free each session conn
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, NotifyP2pSessionConnClearTest002, TestSize.Level1)
+{
+    IServerChannelCallBack *testCallBack = TestTransServerGetChannelCb();
+    ASSERT_NE(testCallBack, nullptr);
+    ASSERT_EQ(TransTdcSetCallBack(testCallBack), SOFTBUS_OK);
+    ListNode head;
+    ListInit(&head);
+    SessionConn *connFirst = TestSetSessionConn();
+    ASSERT_NE(connFirst, nullptr);
+    connFirst->channelId = 135;
+    SessionConn *connSecond = TestSetSessionConn();
+    ASSERT_NE(connSecond, nullptr);
+    connSecond->channelId = 136;
+    ListAdd(&head, &connFirst->node);
+    ListAdd(&head, &connSecond->node);
+    NotifyP2pSessionConnClear(&head);
+    /* 产品 NotifyP2pSessionConnClear 只释放节点内存、不从 head 摘链，调用后 head 仍非空 */
+    EXPECT_FALSE(IsListEmpty(&head));
+}
+
+/*
+ * @tc.name: OpenAuthConnTest003
+ * @tc.desc: test OpenAuthConn with CONNECT_HML,
+ *           AuthGetHmlConnInfo fails and fallback AuthGetPreferConnInfoWithoutSle fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OpenAuthConnTest003, TestSize.Level1)
+{
+    NiceMock<TransTcpDirectCommonInterfaceMock> TransTcpDirectP2pMock;
+    EXPECT_CALL(TransTcpDirectP2pMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_OK));
+    uint32_t reqId = 2;
+    int32_t ret = OpenAuthConn(g_uuid, reqId, false, CONNECT_HML);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_OPEN_AUTH_CONN_FAILED);
+}
+
+/*
+ * @tc.name: OnAuthConnOpenedTest003
+ * @tc.desc: test OnAuthConnOpened when no session conn matches the requestId,
+ *           early exit without open fail callback
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OnAuthConnOpenedTest003, TestSize.Level1)
+{
+    AuthHandle authHandle = { .authId = 1, .type = AUTH_LINK_TYPE_WIFI };
+    OnAuthConnOpened(999999, authHandle);
+}
+
+/*
+ * @tc.name: OnAuthConnOpenFailedTest002
+ * @tc.desc: test OnAuthConnOpenFailed when no session conn matches the requestId
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OnAuthConnOpenFailedTest002, TestSize.Level1)
+{
+    OnAuthConnOpenFailed(999998, SOFTBUS_TRANS_OPEN_AUTH_CONN_FAILED);
+}
+
+/*
+ * @tc.name: OnVerifyP2pRequestTest002
+ * @tc.desc: test OnVerifyP2pRequest when unpack success
+ *           but getting remote uuid by auth handle fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OnVerifyP2pRequestTest002, TestSize.Level1)
+{
+    AuthHandle authHandle = { .authId = 1, .type = AUTH_LINK_TYPE_WIFI };
+    NiceMock<TransTcpDirectCommonInterfaceMock> TransTcpDirectP2pMock;
+    EXPECT_CALL(TransTcpDirectP2pMock, AuthGetDeviceUuid).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    VerifyP2pInfo info = { 0 };
+    info.myIp = g_localIp;
+    info.myPort = g_port;
+    info.peerIp = g_ip;
+    info.protocol = LNN_PROTOCOL_IP;
+    info.myUid = 1;
+    char *msg = VerifyP2pPack(&info);
+    ASSERT_TRUE(msg != nullptr);
+    cJSON *json = cJSON_Parse(msg);
+    cJSON_free(msg);
+    ASSERT_TRUE(json != nullptr);
+    /* unpack success, fail to get remote uuid */
+    int32_t ret = OnVerifyP2pRequest(authHandle, 1, json, true);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    cJSON_Delete(json);
+}
+
+/*
+ * @tc.name: OnVerifyP2pReplyTest004
+ * @tc.desc: test OnVerifyP2pReply when no session conn matches the seq
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OnVerifyP2pReplyTest004, TestSize.Level1)
+{
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_TRUE(json != nullptr);
+    int32_t ret = OnVerifyP2pReply(1, 88887777, json);
+    EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
+    cJSON_Delete(json);
+}
+
+/*
+ * @tc.name: OnVerifyP2pReplyTest005
+ * @tc.desc: test OnVerifyP2pReply when VerifyP2pUnPack fails,
+ *           channel open fail is notified and session conn is deleted
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OnVerifyP2pReplyTest005, TestSize.Level1)
+{
+    IServerChannelCallBack *testCallBack = TestTransServerGetChannelCb();
+    ASSERT_NE(testCallBack, nullptr);
+    ASSERT_EQ(TransTdcSetCallBack(testCallBack), SOFTBUS_OK);
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    int32_t channelId = 137;
+    int64_t req = 6666;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = channelId;
+    conn->req = req;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_TRUE(json != nullptr);
+    int32_t ret = OnVerifyP2pReply(1, req, json);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_VERIFY_P2P_FAILED);
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(GetSessionConnById(channelId, &check), SOFTBUS_OK);
+    cJSON_Delete(json);
+}
+
+/*
+ * @tc.name: OnP2pVerifyMsgReceivedTest002
+ * @tc.desc: test OnP2pVerifyMsgReceived with invalid data, invalid length,
+ *           parse json fail and invalid msgType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OnP2pVerifyMsgReceivedTest002, TestSize.Level1)
+{
+    int32_t channelId = 1;
+    /* data is null and len is too small */
+    OnP2pVerifyMsgReceived(channelId, nullptr, 0);
+    char small[sizeof(int64_t)] = { 0 };
+    OnP2pVerifyMsgReceived(channelId, small, sizeof(small));
+    /* parse json fail */
+    char raw[sizeof(int64_t) + sizeof(int64_t) + 8] = { 0 };
+    int64_t msgType = P2P_VERIFY_REPLY;
+    (void)memcpy_s(raw, sizeof(raw), &msgType, sizeof(int64_t));
+    (void)memcpy_s(raw + sizeof(int64_t) + sizeof(int64_t), 8, "not json", 8);
+    OnP2pVerifyMsgReceived(channelId, raw, sizeof(raw));
+    /* invalid msgType */
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_TRUE(json != nullptr);
+    char *str = cJSON_PrintUnformatted(json);
+    cJSON_Delete(json);
+    ASSERT_TRUE(str != nullptr);
+    uint32_t len = sizeof(int64_t) + sizeof(int64_t) + strlen(str) + 1;
+    char *data = static_cast<char *>(SoftBusCalloc(len));
+    ASSERT_TRUE(data != nullptr);
+    int64_t invalidType = 99;
+    (void)memcpy_s(data, len, &invalidType, sizeof(int64_t));
+    (void)strcpy_s(data + sizeof(int64_t) + sizeof(int64_t), len - sizeof(int64_t) - sizeof(int64_t), str);
+    cJSON_free(str);
+    OnP2pVerifyMsgReceived(channelId, data, len);
+    SoftBusFree(data);
+}
+
+/*
+ * @tc.name: OnAuthDataRecvTest002
+ * @tc.desc: test OnAuthDataRecv with data length less than one,
+ *           authHandle type out of range, unmatched module and parse json fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OnAuthDataRecvTest002, TestSize.Level1)
+{
+    AuthHandle authHandle = { .authId = 1, .type = AUTH_LINK_TYPE_WIFI };
+    AuthHandle invalidHandle = { .authId = 1, .type = AUTH_LINK_TYPE_MAX };
+    const char *str = "data";
+    AuthTransData data = {
+        .module = MODULE_P2P_LISTEN,
+        .flag = FLAG_REPLY,
+        .seq = 1,
+        .len = 0,
+        .data = (const uint8_t *)str,
+    };
+    /* data len < 1 */
+    OnAuthDataRecv(authHandle, &data);
+    /* authHandle type out of range */
+    data.len = AUTH_TRANS_DATA_LEN;
+    OnAuthDataRecv(invalidHandle, &data);
+    /* module is not MODULE_P2P_LISTEN and MODULE_SESSION_KEY_AUTH */
+    data.module = -1;
+    OnAuthDataRecv(authHandle, &data);
+    /* parse json fail */
+    data.module = MODULE_P2P_LISTEN;
+    OnAuthDataRecv(authHandle, &data);
+}
+
+/*
+ * @tc.name: ConnectSocketDirectPeerTest003
+ * @tc.desc: test ConnectSocketDirectPeer with too long addr and htp protocol
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, ConnectSocketDirectPeerTest003, TestSize.Level1)
+{
+    /* addr is too long: strcpy_s fail */
+    char longAddr[IP_LEN + 1];
+    (void)memset_s(longAddr, sizeof(longAddr), 'A', IP_LEN);
+    longAddr[IP_LEN] = '\0';
+    int32_t ret = ConnectSocketDirectPeer(longAddr, g_port, g_ip, 0);
+    EXPECT_EQ(ret, SOFTBUS_STRCPY_ERR);
+    /* htp protocol: get mac fail or connect fail */
+    ret = ConnectSocketDirectPeer(g_ip, g_port, g_localIp, LNN_PROTOCOL_HTP);
+    EXPECT_NE(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: StartTransP2pDirectListenerTest002
+ * @tc.desc: test StartTransP2pDirectListener with CONNECT_P2P of non-hml addr,
+ *           CONNECT_HML and isFlashLight degrade branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, StartTransP2pDirectListenerTest002, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    (void)strcpy_s(conn->appInfo.myData.addr, IP_LEN, g_ip);
+    conn->appInfo.myData.port = g_port;
+    (void)strcpy_s(conn->appInfo.peerData.deviceId, DEVICE_ID_SIZE_MAX, g_uuid);
+    /* CONNECT_P2P with non-hml addr: start p2p listener fail */
+    int32_t ret = StartTransP2pDirectListener(CONNECT_P2P, conn, &conn->appInfo, false);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    EXPECT_EQ(conn->appInfo.fdProtocol, LNN_PROTOCOL_IP);
+    /* CONNECT_HML: start hml listener fail */
+    ret = StartTransP2pDirectListener(CONNECT_HML, conn, &conn->appInfo, false);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    /* isFlashLight: ClientOpenHtpChannelPacked result then degrade, start listener fail */
+    conn->appInfo.isFlashLight = true;
+    ret = StartTransP2pDirectListener(CONNECT_P2P, conn, &conn->appInfo, false);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: OpenP2pDirectChannelTest002
+ * @tc.desc: test OpenP2pDirectChannel with keyType KEY_TYPE_META,
+ *           StartVerifyP2pInfo fails and session conn is cleaned up
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectP2pTest, OpenP2pDirectChannelTest002, TestSize.Level1)
+{
+    NiceMock<TransTcpDirectCommonInterfaceMock> TransTcpDirectP2pMock;
+    EXPECT_CALL(TransTcpDirectP2pMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_OK));
+    int32_t ret = CreateP2pListenerList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    (void)strcpy_s(appInfo->myData.addr, IP_LEN, g_localIp);
+    appInfo->myData.pid = 1;
+    appInfo->myData.uid = 1;
+    (void)strcpy_s(appInfo->myData.pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName);
+    (void)strcpy_s(appInfo->myData.sessionName, SESSION_NAME_MAX_LEN, g_sessionName);
+    (void)strcpy_s(appInfo->peerData.deviceId, DEVICE_ID_SIZE_MAX, "device_not_exist");
+    appInfo->keyType = KEY_TYPE_META;
+    appInfo->routeType = WIFI_P2P;
+    ConnectOption connInfo;
+    (void)memset_s(&connInfo, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    connInfo.type = CONNECT_P2P;
+    int32_t channelId = 0;
+    ret = OpenP2pDirectChannel(appInfo, &connInfo, &channelId);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    EXPECT_EQ(channelId, 0);
+    SoftBusFree(appInfo);
+    StopP2pSessionListener();
 }
 }

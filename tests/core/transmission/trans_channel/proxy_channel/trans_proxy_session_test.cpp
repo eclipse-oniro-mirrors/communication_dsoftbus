@@ -34,8 +34,6 @@ using namespace testing::ext;
 
 class SoftbusTransProxySessionInterface {
 public:
-    
-    virtual int32_t TransProxyGetChannelCapaByChanId(int32_t channelId, uint32_t *channelCapability) = 0;
 
     virtual cJSON *cJSON_CreateObject(void) = 0;
 };
@@ -48,9 +46,6 @@ public:
     }
     SoftbusTransProxySessionMock();
     ~SoftbusTransProxySessionMock();
-    
-    MOCK_METHOD(int32_t, TransProxyGetChannelCapaByChanId,
-        (int32_t channelId, uint32_t *channelCapability), (override));
 
     MOCK_METHOD(cJSON *, cJSON_CreateObject, (), (override));
 
@@ -68,13 +63,6 @@ SoftbusTransProxySessionMock::SoftbusTransProxySessionMock()
 SoftbusTransProxySessionMock::~SoftbusTransProxySessionMock()
 {
     gmock_ = nullptr;
-}
-
-
-int32_t TransProxyGetChannelCapaByChanId(int32_t channelId, uint32_t *channelCapability)
-{
-    std::cout << "TransProxyGetChannelCapaByChanId mock calling enter" << std::endl;
-    return SoftbusTransProxySessionMock::GetMockObj().TransProxyGetChannelCapaByChanId(channelId, channelCapability);
 }
 
 cJSON *cJSON_CreateObject()
@@ -139,7 +127,7 @@ HWTEST_F(TransProxySessionTest, NotifyNetworkingMsgReceived002, TestSize.Level1)
     const char *data = "njfejfjpfjewpfqpFHEQWP";
     uint32_t channelCapability = 1u;
 
-    SoftbusTransProxySessionMock networkObj;
+    SoftbusTransProxyNetworkMock networkObj;
     EXPECT_CALL(networkObj, TransProxyGetChannelCapaByChanId)
         .WillRepeatedly(DoAll(SetArgPointee<1>(channelCapability), Return(SOFTBUS_OK)));
 
@@ -158,7 +146,7 @@ HWTEST_F(TransProxySessionTest, NotifyNetworkingMsgReceived003, TestSize.Level1)
     const char *data = "njfejfjpfjewpfqpFHEQWP";
     uint32_t channelCapability = 1u;
 
-    SoftbusTransProxySessionMock networkObj;
+    SoftbusTransProxyNetworkMock networkObj;
     EXPECT_CALL(networkObj, TransProxyGetChannelCapaByChanId)
         .WillRepeatedly(DoAll(SetArgPointee<1>(channelCapability), Return(SOFTBUS_OK)));
 

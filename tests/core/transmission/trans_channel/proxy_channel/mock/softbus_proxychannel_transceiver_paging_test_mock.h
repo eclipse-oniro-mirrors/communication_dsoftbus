@@ -43,6 +43,7 @@ public:
     virtual int32_t TransPagingAckHandshake(ProxyChannelInfo *chan, int32_t retCode) = 0;
     virtual int32_t LnnAsyncCallbackDelayHelper(SoftBusLooper *looper, LnnAsyncCallbackFunc callback,
         void *para, uint64_t delayMillis) = 0;
+    virtual int32_t GenerateChannelId(bool isTdcChannel) = 0;
 };
 
 class SoftbusProxychannelTransceiverPagingInterfaceMock : public SoftbusProxychannelTransceiverPagingInterface {
@@ -60,6 +61,7 @@ public:
     MOCK_METHOD2(TransPagingAckHandshake, int32_t (ProxyChannelInfo *chan, int32_t retCode));
     MOCK_METHOD4(LnnAsyncCallbackDelayHelper, int32_t (SoftBusLooper *looper, LnnAsyncCallbackFunc callback,
         void *para, uint64_t delayMillis));
+    MOCK_METHOD1(GenerateChannelId, int32_t (bool isTdcChannel));
 };
 } // namespace OHOS
 #endif // SOFTBUS_PROXYCHANNEL_TRANSCEIVER_PAGING_TEST_H

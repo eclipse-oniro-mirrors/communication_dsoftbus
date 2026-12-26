@@ -1496,4 +1496,1079 @@ HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseD2DDataTest001, TestSize
     ret = TransProxyParseD2DData(data, len);
     EXPECT_EQ(SOFTBUS_TRANS_NODE_NOT_FOUND, ret);
 }
+
+/*
+ * @tc.name: UnpackProxyExternalMessageHeadTest101
+ * @tc.desc: test unpack proxy external message head with invalid param.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, UnpackProxyExternalMessageHeadTest101, TestSize.Level1)
+{
+    ProxyMessage msg;
+    (void)memset_s(&msg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    char data[TEST_DATA_LEN] = {0};
+
+    int32_t ret = UnpackProxyExternalMessageHead(nullptr, TEST_DATA_LEN, &msg);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = UnpackProxyExternalMessageHead(data, TEST_DATA_LEN, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = UnpackProxyExternalMessageHead(data, PROXY_CHANNEL_EXTERNAL_HEAD_LEN - 1, &msg);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: UnpackProxyExternalMessageHeadTest102
+ * @tc.desc: test unpack proxy external message head success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, UnpackProxyExternalMessageHeadTest102, TestSize.Level1)
+{
+    ProxyMessage msg;
+    (void)memset_s(&msg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    char data[TEST_DATA_LEN] = {0};
+    char *ptr = data;
+    *ptr = 1;
+    ptr += sizeof(uint8_t);
+    *ptr = 1;
+    ptr += sizeof(uint8_t);
+    *(uint16_t *)ptr = SoftBusLEtoBEs((uint16_t)5);
+    ptr += sizeof(uint16_t);
+    *(uint16_t *)ptr = SoftBusLEtoBEs((uint16_t)6);
+    ptr += sizeof(uint16_t);
+    *(uint16_t *)ptr = SoftBusLEtoBEs((uint16_t)0);
+    ptr += sizeof(uint16_t);
+    *(uint64_t *)ptr = SoftBusLEtoBEll((uint64_t)7);
+
+    int32_t ret = UnpackProxyExternalMessageHead(data, PROXY_CHANNEL_EXTERNAL_HEAD_LEN + 1, &msg);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(1, msg.msgHead.cipher);
+    EXPECT_EQ(5, msg.msgHead.peerId);
+    EXPECT_EQ(6, msg.msgHead.myId);
+    EXPECT_EQ(0, msg.msgHead.reserved);
+    EXPECT_EQ(7, msg.authHandle.authId);
+    EXPECT_EQ(1, msg.dataLen);
+}
+
+/*
+ * @tc.name: TransProxyParseMessageHeadTest101
+ * @tc.desc: test parse proxy message head with invalid message len.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseMessageHeadTest101, TestSize.Level1)
+{
+    ProxyMessage msg;
+    (void)memset_s(&msg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    char data[TEST_DATA_LEN] = {0};
+
+    int32_t ret = TransProxyParseMessageHead(data, PROXY_CHANNEL_HEAD_LEN - 1, &msg);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: TransProxyParseMessageHeadTest102
+ * @tc.desc: test parse proxy message head success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseMessageHeadTest102, TestSize.Level1)
+{
+    ProxyMessage msg;
+    (void)memset_s(&msg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    char data[TEST_DATA_LEN] = {0};
+    char *ptr = data;
+    *ptr = 1;
+    ptr += sizeof(uint8_t);
+    *ptr = 1;
+    ptr += sizeof(uint8_t);
+    *(uint16_t *)ptr = SoftBusLEtoBEs((uint16_t)5);
+    ptr += sizeof(uint16_t);
+    *(uint16_t *)ptr = SoftBusLEtoBEs((uint16_t)6);
+    ptr += sizeof(uint16_t);
+    *(uint16_t *)ptr = SoftBusLEtoBEs((uint16_t)0);
+
+    int32_t ret = TransProxyParseMessageHead(data, PROXY_CHANNEL_HEAD_LEN + 1, &msg);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(1, msg.msgHead.cipher);
+    EXPECT_EQ(5, msg.msgHead.peerId);
+    EXPECT_EQ(6, msg.msgHead.myId);
+    EXPECT_EQ(0, msg.msgHead.reserved);
+    EXPECT_EQ(AUTH_INVALID_ID, msg.authHandle.authId);
+    EXPECT_EQ(1, msg.dataLen);
+}
+
+/*
+ * @tc.name: PackProxyExternalMessageHeadTest101
+ * @tc.desc: test pack proxy external message head with insufficient buffer size.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, PackProxyExternalMessageHeadTest101, TestSize.Level1)
+{
+    ProxyExternalMessageHead msgHead;
+    (void)memset_s(&msgHead, sizeof(ProxyExternalMessageHead), 0, sizeof(ProxyExternalMessageHead));
+    uint8_t buf[TEST_DATA_LEN] = {0};
+    msgHead.type = 1;
+
+    PackProxyExternalMessageHead(&msgHead, buf, PROXY_CHANNEL_EXTERNAL_HEAD_LEN - 1);
+    EXPECT_EQ(0, buf[0]);
+}
+
+/*
+ * @tc.name: PackProxyExternalMessageHeadTest102
+ * @tc.desc: test pack proxy external message head success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, PackProxyExternalMessageHeadTest102, TestSize.Level1)
+{
+    ProxyExternalMessageHead msgHead;
+    (void)memset_s(&msgHead, sizeof(ProxyExternalMessageHead), 0, sizeof(ProxyExternalMessageHead));
+    msgHead.type = 1;
+    msgHead.cipher = 1;
+    msgHead.myId = 5;
+    msgHead.peerId = 6;
+    msgHead.reserved = 0;
+    msgHead.authId = 7;
+    uint8_t buf[TEST_DATA_LEN] = {0};
+
+    PackProxyExternalMessageHead(&msgHead, buf, TEST_DATA_LEN);
+    EXPECT_EQ(1, buf[0]);
+    EXPECT_EQ(1, buf[1]);
+    EXPECT_EQ((uint16_t)SoftBusLEtoBEs((uint16_t)5), *(uint16_t *)(buf + sizeof(uint16_t)));
+    EXPECT_EQ((uint16_t)SoftBusLEtoBEs((uint16_t)6), *(uint16_t *)(buf + sizeof(uint16_t) * 2));
+    EXPECT_EQ((uint16_t)SoftBusLEtoBEs((uint16_t)0), *(uint16_t *)(buf + sizeof(uint16_t) * 3));
+    EXPECT_EQ((uint64_t)SoftBusLEtoBEll((uint64_t)7), *(uint64_t *)(buf + sizeof(uint64_t)));
+}
+
+/*
+ * @tc.name: TransProxyPackMessageHeadTest101
+ * @tc.desc: test pack proxy message head with insufficient buffer size.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyPackMessageHeadTest101, TestSize.Level1)
+{
+    ProxyMessageHead msgHead;
+    (void)memset_s(&msgHead, sizeof(ProxyMessageHead), 0, sizeof(ProxyMessageHead));
+    uint8_t buf[TEST_DATA_LEN] = {0};
+    msgHead.type = 1;
+
+    TransProxyPackMessageHead(&msgHead, buf, PROXY_CHANNEL_HEAD_LEN - 1);
+    EXPECT_EQ(0, buf[0]);
+}
+
+/*
+ * @tc.name: TransProxyPackMessageHeadTest102
+ * @tc.desc: test pack proxy message head success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyPackMessageHeadTest102, TestSize.Level1)
+{
+    ProxyMessageHead msgHead;
+    (void)memset_s(&msgHead, sizeof(ProxyMessageHead), 0, sizeof(ProxyMessageHead));
+    msgHead.type = 1;
+    msgHead.cipher = 1;
+    msgHead.myId = 5;
+    msgHead.peerId = 6;
+    msgHead.reserved = 0;
+    uint8_t buf[TEST_DATA_LEN] = {0};
+
+    TransProxyPackMessageHead(&msgHead, buf, TEST_DATA_LEN);
+    EXPECT_EQ(1, buf[0]);
+    EXPECT_EQ(1, buf[1]);
+    EXPECT_EQ((uint16_t)SoftBusLEtoBEs((uint16_t)5), *(uint16_t *)(buf + sizeof(uint16_t)));
+    EXPECT_EQ((uint16_t)SoftBusLEtoBEs((uint16_t)6), *(uint16_t *)(buf + sizeof(uint16_t) * 2));
+    EXPECT_EQ((uint16_t)SoftBusLEtoBEs((uint16_t)0), *(uint16_t *)(buf + sizeof(uint16_t) * 3));
+}
+
+/*
+ * @tc.name: TransParseMessageHeadTypeTest101
+ * @tc.desc: test parse proxy message head type with invalid param.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransParseMessageHeadTypeTest101, TestSize.Level1)
+{
+    ProxyMessage msg;
+    (void)memset_s(&msg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    char data[TEST_DATA_LEN] = {0};
+
+    int32_t ret = TransParseMessageHeadType(nullptr, TEST_DATA_LEN, &msg);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = TransParseMessageHeadType(data, TEST_DATA_LEN, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = TransParseMessageHeadType(data, 1, &msg);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: TransParseMessageHeadTypeTest102
+ * @tc.desc: Should return SOFTBUS_OK when given valid version and type.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransParseMessageHeadTypeTest102, TestSize.Level1)
+{
+    ProxyMessage msg;
+    (void)memset_s(&msg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    char data[TEST_DATA_LEN] = {0};
+    data[0] = (char)((VERSION << VERSION_SHIFT) | PROXYCHANNEL_MSG_TYPE_HANDSHAKE);
+
+    int32_t ret = TransParseMessageHeadType(data, TEST_DATA_LEN, &msg);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(PROXYCHANNEL_MSG_TYPE_HANDSHAKE, msg.msgHead.type);
+}
+
+/*
+ * @tc.name: TransParseMessageHeadTypeTest103
+ * @tc.desc: Should return SOFTBUS_TRANS_INVALID_MESSAGE_TYPE when version or type not supported.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransParseMessageHeadTypeTest103, TestSize.Level1)
+{
+    ProxyMessage msg;
+    (void)memset_s(&msg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    char data[TEST_DATA_LEN] = {0};
+
+    data[0] = (char)((TEST_INVALID_HEAD_VERSION << VERSION_SHIFT) | PROXYCHANNEL_MSG_TYPE_HANDSHAKE);
+    int32_t ret = TransParseMessageHeadType(data, TEST_DATA_LEN, &msg);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_MESSAGE_TYPE, ret);
+
+    data[0] = (char)((VERSION << VERSION_SHIFT) | PROXYCHANNEL_MSG_TYPE_MAX);
+    ret = TransParseMessageHeadType(data, TEST_DATA_LEN, &msg);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_MESSAGE_TYPE, ret);
+}
+
+/*
+ * @tc.name: TransProxyPackMessageTest003
+ * @tc.desc: Should return SOFTBUS_INVALID_PARAM when input data len is zero.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyPackMessageTest003, TestSize.Level1)
+{
+    ProxyMessageHead msg;
+    (void)memset_s(&msg, sizeof(ProxyMessageHead), 0, sizeof(ProxyMessageHead));
+    ProxyDataInfo dataInfo;
+    (void)memset_s(&dataInfo, sizeof(ProxyDataInfo), 0, sizeof(ProxyDataInfo));
+    char data[TEST_DATA_LEN] = {0};
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    dataInfo.inData = reinterpret_cast<uint8_t *>(data);
+    dataInfo.inLen = 0;
+
+    int32_t ret = TransProxyPackMessage(&msg, authHandle, &dataInfo);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: TransProxyParseMessageTest014
+ * @tc.desc: Should return SOFTBUS_INVALID_PARAM when message len not greater than head len.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseMessageTest014, TestSize.Level1)
+{
+    ProxyMessage outMsg;
+    (void)memset_s(&outMsg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    char data[TEST_DATA_LEN] = {0};
+
+    int32_t ret = TransProxyParseMessage(data, PROXY_CHANNEL_HEAD_LEN, &outMsg, &authHandle, false);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: TransProxyParseMessageTest015
+ * @tc.desc: test parse proxy message with plaintext cipher success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseMessageTest015, TestSize.Level1)
+{
+    ProxyMessage outMsg;
+    (void)memset_s(&outMsg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    char data[TEST_DATA_LEN] = {0};
+    data[0] = (char)((VERSION << VERSION_SHIFT) | PROXYCHANNEL_MSG_TYPE_NORMAL);
+    data[1] = 0;
+
+    int32_t ret = TransProxyParseMessage(data, TEST_DATA_LEN, &outMsg, &authHandle, false);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ASSERT_TRUE(outMsg.data != nullptr);
+    EXPECT_EQ(TEST_DATA_LEN - (int32_t)sizeof(ProxyMessageHead), outMsg.dataLen);
+    SoftBusFree(outMsg.data);
+}
+
+/*
+ * @tc.name: TransProxyParseMessageTest016
+ * @tc.desc: Should return SOFTBUS_TRANS_INVALID_DATA_LENGTH when encrypted data len is too small.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseMessageTest016, TestSize.Level1)
+{
+    ProxyMessage outMsg;
+    (void)memset_s(&outMsg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    char data[TEST_DATA_LEN] = {0};
+    data[0] = (char)((VERSION << VERSION_SHIFT) | PROXYCHANNEL_MSG_TYPE_HANDSHAKE);
+    data[1] = ENCRYPTED;
+
+    int32_t ret = TransProxyParseMessage(
+        data, PROXY_CHANNEL_HEAD_LEN + (int32_t)sizeof(uint32_t), &outMsg, &authHandle, false);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+}
+
+/*
+ * @tc.name: TransProxyParseMessageTest017
+ * @tc.desc: Should return SOFTBUS_AUTH_NOT_FOUND when get auth id by handshake msg fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseMessageTest017, TestSize.Level1)
+{
+    ProxyMessage outMsg;
+    (void)memset_s(&outMsg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    outMsg.connId = TEST_NUMBER_SEVEN;
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    char data[TEST_DATA_LEN] = {0};
+    data[0] = (char)((VERSION << VERSION_SHIFT) | PROXYCHANNEL_MSG_TYPE_HANDSHAKE);
+    data[1] = ENCRYPTED;
+
+    int32_t ret = TransProxyParseMessage(data, TEST_DATA_LEN, &outMsg, &authHandle, false);
+    EXPECT_EQ(SOFTBUS_AUTH_NOT_FOUND, ret);
+}
+
+/*
+ * @tc.name: TransProxyParseMessageTest018
+ * @tc.desc: Should return SOFTBUS_AUTH_NOT_FOUND when get auth id by channel id fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseMessageTest018, TestSize.Level1)
+{
+    ProxyMessage outMsg;
+    (void)memset_s(&outMsg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    outMsg.connId = TEST_NUMBER_SEVEN;
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    char data[TEST_DATA_LEN] = {0};
+    data[0] = (char)((VERSION << VERSION_SHIFT) | PROXYCHANNEL_MSG_TYPE_KEEPALIVE);
+    data[1] = ENCRYPTED;
+
+    int32_t ret = TransProxyParseMessage(data, TEST_DATA_LEN, &outMsg, &authHandle, false);
+    EXPECT_EQ(SOFTBUS_AUTH_NOT_FOUND, ret);
+}
+
+/*
+ * @tc.name: TransProxyParseMessageTest019
+ * @tc.desc: Should return SOFTBUS_DECRYPT_ERR when decrypt external head message fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyParseMessageTest019, TestSize.Level1)
+{
+    ProxyMessage outMsg;
+    (void)memset_s(&outMsg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    outMsg.connId = TEST_NUMBER_SEVEN;
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    char data[TEST_DATA_LEN] = {0};
+    data[0] = (char)((VERSION << VERSION_SHIFT) | PROXYCHANNEL_MSG_TYPE_HANDSHAKE);
+    data[1] = ENCRYPTED;
+    *(uint64_t *)(data + sizeof(uint64_t)) = SoftBusLEtoBEll((uint64_t)TEST_NUMBER_SEVEN);
+
+    int32_t ret = TransProxyParseMessage(data, TEST_DATA_LEN, &outMsg, &authHandle, true);
+    EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
+}
+
+/*
+ * @tc.name: SelectAuthTypeTest101
+ * @tc.desc: test select auth type with tcp connection info success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, SelectAuthTypeTest101, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    ConnectionInfo info;
+    (void)memset_s(&info, sizeof(ConnectionInfo), 0, sizeof(ConnectionInfo));
+    info.type = CONNECT_TCP;
+    const char *addr = "192.168.0.1";
+    (void)strcpy_s(info.socketInfo.addr, sizeof(info.socketInfo.addr), addr);
+
+    int32_t ret = SelectAuthType(&connInfo, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(AUTH_LINK_TYPE_WIFI, connInfo.type);
+    EXPECT_STREQ(addr, connInfo.info.ipInfo.ip);
+}
+
+/*
+ * @tc.name: SelectAuthTypeTest102
+ * @tc.desc: test select auth type with br connection info success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, SelectAuthTypeTest102, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    ConnectionInfo info;
+    (void)memset_s(&info, sizeof(ConnectionInfo), 0, sizeof(ConnectionInfo));
+    info.type = CONNECT_BR;
+    const char *brMac = "aa:bb:cc:dd:ee:ff";
+    (void)strcpy_s(info.brInfo.brMac, sizeof(info.brInfo.brMac), brMac);
+
+    int32_t ret = SelectAuthType(&connInfo, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(AUTH_LINK_TYPE_BR, connInfo.type);
+    EXPECT_STREQ(brMac, connInfo.info.brInfo.brMac);
+}
+
+/*
+ * @tc.name: SelectAuthTypeTest103
+ * @tc.desc: test select auth type with ble connection info success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, SelectAuthTypeTest103, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    ConnectionInfo info;
+    (void)memset_s(&info, sizeof(ConnectionInfo), 0, sizeof(ConnectionInfo));
+    info.type = CONNECT_BLE;
+    const char *bleMac = "aa:bb:cc:dd:ee:ff";
+    (void)strcpy_s(info.bleInfo.bleMac, sizeof(info.bleInfo.bleMac), bleMac);
+    (void)memset_s(info.bleInfo.deviceIdHash, sizeof(info.bleInfo.deviceIdHash), 1,
+        sizeof(info.bleInfo.deviceIdHash));
+    info.bleInfo.protocol = BLE_COC;
+    info.bleInfo.psm = 2;
+
+    int32_t ret = SelectAuthType(&connInfo, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(AUTH_LINK_TYPE_BLE, connInfo.type);
+    EXPECT_STREQ(bleMac, connInfo.info.bleInfo.bleMac);
+    EXPECT_EQ(0, memcmp(connInfo.info.bleInfo.deviceIdHash, info.bleInfo.deviceIdHash, UDID_HASH_LEN));
+    EXPECT_EQ((int32_t)info.bleInfo.psm, connInfo.info.bleInfo.psm);
+}
+
+/*
+ * @tc.name: SelectAuthTypeTest104
+ * @tc.desc: test select auth type with sle connection info success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, SelectAuthTypeTest104, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    ConnectionInfo info;
+    (void)memset_s(&info, sizeof(ConnectionInfo), 0, sizeof(ConnectionInfo));
+    info.type = CONNECT_SLE;
+    info.sleInfo.protocol = SLE_PORT;
+
+    int32_t ret = SelectAuthType(&connInfo, &info);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(AUTH_LINK_TYPE_SLE, connInfo.type);
+    EXPECT_EQ((int32_t)info.sleInfo.protocol, (int32_t)connInfo.info.sleInfo.protocol);
+}
+
+/*
+ * @tc.name: SelectAuthTypeTest105
+ * @tc.desc: Should return SOFTBUS_TRANS_UNEXPECTED_CONN_TYPE when given invalid conn type.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, SelectAuthTypeTest105, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    ConnectionInfo info;
+    (void)memset_s(&info, sizeof(ConnectionInfo), 0, sizeof(ConnectionInfo));
+    info.type = (ConnectType)99;
+
+    int32_t ret = SelectAuthType(&connInfo, &info);
+    EXPECT_EQ(SOFTBUS_TRANS_UNEXPECTED_CONN_TYPE, ret);
+}
+
+/*
+ * @tc.name: ConvertBrConnInfo2BleConnInfoTest101
+ * @tc.desc: Should return fail when get remote udid by bt mac fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, ConvertBrConnInfo2BleConnInfoTest101, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    connInfo.type = AUTH_LINK_TYPE_BR;
+    (void)strcpy_s(connInfo.info.brInfo.brMac, BT_MAC_LEN, "aa:bb:cc:dd:ee:ff");
+
+    int32_t ret = ConvertBrConnInfo2BleConnInfo(&connInfo);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ConvertBleConnInfo2BrConnInfoTest101
+ * @tc.desc: Should return fail when get remote bt mac by udid hash fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, ConvertBleConnInfo2BrConnInfoTest101, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    connInfo.type = AUTH_LINK_TYPE_BLE;
+    (void)memset_s(connInfo.info.bleInfo.deviceIdHash, UDID_HASH_LEN, 1, UDID_HASH_LEN);
+
+    int32_t ret = ConvertBleConnInfo2BrConnInfo(&connInfo);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ConvertSleConnInfo2BleConnInfoTest101
+ * @tc.desc: Should return fail when get remote udid by sle networkId fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, ConvertSleConnInfo2BleConnInfoTest101, TestSize.Level1)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    connInfo.type = AUTH_LINK_TYPE_SLE;
+
+    int32_t ret = ConvertSleConnInfo2BleConnInfo(&connInfo);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: GetRemoteUdidByBtMacTest101
+ * @tc.desc: Should return fail when get network id by bt mac fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, GetRemoteUdidByBtMacTest101, TestSize.Level1)
+{
+    char udid[UDID_BUF_LEN] = {0};
+    int32_t ret = GetRemoteUdidByBtMac("aa:bb:cc:dd:ee:ff", udid, UDID_BUF_LEN);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: GetRemoteBtMacByUdidHashTest101
+ * @tc.desc: Should return fail when get network id by udid hash fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, GetRemoteBtMacByUdidHashTest101, TestSize.Level1)
+{
+    uint8_t udidHash[UDID_HASH_LEN] = {0};
+    char brMac[BT_MAC_LEN] = {0};
+    int32_t ret = GetRemoteBtMacByUdidHash(udidHash, UDID_HASH_LEN, brMac, BT_MAC_LEN);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: GetAuthIdReDecryptTest101
+ * @tc.desc: Should return fail when get auth conn info fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, GetAuthIdReDecryptTest101, TestSize.Level1)
+{
+    ProxyMessage msg;
+    (void)memset_s(&msg, sizeof(ProxyMessage), 0, sizeof(ProxyMessage));
+    char data[TEST_DATA_LEN] = {0};
+    msg.data = data;
+    msg.dataLen = TEST_DATA_LEN;
+    msg.connId = TEST_NUMBER_SEVEN;
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+    uint8_t decData[TEST_DATA_LEN] = {0};
+    uint32_t decDataLen = TEST_DATA_LEN;
+
+    int32_t ret = GetAuthIdReDecrypt(&authHandle, &msg, decData, &decDataLen);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: TransProxyGetJsonObjectTest101
+ * @tc.desc: Should return SOFTBUS_PARSE_JSON_ERR when required item is missing.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyGetJsonObjectTest101, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+
+    int32_t ret = TransProxyGetJsonObject(root, &chan);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    (void)AddNumberToJsonObject(root, JSON_KEY_TYPE, APP_TYPE_NORMAL);
+    ret = TransProxyGetJsonObject(root, &chan);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    (void)AddStringToJsonObject(root, JSON_KEY_IDENTITY, "33");
+    ret = TransProxyGetJsonObject(root, &chan);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    (void)AddStringToJsonObject(root, JSON_KEY_DEVICE_ID, "deviceId");
+    ret = TransProxyGetJsonObject(root, &chan);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    (void)AddStringToJsonObject(root, JSON_KEY_SRC_BUS_NAME, "srcSession");
+    ret = TransProxyGetJsonObject(root, &chan);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyGetJsonObjectTest102
+ * @tc.desc: test trans proxy get json object success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyGetJsonObjectTest102, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, JSON_KEY_TYPE, APP_TYPE_NORMAL);
+    (void)AddStringToJsonObject(root, JSON_KEY_IDENTITY, "33");
+    (void)AddStringToJsonObject(root, JSON_KEY_DEVICE_ID, "deviceId");
+    (void)AddStringToJsonObject(root, JSON_KEY_SRC_BUS_NAME, "srcSession");
+    (void)AddStringToJsonObject(root, JSON_KEY_DST_BUS_NAME, "dstSession");
+    (void)AddNumberToJsonObject(root, TRANS_CAPABILITY, 1);
+
+    int32_t ret = TransProxyGetJsonObject(root, &chan);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(APP_TYPE_NORMAL, chan.appInfo.appType);
+    EXPECT_STREQ("33", chan.identity);
+    EXPECT_STREQ("srcSession", chan.appInfo.peerData.sessionName);
+    EXPECT_STREQ("dstSession", chan.appInfo.myData.sessionName);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnpackHandshakeMsgTest101
+ * @tc.desc: Should return error when unpack handshake msg with invalid param or invalid json.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnpackHandshakeMsgTest101, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+
+    int32_t ret = TransProxyUnpackHandshakeMsg(nullptr, &chan, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransProxyUnpackHandshakeMsg("invalid json", nullptr, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    char msg[TEST_DATA_LEN] = "invalid json";
+    ret = TransProxyUnpackHandshakeMsg(msg, &chan, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+}
+
+/*
+ * @tc.name: TransProxyUnpackHandshakeMsgTest102
+ * @tc.desc: Should return SOFTBUS_PARSE_JSON_ERR when required base item is missing.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnpackHandshakeMsgTest102, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, JSON_KEY_TYPE, APP_TYPE_AUTH);
+    (void)AddStringToJsonObject(root, JSON_KEY_IDENTITY, "33");
+    (void)AddStringToJsonObject(root, JSON_KEY_DEVICE_ID, "deviceId");
+    (void)AddStringToJsonObject(root, JSON_KEY_SRC_BUS_NAME, "srcSession");
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+
+    int32_t ret = TransProxyUnpackHandshakeMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnpackHandshakeMsgTest103
+ * @tc.desc: test unpack auth type handshake msg with request id and pkg name.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnpackHandshakeMsgTest103, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, JSON_KEY_TYPE, APP_TYPE_AUTH);
+    (void)AddStringToJsonObject(root, JSON_KEY_IDENTITY, "33");
+    (void)AddStringToJsonObject(root, JSON_KEY_DEVICE_ID, "deviceId");
+    (void)AddStringToJsonObject(root, JSON_KEY_SRC_BUS_NAME, "srcSession");
+    (void)AddStringToJsonObject(root, JSON_KEY_DST_BUS_NAME, "dstSession");
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    int32_t ret = TransProxyUnpackHandshakeMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_HANDSHAKE_GET_REQUEST_FAILED, ret);
+    cJSON_free(str);
+
+    (void)AddStringToJsonObject(root, JSON_KEY_REQUEST_ID, "reqId");
+    str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    ret = TransProxyUnpackHandshakeMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_HANDSHAKE_GET_PKG_FAILED, ret);
+    cJSON_free(str);
+
+    (void)AddStringToJsonObject(root, JSON_KEY_PKG_NAME, "pkgName");
+    str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    ret = TransProxyUnpackHandshakeMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_STREQ("pkgName", chan.appInfo.peerData.pkgName);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnpackHandshakeMsgTest104
+ * @tc.desc: Should return SOFTBUS_TRANS_PROXY_HANDSHAKE_GET_SESSIONKEY_FAILED when unpack inner msg.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnpackHandshakeMsgTest104, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, JSON_KEY_TYPE, APP_TYPE_INNER);
+    (void)AddStringToJsonObject(root, JSON_KEY_IDENTITY, "33");
+    (void)AddStringToJsonObject(root, JSON_KEY_DEVICE_ID, "deviceId");
+    (void)AddStringToJsonObject(root, JSON_KEY_SRC_BUS_NAME, "srcSession");
+    (void)AddStringToJsonObject(root, JSON_KEY_DST_BUS_NAME, "dstSession");
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+
+    int32_t ret = TransProxyUnpackHandshakeMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_HANDSHAKE_GET_SESSIONKEY_FAILED, ret);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnpackHandshakeMsgTest105
+ * @tc.desc: test unpack normal handshake msg with channel auth flag success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnpackHandshakeMsgTest105, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, JSON_KEY_TYPE, APP_TYPE_NORMAL);
+    (void)AddStringToJsonObject(root, JSON_KEY_IDENTITY, "33");
+    (void)AddStringToJsonObject(root, JSON_KEY_DEVICE_ID, "deviceId");
+    (void)AddStringToJsonObject(root, JSON_KEY_SRC_BUS_NAME, "srcSession");
+    (void)AddStringToJsonObject(root, JSON_KEY_DST_BUS_NAME, "dstSession");
+    (void)AddNumberToJsonObject(root, JSON_KEY_UID, TEST_UID);
+    (void)AddNumberToJsonObject(root, JSON_KEY_PID, TEST_PID);
+    (void)AddStringToJsonObject(root, JSON_KEY_PKG_NAME, TEST_PKGNAME);
+    (void)AddNumberToJsonObject(root, JSON_KEY_TRANS_FLAGS, TRANS_FLAG_HAS_CHANNEL_AUTH);
+    (void)AddNumberToJsonObject(root, JSON_KEY_AUTH_SEQ, TEST_NUMBER_FIVE);
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+
+    int32_t ret = TransProxyUnpackHandshakeMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(TEST_NUMBER_FIVE, chan.appInfo.authSeq);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnpackHandshakeMsgTest106
+ * @tc.desc: Should return SOFTBUS_DECRYPT_ERR when normal handshake session key decode fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnpackHandshakeMsgTest106, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, JSON_KEY_TYPE, APP_TYPE_NORMAL);
+    (void)AddStringToJsonObject(root, JSON_KEY_IDENTITY, "33");
+    (void)AddStringToJsonObject(root, JSON_KEY_DEVICE_ID, "deviceId");
+    (void)AddStringToJsonObject(root, JSON_KEY_SRC_BUS_NAME, "srcSession");
+    (void)AddStringToJsonObject(root, JSON_KEY_DST_BUS_NAME, "dstSession");
+    (void)AddNumberToJsonObject(root, JSON_KEY_UID, TEST_UID);
+    (void)AddNumberToJsonObject(root, JSON_KEY_PID, TEST_PID);
+    (void)AddStringToJsonObject(root, JSON_KEY_PKG_NAME, TEST_PKGNAME);
+    (void)AddStringToJsonObject(root, JSON_KEY_SESSION_KEY, TEST_SESSION_KEY);
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+
+    int32_t ret = TransProxyUnpackHandshakeMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnpackHandshakeAckMsgTest101
+ * @tc.desc: Should return error when unpack handshake ack msg with invalid json or unknown channel.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnpackHandshakeAckMsgTest101, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+
+    int32_t ret = TransProxyUnpackHandshakeAckMsg(nullptr, &chan, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    char badJson[TEST_DATA_LEN] = "invalid json";
+    ret = TransProxyUnpackHandshakeAckMsg(badJson, &chan, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    ret = TransProxyUnpackHandshakeAckMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    cJSON_free(str);
+
+    (void)AddStringToJsonObject(root, JSON_KEY_IDENTITY, "33");
+    (void)AddStringToJsonObject(root, JSON_KEY_DEVICE_ID, "deviceId");
+    str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    chan.myId = TEST_MESSAGE_CHANNEL_ID * TEST_NUMBER_EIGHT;
+    ret = TransProxyUnpackHandshakeAckMsg(str, &chan, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_ERROR_APP_TYPE, ret);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnPackHandshakeErrMsgTest101
+ * @tc.desc: test unpack handshake err message success and missing err code.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnPackHandshakeErrMsgTest101, TestSize.Level1)
+{
+    char *msg = TransProxyPackHandshakeErrMsg(SOFTBUS_INVALID_PARAM);
+    ASSERT_TRUE(msg != nullptr);
+    int32_t errCode = SOFTBUS_OK;
+    int32_t ret = TransProxyUnPackHandshakeErrMsg(msg, &errCode, (int32_t)strlen(msg) + 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, errCode);
+    cJSON_free(msg);
+
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, "ERROR_CODE", SOFTBUS_MEM_ERR);
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    ret = TransProxyUnPackHandshakeErrMsg(str, &errCode, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnPackRestErrMsgTest101
+ * @tc.desc: test unpack reset err message with ERROR_CODE item.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnPackRestErrMsgTest101, TestSize.Level1)
+{
+    int32_t errCode = SOFTBUS_OK;
+    int32_t ret = TransProxyUnPackRestErrMsg(nullptr, nullptr, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    char badJson[TEST_DATA_LEN] = "invalid json";
+    ret = TransProxyUnPackRestErrMsg(badJson, &errCode, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_CREATE_JSON_ERR, ret);
+
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, "ERROR_CODE", SOFTBUS_MEM_ERR);
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    ret = TransProxyUnPackRestErrMsg(str, &errCode, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(SOFTBUS_MEM_ERR, errCode);
+    cJSON_free(str);
+    cJSON_Delete(root);
+
+    root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    (void)AddNumberToJsonObject(root, "OTHER_KEY", SOFTBUS_MEM_ERR);
+    str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    ret = TransProxyUnPackRestErrMsg(str, &errCode, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyUnpackIdentityTest101
+ * @tc.desc: test pack then unpack identity message success and parse fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyUnpackIdentityTest101, TestSize.Level1)
+{
+    char identity[TEST_CHANNEL_IDENTITY_LEN] = "test identity";
+    char outIdentity[TEST_CHANNEL_IDENTITY_LEN] = {0};
+    char *msg = TransProxyPackIdentity(identity);
+    ASSERT_TRUE(msg != nullptr);
+    int32_t ret = TransProxyUnpackIdentity(
+        msg, outIdentity, TEST_CHANNEL_IDENTITY_LEN, (int32_t)strlen(msg) + 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_STREQ(identity, outIdentity);
+    cJSON_free(msg);
+
+    char badJson[TEST_DATA_LEN] = "invalid json";
+    ret = TransProxyUnpackIdentity(badJson, outIdentity, TEST_CHANNEL_IDENTITY_LEN, TEST_DATA_LEN);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+
+    cJSON *root = cJSON_CreateObject();
+    ASSERT_TRUE(root != nullptr);
+    char *str = cJSON_PrintUnformatted(root);
+    ASSERT_TRUE(str != nullptr);
+    ret = TransProxyUnpackIdentity(str, outIdentity, TEST_CHANNEL_IDENTITY_LEN, (int32_t)strlen(str) + 1);
+    EXPECT_EQ(SOFTBUS_PARSE_JSON_ERR, ret);
+    cJSON_free(str);
+    cJSON_Delete(root);
+}
+
+/*
+ * @tc.name: TransProxyPackHandshakeAckMsgTest101
+ * @tc.desc: test pack handshake ack message with not care app type and mtu config.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, TransProxyPackHandshakeAckMsgTest101, TestSize.Level1)
+{
+    ProxyChannelInfo chan;
+    (void)memset_s(&chan, sizeof(ProxyChannelInfo), 0, sizeof(ProxyChannelInfo));
+    chan.appInfo.appType = APP_TYPE_NOT_CARE;
+    char *msg = TransProxyPackHandshakeAckMsg(&chan);
+    EXPECT_EQ(nullptr, msg);
+
+    chan.appInfo.appType = APP_TYPE_AUTH;
+    chan.appInfo.peerData.dataConfig = 1;
+    chan.appInfo.myData.dataConfig = FAST_ARRAY_SIZE;
+    (void)strcpy_s(chan.identity, sizeof(chan.identity), "33");
+    (void)strcpy_s(chan.appInfo.myData.deviceId, sizeof(chan.appInfo.myData.deviceId), "deviceId");
+    (void)strcpy_s(chan.appInfo.myData.pkgName, sizeof(chan.appInfo.myData.pkgName), "pkgName");
+    msg = TransProxyPackHandshakeAckMsg(&chan);
+    ASSERT_TRUE(msg != nullptr);
+
+    cJSON *check = cJSON_ParseWithLength(msg, strlen(msg) + 1);
+    ASSERT_TRUE(check != nullptr);
+    int32_t mtu = 0;
+    EXPECT_TRUE(GetJsonObjectNumberItem(check, JSON_KEY_MTU_SIZE, &mtu));
+    EXPECT_EQ(FAST_ARRAY_SIZE, mtu);
+    cJSON_Delete(check);
+    cJSON_free(msg);
+}
+
+/*
+ * @tc.name: PackPlaintextExternalMessageTest101
+ * @tc.desc: test pack plaintext external message with invalid param and success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, PackPlaintextExternalMessageTest101, TestSize.Level1)
+{
+    ProxyExternalMessageHead msg;
+    (void)memset_s(&msg, sizeof(ProxyExternalMessageHead), 0, sizeof(ProxyExternalMessageHead));
+    ProxyDataInfo dataInfo;
+    (void)memset_s(&dataInfo, sizeof(ProxyDataInfo), 0, sizeof(ProxyDataInfo));
+    char data[TEST_DATA_LEN] = {0};
+
+    int32_t ret = PackPlaintextExternalMessage(nullptr, &dataInfo);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = PackPlaintextExternalMessage(&msg, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    dataInfo.inData = reinterpret_cast<uint8_t *>(data);
+    dataInfo.inLen = TEST_DATA_LEN;
+    ret = PackPlaintextExternalMessage(&msg, &dataInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ASSERT_TRUE(dataInfo.outData != nullptr);
+    EXPECT_EQ(ConnGetHeadSize() + PROXY_CHANNEL_EXTERNAL_HEAD_LEN + TEST_DATA_LEN, dataInfo.outLen);
+    SoftBusFree(dataInfo.outData);
+}
+
+/*
+ * @tc.name: PackEncryptedExternalMessageTest101
+ * @tc.desc: Should return SOFTBUS_INVALID_PARAM when pack encrypted external message with invalid param.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, PackEncryptedExternalMessageTest101, TestSize.Level1)
+{
+    ProxyExternalMessageHead msg;
+    (void)memset_s(&msg, sizeof(ProxyExternalMessageHead), 0, sizeof(ProxyExternalMessageHead));
+    ProxyDataInfo dataInfo;
+    (void)memset_s(&dataInfo, sizeof(ProxyDataInfo), 0, sizeof(ProxyDataInfo));
+    char data[TEST_DATA_LEN] = {0};
+    AuthHandle authHandle = { .authId = AUTH_INVALID_ID, .type = AUTH_LINK_TYPE_WIFI };
+
+    int32_t ret = PackEncryptedExternalMessage(nullptr, authHandle, &dataInfo);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = PackEncryptedExternalMessage(&msg, authHandle, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = PackEncryptedExternalMessage(&msg, authHandle, &dataInfo);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    dataInfo.inData = reinterpret_cast<uint8_t *>(data);
+    ret = PackEncryptedExternalMessage(&msg, authHandle, &dataInfo);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    dataInfo.inLen = TEST_DATA_LEN;
+    ret = PackEncryptedExternalMessage(&msg, authHandle, &dataInfo);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: PackEncryptedExternalMessageTest102
+ * @tc.desc: Should return SOFTBUS_ENCRYPT_ERR when auth encrypt fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelMessageTest, PackEncryptedExternalMessageTest102, TestSize.Level1)
+{
+    ProxyExternalMessageHead msg;
+    (void)memset_s(&msg, sizeof(ProxyExternalMessageHead), 0, sizeof(ProxyExternalMessageHead));
+    ProxyDataInfo dataInfo;
+    (void)memset_s(&dataInfo, sizeof(ProxyDataInfo), 0, sizeof(ProxyDataInfo));
+    char data[TEST_DATA_LEN] = {0};
+    dataInfo.inData = reinterpret_cast<uint8_t *>(data);
+    dataInfo.inLen = TEST_DATA_LEN;
+    AuthHandle authHandle = { .authId = TEST_NUMBER_FIVE, .type = AUTH_LINK_TYPE_WIFI };
+
+    int32_t ret = PackEncryptedExternalMessage(&msg, authHandle, &dataInfo);
+    EXPECT_EQ(SOFTBUS_ENCRYPT_ERR, ret);
+}
 } // namespace OHOS

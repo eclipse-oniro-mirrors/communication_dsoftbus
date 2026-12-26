@@ -33,84 +33,126 @@ extern "C" {
 
 int32_t SoftbusGetConfig(ConfigType type, unsigned char *val, uint32_t len)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "SoftbusGetConfig calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().SoftbusGetConfig(type, val, len);
 }
 
 int32_t TransProxyUnPackHandshakeErrMsg(const char *msg, int32_t *errCode, int32_t len)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransProxyUnPackHandshakeErrMsg calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransProxyUnPackHandshakeErrMsg(msg, errCode, len);
 }
 
 int32_t TransProxyUnpackHandshakeAckMsg(const char *msg, ProxyChannelInfo *chanInfo, int32_t len)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransProxyUnpackHandshakeAckMsg calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransProxyUnpackHandshakeAckMsg(msg, chanInfo, len);
 }
 
 int32_t TransProxyGetPkgName(const char *sessionName, char *pkgName, uint16_t len)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransProxyGetPkgName calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransProxyGetPkgName(sessionName, pkgName, len);
 }
 
 int32_t TransProxyGetUidAndPidBySessionName(const char *sessionName, int32_t *uid, int32_t *pid)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransProxyGetUidAndPidBySessionName calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransProxyGetUidAndPidBySessionName(sessionName, uid, pid);
 }
 
 int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "LnnGetLocalStrInfo calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().LnnGetLocalStrInfo(key, info, len);
 }
 
 int32_t TransProxyUnpackHandshakeMsg(const char *msg, ProxyChannelInfo *chan, int32_t len)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransProxyUnpackHandshakeMsg calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransProxyUnpackHandshakeMsg(msg, chan, len);
 }
 
 bool CheckSessionNameValidOnAuthChannel(const char *sessionName)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return false;
+    }
     std::cout << "CheckSessionNameValidOnAuthChannel calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().CheckSessionNameValidOnAuthChannel(sessionName);
 }
 
 int32_t ConnGetConnectionInfo(uint32_t connectionId, ConnectionInfo *info)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "ConnGetConnectionInfo calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().ConnGetConnectionInfo(connectionId, info);
 }
 
 int32_t TransCheckServerAccessControl(uint64_t callingTokenId)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransCheckServerAccessControl calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransCheckServerAccessControl(callingTokenId);
 }
 
 int32_t ConnGetTypeByConnectionId(uint32_t connectionId, ConnectType *type)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "ConnGetTypeByConnectionId calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().ConnGetTypeByConnectionId(connectionId, type);
 }
 
 int32_t TransProxyAckHandshake(uint32_t connId, ProxyChannelInfo *chan, int32_t retCode)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransProxyAckHandshake calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransProxyAckHandshake(connId, chan, retCode);
 }
 
 int32_t OnProxyChannelBind(int32_t channelId, const AppInfo *appInfo)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "OnProxyChannelBind calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().OnProxyChannelBind(channelId, appInfo);
 }
 
 int32_t TransUkRequestGetRequestInfoByRequestId(uint32_t requestId, UkRequestNode *ukRequest)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransUkRequestGetRequestInfoByRequestId calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj()
         .TransUkRequestGetRequestInfoByRequestId(requestId, ukRequest);
@@ -118,66 +160,99 @@ int32_t TransUkRequestGetRequestInfoByRequestId(uint32_t requestId, UkRequestNod
 
 int32_t GetLocalAccountUidByUserId(char *id, uint32_t idLen, uint32_t *len, int32_t userId)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "GetLocalAccountUidByUserId calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().GetLocalAccountUidByUserId(id, idLen, len, userId);
 }
 
 int32_t GetAuthConnInfoByConnId(uint32_t connectionId, AuthConnInfo *authConnInfo)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "GetAuthConnInfoByConnId calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().GetAuthConnInfoByConnId(connectionId, authConnInfo);
 }
 
 int32_t TransReNegotiateSessionKey(const AuthConnInfo *authConnInfo, int32_t channelId)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransReNegotiateSessionKey calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransReNegotiateSessionKey(authConnInfo, channelId);
 }
 
 int32_t TransProxyUnpackIdentity(const char *msg, char *identity, uint32_t identitySize, int32_t len)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransProxyUnpackIdentity calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransProxyUnpackIdentity(msg, identity, identitySize, len);
 }
 
 int32_t TransProxyTransInit(void)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransProxyTransInit calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransProxyTransInit();
 }
 
 int32_t RegisterTimeoutCallback(int32_t timerFunId, TimerFunCallback callback)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "RegisterTimeoutCallback calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().RegisterTimeoutCallback(timerFunId, callback);
 }
 
 int32_t LnnRegisterEventHandler(LnnEventType event, LnnEventHandler handler)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "LnnRegisterEventHandler calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().LnnRegisterEventHandler(event, handler);
 }
 
 int32_t TransGetPidAndPkgName(const char *sessionName, int32_t uid, int32_t *pid, char *pkgName, uint32_t len)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "TransGetPidAndPkgName calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransGetPidAndPkgName(sessionName, uid, pid, pkgName, len);
 }
 
 int32_t OnProxyChannelOpened(int32_t channelId, const AppInfo *appInfo, unsigned char isServer)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "OnProxyChannelOpened calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().OnProxyChannelOpened(channelId, appInfo, isServer);
 }
 
 void TransCheckChannelOpenRemoveFromLooper(int32_t channelId)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return;
+    }
     std::cout << "TransCheckChannelOpenRemoveFromLooper calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().TransCheckChannelOpenRemoveFromLooper(channelId);
 }
 
 int32_t ConnUpdateConnection(uint32_t connectionId, UpdateOption *option)
 {
+    if (!SoftbusTransProxyChannelManagerMock::HasMockObj()) {
+        return SOFTBUS_OK;
+    }
     std::cout << "ConnUpdateConnection calling enter" << std::endl;
     return SoftbusTransProxyChannelManagerMock::GetMockObj().ConnUpdateConnection(connectionId, option);
 }

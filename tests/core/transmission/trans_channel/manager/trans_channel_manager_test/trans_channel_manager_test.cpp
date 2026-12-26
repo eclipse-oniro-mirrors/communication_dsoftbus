@@ -27,6 +27,16 @@
 #include "trans_manager_mock.h"
 #include "trans_session_service.h"
 
+/* 设备系统库 libsoftbus_adapter.z.so 为旧版本，未导出上游新符号
+ * SoftBusUnRegisterPermissionScope（frame 层 SoftbusRemoveService 路径引用），
+ * 这里定义同名空实现，使符号在二进制内部解析，避免真机动态重定位失败 */
+extern "C" void SoftBusUnRegisterPermissionScope(int32_t pid, const char *pkgName, const char *permissionName)
+{
+    (void)pid;
+    (void)pkgName;
+    (void)permissionName;
+}
+
 using namespace testing;
 using namespace testing::ext;
 namespace OHOS {
@@ -58,6 +68,8 @@ namespace OHOS {
 #define TEST_SESSION_NAME_LEN 2
 #define TEST_CALLING_TOKEN_ID 2
 #define TEST_BUF_LEN_12 12
+#define TEST_BUF_LEN_16 16
+#define TEST_BUF_LEN_24 24
 #define TEST_BUF_LEN_28 28
 #define TEST_BUF_LEN_9 9
 #define TEST_BUF_LEN_8 8
@@ -1658,6 +1670,86 @@ HWTEST_F(TransChannelManagerTest, GetUdpChannelInfoFromBuf005, TestSize.Level1)
     AccessInfo accessInfo = {0};
     int32_t ret = GetUdpChannelInfoFromBuf(buf, len, &udpPort, &info, &accessInfo);
     EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+}
+
+/*
+ * @tc.name: GetChannelInfoFromBuf005
+ * @tc.desc: test GetChannelInfoFromBuf with len=16 (tokenId read fail in ReadAccessInfo)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, GetChannelInfoFromBuf005, TestSize.Level1)
+{
+    uint8_t buf[TEST_BUF_LEN_28] = {0};
+    uint32_t len = TEST_BUF_LEN_16;
+    OpenChannelResult info = {0};
+    AccessInfo accessInfo = {0};
+    int32_t ret = GetChannelInfoFromBuf(buf, len, &info, &accessInfo);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+}
+
+/*
+ * @tc.name: GetChannelInfoFromBuf006
+ * @tc.desc: test GetChannelInfoFromBuf with len=24 (non-auth channel success)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, GetChannelInfoFromBuf006, TestSize.Level1)
+{
+    uint8_t buf[TEST_BUF_LEN_28] = {0};
+    uint32_t len = TEST_BUF_LEN_24;
+    OpenChannelResult info = {0};
+    AccessInfo accessInfo = {0};
+    int32_t ret = GetChannelInfoFromBuf(buf, len, &info, &accessInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: GetUdpChannelInfoFromBuf006
+ * @tc.desc: test GetUdpChannelInfoFromBuf with len=16 (userId read fail in ReadAccessInfo)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, GetUdpChannelInfoFromBuf006, TestSize.Level1)
+{
+    uint8_t buf[TEST_BUF_LEN_28] = {0};
+    int32_t udpPort = 0;
+    uint32_t len = TEST_BUF_LEN_16;
+    OpenChannelResult info = {0};
+    AccessInfo accessInfo = {0};
+    int32_t ret = GetUdpChannelInfoFromBuf(buf, len, &udpPort, &info, &accessInfo);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+}
+
+/*
+ * @tc.name: TransProcessDisconnectPolicyTest001
+ * @tc.desc: test TransProcessDisconnectPolicy with invalid channelId or policy
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, TransProcessDisconnectPolicyTest001, TestSize.Level1)
+{
+    int32_t ret = TransProcessDisconnectPolicy(TEST_NEGATIVE_CHANNEL_ID, DISCONNECT_POLICY_FORCE);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = TransProcessDisconnectPolicy(TEST_PROXY_CHANNEL_ID, static_cast<DisconnectPolicy>(-1));
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = TransProcessDisconnectPolicy(TEST_PROXY_CHANNEL_ID, DISCONNECT_POLICY_BUTT);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: TransProcessDisconnectPolicyTest002
+ * @tc.desc: test TransProcessDisconnectPolicy with valid params but channel not exist
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelManagerTest, TransProcessDisconnectPolicyTest002, TestSize.Level1)
+{
+    int32_t ret = TransProcessDisconnectPolicy(TEST_PROXY_CHANNEL_ID, DISCONNECT_POLICY_FORCE);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    EXPECT_NE(SOFTBUS_INVALID_PARAM, ret);
 }
 
 /*

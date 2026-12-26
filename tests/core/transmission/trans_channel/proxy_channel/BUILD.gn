@@ -232,6 +232,34 @@ ohos_unittest("SoftbusProxyChannelManagerTest") {
   ]
 }
 
+ohos_unittest("SoftbusProxyChannelManagerExtTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [ "softbus_proxychannel_manager_ext_test.cpp" ]
+  defines += softbus_proxy_channel_manager_ut_defines
+
+  include_dirs = softbus_proxy_channel_manager_ut_include_dirs
+
+  deps = [
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
+    "$dsoftbus_root_path/sdk:softbus_client",
+  ]
+
+  external_deps = [
+    "cJSON:cjson",
+    "c_utils:utils",
+    "device_auth:deviceauth_sdk",
+    "googletest:gmock",
+    "hilog:libhilog",
+  ]
+}
+
 ohos_unittest("SoftbusProxyChannelMessageTest") {
   module_out_path = module_output_path
   sanitize = {
@@ -1012,6 +1040,67 @@ ohos_unittest("SoftbusProxyChannelMessagePagingTest") {
   ]
 }
 
+# softbus_proxychannel_message_paging_ext_test.cpp 与 softbus_proxychannel_message_paging_test.cpp
+# 均 #include "softbus_proxychannel_message.c"，同一目标内会重复定义该 .c 的外部符号，
+# 故拆为独立测试目标（配置镜像 SoftbusProxyChannelMessagePagingTest）。
+ohos_unittest("SoftbusProxyChannelMessagePagingExtTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "mock/softbus_proxychannel_message_paging_test_mock.cpp",
+    "softbus_proxychannel_message_paging_ext_test.cpp",
+  ]
+  defines += softbus_proxy_channel_manager_ut_defines
+  include_dirs = [
+    "$softbus_adapter_common/include",
+    "$dsoftbus_core_path/adapter/transmission/include",
+    "$dsoftbus_core_path/common/include",
+    "$dsoftbus_core_path/common/security/permission/include",
+    "$dsoftbus_core_path/transmission/trans_channel/proxy/include",
+    "$dsoftbus_core_path/transmission/trans_channel/proxy/src",
+    "$dsoftbus_core_path/bus_center/interface",
+    "$dsoftbus_core_path/discovery/manager/include",
+    "$dsoftbus_core_path/discovery/interface",
+    "$dsoftbus_core_path/bus_center/lnn/net_builder/distributed_ledger/include",
+    "$dsoftbus_core_path/bus_center/lnn/net_builder/common/include",
+    "$dsoftbus_core_path/bus_center/lnn/lane_hub/lane_manager/include",
+    "$dsoftbus_core_path/bus_center/lnn/net_ledger/common/include",
+    "$dsoftbus_core_path/bus_center/lnn/net_ledger/distributed_ledger/include",
+    "$dsoftbus_core_path/bus_center/lnn/net_builder/include",
+    "$dsoftbus_core_path/adapter/bus_center/include",
+    "$dsoftbus_core_path/bus_center/utils/include",
+    "$dsoftbus_core_path/bus_center/service/include",
+    "$dsoftbus_core_path/transmission/trans_channel/manager/include",
+    "$dsoftbus_core_path/transmission/session/include",
+    "$dsoftbus_core_path/transmission/session/cpp/include",
+    "$dsoftbus_test_path/core/transmission/trans_channel/proxy_channel/mock",
+  ]
+
+  cflags = [
+    "-Wall",
+    "-std=c99",
+  ]
+
+  deps = [
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
+    "$dsoftbus_root_path/sdk:softbus_client",
+  ]
+
+  external_deps = [
+    "cJSON:cjson",
+    "c_utils:utils",
+    "device_auth:deviceauth_sdk",
+    "googletest:gmock",
+    "hilog:libhilog",
+  ]
+}
+
 ohos_unittest("SoftbusProxyChannelTransceiverPagingTest") {
   module_out_path = module_output_path
   sanitize = {
@@ -1184,6 +1273,7 @@ group("unittest") {
   testonly = true
   deps = [
     ":SoftbusProxyChannelListenerTest",
+    ":SoftbusProxyChannelManagerExtTest",
     ":SoftbusProxyChannelManagerTest",
     ":SoftbusProxyChannelMetaNodeMessageTest",
     ":SoftbusProxyChannelPipelineTest",
@@ -1202,6 +1292,7 @@ group("unittest") {
     deps += [
       ":SoftbusProxyChannelControlPagingTest",
       ":SoftbusProxyChannelManagerPagingTest",
+      ":SoftbusProxyChannelMessagePagingExtTest",
       ":SoftbusProxyChannelMessagePagingTest",
       ":SoftbusProxyChannelMessageTest",
       ":SoftbusProxyChannelTransceiverPagingTest",

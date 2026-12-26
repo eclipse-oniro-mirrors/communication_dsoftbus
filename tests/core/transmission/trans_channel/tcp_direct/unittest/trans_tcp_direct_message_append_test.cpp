@@ -3204,4 +3204,2035 @@ HWTEST_F(TransTcpDirectMessageAppendTest, GetSessionConnFromDataBusRequestKeyTyp
     SoftBusFree(result);
     cJSON_Delete(request);
 }
+
+/*
+ * @tc.name: TransTdcPostExternalBytesTest001
+ * @tc.desc: Should return SOFTBUS_INVALID_PARAM when given invalid param
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostExternalBytesTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    char data[] = "test";
+    TdcExternalPacketHead packetHead = { 0 };
+    packetHead.authId = TEST_AUTHID;
+    packetHead.dataLen = strlen(data);
+
+    int32_t ret = TransTdcPostExternalBytes(channelId, nullptr, data);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransTdcPostExternalBytes(channelId, &packetHead, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    packetHead.dataLen = 0;
+    ret = TransTdcPostExternalBytes(channelId, &packetHead, data);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: TransTdcPostExternalBytesTest002
+ * @tc.desc: Should return SOFTBUS_TRANS_TCP_GET_AUTHID_FAILED when get auth handle fail or authId invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostExternalBytesTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    char data[] = "test";
+    TdcExternalPacketHead packetHead = { 0 };
+    packetHead.dataLen = strlen(data);
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillOnce(Return(SOFTBUS_INVALID_PARAM))
+        .WillOnce(DoAll(SetArgPointee<1>(AuthHandle { .authId = AUTH_INVALID_ID, .type = 1 }), Return(SOFTBUS_OK)));
+    int32_t ret = TransTdcPostExternalBytes(channelId, &packetHead, data);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_GET_AUTHID_FAILED, ret);
+    ret = TransTdcPostExternalBytes(channelId, &packetHead, data);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_GET_AUTHID_FAILED, ret);
+}
+
+/*
+ * @tc.name: TransTdcPostExternalBytesTest003
+ * @tc.desc: Should return SOFTBUS_ENCRYPT_ERR when AuthEncrypt fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostExternalBytesTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    char data[] = "test";
+    TdcExternalPacketHead packetHead = { 0 };
+    packetHead.dataLen = strlen(data);
+    int64_t authId = TEST_AUTHID;
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = authId, .type = 1 }), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, AuthEncrypt).WillOnce(Return(SOFTBUS_ENCRYPT_ERR));
+    int32_t ret = TransTdcPostExternalBytes(channelId, &packetHead, data);
+    EXPECT_EQ(SOFTBUS_ENCRYPT_ERR, ret);
+}
+
+/*
+ * @tc.name: TransTdcPostExternalBytesTest004
+ * @tc.desc: Should return SOFTBUS_TRANS_GET_SESSION_CONN_FAILED when session conn not exist
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostExternalBytesTest004, TestSize.Level1)
+{
+    int32_t channelId = TEST_NEW_CHANNEL_ID;
+    char data[] = "test";
+    TdcExternalPacketHead packetHead = { 0 };
+    packetHead.dataLen = strlen(data);
+    int64_t authId = TEST_AUTHID;
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = authId, .type = 1 }), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, AuthEncrypt).WillOnce(Return(SOFTBUS_OK));
+    int32_t ret = TransTdcPostExternalBytes(channelId, &packetHead, data);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_SESSION_CONN_FAILED, ret);
+}
+
+/*
+ * @tc.name: TransTdcPostExternalBytesTest005
+ * @tc.desc: Should return socket err code when ConnSendSocketData send fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostExternalBytesTest005, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    int32_t ret = TransTdcAddSessionConn(conn);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    char data[] = "test";
+    TdcExternalPacketHead packetHead = { 0 };
+    packetHead.dataLen = strlen(data);
+    int64_t authId = TEST_AUTHID;
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = authId, .type = 1 }), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, AuthEncrypt).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TcpMessageMock, ConnSendSocketData).WillOnce(Return(0));
+    EXPECT_CALL(TcpMessageMock, GetErrCodeBySocketErr).WillOnce(Return(SOFTBUS_CONN_BAD_FD));
+    ret = TransTdcPostExternalBytes(channelId, &packetHead, data);
+    EXPECT_EQ(SOFTBUS_CONN_BAD_FD, ret);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransTdcPostExternalBytesTest006
+ * @tc.desc: Should return SOFTBUS_OK when post external bytes success
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostExternalBytesTest006, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    int32_t ret = TransTdcAddSessionConn(conn);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    char data[] = "test";
+    TdcExternalPacketHead packetHead = { 0 };
+    packetHead.dataLen = strlen(data);
+    int64_t authId = TEST_AUTHID;
+    uint32_t bufferLen = AuthGetEncryptSize(authId, packetHead.dataLen) + DC_MSG_PACKET_EXTERNAL_HEAD_SIZE;
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = authId, .type = 1 }), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, AuthEncrypt).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TcpMessageMock, ConnSendSocketData).WillOnce(Return((ssize_t)bufferLen));
+    ret = TransTdcPostExternalBytes(channelId, &packetHead, data);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: SetupConnAfterUnpackTest001
+ * @tc.desc: Should return nullptr when given invalid param
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, SetupConnAfterUnpackTest001, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    cJSON *request = cJSON_CreateObject();
+    ASSERT_TRUE(request != nullptr);
+
+    SessionConn *result = SetupConnAfterUnpack(nullptr, request, 0);
+    EXPECT_EQ(result, nullptr);
+    result = SetupConnAfterUnpack(conn, nullptr, 0);
+    EXPECT_EQ(result, nullptr);
+    SoftBusFree(conn);
+    cJSON_Delete(request);
+}
+
+/*
+ * @tc.name: SetupConnAfterUnpackTest002
+ * @tc.desc: Should disable sink generate key when peer osType is not OH_OS_TYPE and set keyType META
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, SetupConnAfterUnpackTest002, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    cJSON *request = cJSON_CreateObject();
+    ASSERT_TRUE(request != nullptr);
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, GetJsonObjectNumber64Item).WillOnce(Return(true));
+    EXPECT_CALL(TcpMessageMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TcpMessageMock, LnnGetOsTypeByNetworkId)
+        .WillOnce(DoAll(SetArgPointee<1>(OTHER_OS_TYPE), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, GetCapabilityBit).WillOnce(Return(false));
+    SessionConn *result = SetupConnAfterUnpack(conn, request, FLAG_EXTERNAL_DEVICE);
+    ASSERT_TRUE(result != nullptr);
+    EXPECT_EQ(result->appInfo.keyType, KEY_TYPE_META);
+    SoftBusFree(result);
+    cJSON_Delete(request);
+}
+
+/*
+ * @tc.name: SetupConnAfterUnpackTest003
+ * @tc.desc: Should enable sink key encrypt when generate sink session key success and set keyType NORMAL
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, SetupConnAfterUnpackTest003, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    cJSON *request = cJSON_CreateObject();
+    ASSERT_TRUE(request != nullptr);
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, GetJsonObjectNumber64Item).WillOnce(Return(false));
+    EXPECT_CALL(TcpMessageMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TcpMessageMock, LnnGetOsTypeByNetworkId)
+        .WillOnce(DoAll(SetArgPointee<1>(OH_OS_TYPE), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, GetCapabilityBit).WillOnce(Return(true));
+    EXPECT_CALL(TcpMessageMock, SoftBusGenerateSessionKey).WillOnce(Return(SOFTBUS_OK));
+    SessionConn *result = SetupConnAfterUnpack(conn, request, 0);
+    ASSERT_TRUE(result != nullptr);
+    EXPECT_EQ(result->appInfo.keyType, KEY_TYPE_NORMAL);
+    SoftBusFree(result);
+    cJSON_Delete(request);
+}
+
+/*
+ * @tc.name: SetupConnAfterUnpackTest004
+ * @tc.desc: Should return nullptr when generate sink session key fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, SetupConnAfterUnpackTest004, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    cJSON *request = cJSON_CreateObject();
+    ASSERT_TRUE(request != nullptr);
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, GetJsonObjectNumber64Item).WillOnce(Return(false));
+    EXPECT_CALL(TcpMessageMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TcpMessageMock, LnnGetOsTypeByNetworkId)
+        .WillOnce(DoAll(SetArgPointee<1>(OH_OS_TYPE), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, GetCapabilityBit).WillOnce(Return(true));
+    EXPECT_CALL(TcpMessageMock, SoftBusGenerateSessionKey).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    SessionConn *result = SetupConnAfterUnpack(conn, request, 0);
+    EXPECT_EQ(result, nullptr);
+    cJSON_Delete(request);
+}
+
+/*
+ * @tc.name: VerifyAuthMetaPermissionTest001
+ * @tc.desc: Should return SOFTBUS_INVALID_PARAM when conn is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, VerifyAuthMetaPermissionTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    int32_t ret = VerifyAuthMetaPermission(channelId, nullptr, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: VerifyAuthMetaPermissionTest002
+ * @tc.desc: Should return SOFTBUS_OK when flags has no meta or external device flag
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, VerifyAuthMetaPermissionTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    int32_t ret = VerifyAuthMetaPermission(channelId, conn, 0);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: VerifyAuthMetaPermissionTest003
+ * @tc.desc: Should return SOFTBUS_TRANS_TCP_GET_AUTHID_FAILED when get auth handle fail or authId invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, VerifyAuthMetaPermissionTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillOnce(Return(SOFTBUS_INVALID_PARAM))
+        .WillOnce(DoAll(SetArgPointee<1>(AuthHandle { .authId = AUTH_INVALID_ID, .type = 1 }), Return(SOFTBUS_OK)));
+    int32_t ret = VerifyAuthMetaPermission(channelId, conn, FLAG_AUTH_META);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_GET_AUTHID_FAILED, ret);
+    ret = VerifyAuthMetaPermission(channelId, conn, FLAG_AUTH_META);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_GET_AUTHID_FAILED, ret);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: VerifyAuthMetaPermissionTest004
+ * @tc.desc: Should return SOFTBUS_TRANS_TCP_GET_AUTHID_FAILED when get pid by authId fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, VerifyAuthMetaPermissionTest004, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    int64_t authId = TEST_AUTHID;
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = authId, .type = 1 }), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, AuthMetaGetPidByAuthIdPacked).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    int32_t ret = VerifyAuthMetaPermission(channelId, conn, FLAG_AUTH_META);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_GET_AUTHID_FAILED, ret);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: VerifyAuthMetaPermissionTest005
+ * @tc.desc: Should return SOFTBUS_TRANS_PEER_SESSION_NOT_CREATED when get uid and pid fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, VerifyAuthMetaPermissionTest005, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    int64_t authId = TEST_AUTHID;
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = authId, .type = 1 }), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, AuthMetaGetPidByAuthIdPacked)
+        .WillOnce(DoAll(SetArgPointee<1>(TEST_PID), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, TransTdcGetUidAndPid).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    int32_t ret = VerifyAuthMetaPermission(channelId, conn, FLAG_AUTH_META);
+    EXPECT_EQ(SOFTBUS_TRANS_PEER_SESSION_NOT_CREATED, ret);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: VerifyAuthMetaPermissionTest006
+ * @tc.desc: Should check authMeta pid match local pid or not
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, VerifyAuthMetaPermissionTest006, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    int64_t authId = TEST_AUTHID;
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = authId, .type = 1 }), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, AuthMetaGetPidByAuthIdPacked)
+        .WillOnce(DoAll(SetArgPointee<1>(TEST_PID + 1), Return(SOFTBUS_OK)))
+        .WillOnce(DoAll(SetArgPointee<1>(TEST_PID), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, TransTdcGetUidAndPid)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(TEST_UID), SetArgPointee<2>(TEST_PID), Return(SOFTBUS_OK)));
+    int32_t ret = VerifyAuthMetaPermission(channelId, conn, FLAG_EXTERNAL_DEVICE);
+    EXPECT_EQ(SOFTBUS_TRANS_QUERY_PERMISSION_FAILED, ret);
+    ret = VerifyAuthMetaPermission(channelId, conn, FLAG_EXTERNAL_DEVICE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: DecryptExternalMessageTest001
+ * @tc.desc: Should return SOFTBUS_NOT_FIND when authId is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, DecryptExternalMessageTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    char data[] = "test";
+    TdcExternalPacketHead pktHead = { 0 };
+    pktHead.authId = AUTH_INVALID_ID;
+    pktHead.dataLen = strlen(data);
+    uint8_t *outData = nullptr;
+    uint32_t outDataLen = 0;
+
+    int32_t ret = DecryptExternalMessage(channelId, &pktHead, (const uint8_t *)data, &outData, &outDataLen);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+}
+
+/*
+ * @tc.name: DecryptExternalMessageTest002
+ * @tc.desc: Should return SOFTBUS_DECRYPT_ERR when AuthDecrypt fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, DecryptExternalMessageTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    char data[] = "test";
+    TdcExternalPacketHead pktHead = { 0 };
+    pktHead.authId = TEST_AUTHID;
+    pktHead.dataLen = strlen(data);
+    uint8_t *outData = nullptr;
+    uint32_t outDataLen = 0;
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, SetAuthHandleByChanId).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TcpMessageMock, AuthDecrypt).WillOnce(Return(SOFTBUS_DECRYPT_ERR));
+    int32_t ret = DecryptExternalMessage(channelId, &pktHead, (const uint8_t *)data, &outData, &outDataLen);
+    EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
+}
+
+/*
+ * @tc.name: DecryptExternalMessageTest003
+ * @tc.desc: Should return SOFTBUS_OK when decrypt external message success
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, DecryptExternalMessageTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    char data[] = "test";
+    TdcExternalPacketHead pktHead = { 0 };
+    pktHead.authId = TEST_AUTHID;
+    pktHead.dataLen = strlen(data);
+    uint8_t *outData = nullptr;
+    uint32_t outDataLen = 0;
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, SetAuthHandleByChanId).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TcpMessageMock, AuthDecrypt).WillOnce(Return(SOFTBUS_OK));
+    int32_t ret = DecryptExternalMessage(channelId, &pktHead, (const uint8_t *)data, &outData, &outDataLen);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ASSERT_TRUE(outData != nullptr);
+    SoftBusFree(outData);
+}
+
+/*
+ * @tc.name: TransSrvDataListInitTest003
+ * @tc.desc: test TransSrvDataListInit repeat init and deinit null branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransSrvDataListInitTest003, TestSize.Level1)
+{
+    /* 先 Deinit 到确定的空状态，避免依赖前序用例的遗留状态 */
+    TransSrvDataListDeinit();
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* list will free when go to TransSrvDataListDeinit */
+    SoftBusList *list = (SoftBusList *)SoftBusCalloc(sizeof(SoftBusList));
+    ASSERT_TRUE(list != nullptr);
+    SoftBusMutexAttr mutexAttr;
+    mutexAttr.type = SOFTBUS_MUTEX_RECURSIVE;
+    SoftBusMutexInit(&list->lock, &mutexAttr);
+    ListInit(&list->list);
+    EXPECT_CALL(TcpMessageMock, CreateSoftBusList).WillOnce(Return(list));
+    int32_t ret = TransSrvDataListInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    /* repeat init: return ok directly */
+    ret = TransSrvDataListInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    /* deinit and init again */
+    TransSrvDataListDeinit();
+    /* list will free when go to TransSrvDataListDeinit */
+    SoftBusList *newList = (SoftBusList *)SoftBusCalloc(sizeof(SoftBusList));
+    ASSERT_TRUE(newList != nullptr);
+    SoftBusMutexAttr newMutexAttr;
+    newMutexAttr.type = SOFTBUS_MUTEX_RECURSIVE;
+    SoftBusMutexInit(&newList->lock, &newMutexAttr);
+    ListInit(&newList->list);
+    EXPECT_CALL(TcpMessageMock, CreateSoftBusList).WillOnce(Return(newList));
+    ret = TransSrvDataListInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: TransSrvDelDataBufNodeTest001
+ * @tc.desc: test TransSrvDelDataBufNode with null list and unmatched channelId
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransSrvDelDataBufNodeTest001, TestSize.Level1)
+{
+    TransSrvDataListDeinit();
+    /* g_tcpSrvDataList is null */
+    TransSrvDelDataBufNode(TEST_NEW_CHANNEL_ID);
+    /* CreateSoftBusList 是 mock shim，无 mock 实例时解引用空指针崩溃，这里自带链表 */
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    SoftBusList *list = (SoftBusList *)SoftBusCalloc(sizeof(SoftBusList));
+    ASSERT_TRUE(list != nullptr);
+    SoftBusMutexAttr mutexAttr;
+    mutexAttr.type = SOFTBUS_MUTEX_RECURSIVE;
+    SoftBusMutexInit(&list->lock, &mutexAttr);
+    ListInit(&list->list);
+    EXPECT_CALL(TcpMessageMock, CreateSoftBusList).WillOnce(Return(list));
+    int32_t ret = TransSrvDataListInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    /* add one node, delete an unmatched channelId: no node is removed */
+    ret = TransSrvAddDataBufNode(TEST_NEW_CHANNEL_ID, NORMAL_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransSrvDelDataBufNode(TEST_NEW_CHANNEL_ID + 1);
+    /* delete the matched channelId */
+    TransSrvDelDataBufNode(TEST_NEW_CHANNEL_ID);
+}
+
+/*
+ * @tc.name: SwitchCipherTypeToAuthLinkTypeTest002
+ * @tc.desc: test SwitchCipherTypeToAuthLinkType with all cipher flag branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, SwitchCipherTypeToAuthLinkTypeTest002, TestSize.Level1)
+{
+    EXPECT_EQ(AUTH_LINK_TYPE_BLE, SwitchCipherTypeToAuthLinkType(FLAG_BLE));
+    EXPECT_EQ(AUTH_LINK_TYPE_P2P, SwitchCipherTypeToAuthLinkType(FLAG_P2P));
+    EXPECT_EQ(AUTH_LINK_TYPE_ENHANCED_P2P, SwitchCipherTypeToAuthLinkType(FLAG_ENHANCE_P2P));
+    EXPECT_EQ(AUTH_LINK_TYPE_SESSION_KEY, SwitchCipherTypeToAuthLinkType(FLAG_SESSION_KEY));
+    /* FLAG_SLE 与 FLAG_SESSION_KEY 同为 64（别名），产品按声明顺序先命中 SESSION_KEY 分支 */
+    EXPECT_EQ(AUTH_LINK_TYPE_SESSION_KEY, SwitchCipherTypeToAuthLinkType(FLAG_SLE));
+    /* no matched flag: default wifi */
+    EXPECT_EQ(AUTH_LINK_TYPE_WIFI, SwitchCipherTypeToAuthLinkType(0));
+}
+
+/*
+ * @tc.name: GetServerSideIpInfoTest003
+ * @tc.desc: test GetServerSideIpInfo with WIFI_USB route type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, GetServerSideIpInfoTest003, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->appInfo.routeType = WIFI_USB;
+    char ip[IP_LEN] = { 0 };
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, LnnGetLocalStrInfoByIfnameIdx)
+        .WillOnce(Return(SOFTBUS_INVALID_PARAM))
+        .WillOnce(DoAll(SetArrayArgument<1>(IP, IP + strlen(IP) + 1), Return(SOFTBUS_OK)));
+    /* get local usb ip fail */
+    int32_t ret = GetServerSideIpInfo(&conn->appInfo, ip, IP_LEN);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_LOCAL_IP_FAILED, ret);
+    /* get local usb ip success */
+    ret = GetServerSideIpInfo(&conn->appInfo, ip, IP_LEN);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_STREQ(IP, ip);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: GetClientSideIpInfoTest005
+ * @tc.desc: test GetClientSideIpInfo with WIFI_P2P route type,
+ *           LnnSetLocalStrInfo and LnnSetDLP2pIp both fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, GetClientSideIpInfoTest005, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->appInfo.routeType = WIFI_P2P;
+    (void)strcpy_s(conn->appInfo.myData.addr, IP_LEN, IP);
+    (void)strcpy_s(conn->appInfo.peerData.deviceId, DEVICE_ID_SIZE_MAX, "test_device_id");
+    char ip[IP_LEN] = { 0 };
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, LnnSetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_CALL(TcpMessageMock, LnnSetDLP2pIp).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    int32_t ret = GetClientSideIpInfo(&conn->appInfo, ip, IP_LEN);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_STREQ(IP, ip);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: SetByteChannelTosTest001
+ * @tc.desc: test SetByteChannelTos with different businessType and channelType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, SetByteChannelTosTest001, TestSize.Level1)
+{
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    /* not byte business type: no SetIpTos */
+    appInfo.businessType = BUSINESS_TYPE_MESSAGE;
+    appInfo.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    EXPECT_CALL(TcpMessageMock, SetIpTos).Times(0);
+    SetByteChannelTos(&appInfo);
+    /* byte business type but not tcp direct channel: no SetIpTos */
+    appInfo.businessType = BUSINESS_TYPE_BYTE;
+    appInfo.channelType = CHANNEL_TYPE_AUTH;
+    SetByteChannelTos(&appInfo);
+    /* byte business type and tcp direct channel: SetIpTos once */
+    appInfo.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    EXPECT_CALL(TcpMessageMock, SetIpTos).WillOnce(Return(SOFTBUS_OK));
+    SetByteChannelTos(&appInfo);
+}
+
+/*
+ * @tc.name: TryOpenMultipathSecondChannelTest001
+ * @tc.desc: test TryOpenMultipathSecondChannel with server side and multipath disabled
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TryOpenMultipathSecondChannelTest001, TestSize.Level1)
+{
+    ChannelInfo info;
+    (void)memset_s(&info, sizeof(ChannelInfo), 0, sizeof(ChannelInfo));
+    /* isServer is true: return directly */
+    info.isServer = true;
+    info.enableMultipath = true;
+    TryOpenMultipathSecondChannel(&info);
+    /* enableMultipath is false: return directly */
+    info.isServer = false;
+    info.enableMultipath = false;
+    TryOpenMultipathSecondChannel(&info);
+}
+
+/*
+ * @tc.name: NotifyChannelOpenFailedTest006
+ * @tc.desc: test NotifyChannelOpenFailed with OTHER_OS_TYPE,
+ *           StopP2pListenerByRemoteUuid is called with peer deviceId
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, NotifyChannelOpenFailedTest007, TestSize.Level1)
+{
+    int32_t channelId = TEST_NEW_CHANNEL_ID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->serverSide = true;
+    conn->appInfo.osType = OTHER_OS_TYPE;
+    (void)strcpy_s(conn->appInfo.peerData.deviceId, DEVICE_ID_SIZE_MAX, "test_device_id");
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_CALL(TcpMessageMock, TransTdcGetPkgName).WillRepeatedly(Return(SOFTBUS_OK));
+    /* serverSide is true: return ok without open fail callback */
+    ret = NotifyChannelOpenFailed(channelId, SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransTdcProcessDataConfigTest004
+ * @tc.desc: test TransTdcProcessDataConfig when peer dataConfig is not zero
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcProcessDataConfigTest004, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    /* businessType is not message or byte: return ok directly */
+    appInfo.businessType = BUSINESS_TYPE_FILE;
+    int32_t ret = TransTdcProcessDataConfig(&appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    /* peer dataConfig is not zero: myData.dataConfig is the min one */
+    appInfo.businessType = BUSINESS_TYPE_BYTE;
+    appInfo.myData.dataConfig = TEST_LEN;
+    appInfo.peerData.dataConfig = TEST_LEN - 1;
+    ret = TransTdcProcessDataConfig(&appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(TEST_LEN - 1, appInfo.myData.dataConfig);
+}
+
+/*
+ * @tc.name: TransTdcFillDataConfigTest003
+ * @tc.desc: test TransTdcFillDataConfig when peer dataConfig is not zero
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcFillDataConfigTest003, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.businessType = BUSINESS_TYPE_BYTE;
+    appInfo.peerData.dataConfig = TEST_LEN;
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    uint32_t localDataConfig = TEST_LEN - 1;
+    EXPECT_CALL(TcpMessageMock, SoftbusGetConfig)
+        .WillOnce(DoAll(SetArrayArgument<1>((const unsigned char *)&localDataConfig,
+            (const unsigned char *)&localDataConfig + sizeof(uint32_t)), Return(SOFTBUS_OK)));
+    /* myData.dataConfig is the min of local config and peer dataConfig */
+    int32_t ret = TransTdcFillDataConfig(&appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(localDataConfig, appInfo.myData.dataConfig);
+}
+
+/*
+ * @tc.name: GetUuidByChanIdTest002
+ * @tc.desc: test GetUuidByChanId when GetAuthIdByChanId fail and AuthGetDeviceUuid fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, GetUuidByChanIdTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    char uuid[UUID_BUF_LEN] = { 0 };
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* auth id is invalid */
+    EXPECT_CALL(TcpMessageMock, GetAuthIdByChanId).WillOnce(Return(AUTH_INVALID_ID));
+    int32_t ret = GetUuidByChanId(channelId, uuid, UUID_BUF_LEN);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_AUTH_ID_FAILED, ret);
+    /* get device uuid fail */
+    int64_t authId = TEST_AUTHID;
+    EXPECT_CALL(TcpMessageMock, GetAuthIdByChanId).WillOnce(Return(authId));
+    EXPECT_CALL(TcpMessageMock, AuthGetDeviceUuid).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    ret = GetUuidByChanId(channelId, uuid, UUID_BUF_LEN);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OpenDataBusReplyTest008
+ * @tc.desc: test OpenDataBusReply when unpack reply errCode success
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, OpenDataBusReplyTest008, TestSize.Level1)
+{
+    int32_t channelId = TEST_NEW_CHANNEL_ID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    cJSON *reply = cJSON_CreateObject();
+    ASSERT_TRUE(reply != nullptr);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* unpack errCode is SOFTBUS_TRANS_PEER_SESSION_NOT_CREATED: add timestamp to list */
+    EXPECT_CALL(TcpMessageMock, UnpackReplyErrCode)
+        .WillOnce(DoAll(SetArgPointee<1>(SOFTBUS_TRANS_PEER_SESSION_NOT_CREATED), Return(SOFTBUS_OK)));
+    ret = OpenDataBusReply(channelId, TEST_SEQ, reply, 0);
+    EXPECT_EQ(SOFTBUS_TRANS_PEER_SESSION_NOT_CREATED, ret);
+    /* unpack other errCode: return errCode directly */
+    EXPECT_CALL(TcpMessageMock, UnpackReplyErrCode)
+        .WillOnce(DoAll(SetArgPointee<1>(SOFTBUS_INVALID_PARAM), Return(SOFTBUS_OK)));
+    ret = OpenDataBusReply(channelId, TEST_SEQ, reply, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    cJSON_Delete(reply);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransTdcPostReplyMsgTest002
+ * @tc.desc: test TransTdcPostReplyMsg with OTHER_OS_TYPE and meta node packet head,
+ *           fail to get valid auth handle
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostReplyMsgTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_NEW_CHANNEL_ID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.osType = OTHER_OS_TYPE;
+    (void)strcpy_s(conn->appInfo.peerData.addr, IP_LEN, IP);
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* auth handle is invalid: post external bytes fail */
+    EXPECT_CALL(TcpMessageMock, GetAuthHandleByChanId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(AuthHandle { .authId = AUTH_INVALID_ID, .type = 0 }),
+            Return(SOFTBUS_OK)));
+    char reply[] = "{\"CODE\":1}";
+    ret = TransTdcPostReplyMsg(channelId, TEST_SEQ, 0, reply);
+    /* both external and normal post path fail when authId is invalid */
+    EXPECT_NE(SOFTBUS_OK, ret);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: OpenDataBusRequestReplyTest002
+ * @tc.desc: test OpenDataBusRequestReply with OTHER_OS_TYPE
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, OpenDataBusRequestReplyTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->appInfo.osType = OTHER_OS_TYPE;
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* pack external device reply fail */
+    EXPECT_CALL(TcpMessageMock, PackExternalDeviceReply).WillOnce(Return(nullptr));
+    int32_t ret = OpenDataBusRequestReply(&conn->appInfo, channelId, TEST_SEQ, 0);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_PACK_REPLY_FAILED, ret);
+    /* pack external device reply success but post reply msg fail */
+    char *msg = cJSON_PrintUnformatted(cJSON_CreateObject());
+    ASSERT_TRUE(msg != nullptr);
+    EXPECT_CALL(TcpMessageMock, PackExternalDeviceReply).WillOnce(Return(msg));
+    ret = OpenDataBusRequestReply(&conn->appInfo, channelId, TEST_SEQ, 0);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: HandleDataBusReplyTest002
+ * @tc.desc: test HandleDataBusReply when OpenDataBusRequestReply fail,
+ *           channel closed is notified
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, HandleDataBusReplyTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    TransEventExtra extra;
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, PackReply).WillOnce(Return(nullptr));
+    EXPECT_CALL(TcpMessageMock, TransTdcGetPkgName).WillRepeatedly(Return(SOFTBUS_OK));
+    int32_t ret = HandleDataBusReply(conn, channelId, &extra, 0, TEST_SEQ);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_PACK_REPLY_FAILED, ret);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: TransCheckTdcOpenBlockTest001
+ * @tc.desc: test TransCheckTdcOpenBlock when openResult is not ok
+ *           and when fast trans data exists
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransCheckTdcOpenBlockTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_NEW_CHANNEL_ID;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, GetAuthHandleByChanId)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(AuthHandle { .authId = AUTH_INVALID_ID, .type = 0 }),
+            Return(SOFTBUS_OK)));
+    EXPECT_CALL(TcpMessageMock, TransTdcGetPkgName).WillRepeatedly(Return(SOFTBUS_OK));
+    /* openResult is not ok: process open failed and return openResult */
+    ret = TransCheckTdcOpenBlock(channelId, SOFTBUS_INVALID_PARAM, conn, TEST_SEQ, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    /* fast trans data exists: notify fast data recv */
+    EXPECT_CALL(TcpMessageMock, TransTdcOnMsgReceived).WillRepeatedly(Return(SOFTBUS_OK));
+    ret = TransCheckTdcOpenBlock(channelId, SOFTBUS_OK, conn, TEST_SEQ, 0);
+    /* os account constraint is environment dependent */
+    EXPECT_TRUE(ret == SOFTBUS_OK || ret == SOFTBUS_TRANS_BLOCK_MODE_REJECTED);
+}
+
+/*
+ * @tc.name: TransTdcCheckCollabRelationTest001
+ * @tc.desc: test TransTdcCheckCollabRelation when CheckCollabRelation fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcCheckCollabRelationTest001, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    char ret[MAX_ERRDESC_LEN] = { 0 };
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* check collab relation fail: copy err desc and return errCode */
+    EXPECT_CALL(TcpMessageMock, CheckCollabRelation).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    int32_t errCode = TransTdcCheckCollabRelation(&conn->appInfo, TEST_CHANNELID, ret);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, errCode);
+    EXPECT_STREQ("CheckCollabRelation Failed", ret);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: NotifyFastDataRecvTest002
+ * @tc.desc: test NotifyFastDataRecv with message and bytes business type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, NotifyFastDataRecvTest002, TestSize.Level1)
+{
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* message business type, notify msg received fail: fastTransDataSize is reset */
+    EXPECT_CALL(TcpMessageMock, TransTdcOnMsgReceived).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    NotifyFastDataRecv(conn, TEST_CHANNELID);
+    EXPECT_EQ(0, conn->appInfo.fastTransDataSize);
+    /* bytes business type, notify msg received success: fastTransDataSize is kept */
+    conn->appInfo.businessType = BUSINESS_TYPE_BYTE;
+    conn->appInfo.fastTransDataSize = 1;
+    EXPECT_CALL(TcpMessageMock, TransTdcOnMsgReceived).WillOnce(Return(SOFTBUS_OK));
+    NotifyFastDataRecv(conn, TEST_CHANNELID);
+    EXPECT_EQ(1, conn->appInfo.fastTransDataSize);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: DecryptExternalMessageTest004
+ * @tc.desc: test DecryptExternalMessage when authId is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, DecryptExternalMessageTest004, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID;
+    char data[] = "test";
+    TdcExternalPacketHead pktHead = { 0 };
+    pktHead.authId = AUTH_INVALID_ID;
+    pktHead.dataLen = strlen(data);
+    uint8_t *outData = nullptr;
+    uint32_t outDataLen = 0;
+    /* authId is invalid: return SOFTBUS_NOT_FIND */
+    int32_t ret = DecryptExternalMessage(channelId, &pktHead, (const uint8_t *)data, &outData, &outDataLen);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+    EXPECT_TRUE(outData == nullptr);
+}
+
+/*
+ * @tc.name: ProcessExternalReceivedDataTest001
+ * @tc.desc: test ProcessExternalReceivedData with null node, illegal module and decrypt fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, ProcessExternalReceivedDataTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_NEW_CHANNEL_ID;
+    /* data buf node is null */
+    int32_t ret = ProcessExternalReceivedData(channelId);
+    EXPECT_EQ(SOFTBUS_TRANS_NODE_IS_NULL, ret);
+    /* add data buf node: module is not MODULE_SESSION */
+    ret = TransSrvAddDataBufNode(channelId, NORMAL_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = ProcessExternalReceivedData(channelId);
+    EXPECT_EQ(SOFTBUS_TRANS_ILLEGAL_MODULE, ret);
+    /* module is MODULE_SESSION, decrypt fail */
+    DataBuf *node = TransSrvGetDataBufNodeById(channelId);
+    ASSERT_TRUE(node != nullptr && node->data != nullptr);
+    TdcExternalPacketHead *pktHead = (TdcExternalPacketHead *)(node->data);
+    pktHead->module = MODULE_SESSION;
+    pktHead->authId = TEST_AUTHID;
+    pktHead->dataLen = TEST_LEN;
+    pktHead->flags = (FLAG_EXTERNAL_DEVICE | FLAG_AUTH_META);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, SetAuthHandleByChanId).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TcpMessageMock, AuthDecrypt).WillOnce(Return(SOFTBUS_DECRYPT_ERR));
+    ret = ProcessExternalReceivedData(channelId);
+    EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransDealTdcCheckCollabResultTest003
+ * @tc.desc: test TransDealTdcCheckCollabResult when callingPid does not match dms pid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransDealTdcCheckCollabResultTest003, TestSize.Level1)
+{
+    /* dms session server is not created in test env, dmsPid keeps 0 and callingPid mismatches */
+    int32_t ret = TransDealTdcCheckCollabResult(TEST_CHANNELID, SOFTBUS_OK, DMS_UID + 1);
+    EXPECT_EQ(SOFTBUS_TRANS_CHECK_PID_ERROR, ret);
+}
+
+/*
+ * @tc.name: CheckTdcPacketHeadTest001
+ * @tc.desc: test CheckTdcPacketHead with invalid magic, dataLen and bufLen
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, CheckTdcPacketHeadTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 100;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    DataBuf *node = TransSrvGetDataBufNodeById(channelId);
+    ASSERT_NE(nullptr, node);
+
+    /* bufLen is not enough to hold packet head */
+    ret = CheckTdcPacketHead(node, DC_MSG_PACKET_HEAD_SIZE - 1, DIRECT_CHANNEL_SERVER_WIFI, channelId, 0);
+    EXPECT_EQ(SOFTBUS_DATA_NOT_ENOUGH, ret);
+
+    TdcPacketHead pktHead;
+    (void)memset_s(&pktHead, sizeof(TdcPacketHead), 0, sizeof(TdcPacketHead));
+
+    /* magic number is wrong */
+    pktHead.magicNumber = 0;
+    pktHead.dataLen = TEST_LEN;
+    PackTdcPacketHead(&pktHead);
+    (void)memcpy_s(node->data, node->size, &pktHead, sizeof(TdcPacketHead));
+    ret = CheckTdcPacketHead(node, DC_MSG_PACKET_HEAD_SIZE + TEST_LEN, DIRECT_CHANNEL_SERVER_WIFI, channelId, 0);
+    EXPECT_EQ(SOFTBUS_TRANS_UNPACK_PACKAGE_HEAD_FAILED, ret);
+
+    /* dataLen is invalid: bigger than node size minus head size */
+    pktHead.magicNumber = MAGIC_NUMBER;
+    pktHead.dataLen = node->size - DC_MSG_PACKET_HEAD_SIZE + 1;
+    PackTdcPacketHead(&pktHead);
+    (void)memcpy_s(node->data, node->size, &pktHead, sizeof(TdcPacketHead));
+    ret = CheckTdcPacketHead(node, DC_MSG_PACKET_HEAD_SIZE + TEST_LEN, DIRECT_CHANNEL_SERVER_WIFI, channelId, 0);
+    EXPECT_EQ(SOFTBUS_TRANS_UNPACK_PACKAGE_HEAD_FAILED, ret);
+
+    /* bufLen is not enough to hold head and data */
+    pktHead.magicNumber = MAGIC_NUMBER;
+    pktHead.dataLen = TEST_LEN;
+    PackTdcPacketHead(&pktHead);
+    (void)memcpy_s(node->data, node->size, &pktHead, sizeof(TdcPacketHead));
+    ret = CheckTdcPacketHead(node, DC_MSG_PACKET_HEAD_SIZE, DIRECT_CHANNEL_SERVER_WIFI, channelId, 0);
+    EXPECT_EQ(SOFTBUS_DATA_NOT_ENOUGH, ret);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: CheckTdcPacketHeadTest002
+ * @tc.desc: Should return SOFTBUS_OK when CheckTdcPacketHead get valid packet head
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, CheckTdcPacketHeadTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 101;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    DataBuf *node = TransSrvGetDataBufNodeById(channelId);
+    ASSERT_NE(nullptr, node);
+
+    TdcPacketHead pktHead;
+    (void)memset_s(&pktHead, sizeof(TdcPacketHead), 0, sizeof(TdcPacketHead));
+    pktHead.magicNumber = MAGIC_NUMBER;
+    pktHead.dataLen = TEST_LEN;
+    PackTdcPacketHead(&pktHead);
+    (void)memcpy_s(node->data, node->size, &pktHead, sizeof(TdcPacketHead));
+    ret = CheckTdcPacketHead(node, DC_MSG_PACKET_HEAD_SIZE + TEST_LEN, DIRECT_CHANNEL_SERVER_WIFI, channelId, 0);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: PackTdcPacketHeadTest001
+ * @tc.desc: test PackTdcPacketHead and UnpackTdcPacketHead round trip
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, PackTdcPacketHeadTest001, TestSize.Level1)
+{
+    TdcPacketHead packetHead;
+    TestTdcPacketHeadInit(&packetHead);
+    TdcPacketHead origin = packetHead;
+    PackTdcPacketHead(&packetHead);
+    UnpackTdcPacketHead(&packetHead);
+    EXPECT_EQ(origin.magicNumber, packetHead.magicNumber);
+    EXPECT_EQ(origin.module, packetHead.module);
+    EXPECT_EQ(origin.seq, packetHead.seq);
+    EXPECT_EQ(origin.flags, packetHead.flags);
+    EXPECT_EQ(origin.dataLen, packetHead.dataLen);
+}
+
+/*
+ * @tc.name: PackTdcExternalPacketHeadTest001
+ * @tc.desc: test PackTdcExternalPacketHead and UnpackTdcExternalPacketHead round trip
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, PackTdcExternalPacketHeadTest001, TestSize.Level1)
+{
+    TdcExternalPacketHead packetHead;
+    (void)memset_s(&packetHead, sizeof(TdcExternalPacketHead), 0, sizeof(TdcExternalPacketHead));
+    packetHead.magicNumber = MAGIC_NUMBER;
+    packetHead.module = TEST_MODULE;
+    packetHead.seq = TEST_SEQ;
+    packetHead.flags = TEST_FLAG;
+    packetHead.dataLen = TEST_LEN;
+    packetHead.authId = TEST_AUTHID;
+    TdcExternalPacketHead origin = packetHead;
+    PackTdcExternalPacketHead(&packetHead);
+    UnpackTdcExternalPacketHead(&packetHead);
+    EXPECT_EQ(origin.magicNumber, packetHead.magicNumber);
+    EXPECT_EQ(origin.module, packetHead.module);
+    EXPECT_EQ(origin.seq, packetHead.seq);
+    EXPECT_EQ(origin.flags, packetHead.flags);
+    EXPECT_EQ(origin.dataLen, packetHead.dataLen);
+    EXPECT_EQ(origin.authId, packetHead.authId);
+}
+
+/*
+ * @tc.name: TransRecvTdcSocketDataTest001
+ * @tc.desc: Should return SOFTBUS_TRANS_TCP_GET_SRV_DATA_FAILED when data buf node not found
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransRecvTdcSocketDataTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 102;
+    char buffer[TEST_LEN] = {0};
+    int32_t ret = TransRecvTdcSocketData(channelId, buffer, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_GET_SRV_DATA_FAILED, ret);
+}
+
+/*
+ * @tc.name: TransRecvTdcSocketDataTest002
+ * @tc.desc: Should return SOFTBUS_TRANS_TCP_GET_SRV_DATA_FAILED when free buf len is not enough
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransRecvTdcSocketDataTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 103;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    DataBuf *node = TransSrvGetDataBufNodeById(channelId);
+    ASSERT_NE(nullptr, node);
+    /* move w to leave only 1 byte free space */
+    node->w = node->data + node->size - 1;
+
+    char buffer[TEST_LEN] = {0};
+    ret = TransRecvTdcSocketData(channelId, buffer, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_GET_SRV_DATA_FAILED, ret);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransRecvTdcSocketDataTest003
+ * @tc.desc: Should return socket err code when ConnRecvSocketData return -1
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransRecvTdcSocketDataTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 104;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, ConnRecvSocketData).WillOnce(Return(-1));
+    EXPECT_CALL(TcpMessageMock, GetErrCodeBySocketErr).WillOnce(Return(SOFTBUS_TRANS_TCP_GET_SRV_DATA_FAILED));
+
+    char buffer[TEST_LEN] = {0};
+    ret = TransRecvTdcSocketData(channelId, buffer, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_GET_SRV_DATA_FAILED, ret);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransRecvTdcSocketDataTest004
+ * @tc.desc: Should return SOFTBUS_DATA_NOT_ENOUGH when ConnRecvSocketData return 0
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransRecvTdcSocketDataTest004, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 105;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, ConnRecvSocketData).WillOnce(Return(0));
+
+    char buffer[TEST_LEN] = {0};
+    ret = TransRecvTdcSocketData(channelId, buffer, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_DATA_NOT_ENOUGH, ret);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransRecvTdcSocketDataTest005
+ * @tc.desc: Should return SOFTBUS_TRANS_UPDATE_DATA_BUF_FAILED when recvLen is over free buf len
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransRecvTdcSocketDataTest005, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 106;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    DataBuf *node = TransSrvGetDataBufNodeById(channelId);
+    ASSERT_NE(nullptr, node);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ssize_t recvLen = (ssize_t)node->size + 1;
+    EXPECT_CALL(TcpMessageMock, ConnRecvSocketData).WillOnce(Return(recvLen));
+
+    char buffer[TEST_LEN] = {0};
+    ret = TransRecvTdcSocketData(channelId, buffer, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_TRANS_UPDATE_DATA_BUF_FAILED, ret);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransRecvTdcSocketDataTest006
+ * @tc.desc: Should return SOFTBUS_OK when recv all data
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransRecvTdcSocketDataTest006, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 107;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    DataBuf *node = TransSrvGetDataBufNodeById(channelId);
+    ASSERT_NE(nullptr, node);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, ConnRecvSocketData).WillOnce(Return(TEST_LEN));
+
+    char buffer[TEST_LEN] = {0};
+    ret = TransRecvTdcSocketData(channelId, buffer, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(TEST_LEN, node->w - node->data);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransReadNormalDataLenTest001
+ * @tc.desc: test TransReadNormalDataLen with valid and invalid packet head
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransReadNormalDataLenTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 108;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    int32_t pktDataLen = 0;
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+
+    /* 同一条 EXPECT_CALL 上链式 WillOnce 保证匹配顺序：第一次非法 magic，第二次合法头。
+     * （拆成两条 EXPECT_CALL 时，先声明的未饱和会阻止后声明的退役，导致两次都命中后者） */
+    EXPECT_CALL(TcpMessageMock, ConnRecvSocketData)
+        .WillOnce([](int32_t fd, char *buf, size_t len, int32_t timeout) {
+            TdcPacketHead pktHead;
+            (void)memset_s(&pktHead, sizeof(TdcPacketHead), 0, sizeof(TdcPacketHead));
+            pktHead.magicNumber = 0;
+            pktHead.dataLen = TEST_LEN;
+            PackTdcPacketHead(&pktHead);
+            (void)memcpy_s(buf, len, &pktHead, sizeof(TdcPacketHead));
+            return (ssize_t)sizeof(TdcPacketHead);
+        })
+        .WillOnce([](int32_t fd, char *buf, size_t len, int32_t timeout) {
+            TdcPacketHead pktHead;
+            (void)memset_s(&pktHead, sizeof(TdcPacketHead), 0, sizeof(TdcPacketHead));
+            pktHead.magicNumber = MAGIC_NUMBER;
+            pktHead.dataLen = TEST_LEN;
+            PackTdcPacketHead(&pktHead);
+            (void)memcpy_s(buf, len, &pktHead, sizeof(TdcPacketHead));
+            return (ssize_t)sizeof(TdcPacketHead);
+        });
+    ret = TransReadNormalDataLen(channelId, &pktDataLen, DIRECT_CHANNEL_SERVER_WIFI, 0, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_TRANS_UNPACK_PACKAGE_HEAD_FAILED, ret);
+
+    /* valid packet head */
+    ret = TransReadNormalDataLen(channelId, &pktDataLen, DIRECT_CHANNEL_SERVER_WIFI, 0, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(TEST_LEN, pktDataLen);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransReadExternalDataLenTest001
+ * @tc.desc: test TransReadExternalDataLen with valid and invalid external packet head
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransReadExternalDataLenTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 109;
+    int32_t ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    int32_t pktDataLen = 0;
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+
+    /* 同一条 EXPECT_CALL 上链式 WillOnce：第一次 dataLen=0 非法，第二次合法头 */
+    EXPECT_CALL(TcpMessageMock, ConnRecvSocketData)
+        .WillOnce([](int32_t fd, char *buf, size_t len, int32_t timeout) {
+            TdcExternalPacketHead pktHead;
+            (void)memset_s(&pktHead, sizeof(TdcExternalPacketHead), 0, sizeof(TdcExternalPacketHead));
+            pktHead.magicNumber = MAGIC_NUMBER;
+            pktHead.dataLen = 0;
+            PackTdcExternalPacketHead(&pktHead);
+            (void)memcpy_s(buf, len, &pktHead, sizeof(TdcExternalPacketHead));
+            return (ssize_t)sizeof(TdcExternalPacketHead);
+        })
+        .WillOnce([](int32_t fd, char *buf, size_t len, int32_t timeout) {
+            TdcExternalPacketHead pktHead;
+            (void)memset_s(&pktHead, sizeof(TdcExternalPacketHead), 0, sizeof(TdcExternalPacketHead));
+            pktHead.magicNumber = MAGIC_NUMBER;
+            pktHead.dataLen = TEST_LEN;
+            PackTdcExternalPacketHead(&pktHead);
+            (void)memcpy_s(buf, len, &pktHead, sizeof(TdcExternalPacketHead));
+            return (ssize_t)sizeof(TdcExternalPacketHead);
+        });
+    ret = TransReadExternalDataLen(channelId, &pktDataLen, DIRECT_CHANNEL_SERVER_WIFI, 0, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_TRANS_UNPACK_PACKAGE_HEAD_FAILED, ret);
+
+    /* valid external packet head */
+    ret = TransReadExternalDataLen(channelId, &pktDataLen, DIRECT_CHANNEL_SERVER_WIFI, 0, TEST_LEN);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(TEST_LEN, pktDataLen);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransReadDataLenTest001
+ * @tc.desc: Should read dataLen from data buf directly when buf has whole packet head
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransReadDataLenTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 110;
+    /* data buf node not found */
+    int32_t pktDataLen = 0;
+    int32_t ret = TransReadDataLen(channelId, &pktDataLen, DIRECT_CHANNEL_SERVER_WIFI, 0);
+    EXPECT_EQ(SOFTBUS_TRANS_TCP_DATABUF_NOT_FOUND, ret);
+
+    ret = TransSrvAddDataBufNode(channelId, TEST_FD);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    DataBuf *node = TransSrvGetDataBufNodeById(channelId);
+    ASSERT_NE(nullptr, node);
+    /* write a host order packet head into buf and move w over the head */
+    TdcPacketHead pktHead;
+    (void)memset_s(&pktHead, sizeof(TdcPacketHead), 0, sizeof(TdcPacketHead));
+    pktHead.magicNumber = MAGIC_NUMBER;
+    pktHead.dataLen = TEST_LEN;
+    (void)memcpy_s(node->data, node->size, &pktHead, sizeof(TdcPacketHead));
+    node->w = node->data + DC_MSG_PACKET_HEAD_SIZE;
+
+    ret = TransReadDataLen(channelId, &pktDataLen, DIRECT_CHANNEL_SERVER_WIFI, 0);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    /* 产品实现返回包头 dataLen 字段原值，不扣除头部长度 */
+    EXPECT_EQ(TEST_LEN, pktDataLen);
+
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransCleanTdcSourceTest001
+ * @tc.desc: test TransCleanTdcSource clean session conn and data buf node
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransCleanTdcSourceTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 120;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransSrvAddDataBufNode(channelId, INVALID_VALUE);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    TransCleanTdcSource(channelId, DIRECT_CHANNEL_SERVER_WIFI, INVALID_VALUE);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(nullptr, TransSrvGetDataBufNodeById(channelId));
+}
+
+/*
+ * @tc.name: TransProcessAsyncOpenTdcChannelFailedTest001
+ * @tc.desc: test TransProcessAsyncOpenTdcChannelFailed notify error and clean source
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransProcessAsyncOpenTdcChannelFailedTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 121;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransSrvAddDataBufNode(channelId, INVALID_VALUE);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = AUTH_INVALID_ID, .type = 0 }),
+            Return(SOFTBUS_OK)));
+
+    SessionConn localConn;
+    (void)memset_s(&localConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(SOFTBUS_OK, GetSessionConnById(channelId, &localConn));
+    TransProcessAsyncOpenTdcChannelFailed(&localConn, SOFTBUS_INVALID_PARAM, TEST_SEQ, 0);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(nullptr, TransSrvGetDataBufNodeById(channelId));
+}
+
+/*
+ * @tc.name: HandleTdcChannelOpenedReplyTest001
+ * @tc.desc: Should return err when HandleTdcChannelOpenedReply post reply fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, HandleTdcChannelOpenedReplyTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 122;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransSrvAddDataBufNode(channelId, INVALID_VALUE);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, PackReply).WillOnce(Return(nullptr));
+    ON_CALL(TcpMessageMock, TransTdcGetPkgName).WillByDefault(Return(SOFTBUS_OK));
+
+    SessionConn localConn;
+    (void)memset_s(&localConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(SOFTBUS_OK, GetSessionConnById(channelId, &localConn));
+    TransEventExtra extra;
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    ret = HandleTdcChannelOpenedReply(&localConn, channelId, &extra, 0, TEST_SEQ);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_PACK_REPLY_FAILED, ret);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(nullptr, TransSrvGetDataBufNodeById(channelId));
+}
+
+/*
+ * @tc.name: HandleTdcChannelOpenedReplyTest002
+ * @tc.desc: Should return SOFTBUS_OK when HandleTdcChannelOpenedReply success
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, HandleTdcChannelOpenedReplyTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 123;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransSrvAddDataBufNode(channelId, INVALID_VALUE);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    char *msg = cJSON_PrintUnformatted(cJSON_CreateObject());
+    ASSERT_TRUE(msg != nullptr);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, PackReply).WillOnce(Return(msg));
+    ON_CALL(TcpMessageMock, TransTdcGetPkgName).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = TEST_AUTHID, .type = 1 }), Return(SOFTBUS_OK)));
+    ON_CALL(TcpMessageMock, AuthEncrypt).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, ConnSendSocketData).WillByDefault([](int32_t fd, const char *buf, size_t len,
+        int32_t timeout) {
+        return (ssize_t)len;
+    });
+
+    SessionConn localConn;
+    (void)memset_s(&localConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(SOFTBUS_OK, GetSessionConnById(channelId, &localConn));
+    TransEventExtra extra;
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    ret = HandleTdcChannelOpenedReply(&localConn, channelId, &extra, 0, TEST_SEQ);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(EVENT_STAGE_RESULT_OK, extra.result);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(nullptr, TransSrvGetDataBufNodeById(channelId));
+}
+
+/*
+ * @tc.name: HandleTdcGenUkResultTest001
+ * @tc.desc: Should return directly when uk request info is not registered
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, HandleTdcGenUkResultTest001, TestSize.Level1)
+{
+    uint32_t requestId = 0x7FFFFFFE;
+    /* 提供 mock 与自建链表，避免 TransUkRequestMgrInit 内 CreateSoftBusList 走空 mock 实例 */
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpAppendMock;
+    SoftBusList *list = (SoftBusList *)SoftBusCalloc(sizeof(SoftBusList));
+    ASSERT_TRUE(list != nullptr);
+    SoftBusMutexInit(&list->lock, nullptr);
+    ListInit(&list->list);
+    EXPECT_CALL(TcpAppendMock, CreateSoftBusList).WillRepeatedly(Return(list));
+    (void)TransUkRequestMgrInit();
+    UkRequestNode requestNode;
+    (void)memset_s(&requestNode, sizeof(UkRequestNode), 0, sizeof(UkRequestNode));
+    ASSERT_NE(SOFTBUS_OK, TransUkRequestGetRequestInfoByRequestId(requestId, &requestNode));
+
+    HandleTdcGenUkResult(requestId, 0, SOFTBUS_INVALID_PARAM);
+
+    (void)memset_s(&requestNode, sizeof(UkRequestNode), 0, sizeof(UkRequestNode));
+    EXPECT_NE(SOFTBUS_OK, TransUkRequestGetRequestInfoByRequestId(requestId, &requestNode));
+}
+
+/*
+ * @tc.name: HandleTdcGenUkResultTest002
+ * @tc.desc: test HandleTdcGenUkResult when gen uk failed, channel closed is notified and source is cleaned
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, HandleTdcGenUkResultTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 124;
+    uint32_t requestId = 0x7FFFFFFD;
+    (void)TransUkRequestMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, TransUkRequestAddItem(requestId, channelId, CHANNEL_TYPE_TCP_DIRECT));
+
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+    ASSERT_EQ(SOFTBUS_OK, TransSrvAddDataBufNode(channelId, INVALID_VALUE));
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, TransTdcGetPkgName).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = AUTH_INVALID_ID, .type = 0 }),
+            Return(SOFTBUS_OK)));
+
+    HandleTdcGenUkResult(requestId, 0, SOFTBUS_INVALID_PARAM);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(nullptr, TransSrvGetDataBufNodeById(channelId));
+    UkRequestNode requestNode;
+    (void)memset_s(&requestNode, sizeof(UkRequestNode), 0, sizeof(UkRequestNode));
+    EXPECT_NE(SOFTBUS_OK, TransUkRequestGetRequestInfoByRequestId(requestId, &requestNode));
+}
+
+/*
+ * @tc.name: HandleTdcGenUkResultTest003
+ * @tc.desc: test HandleTdcGenUkResult when gen uk success, channel opened reply is handled
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, HandleTdcGenUkResultTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 125;
+    uint32_t requestId = 0x7FFFFFFC;
+    (void)TransUkRequestMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, TransUkRequestAddItem(requestId, channelId, CHANNEL_TYPE_TCP_DIRECT));
+
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+    ASSERT_EQ(SOFTBUS_OK, TransSrvAddDataBufNode(channelId, INVALID_VALUE));
+
+    char *msg = cJSON_PrintUnformatted(cJSON_CreateObject());
+    ASSERT_TRUE(msg != nullptr);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, PackReply).WillOnce(Return(msg));
+    ON_CALL(TcpMessageMock, TransTdcGetPkgName).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, TransTdcGetUidAndPid).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = TEST_AUTHID, .type = 1 }), Return(SOFTBUS_OK)));
+    ON_CALL(TcpMessageMock, AuthEncrypt).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, ConnSendSocketData).WillByDefault([](int32_t fd, const char *buf, size_t len,
+        int32_t timeout) {
+        return (ssize_t)len;
+    });
+
+    HandleTdcGenUkResult(requestId, TEST_UID, SOFTBUS_OK);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(nullptr, TransSrvGetDataBufNodeById(channelId));
+    UkRequestNode requestNode;
+    (void)memset_s(&requestNode, sizeof(UkRequestNode), 0, sizeof(UkRequestNode));
+    EXPECT_NE(SOFTBUS_OK, TransUkRequestGetRequestInfoByRequestId(requestId, &requestNode));
+}
+
+/*
+ * @tc.name: TransTdcPostErrorMsgTest001
+ * @tc.desc: Should return err when TransTdcPostErrorMsg get seq and flags failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostErrorMsgTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 126;
+    uint32_t flags = 0;
+    uint64_t seq = 0;
+    int32_t ret = TransTdcPostErrorMsg(&seq, &flags, channelId, SOFTBUS_INVALID_PARAM);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: TransTdcPostErrorMsgTest002
+ * @tc.desc: Should return SOFTBUS_OK when TransTdcPostErrorMsg post error msg
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostErrorMsgTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 127;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+    ASSERT_EQ(SOFTBUS_OK, TransSrvAddDataBufNode(channelId, TEST_FD));
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = AUTH_INVALID_ID, .type = 0 }),
+            Return(SOFTBUS_OK)));
+
+    uint32_t flags = 0;
+    uint64_t seq = 0;
+    int32_t ret = TransTdcPostErrorMsg(&seq, &flags, channelId, SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    (void)TransDelSessionConnById(channelId);
+    TransSrvDelDataBufNode(channelId);
+}
+
+/*
+ * @tc.name: TransDealTdcCheckCollabResultTest004
+ * @tc.desc: Should return SOFTBUS_TRANS_GET_SESSION_CONN_FAILED when session conn not found
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransDealTdcCheckCollabResultTest004, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 128;
+    int32_t ret = TransDealTdcCheckCollabResult(channelId, SOFTBUS_OK, 0);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_SESSION_CONN_FAILED, ret);
+}
+
+/*
+ * @tc.name: TransDealTdcCheckCollabResultTest005
+ * @tc.desc: test TransDealTdcCheckCollabResult when checkResult is not ok, source is cleaned
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransDealTdcCheckCollabResultTest005, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 129;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+    ASSERT_EQ(SOFTBUS_OK, TransSrvAddDataBufNode(channelId, INVALID_VALUE));
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = AUTH_INVALID_ID, .type = 0 }),
+            Return(SOFTBUS_OK)));
+
+    int32_t ret = TransDealTdcCheckCollabResult(channelId, SOFTBUS_INVALID_PARAM, 0);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+}
+
+/*
+ * @tc.name: TransDealTdcCheckCollabResultTest006
+ * @tc.desc: Should return err when NotifyChannelOpened failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransDealTdcCheckCollabResultTest006, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 130;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    conn->appInfo.osType = OTHER_OS_TYPE;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, TransTdcGetPkgName).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, TransTdcGetUidAndPid).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, GetCapabilityBit).WillByDefault(Return(false));
+    EXPECT_CALL(TcpMessageMock, TransTdcOnChannelOpened).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+
+    int32_t ret = TransDealTdcCheckCollabResult(channelId, SOFTBUS_OK, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransDealTdcCheckCollabResultTest007
+ * @tc.desc: Should return SOFTBUS_OK when check collab result success
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransDealTdcCheckCollabResultTest007, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 131;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    conn->appInfo.osType = OTHER_OS_TYPE;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, TransTdcGetPkgName).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, TransTdcGetUidAndPid).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, GetCapabilityBit).WillByDefault(Return(false));
+    EXPECT_CALL(TcpMessageMock, TransTdcOnChannelOpened).WillOnce(Return(SOFTBUS_OK));
+
+    int32_t ret = TransDealTdcCheckCollabResult(channelId, SOFTBUS_OK, 0);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransAsyncTcpDirectChannelTaskTest002
+ * @tc.desc: test TransAsyncTcpDirectChannelTask when wait reply count reach max and no data buf node
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransAsyncTcpDirectChannelTaskTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 132;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    conn->appInfo.waitOpenReplyCnt = LOOPER_REPLY_CNT_MAX - 1;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+
+    /* no data buf node: get seq and flags failed, close fd and return */
+    TransAsyncTcpDirectChannelTask(channelId);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(LOOPER_REPLY_CNT_MAX, checkConn.appInfo.waitOpenReplyCnt);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransAsyncTcpDirectChannelTaskTest003
+ * @tc.desc: test TransAsyncTcpDirectChannelTask when open not finished, generate new task
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransAsyncTcpDirectChannelTaskTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 133;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    conn->appInfo.waitOpenReplyCnt = 0;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+
+    TransAsyncTcpDirectChannelTask(channelId);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(1, checkConn.appInfo.waitOpenReplyCnt);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransDealTdcChannelOpenResultTest003
+ * @tc.desc: test TransDealTdcChannelOpenResult disable sink key encrypt when userId is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransDealTdcChannelOpenResultTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 134;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    conn->appInfo.myData.tokenType = 10; // larger than ACCESS_TOKEN_TYPE_HAP
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+    ASSERT_EQ(SOFTBUS_OK, TransSrvAddDataBufNode(channelId, INVALID_VALUE));
+
+    AccessInfo accessInfo;
+    (void)memset_s(&accessInfo, sizeof(AccessInfo), 0, sizeof(AccessInfo));
+    accessInfo.userId = -1; // INVALID_USER_ID
+
+    char *msg = cJSON_PrintUnformatted(cJSON_CreateObject());
+    ASSERT_TRUE(msg != nullptr);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetCapabilityBit).WillByDefault(Return(true));
+    EXPECT_CALL(TcpMessageMock, PackReply).WillOnce(Return(msg));
+    ON_CALL(TcpMessageMock, TransTdcGetPkgName).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = TEST_AUTHID, .type = 1 }), Return(SOFTBUS_OK)));
+    ON_CALL(TcpMessageMock, AuthEncrypt).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, ConnSendSocketData).WillByDefault([](int32_t fd, const char *buf, size_t len,
+        int32_t timeout) {
+        return (ssize_t)len;
+    });
+
+    int32_t ret = TransDealTdcChannelOpenResult(channelId, SOFTBUS_OK, &accessInfo, 0);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(nullptr, TransSrvGetDataBufNodeById(channelId));
+}
+
+/*
+ * @tc.name: TransDealTdcChannelOpenResultTest004
+ * @tc.desc: test TransDealTdcChannelOpenResult handle opened reply directly without generate key capability
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransDealTdcChannelOpenResultTest004, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 135;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    ASSERT_EQ(SOFTBUS_OK, TransTdcAddSessionConn(conn));
+    ASSERT_EQ(SOFTBUS_OK, TransSrvAddDataBufNode(channelId, INVALID_VALUE));
+
+    AccessInfo accessInfo;
+    (void)memset_s(&accessInfo, sizeof(AccessInfo), 0, sizeof(AccessInfo));
+    accessInfo.userId = 0;
+
+    char *msg = cJSON_PrintUnformatted(cJSON_CreateObject());
+    ASSERT_TRUE(msg != nullptr);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetCapabilityBit).WillByDefault(Return(false));
+    EXPECT_CALL(TcpMessageMock, PackReply).WillOnce(Return(msg));
+    ON_CALL(TcpMessageMock, TransTdcGetPkgName).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = TEST_AUTHID, .type = 1 }), Return(SOFTBUS_OK)));
+    ON_CALL(TcpMessageMock, AuthEncrypt).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, ConnSendSocketData).WillByDefault([](int32_t fd, const char *buf, size_t len,
+        int32_t timeout) {
+        return (ssize_t)len;
+    });
+
+    int32_t ret = TransDealTdcChannelOpenResult(channelId, SOFTBUS_OK, &accessInfo, 0);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    SessionConn checkConn;
+    (void)memset_s(&checkConn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(SOFTBUS_OK, GetSessionConnById(channelId, &checkConn));
+    EXPECT_EQ(nullptr, TransSrvGetDataBufNodeById(channelId));
+}
+
+/*
+ * @tc.name: OpenDataBusRequestTest012
+ * @tc.desc: test OpenDataBusRequest when unpack success with linkedChannelId > 0,
+ *           peer channel mapping fails and fill app info fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, OpenDataBusRequestTest012, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 136;
+    uint32_t flags = 0;
+    uint64_t seq = TEST_SEQ;
+    cJSON *request = cJSON_CreateObject();
+    ASSERT_TRUE(request != nullptr);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* unpack success and set linkedChannelId > 0: TransGetTcpChannelByPeerId can not find peer channel */
+    EXPECT_CALL(TcpMessageMock, UnpackRequest).WillOnce(Invoke([](const cJSON *msg, AppInfo *appInfo) {
+        appInfo->linkedChannelId = TEST_NEW_CHANNEL_ID;
+        return SOFTBUS_OK;
+    }));
+    /* fill app info fails: peer session not created */
+    EXPECT_CALL(TcpMessageMock, TransTdcGetUidAndPid).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    ret = OpenDataBusRequest(channelId, flags, seq, request);
+    EXPECT_EQ(SOFTBUS_TRANS_PEER_SESSION_NOT_CREATED, ret);
+    cJSON_Delete(request);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: OpenDataBusRequestOutSessionNameTest001
+ * @tc.desc: test OpenDataBusRequestOutSessionName with valid appInfo, no crash
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, OpenDataBusRequestOutSessionNameTest001, TestSize.Level1)
+{
+    AppInfo *appInfo = TestSetAppInfo();
+    ASSERT_TRUE(appInfo != nullptr);
+    OpenDataBusRequestOutSessionName(appInfo);
+    SUCCEED();
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: TransTdcPostReplyMsgTest003
+ * @tc.desc: test TransTdcPostReplyMsg with normal os type, post bytes success
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, TransTdcPostReplyMsgTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 137;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    conn->appInfo.osType = 0;
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = TEST_AUTHID, .type = 1 }), Return(SOFTBUS_OK)));
+    ON_CALL(TcpMessageMock, AuthEncrypt).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, ConnSendSocketData).WillByDefault([](int32_t fd, const char *buf, size_t len,
+        int32_t timeout) {
+        return (ssize_t)len;
+    });
+    char reply[] = "{\"CODE\":1}";
+    ret = TransTdcPostReplyMsg(channelId, TEST_SEQ, 0, reply);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: OpenDataBusRequestReplyTest003
+ * @tc.desc: test OpenDataBusRequestReply with normal os type, pack reply fail and success
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, OpenDataBusRequestReplyTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 138;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    conn->appInfo.osType = 0;
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    /* pack reply fail */
+    EXPECT_CALL(TcpMessageMock, PackReply).WillOnce(Return(nullptr));
+    int32_t ret = OpenDataBusRequestReply(&conn->appInfo, channelId, TEST_SEQ, 0);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_PACK_REPLY_FAILED, ret);
+    /* pack reply success and post reply msg success */
+    ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    char *msg = cJSON_PrintUnformatted(cJSON_CreateObject());
+    ASSERT_TRUE(msg != nullptr);
+    EXPECT_CALL(TcpMessageMock, PackReply).WillOnce(Return(msg));
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = TEST_AUTHID, .type = 1 }), Return(SOFTBUS_OK)));
+    ON_CALL(TcpMessageMock, AuthEncrypt).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, ConnSendSocketData).WillByDefault([](int32_t fd, const char *buf, size_t len,
+        int32_t timeout) {
+        return (ssize_t)len;
+    });
+    ret = OpenDataBusRequestReply(&conn->appInfo, channelId, TEST_SEQ, 0);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: HandleDataBusReplyTest003
+ * @tc.desc: test HandleDataBusReply success with WIFI_P2P route type and OTHER_OS_TYPE,
+ *           peer network id is copied from device id
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectMessageAppendTest, HandleDataBusReplyTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNELID + 139;
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = channelId;
+    conn->appInfo.fd = INVALID_VALUE;
+    conn->appInfo.osType = OTHER_OS_TYPE;
+    conn->appInfo.routeType = WIFI_P2P;
+    (void)strcpy_s(conn->appInfo.peerData.deviceId, DEVICE_ID_SIZE_MAX, "test_uuid_reply");
+    int32_t ret = TransTdcAddSessionConn(conn);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    TransEventExtra extra;
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    char *msg = cJSON_PrintUnformatted(cJSON_CreateObject());
+    ASSERT_TRUE(msg != nullptr);
+    NiceMock<TransTcpDirectMessageInterfaceMock> TcpMessageMock;
+    EXPECT_CALL(TcpMessageMock, PackExternalDeviceReply).WillOnce(Return(msg));
+    ON_CALL(TcpMessageMock, GetAuthHandleByChanId(_, _))
+        .WillByDefault(DoAll(SetArgPointee<1>(AuthHandle { .authId = TEST_AUTHID, .type = 1 }), Return(SOFTBUS_OK)));
+    ON_CALL(TcpMessageMock, AuthEncrypt).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(TcpMessageMock, ConnSendSocketData).WillByDefault([](int32_t fd, const char *buf, size_t len,
+        int32_t timeout) {
+        return (ssize_t)len;
+    });
+    ret = HandleDataBusReply(conn, channelId, &extra, 0, TEST_SEQ);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(EVENT_STAGE_RESULT_OK, extra.result);
+    EXPECT_STREQ("test_uuid_reply", conn->appInfo.peerNetWorkId);
+    (void)TransDelSessionConnById(channelId);
+}
 }
