@@ -43,7 +43,15 @@ typedef struct {
     int32_t getAllDevicesUdidRet;
     uint32_t udidCount;
     bool laneManagerNull;
-    int32_t syncInfoSendRet;      int32_t laneCheckLinkValidRet; int32_t regSyncInfoHandlerRet; int32_t dataSliceRet;          bool aggregateComplete;        uint32_t aggregateMsgId;       bool isProcExist;              bool isRegisterListener;       } ConversationQueryMockFlags;
+    int32_t syncInfoSendRet;
+    int32_t laneCheckLinkValidRet;
+    int32_t regSyncInfoHandlerRet;
+    int32_t dataSliceRet;
+    bool aggregateComplete;
+    uint32_t aggregateMsgId;
+    bool isProcExist;
+    bool isRegisterListener;
+} ConversationQueryMockFlags;
 
 void SetConversationQueryMockFlags(const ConversationQueryMockFlags *flags);
 void ResetConversationQueryMockFlags(void);
@@ -52,9 +60,11 @@ void SetMockRemoteNodeInfo(const NodeInfo *info);
 void SetMockLocalNodeInfo(const NodeInfo *info);
 void SetMockRemoteDevInfo(NodeInfo *info, int32_t num);
 
+/* LnnSendSyncInfoMsg call statistics for asserting sync-info channel usage */
 uint32_t GetSyncInfoMsgCallCount(void);
 LnnSyncInfoType GetLastSyncInfoMsgType(void);
 const char *GetLastSyncInfoMsgNetworkId(void);
+/* OnConversationRecvMsg call statistics for asserting message delivery */
 uint32_t GetOnRecvMsgCallCount(void);
 
 #ifdef __cplusplus
