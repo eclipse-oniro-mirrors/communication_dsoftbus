@@ -26,6 +26,7 @@
 #include "distributed_device_profile_client.h"
 #include "g_enhance_lnn_func.h"
 #include "lnn_distributed_net_ledger.h"
+#include "lnn_heartbeat_ctrl.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_log.h"
 #include "lnn_net_builder_struct.h"
@@ -99,6 +100,9 @@ void DelNotTrustDevice(const char *udid)
     if (udid == nullptr) {
         LNN_LOGE(LNN_STATE, "udid is null");
         return;
+    }
+    if (GetScreenState() == SOFTBUS_SCREEN_OFF) {
+        LnnSyncDeviceTrustInfoPacked(udid, SH_NOT_TRUSTED_DEVICE_REMOVE);
     }
     uint8_t udidHash[SHA_256_HASH_LEN] = { 0 };
     char hashStr[CUST_UDID_LEN + 1] = { 0 };

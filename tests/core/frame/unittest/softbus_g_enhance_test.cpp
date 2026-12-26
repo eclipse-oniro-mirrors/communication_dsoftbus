@@ -395,6 +395,33 @@ HWTEST_F(SoftbusGEnhanceTest, SoftbusGEnhanceTest011, TestSize.Level1)
 }
 
 /*
+ * @tc.name: LNN_SYNC_DEVICE_TRUST_INFO_PACKED_TEST_001
+ * @tc.desc: Verify LnnSyncDeviceTrustInfoPacked returns safely when the enhance
+ *           function is not registered
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusGEnhanceTest, LNN_SYNC_DEVICE_TRUST_INFO_PACKED_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(LnnSyncDeviceTrustInfoPacked(nullptr, SH_NOT_TRUSTED_DEVICE_ADD));
+    EXPECT_NO_FATAL_FAILURE(LnnSyncDeviceTrustInfoPacked("udid", SH_NOT_TRUSTED_DEVICE_REMOVE));
+}
+
+/*
+ * @tc.name: SH_NOT_TRUSTED_DEVICE_ACTION_ENUM_TEST_001
+ * @tc.desc: Verify ShNotTrustedDeviceAction enum values match the AP->SH protocol
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusGEnhanceTest, SH_NOT_TRUSTED_DEVICE_ACTION_ENUM_TEST_001, TestSize.Level1)
+{
+    EXPECT_EQ(SH_NOT_TRUSTED_DEVICE_ADD, 0);
+    EXPECT_EQ(SH_NOT_TRUSTED_DEVICE_REMOVE, 1);
+}
+
+/*
  * @tc.name: SoftbusGEnhanceTest012
  * @tc.desc: Lnn2 function test
  * @tc.type: FUNC

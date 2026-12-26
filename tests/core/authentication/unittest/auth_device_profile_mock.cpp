@@ -139,5 +139,21 @@ int32_t LnnRetrieveDeviceInfoByUdidPacked(const char *udid, NodeInfo *deviceInfo
 {
     return GetInterface()->LnnRetrieveDeviceInfoByUdidPacked(udid, deviceInfo);
 }
+
+SoftBusScreenState GetScreenState(void)
+{
+    if (GetInterface() == nullptr) {
+        return SOFTBUS_SCREEN_ON;
+    }
+    return GetInterface()->GetScreenState();
+}
+
+void LnnSyncDeviceTrustInfoPacked(const char *udid, uint32_t action)
+{
+    if (GetInterface() == nullptr) {
+        return;
+    }
+    GetInterface()->LnnSyncDeviceTrustInfoPacked(udid, action);
+}
 }
 } // namespace OHOS

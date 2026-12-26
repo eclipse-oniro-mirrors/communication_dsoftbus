@@ -61,6 +61,15 @@ void SendDeviceStateToMlps(void *para)
     return GetLnnConnInterface()->SendDeviceStateToMlps(para);
 }
 
+SoftBusScreenState GetScreenState(void)
+{
+    LnnConnFsmInterface *interface = GetLnnConnInterface();
+    if (interface == nullptr) {
+        return SOFTBUS_SCREEN_ON;
+    }
+    return interface->GetScreenState();
+}
+
 int32_t LnnUpdateNetworkId(const NodeInfo *newInfo)
 {
     return GetLnnConnInterface()->LnnUpdateNetworkId(newInfo);

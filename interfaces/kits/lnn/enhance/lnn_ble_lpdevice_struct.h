@@ -33,6 +33,12 @@ typedef struct {
     char udid[UDID_BUF_LEN];
 } LpDeviceStateInfo;
 
+/* action carried in the AP->SH message TO_SH_NOT_TRUSTED_DEVICE, see ext LnnSyncDeviceTrustInfo */
+typedef enum {
+    SH_NOT_TRUSTED_DEVICE_ADD = 0,
+    SH_NOT_TRUSTED_DEVICE_REMOVE = 1,
+} ShNotTrustedDeviceAction;
+
 #ifdef __cplusplus
 }
 #endif
