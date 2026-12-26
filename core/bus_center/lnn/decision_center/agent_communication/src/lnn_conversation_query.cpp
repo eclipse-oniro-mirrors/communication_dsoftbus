@@ -100,8 +100,6 @@ typedef enum {
     TLV_TYPE_ERROR_CODE = 2,
 } TlvType;
 
-/* 收发共用缓存条目：发送缓存用 networkId(近场路由键)/deviceId(调用方入参)/msgId；
-   接收缓存用 deviceId(上报给业务的反向可达标识：近场为 networkId，远场为 udid) */
 typedef struct {
     char networkId[NETWORK_ID_BUF_LEN];
     char *data;
@@ -110,7 +108,7 @@ typedef struct {
     ConversationChannelType channel;
     ConversationBusiness info;
     char deviceId[UDID_BUF_LEN];
-    uint32_t msgId; /* 发送缓存条目关联的 ACK 等待项，异步失败时用于唤醒等待线程 */
+    uint32_t msgId; 
 } CloudQueryMsgCache;
 
 typedef struct {
@@ -143,15 +141,14 @@ typedef struct {
     uint8_t *decompressData;
 } UnPackDeCompressOutput;
 
-/* 解包结果：解包产出的完整消息（msg 为借用视图，指向 rawMsg 或 decompressData），产物由解包调用方释放 */
 typedef struct {
-    ConversationBusiness info;      /* 解包出的业务身份 */
-    const char *msg;               /* 解包出的消息内容（借用视图） */
+    ConversationBusiness info;      
+    const char *msg;               
     uint32_t msgLen;
     bool isAckMsg;
-    int32_t errCode;               /* ACK 消息携带的对端结果码 */
-    char *rawMsg;                  /* UnPack 分配的消息原文（ACK 消息为空），待释放 */
-    uint8_t *decompressData;       /* 解压缓冲（未压缩时为空），待释放 */
+    int32_t errCode;               
+    char *rawMsg;                  
+    uint8_t *decompressData;       
 } UnpackedMsg;
 
 typedef struct {
@@ -175,7 +172,6 @@ typedef struct {
     char *peerDevTypeStr;
 } ConDataEventParam;
 
-/* 业务发送数据参数：业务入参信息（借用视图，内存归调用方）+ 分配给本次业务的 msgId（ACK 关联/异步失败唤醒） */
 typedef struct {
     const char *deviceId;
     const ConversationBusiness *info;
@@ -343,7 +339,6 @@ static void FreeCacheNodeWithoutLock(CloudQueryMsgCache *node)
     SoftBusFree(node);
 }
 
-/* deviceId 语义：投递给上层的标识（正常为 networkId，账本缺失时由调用方回退 udid），调用点负责转换 */
 static CloudQueryMsgCache *CreateCacheNodeWithoutLock(const char *deviceId, const char *data, uint32_t length,
     const ConversationBusiness *info, ConversationChannelType channel)
 {
@@ -971,7 +966,6 @@ static int32_t WaitForAck(uint32_t msgId)
     return ret;
 }
 
-/* 以结果码完成 ACK 等待（置 promise 并解除内部等待线程阻塞）。触发来源：收到对端 ACK / 发送同步失败 / 发送异步失败 */
 static void CompleteAckWait(uint32_t msgId, int32_t errCode)
 {
     LNN_LOGI(LNN_EVENT, "complete ack wait, msgId=%{public}u, errCode=%{public}d", msgId, errCode);
@@ -1684,8 +1678,6 @@ static int32_t SendNearFieldFragmentData(const char *networkId, AuthHandle authH
     return ret;
 }
 
-/* 同步信息近场通道：仅 networkId 入参使用（发送方策略），ACK 接收回路亦复用。
-   单帧整发（复用近场单分片报文格式），底层 BR/传输层自行分片重组；超通道上限由接口返回失败 */
 static int32_t LnnSendCtrlMsgBySyncInfo(const SendParam &param, const char *networkId,
     AckMsgInfo *ackInfo = nullptr)
 {
@@ -1826,7 +1818,6 @@ static int32_t GetNearFieldNetworkIdByLaneHandle(uint32_t laneHandle, char *netw
 static bool CheckAndSendPrimaryUserAck(const char *udid, const ConversationBusiness *info, uint32_t msgId)
 {
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
-    /* 远场要求主用户：非主用户收到远场消息时经远场回异常 ACK */
     if (userId != PRIMARY_USER_ID) {
         AckMsgInfo ackInfo = {true, msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER};
         SendParam ackParam = {udid, info, "", 0, msgId};
@@ -1882,8 +1873,6 @@ static bool CheckAndUpdateReplay(const char *udid, uint32_t msgId)
     return false;
 }
 
-/* 防重放检查（键为发送方 udid，近场由 networkId 反查）。
-   账本查询失败时无足够信息判定重放，按正常消息处理（优先保业务），返回非重放 */
 static bool IsReplayMsg(const char *networkId, uint32_t msgId)
 {
     NodeInfo nodeInfo;
@@ -1895,9 +1884,6 @@ static bool IsReplayMsg(const char *networkId, uint32_t msgId)
     return CheckAndUpdateReplay(nodeInfo.deviceInfo.deviceUdid, msgId);
 }
 
-/* 投递数据消息给业务（远近场公共）：进程未起→缓存并拉起；未注册监听→缓存；已注册→直接通知。
-   deviceId 为上报给业务的反向可达标识：近场传 networkId（只走近场），远场传 udid（可走远场），
-   业务可用该标识反向发送消息。返回处理结果（作为 ACK 结果码）；产物释放归调用方 */
 static int32_t DeliverMsgToBusiness(const char *deviceId, ConversationChannelType channel,
     const UnpackedMsg *result)
 {
@@ -1919,7 +1905,6 @@ static int32_t DeliverMsgToBusiness(const char *deviceId, ConversationChannelTyp
     return ret;
 }
 
-/* 近场处理解包结果：ACK 完成等待；数据消息防重放后投递并按通道原路回 ACK（产物由调用方释放） */
 static void ProcessNearFieldUnpackedMsg(const char *networkId, ConversationChannelType channel,
     uint32_t msgId, UnpackedMsg *result)
 {
@@ -1949,7 +1934,6 @@ static void ProcessNearFieldUnpackedMsg(const char *networkId, ConversationChann
         msgId, ret, sendRet);
 }
 
-/* 远场处理解包结果：防重放 + 主用户校验 + 投递并经远场回 ACK（产物由调用方释放） */
 static void ProcessFarFieldReceivedMsg(const char *udid, uint32_t msgId, UnpackedMsg *result)
 {
     if (result->isAckMsg) {
@@ -1965,11 +1949,9 @@ static void ProcessFarFieldReceivedMsg(const char *udid, uint32_t msgId, Unpacke
     if (CheckAndUpdateReplay(udid, msgId)) {
         return;
     }
-    /* 远场要求主用户：非主用户经远场回异常 ACK 后不再投递 */
     if (CheckAndSendPrimaryUserAck(udid, &result->info, msgId)) {
         return;
     }
-    /* 远场上报 udid 作为 deviceId：业务反向发送时可经远场送达（networkId 入参只走近场） */
     int32_t ret = DeliverMsgToBusiness(udid, CONVERSATION_FAR_FIELD_PUSH, result);
     AckMsgInfo ackInfo = {true, msgId, ret};
     SendParam ackParam = {udid, &result->info, "", 0, msgId};
@@ -1978,7 +1960,6 @@ static void ProcessFarFieldReceivedMsg(const char *udid, uint32_t msgId, Unpacke
         msgId, ret, sendRet);
 }
 
-/* 解包收到的报文：成功时填充 result（产物由调用方释放），失败返回错误码 */
 static int32_t UnpackReceivedMsg(const uint8_t *data, uint32_t dataLen, UnpackedMsg *result)
 {
     ConversationBusiness info;
@@ -1995,13 +1976,11 @@ static int32_t UnpackReceivedMsg(const uint8_t *data, uint32_t dataLen, Unpacked
     result->msgLen = output.actualMsgLen;
     result->isAckMsg = pack.isAckMsg;
     result->errCode = pack.errCode;
-    /* 接管 pack.msg（const 视图）背后的堆缓冲所有权 */
     result->rawMsg = const_cast<char *>(pack.msg);
     result->decompressData = output.decompressData;
     return SOFTBUS_OK;
 }
 
-/* 释放解包产物（rawMsg 为 UnPack 分配原文，decompressData 为解压缓冲，均可为空） */
 static void FreeUnpackedMsg(UnpackedMsg *result)
 {
     SoftBusFree(result->rawMsg);
@@ -2026,7 +2005,6 @@ void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
         return;
     }
 
-    /* 聚合缓冲与解包产物均归本函数释放 */
     UnpackedMsg unpackResult;
     (void)memset_s(&unpackResult, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
     if (UnpackReceivedMsg(assembledData, assembledLen, &unpackResult) != SOFTBUS_OK) {
@@ -2116,7 +2094,6 @@ static std::vector<CloudQueryMsgCache> ExtractSendMsgCache(const char *networkId
 
         LNN_LOGI(LNN_EVENT, "found cached msg, will send it, len=%{public}u, msgId=%{public}u",
             it->length, it->msgId);
-        /* move 提取：data 所有权转移，由调用方负责释放 */
         msgsToSend.push_back(std::move(*it));
         it = g_sendMsgCacheVec.erase(it);
     }
@@ -2201,7 +2178,6 @@ static void OnLaneAllocSuccess(uint32_t laneHandle, const LaneConnInfo *connInfo
         int32_t sendRet = SendNearFieldMsg(param, networkId, nullptr);
         LNN_LOGI(LNN_EVENT, "send cached msg done, ret=%{public}d", sendRet);
         if (sendRet != SOFTBUS_OK) {
-            /* 发送失败需立即唤醒等待线程，避免无意义的 20s 超时等待 */
             CompleteAckWait(msg.msgId, sendRet);
         }
         SoftBusFree(msg.data);
@@ -2230,15 +2206,12 @@ static void OnLaneAllocFail(uint32_t laneHandle, int32_t reason)
             SendParam param = { msg.deviceId, &msg.info, msg.data, msg.length, msg.msgId };
             int32_t sendRet;
             if (IsNetworkId(msg.deviceId)) {
-                /* networkId 入参：仅近场同步信息兜底，失败后不尝试远场 */
                 sendRet = LnnSendCtrlMsgBySyncInfo(param, networkId);
             } else {
-                /* udid 入参：仅远场兜底 */
                 sendRet = LnnSendCtrlMsgByFarField(param, msg.deviceId, nullptr, nullptr);
                 LNN_LOGI(LNN_EVENT, "send cached msg by far field done, ret=%{public}d", sendRet);
             }
             if (sendRet != SOFTBUS_OK) {
-                /* 终态失败：立即唤醒等待线程，透传真实错误码（与同步路径一致） */
                 LNN_LOGE(LNN_EVENT, "all channel send failed, wake ack wait, msgId=%{public}u, err=%{public}d",
                     msg.msgId, sendRet);
                 CompleteAckWait(msg.msgId, sendRet);
@@ -2279,7 +2252,6 @@ static void OnNearFieldDisconnected(AuthHandle authHandle)
     LNN_LOGI(LNN_EVENT, "destroy near field channel, laneHandle=%{public}u, networkId=%{public}s",
         laneHandle, AnonymizeWrapper(anonyNetworkId));
     AnonymizeFree(anonyNetworkId);
-    /* 断连时清理 HML 超时任务，防止销毁已不存在的通道 */
     RemoveLnnCloudEventPacked(MSG_TYPE_HML_TIMEOUT, RemoveMessageHmlLinkTimeOutCustom,
         const_cast<char *>(networkId));
     DelNearFieldChannelNodeByLaneHandle(laneHandle);
@@ -2398,7 +2370,6 @@ static void OnRecvConversationSyncInfo(LnnSyncInfoType type, const char *network
         LNN_LOGE(LNN_EVENT, "aclState not ready, aclState=%{public}d", nodeInfo.aclState);
         return;
     }
-    /* 单分片报文（发送侧单帧整发）：解析分片头并校验单片一致性 */
     DataFragmentInfo header = { 0 };
     if (ParseFragmentHeader(msg, len, &header) != SOFTBUS_OK ||
         header.size != len - FRAGMENT_HEADER_LEN) {
@@ -2445,7 +2416,6 @@ static int32_t CreateNearFieldChannel(const char *networkId)
         LNN_LOGE(LNN_EVENT, "get lane manager failed");
         return SOFTBUS_INVALID_PARAM;
     }
-    /* 清理残留的 HML 超时任务，防止旧超时误销毁新建通道 */
     RemoveLnnCloudEventPacked(MSG_TYPE_HML_TIMEOUT, RemoveMessageHmlLinkTimeOutCustom,
         const_cast<char *>(networkId));
     uint32_t laneHandle = GetLaneManager()->lnnGetLaneHandle(LANE_TYPE_TRANS);
@@ -2523,8 +2493,6 @@ static int32_t LnnSendCtrlMsgByNearField(const SendParam &param, const char *net
         ret = SendNearFieldMsg(param, networkId, nullptr);
         return ret;
     }
-    /* HML 能力前置检查：无 HML 能力时，仅 networkId 入参走同步信息近场通道；
-       udid 入参返回错误交由上层走远场 */
     if (LaneCheckLinkValid(networkId, LANE_HML, LANE_T_MSG) != SOFTBUS_OK) {
         if (IsNetworkId(param.deviceId)) {
             LNN_LOGI(LNN_EVENT, "hml link not valid, fallback to sync info channel");

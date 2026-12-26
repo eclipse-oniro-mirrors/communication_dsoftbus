@@ -43,15 +43,7 @@ typedef struct {
     int32_t getAllDevicesUdidRet;
     uint32_t udidCount;
     bool laneManagerNull;
-    int32_t syncInfoSendRet;      /* LnnSendSyncInfoMsg 返回值 */
-    int32_t laneCheckLinkValidRet; /* LaneCheckLinkValid 返回值 */
-    int32_t regSyncInfoHandlerRet; /* LnnRegSyncInfoHandler 返回值 */
-    int32_t dataSliceRet;          /* DataSlice 返回值 */
-    bool aggregateComplete;        /* DataAggregate 模拟单片聚合完成 */
-    uint32_t aggregateMsgId;       /* DataAggregate 模拟返回的 msgId */
-    bool isProcExist;              /* IsProcExist 控制投递分支 */
-    bool isRegisterListener;       /* IsRegisterListener 控制投递分支 */
-} ConversationQueryMockFlags;
+    int32_t syncInfoSendRet;      int32_t laneCheckLinkValidRet; int32_t regSyncInfoHandlerRet; int32_t dataSliceRet;          bool aggregateComplete;        uint32_t aggregateMsgId;       bool isProcExist;              bool isRegisterListener;       } ConversationQueryMockFlags;
 
 void SetConversationQueryMockFlags(const ConversationQueryMockFlags *flags);
 void ResetConversationQueryMockFlags(void);
@@ -60,11 +52,9 @@ void SetMockRemoteNodeInfo(const NodeInfo *info);
 void SetMockLocalNodeInfo(const NodeInfo *info);
 void SetMockRemoteDevInfo(NodeInfo *info, int32_t num);
 
-/* LnnSendSyncInfoMsg 调用统计（供用例断言 sync-info 通道是否被使用） */
 uint32_t GetSyncInfoMsgCallCount(void);
 LnnSyncInfoType GetLastSyncInfoMsgType(void);
 const char *GetLastSyncInfoMsgNetworkId(void);
-/* OnConversationRecvMsg 调用统计（供用例断言消息投递） */
 uint32_t GetOnRecvMsgCallCount(void);
 
 #ifdef __cplusplus
