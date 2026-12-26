@@ -510,7 +510,7 @@ int32_t ParseFragmentHeader(const uint8_t *data, uint32_t dataLen, DataFragmentI
 
 bool IsFeatureSupport(uint64_t feature, FeatureCapability capaBit)
 {
-    return ((feature & (1ULL << (uint64_t)capaBit)) != 0);
+    return ((feature & (1ULL << static_cast<uint64_t>(capaBit))) != 0);
 }
 
 int32_t DataSlice(const char *udid, const DataFragmentMsgInfo *info, LnnEventExtra *extra, bool isAckMsg)
