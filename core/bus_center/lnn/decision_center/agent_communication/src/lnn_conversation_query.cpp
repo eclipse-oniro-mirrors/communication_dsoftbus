@@ -142,13 +142,13 @@ typedef struct {
 } UnPackDeCompressOutput;
 
 typedef struct {
-    ConversationBusiness info;      
-    const char *msg;               
+    ConversationBusiness info;
+    const char *msg;
     uint32_t msgLen;
     bool isAckMsg;
-    int32_t errCode;               
-    char *rawMsg;                  
-    uint8_t *decompressData;       
+    int32_t errCode;
+    char *rawMsg;
+    uint8_t *decompressData;
 } UnpackedMsg;
 
 typedef struct {
