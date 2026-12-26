@@ -2238,11 +2238,10 @@ static void OnLaneAllocFail(uint32_t laneHandle, int32_t reason)
                 LNN_LOGI(LNN_EVENT, "send cached msg by far field done, ret=%{public}d", sendRet);
             }
             if (sendRet != SOFTBUS_OK) {
-                /* 终态失败：立即唤醒等待线程，避免无意义的 20s 超时等待 */
-                int32_t wakeErr = IsNetworkId(msg.deviceId) ? SOFTBUS_NETWORK_NOT_SUPPORT : sendRet;
+                /* 终态失败：立即唤醒等待线程，透传真实错误码（与同步路径一致） */
                 LNN_LOGE(LNN_EVENT, "all channel send failed, wake ack wait, msgId=%{public}u, err=%{public}d",
-                    msg.msgId, wakeErr);
-                CompleteAckWait(msg.msgId, wakeErr);
+                    msg.msgId, sendRet);
+                CompleteAckWait(msg.msgId, sendRet);
             }
             SoftBusFree(msg.data);
         }

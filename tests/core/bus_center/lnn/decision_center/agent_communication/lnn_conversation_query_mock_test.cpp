@@ -945,7 +945,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_TEST_001
- * @tc.desc: OnLaneAllocFail: deviceId=networkId 且同步信息失败 → 唤醒等待线程返回 NOT_SUPPORT（非 20s 超时）。
+ * @tc.desc: OnLaneAllocFail: deviceId=networkId 且同步信息失败 → 唤醒等待线程透传错误码（非 20s 超时）。
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_TEST_001, TestSize.Level1)
@@ -971,7 +971,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_T
     EXPECT_EQ(AddSendMsgCache(cacheParam, "wake_nid"), SOFTBUS_OK);
 
     EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(88801, -1));
-    EXPECT_EQ(WaitForAck(601), SOFTBUS_NETWORK_NOT_SUPPORT);
+    EXPECT_EQ(WaitForAck(601), SOFTBUS_ERR);
 }
 
 /*
