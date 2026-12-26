@@ -415,7 +415,7 @@ static void FreeTempCacheVec(CloudQueryMsgCacheVec &tempVec)
     tempVec.clear();
 }
 
-static int32_t AddMsgToCache(const char *deviceId, const char *data, uint32_t length,
+static int32_t AddReceivedMsgCache(const char *deviceId, const char *data, uint32_t length,
     const ConversationBusiness *info, ConversationChannelType channel)
 {
     std::lock_guard<std::mutex> lock(g_recvMsgCacheLock);
@@ -1903,13 +1903,13 @@ static int32_t DeliverMsgToBusiness(const char *deviceId, ConversationChannelTyp
 {
     int32_t ret = SOFTBUS_OK;
     if (!IsProcExist(&result->info)) {
-        ret = AddMsgToCache(deviceId, result->msg, result->msgLen, &result->info, channel);
+        ret = AddReceivedMsgCache(deviceId, result->msg, result->msgLen, &result->info, channel);
         if (ret != SOFTBUS_OK) {
             LNN_LOGE(LNN_EVENT, "add msg to cache failed, ret=%{public}d", ret);
         }
         ret = PullUpHap(&result->info);
     } else if (!IsRegisterListener(&result->info)) {
-        ret = AddMsgToCache(deviceId, result->msg, result->msgLen, &result->info, channel);
+        ret = AddReceivedMsgCache(deviceId, result->msg, result->msgLen, &result->info, channel);
         if (ret != SOFTBUS_OK) {
             LNN_LOGE(LNN_EVENT, "add msg to cache failed, ret=%{public}d", ret);
         }
