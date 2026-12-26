@@ -223,11 +223,16 @@ public:
     {
         this->name_ = name;
         this->handle_ = handle;
+        this->connectHandles_.push_back(handle);
     }
     explicit ConnectionImpl(const std::string deviceId, const std::string name)
     {
         this->deviceId_ = deviceId;
         this->name_ = name;
+    }
+    ~ConnectionImpl()
+    {
+        DisconnectAllHandles();
     }
     void Connect()
     {
@@ -249,6 +254,7 @@ public:
             return;
         }
         this->handle_ = static_cast<uint32_t>(handle);
+        this->connectHandles_.push_back(static_cast<uint32_t>(handle));
         std::lock_guard<std::mutex> guard(connectionLock_);
         for (auto it : connectionList_) {
             auto conn = reinterpret_cast<ConnectionImpl *>(it->GetConnectionImpl());
@@ -272,6 +278,14 @@ public:
         if (errCode == SOFTBUS_ACCESS_TOKEN_DENIED) {
             ThrowException(SOFTBUS_ACCESS_TOKEN_DENIED);
         }
+        if (errCode == SOFTBUS_OK) {
+            for (auto iter = this->connectHandles_.begin(); iter != this->connectHandles_.end(); ++iter) {
+                if (*iter == this->handle_) {
+                    this->connectHandles_.erase(iter);
+                    break;
+                }
+            }
+        }
     }
 
     void Close()
@@ -281,12 +295,12 @@ public:
             return;
         }
         COMM_LOGI(COMM_SDK, "close conn, handle=%{public}u", this->handle_);
-        (void)GeneralDisconnect(this->handle_);
+        DisconnectAllHandles();
         std::lock_guard<std::mutex> guard(connectionLock_);
         for (auto iter = connectionList_.begin(); iter != connectionList_.end();) {
             auto connection = *iter;
             auto connImpl = reinterpret_cast<ConnectionImpl *>(connection->GetConnectionImpl());
-            if (connImpl != nullptr && connImpl->handle_ == this->handle_) {
+            if (connImpl == this) {
                 connectionList_.erase(iter);
                 break;
             } else {
@@ -471,9 +485,20 @@ public:
     std::string deviceId_ = "";
     std::string name_ = "";
     uint32_t handle_ = 0;
+    std::vector<uint32_t> connectHandles_ = {};
     enum ConnectionState state_ = ConnectionState::STATE_BASE;
     
 private:
+    void DisconnectAllHandles()
+    {
+        for (uint32_t handle : this->connectHandles_) {
+            int32_t ret = GeneralDisconnect(handle);
+            if (ret != SOFTBUS_OK) {
+                COMM_LOGW(COMM_SDK, "disconnect handle fail, handle=%{public}u, ret=%{public}d", handle, ret);
+            }
+        }
+        this->connectHandles_.clear();
+    }
     std::recursive_timed_mutex lock_;
     std::shared_ptr<::taihe::callback<void(
         ::ohos::distributedsched::linkEnhance::ConnectResult const& connectResult)>> connCallback_;
