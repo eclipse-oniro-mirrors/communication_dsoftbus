@@ -89,7 +89,7 @@ static bool IsExtensionAbilityStub(const char *bundleName, const char *abilityNa
 
 /*
  * @tc.name: MOCK_IS_SUPPORT_NEAR_FIELD_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsSupportNearField returns true (online + same account + acl + feature)
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_SUPPORT_NEAR_FIELD_TEST_001, TestSize.Level1)
@@ -106,7 +106,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_SUPPORT_NEAR_FIELD_TEST_001, Test
 
 /*
  * @tc.name: MOCK_IS_SUPPORT_NEAR_FIELD_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsSupportNearField returns false (device not online)
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_SUPPORT_NEAR_FIELD_TEST_002, TestSize.Level1)
@@ -117,7 +117,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_SUPPORT_NEAR_FIELD_TEST_002, Test
 
 /*
  * @tc.name: MOCK_IS_SUPPORT_NEAR_FIELD_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsSupportNearField returns false (not same account)
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_SUPPORT_NEAR_FIELD_TEST_003, TestSize.Level1)
@@ -134,7 +134,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_SUPPORT_NEAR_FIELD_TEST_003, Test
 
 /*
  * @tc.name: MOCK_IS_SUPPORT_NEAR_FIELD_TEST_004
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsSupportNearField returns false (aclState not ready)
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_SUPPORT_NEAR_FIELD_TEST_004, TestSize.Level1)
@@ -152,7 +152,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_SUPPORT_NEAR_FIELD_TEST_004, Test
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_FOUND_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: SendToDeviceFound: near field supported + onlyNearField=true -> near field attempted
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_001, TestSize.Level1)
@@ -175,7 +175,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_001, TestS
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_FOUND_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: SendToDeviceFound: near field supported + onlyNearField=false + far field supported -> far field attempted
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_002, TestSize.Level1)
@@ -199,7 +199,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_002, TestS
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_FOUND_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: SendToDeviceFound: near field not supported + onlyNearField + far field supported -> far field blocked
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_003, TestSize.Level1)
@@ -222,7 +222,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_003, TestS
 
 /*
  * @tc.name: MOCK_LNN_POST_CONVERSATION_DATA_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnPostConversationData: IsLocalDeviceId true -> SOFTBUS_INVALID_PARAM
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_001, TestSize.Level1)
@@ -240,7 +240,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_001,
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_FOUND_TEST_005
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: SendToDeviceFound: near+far not supported + deviceId=udid -> NETWORK_NOT_SUPPORT
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_005, TestSize.Level1)
@@ -260,7 +260,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_005, TestS
 
 /*
  * @tc.name: MOCK_LNN_POST_CONVERSATION_DATA_TEST_007
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnPostConversationData: device found + AddAckWaitItem fails (duplicate) -> AGENT_BUSY
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_007, TestSize.Level1)
@@ -280,7 +280,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_007,
 
 /*
  * @tc.name: MOCK_LNN_POST_CONVERSATION_DATA_TEST_008
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnPostConversationData: device not found + AddAckWaitItem fails (duplicate) -> AGENT_BUSY
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_008, TestSize.Level1)
@@ -298,7 +298,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_008,
 
 /*
  * @tc.name: MOCK_LNN_POST_CONVERSATION_DATA_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnPostConversationData: GenerateMsgId returns 0 -> SOFTBUS_INVALID_PARAM
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_002, TestSize.Level1)
@@ -314,7 +314,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_002,
 
 /*
  * @tc.name: MOCK_LNN_POST_CONVERSATION_DATA_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnPostConversationData: device found + send succeeds -> WaitForAck path
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_003, TestSize.Level1)
@@ -337,7 +337,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_003,
 
 /*
  * @tc.name: MOCK_LNN_POST_CONVERSATION_DATA_TEST_004
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnPostConversationData: device not found + far field attempted
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_004, TestSize.Level1)
@@ -354,7 +354,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_004,
 
 /*
  * @tc.name: MOCK_LNN_POST_CONVERSATION_DATA_TEST_005
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnPostConversationData: device found + onlyNearField=true (networkId as deviceId)
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_005, TestSize.Level1)
@@ -374,7 +374,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_005,
 
 /*
  * @tc.name: MOCK_LNN_POST_CONVERSATION_DATA_TEST_006
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnPostConversationData: null param -> SOFTBUS_INVALID_PARAM
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_006, TestSize.Level1)
@@ -388,7 +388,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_006,
 
 /*
  * @tc.name: MOCK_LNN_GET_TRUSTED_DEVICES_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnGetTrustedDevices: with mock devices + udidAuthorized=true
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_GET_TRUSTED_DEVICES_TEST_001, TestSize.Level1)
@@ -423,7 +423,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_GET_TRUSTED_DEVICES_TEST_001, Te
 
 /*
  * @tc.name: MOCK_LNN_GET_TRUSTED_DEVICES_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnGetTrustedDevices: with mock devices + udidAuthorized=false -> udid cleared
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_GET_TRUSTED_DEVICES_TEST_002, TestSize.Level1)
@@ -455,7 +455,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_GET_TRUSTED_DEVICES_TEST_002, Te
 
 /*
  * @tc.name: MOCK_LNN_GET_TRUSTED_DEVICES_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnGetTrustedDevices: null param
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_GET_TRUSTED_DEVICES_TEST_003, TestSize.Level1)
@@ -467,7 +467,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_GET_TRUSTED_DEVICES_TEST_003, Te
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnSendCtrlMsgByNearField: invalid param
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST_001, TestSize.Level1)
@@ -486,7 +486,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnSendCtrlMsgByNearField: normal path -> AddSendMsgCache + CreateNearFieldChannel
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST_002, TestSize.Level1)
@@ -503,7 +503,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnSendCtrlMsgByFarField: null param
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_001, TestSize.Level1)
@@ -521,7 +521,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnSendCtrlMsgByFarField: not primary user -> SOFTBUS_SOURCE_IS_NOT_PRIMARY_USER
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_002, TestSize.Level1)
@@ -537,7 +537,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnSendCtrlMsgByFarField: primary user + big msg + DataCompress fails
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_003, TestSize.Level1)
@@ -555,7 +555,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_004
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnSendCtrlMsgByFarField: primary user + small msg (no compress) -> send done
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_004, TestSize.Level1)
@@ -571,7 +571,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_
 
 /*
  * @tc.name: MOCK_IS_LOCAL_DEVICE_ID_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsLocalDeviceId: matches local udid
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_LOCAL_DEVICE_ID_TEST_001, TestSize.Level1)
@@ -588,7 +588,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_LOCAL_DEVICE_ID_TEST_001, TestSiz
 
 /*
  * @tc.name: MOCK_IS_LOCAL_DEVICE_ID_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsLocalDeviceId: LnnGetLocalNodeInfoSafe fails
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_LOCAL_DEVICE_ID_TEST_002, TestSize.Level1)
@@ -601,7 +601,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_LOCAL_DEVICE_ID_TEST_002, TestSiz
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnLaneAllocFail: channel found + cached msg onlyNearField=true -> skip far field
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_001, TestSize.Level1)
@@ -628,7 +628,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_001, TestSiz
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnLaneAllocFail: channel found + cached msg onlyNearField=false + far field
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_002, TestSize.Level1)
@@ -657,7 +657,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_002, TestSiz
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnLaneAllocFail: deviceId=udid + IsNetworkId=false -> far field via stored deviceId
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_003, TestSize.Level1)
@@ -682,7 +682,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_003, TestSiz
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_TEST_004
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnLaneAllocFail: channel not found -> no crash
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_004, TestSize.Level1)
@@ -692,7 +692,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_004, TestSiz
 
 /*
  * @tc.name: MOCK_IS_NETWORK_ID_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsNetworkId: null -> false
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_001, TestSize.Level1)
@@ -702,7 +702,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_001, TestSize.Lev
 
 /*
  * @tc.name: MOCK_IS_NETWORK_ID_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsNetworkId: matches networkId -> true
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_002, TestSize.Level1)
@@ -717,7 +717,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_002, TestSize.Lev
 
 /*
  * @tc.name: MOCK_IS_NETWORK_ID_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsNetworkId: udid does not match networkId -> false
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_003, TestSize.Level1)
@@ -732,7 +732,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_003, TestSize.Lev
 
 /*
  * @tc.name: MOCK_IS_NETWORK_ID_TEST_004
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsNetworkId: lookup fails -> false
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_004, TestSize.Level1)
@@ -742,7 +742,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_NETWORK_ID_TEST_004, TestSize.Lev
 
 /*
  * @tc.name: MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: ReallocateDeviceInfoArray: actualCount=0 -> nullptr
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_001, TestSize.Level1)
@@ -755,7 +755,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_00
 
 /*
  * @tc.name: MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: ReallocateDeviceInfoArray: udidAuthorized=true -> udid preserved
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_002, TestSize.Level1)
@@ -777,7 +777,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_00
 
 /*
  * @tc.name: MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: ReallocateDeviceInfoArray: udidAuthorized=false -> udid cleared
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_003, TestSize.Level1)
@@ -799,7 +799,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_REALLOCATE_DEVICE_INFO_ARRAY_TEST_00
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_NOT_FOUND_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: SendToDeviceNotFound: far field attempted
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_NOT_FOUND_TEST_001, TestSize.Level1)
@@ -817,7 +817,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_NOT_FOUND_TEST_001, T
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_NOT_FOUND_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: SendToDeviceNotFound: not primary user
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_NOT_FOUND_TEST_002, TestSize.Level1)
@@ -835,7 +835,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_NOT_FOUND_TEST_002, T
 
 /*
  * @tc.name: MOCK_SEND_TO_DEVICE_FOUND_TEST_004
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: SendToDeviceFound: near field succeeds (ret==OK) -> far field condition short-circuit
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_004, TestSize.Level1)
@@ -896,7 +896,7 @@ static uint8_t *BuildSyncInfoPayload(const ConversationBusiness *info, const cha
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_NO_CAP_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnSendCtrlMsgByNearField: HML no capability + networkId input -> sync info channel
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_NO_CAP_TEST_001, TestSize.Level1)
@@ -921,7 +921,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_
 
 /*
  * @tc.name: MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_NO_CAP_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: LnnSendCtrlMsgByNearField: HML no capability + udid input -> error, leave to far field
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_NO_CAP_TEST_002, TestSize.Level1)
@@ -945,7 +945,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_HML_
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnLaneAllocFail: deviceId=networkId + sync info fail -> wake with sendRet (not 20s timeout)
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_TEST_001, TestSize.Level1)
@@ -976,7 +976,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_T
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FAIL_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnLaneAllocFail: sync info and far field both fail -> wake with far field error (not 20s timeout)
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FAIL_TEST_001, TestSize.Level1)
@@ -1008,7 +1008,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FA
 
 /*
  * @tc.name: MOCK_ON_RECV_SYNC_INFO_ACK_WAKE_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvConversationSyncInfo: received ACK -> wake waiter with peer errCode
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_ACK_WAKE_TEST_001, TestSize.Level1)
@@ -1032,7 +1032,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_ACK_WAKE_TEST_001,
 
 /*
  * @tc.name: MOCK_ON_RECV_SYNC_INFO_DATA_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvConversationSyncInfo: received data -> cache msg + ACK back via sync info
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_DATA_TEST_001, TestSize.Level1)
@@ -1073,7 +1073,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_DATA_TEST_001, Tes
 
 /*
  * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnNearFieldDisconnected: ENHANCED_P2P disconnect -> remove channel node + HML timeout task
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_001, TestSize.Level1)
@@ -1107,7 +1107,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_001,
 
 /*
  * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnNearFieldDisconnected: non ENHANCED_P2P type -> do nothing
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_002, TestSize.Level1)
@@ -1120,7 +1120,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_002,
 
 /*
  * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnNearFieldDisconnected: auth manager is null -> do nothing
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_003, TestSize.Level1)
@@ -1134,7 +1134,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_003,
 
 /*
  * @tc.name: MOCK_CREATE_NEAR_FIELD_CHANNEL_REMOVE_TIMEOUT_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: CreateNearFieldChannel: lane manager available -> execute RemoveLnnCloudEventPacked for stale timeout
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_CREATE_NEAR_FIELD_CHANNEL_REMOVE_TIMEOUT_TEST_001, TestSize.Level1)
@@ -1154,7 +1154,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_CREATE_NEAR_FIELD_CHANNEL_REMOVE_TIM
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_SUCCESS_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnLaneAllocSuccess: channel node not found -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_001, TestSize.Level1)
@@ -1164,7 +1164,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_001, Test
 
 /*
  * @tc.name: MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnLaneAllocSuccess: channel node exists + send fails -> wake waiter
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002, TestSize.Level1)
@@ -1197,7 +1197,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002, Test
 
 /*
  * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvCloudQueryInfo: invalid param -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_001, TestSize.Level1)
@@ -1209,7 +1209,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
 
 /*
  * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_002
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvCloudQueryInfo: aggregate fail -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_002, TestSize.Level1)
@@ -1221,7 +1221,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
 
 /*
  * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_003
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvCloudQueryInfo: aggregate OK but unpack fail -> free assembled buffer, safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_003, TestSize.Level1)
@@ -1240,7 +1240,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
 
 /*
  * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_004
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvCloudQueryInfo: far field data message full chain -> replay + primary user + deliver + ACK
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_004, TestSize.Level1)
@@ -1277,7 +1277,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
 
 /*
  * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_005
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvCloudQueryInfo: far field data message replay -> drop without delivery
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_005, TestSize.Level1)
@@ -1316,7 +1316,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
 
 /*
  * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_006
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvCloudQueryInfo: non-primary user -> far field error ACK, no delivery
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_006, TestSize.Level1)
@@ -1348,7 +1348,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
 
 /*
  * @tc.name: MOCK_ON_RECV_SYNC_INFO_NODE_LOOKUP_FAIL_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvConversationSyncInfo: node lookup fails -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_NODE_LOOKUP_FAIL_TEST_001, TestSize.Level1)
@@ -1363,7 +1363,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_NODE_LOOKUP_FAIL_T
 
 /*
  * @tc.name: MOCK_ON_RECV_SYNC_INFO_ACL_FAIL_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvConversationSyncInfo: ACL not writable -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_ACL_FAIL_TEST_001, TestSize.Level1)
@@ -1381,7 +1381,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_ACL_FAIL_TEST_001,
 
 /*
  * @tc.name: MOCK_ON_RECV_SYNC_INFO_INVALID_FRAGMENT_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnRecvConversationSyncInfo: fragment header validation fails -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_INVALID_FRAGMENT_TEST_001, TestSize.Level1)
@@ -1401,7 +1401,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_INVALID_FRAGMENT_T
 
 /*
  * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_LOOKUP_FAIL_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnNearFieldDisconnected: networkId lookup fails -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_LOOKUP_FAIL_TEST_001, TestSize.Level1)
@@ -1416,7 +1416,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_LOOKUP_FA
 
 /*
  * @tc.name: MOCK_ON_NEAR_FIELD_DISCONNECTED_NO_CHANNEL_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnNearFieldDisconnected: channel not found -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_NO_CHANNEL_TEST_001, TestSize.Level1)
@@ -1435,7 +1435,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_NO_CHANNE
 
 /*
  * @tc.name: MOCK_DELIVER_MSG_TO_BUSINESS_LISTENER_PATH_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: DeliverMsgToBusiness: process exists but no listener registered -> cache msg
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_LISTENER_PATH_TEST_001, TestSize.Level1)
@@ -1473,7 +1473,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_LISTENER_PAT
 
 /*
  * @tc.name: MOCK_DELIVER_MSG_TO_BUSINESS_NOTIFY_PATH_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: DeliverMsgToBusiness: process exists + listener registered -> direct notify
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_NOTIFY_PATH_TEST_001, TestSize.Level1)
@@ -1512,7 +1512,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_NOTIFY_PATH_
 
 /*
  * @tc.name: MOCK_IS_REPLAY_MSG_LOOKUP_FAIL_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: IsReplayMsg: node lookup fails -> fail-open return non-replay
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_REPLAY_MSG_LOOKUP_FAIL_TEST_001, TestSize.Level1)
@@ -1526,7 +1526,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_REPLAY_MSG_LOOKUP_FAIL_TEST_001, 
 
 /*
  * @tc.name: MOCK_PROCESS_NEAR_FIELD_EMPTY_MSG_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: ProcessNearFieldUnpackedMsg: empty message -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_PROCESS_NEAR_FIELD_EMPTY_MSG_TEST_001, TestSize.Level1)
@@ -1544,7 +1544,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_PROCESS_NEAR_FIELD_EMPTY_MSG_TEST_00
 
 /*
  * @tc.name: MOCK_ON_NEAR_FIELD_DATA_RECV_NULL_AUTH_TEST_001
- * @tc.desc: See tc.name for scenario details.
+ * @tc.desc: OnNearFieldDataRecv: auth manager is null -> safe return
  * @tc.type: FUNC
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DATA_RECV_NULL_AUTH_TEST_001, TestSize.Level1)
