@@ -16,6 +16,7 @@
 #ifndef LNN_CONVERSATION_QUERY_MOCK_H
 #define LNN_CONVERSATION_QUERY_MOCK_H
 
+#include "auth_manager.h"
 #include "lnn_node_info.h"
 #include "lnn_sync_info_manager_struct.h"
 #include "softbus_bus_center.h"
@@ -59,6 +60,7 @@ ConversationQueryMockFlags GetConversationQueryMockFlags(void);
 void SetMockRemoteNodeInfo(const NodeInfo *info);
 void SetMockLocalNodeInfo(const NodeInfo *info);
 void SetMockRemoteDevInfo(NodeInfo *info, int32_t num);
+void SetMockAuthManager(const AuthManager *auth);
 
 /* LnnSendSyncInfoMsg call statistics for asserting sync-info channel usage */
 uint32_t GetSyncInfoMsgCallCount(void);

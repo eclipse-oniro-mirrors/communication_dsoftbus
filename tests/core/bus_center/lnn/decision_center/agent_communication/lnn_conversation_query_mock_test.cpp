@@ -34,7 +34,6 @@ static constexpr uint32_t TEST_MSG_ID = 500;
 static constexpr uint32_t TEST_MSG_ID_ALT = 501;
 static constexpr uint32_t TEST_MSG_ID_DUP = 900;
 static constexpr uint32_t TEST_MSG_ID_DUP2 = 901;
-static constexpr uint32_t TEST_ACK_ERR_CODE = 12345;
 static constexpr uint32_t TEST_LANE_HANDLE = 55555;
 static constexpr uint32_t TEST_LANE_HANDLE_ALT = 55556;
 static constexpr uint32_t TEST_DEVICE_TYPE_ID = 1;
@@ -51,6 +50,11 @@ public:
 void LnnConversationQueryMockTest::SetUpTestCase()
 {
     ResetConversationQueryMockFlags();
+    SetMockAuthManager(nullptr);
+    {
+        std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
+        g_nearFieldChannelVec.clear();
+    }
 }
 
 void LnnConversationQueryMockTest::TearDownTestCase() { }
@@ -201,6 +205,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_002, TestS
     flags.localAccountId = TEST_ACCOUNT_ID;
     flags.judgeUserRet = PRIMARY_USER_ID;
     flags.dataCompressRet = SOFTBUS_OK;
+    flags.dataSliceRet = SOFTBUS_ERR;
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
@@ -521,6 +526,9 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_NEAR_FIELD_TEST
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_SEND_CTRL_MSG_BY_FAR_FIELD_TEST_001, TestSize.Level1)
 {
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.judgeUserRet = PRIMARY_USER_ID;
+    SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     SendParam nullUdid = { "dev", &info, "data", 4, 0 };
     EXPECT_EQ(LnnSendCtrlMsgByFarField(nullUdid, nullptr), SOFTBUS_INVALID_PARAM);
@@ -980,7 +988,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_T
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
     EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID, "wake_udid", &info), SOFTBUS_OK);
-    SendParam cacheParam = { "wake_nid", &info, data, strlen(data), 601 };
+    SendParam cacheParam = { "wake_nid", &info, data, strlen(data), TEST_MSG_ID };
     EXPECT_EQ(AddSendMsgCache(cacheParam, "wake_nid"), SOFTBUS_OK);
 
     EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE, -1));
@@ -1012,7 +1020,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FA
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
     EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_ALT, "wake_udid2", &info), SOFTBUS_OK);
-    SendParam cacheParam = { "wake_udid2", &info, data, strlen(data), 602 };
+    SendParam cacheParam = { "wake_udid2", &info, data, strlen(data), TEST_MSG_ID_ALT };
     EXPECT_EQ(AddSendMsgCache(cacheParam, "wake_nid2"), SOFTBUS_OK);
 
     EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_ALT, -1));
@@ -1032,7 +1040,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_ACK_WAKE_TEST_001,
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
-    AckMsgInfo ackInfo = {true, 701, 12345};
+    AckMsgInfo ackInfo = {true, TEST_MSG_ID, 12345};
     uint32_t payloadLen = 0;
     uint8_t *payload = BuildSyncInfoPayload(&info, "", 0, &ackInfo, &payloadLen);
     ASSERT_NE(payload, nullptr);
@@ -1201,7 +1209,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002, Test
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
     EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_ALT, "alloc_success_udid", &info), SOFTBUS_OK);
-    SendParam cacheParam = { "alloc_success_udid", &info, data, strlen(data), 703 };
+    SendParam cacheParam = { "alloc_success_udid", &info, data, strlen(data), TEST_MSG_ID_ALT };
     EXPECT_EQ(AddSendMsgCache(cacheParam, "alloc_success_nid"), SOFTBUS_OK);
 
     EXPECT_NO_FATAL_FAILURE(OnLaneAllocSuccess(TEST_LANE_HANDLE_ALT, nullptr));
@@ -1567,7 +1575,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DATA_RECV_NULL_AUTH_TE
     data.module = MODULE_AGENT_COMMUNICATION;
     data.len = FRAGMENT_HEADER_LEN + 8;
     uint8_t buf[FRAGMENT_HEADER_LEN + 8] = {0};
-    data.data = reinterpret_cast<const char *>(buf);
+    data.data = buf;
     AuthHandle authHandle = { 0 };
     authHandle.authId = TEST_AUTH_ID;
     authHandle.type = AUTH_LINK_TYPE_ENHANCED_P2P;
