@@ -565,13 +565,6 @@ bool LnnNearFieldDataRecvTest(FuzzedDataProvider &provider)
     (void)ValidateNearFieldDataRecvParams(&transData, authHandle);
     DataFragmentInfo header = { 0 };
     (void)ParseAndValidateFragmentHeader(&transData, &header);
-    AuthManager authManager;
-    (void)memset_s(&authManager, sizeof(AuthManager), 0, sizeof(AuthManager));
-    std::string udid = provider.ConsumeBytesAsString(
-        provider.ConsumeIntegralInRange<uint32_t>(0, MAX_FUZZ_STR_LEN));
-    if (strncpy_s(authManager.udid, UDID_BUF_LEN, udid.c_str(), udid.size()) != EOK) {
-        return false;
-    }
     ProcessNearFieldReceivedData(FUZZ_ONLINE_NETWORK_ID, &transData, &header);
     OnNearFieldDisconnected(authHandle);
     return true;
