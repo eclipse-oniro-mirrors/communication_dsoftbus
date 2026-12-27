@@ -45,6 +45,9 @@ public:
     virtual int32_t LnnRequestLeaveByAddrType(const bool *type, uint32_t typeLen,
         bool hasMcuRequestDisable) = 0;
     virtual bool LnnIsOsAccountConstraint(void) = 0;
+    virtual bool LnnIsOsAccountConstraintByUserId(int32_t userId) = 0;
+    virtual bool IsActiveOsAccountUnlockedByUserId(int32_t userId) = 0;
+    virtual bool IsOsAccountLoggedInByUserId(int32_t userId) = 0;
 };
 
 class LnnHeatbeatDeviceRiskInterfaceMock : public LnnHeatbeatDeviceRiskInterface {
@@ -56,6 +59,9 @@ public:
     MOCK_METHOD3(LnnGetRemoteNodeInfoById, int32_t(const char *id, IdCategory type, NodeInfo *info));
     MOCK_METHOD3(LnnRequestLeaveByAddrType, int32_t(const bool *, uint32_t, bool));
     MOCK_METHOD0(LnnIsOsAccountConstraint, bool(void));
+    MOCK_METHOD1(LnnIsOsAccountConstraintByUserId, bool(int32_t));
+    MOCK_METHOD1(IsActiveOsAccountUnlockedByUserId, bool(int32_t));
+    MOCK_METHOD1(IsOsAccountLoggedInByUserId, bool(int32_t));
 };
 } // namespace OHOS
 #endif // LNN_HEARTBEAT_SATIC_MOCK_H

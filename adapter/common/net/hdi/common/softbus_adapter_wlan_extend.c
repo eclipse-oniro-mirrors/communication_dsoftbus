@@ -34,7 +34,7 @@ static ChannelInfoList g_channelInfoList;
 static ChannelList g_channelList;
 static void GetOneChannelMeasResult(void *para);
 
-int32_t SoftBusRegWlanChannelInfoCb(WlanChannelInfoCb *cb)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusRegWlanChannelInfoCb(WlanChannelInfoCb *cb)
 {
     if (cb == NULL) {
         LNN_LOGE(LNN_STATE, "invalid parameter");
@@ -75,7 +75,7 @@ static void ExcuteChannelMeas(void)
     }
 }
 
-int32_t SoftBusRequestWlanChannelInfo(int32_t *channelId, uint32_t num)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusRequestWlanChannelInfo(int32_t *channelId, uint32_t num)
 {
     if (channelId == NULL || num == 0) {
         LNN_LOGE(LNN_STATE, "invalid parameter");

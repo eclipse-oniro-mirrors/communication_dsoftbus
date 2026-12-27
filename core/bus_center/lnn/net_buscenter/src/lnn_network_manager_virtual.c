@@ -19,13 +19,13 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY int32_t LnnInitNetworkManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitNetworkManager(void)
 {
     LNN_LOGI(LNN_INIT, "init virtual lnn network manager");
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitNetworkManagerDelay(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitNetworkManagerDelay(void)
 {
     return SOFTBUS_OK;
 }
@@ -34,33 +34,33 @@ void LnnDeinitNetworkManager(void)
 {
 }
 
-SOFTBUS_VISIBILITY void RestartCoapDiscovery(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void RestartCoapDiscovery(void)
 {
     return;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetNetIfTypeByName(const char *ifName, LnnNetIfType *type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetNetIfTypeByName(const char *ifName, LnnNetIfType *type)
 {
     (void)ifName;
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAddrTypeByIfName(const char *ifName, ConnectionAddrType *type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAddrTypeByIfName(const char *ifName, ConnectionAddrType *type)
 {
     (void)ifName;
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void LnnGetDataShareInitResult(bool *isDataShareInit)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnGetDataShareInitResult(bool *isDataShareInit)
 {
     (void)isDataShareInit;
 }
 
-SOFTBUS_VISIBILITY void LnnSetUnlockState(void) {}
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnSetUnlockState(void) {}
 
-SOFTBUS_VISIBILITY bool LnnVisitNetif(VisitNetifCallback callback, void *data)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnVisitNetif(VisitNetifCallback callback, void *data)
 {
     (void)callback;
     (void)data;
@@ -73,7 +73,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnRegistProtocol(LnnProtocolManager *impl)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY ListenerModule LnnGetProtocolListenerModule(ProtocolType protocol, ListenerMode mode)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY ListenerModule LnnGetProtocolListenerModule(
+    ProtocolType protocol, ListenerMode mode)
 {
     (void)protocol;
     (void)mode;

@@ -55,6 +55,7 @@ ohos_shared_library("ability_adapter") {
     "-fmerge-all-constants",
   ]
   cflags_cc = cflags
+  cflags_cc -= [ "-fvisibility=hidden" ]
 
   ldflags = [
     "-Wl,--exclude-libs,ALL",

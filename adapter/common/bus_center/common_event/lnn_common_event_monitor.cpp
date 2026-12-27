@@ -25,12 +25,14 @@
 #include "common_event_support.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_log.h"
+#include "lnn_multi_user_process.h"
 #include "lnn_ohos_account.h"
 #include "lnn_ohos_account_adapter.h"
 #include "long_wrapper.h"
 #include "softbus_adapter_json.h"
 #include "power_mgr_client.h"
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 #include "lnn_init_monitor.h"
 
 static const int32_t DELAY_LEN = 1000;
@@ -170,6 +172,9 @@ static void HandleDistributedAccountChange(const CommonEventData &data)
     if (action == CommonEventSupport::COMMON_EVENT_DISTRIBUTED_ACCOUNT_LOGIN) {
         LNN_LOGI(LNN_EVENT, "login eventUserId=%{public}d", eventUserId);
         LnnUpdateOhosAccount(UPDATE_ACCOUNT_ONLY);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+        (void)HbMultiUserHandleLogin();
+#endif
         if (LnnIsSameAccountGroupDeviceByUserId(eventUserId)) {
             LnnNotifyAccountStateChangeEvent(SOFTBUS_ACCOUNT_LOG_IN, eventUserId);
         } else {
@@ -182,6 +187,7 @@ static void HandleDistributedAccountChange(const CommonEventData &data)
         return;
     }
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    (void)HbMultiUserHandleLogout(eventUserId);
     LNN_LOGI(LNN_EVENT, "logout eventUserId=%{public}d", eventUserId);
     LnnNotifyAccountStateChangeEvent(SOFTBUS_ACCOUNT_LOG_OUT, eventUserId);
 #else
@@ -318,7 +324,7 @@ int32_t SubscribeEvent::SubscribeCommonEvent()
 } // namespace EventFwk
 } // namespace OHOS
 
-bool LnnQueryLocalScreenStatusOnce(bool notify)
+SOFTBUS_SYMBOL_EXPORT bool LnnQueryLocalScreenStatusOnce(bool notify)
 {
     bool isScreenOn = OHOS::PowerMgr::PowerMgrClient::GetInstance().IsScreenOn(true);
     LNN_LOGI(LNN_EVENT, "query screen status is %{public}s", isScreenOn ? "on" : "off");
@@ -330,7 +336,7 @@ bool LnnQueryLocalScreenStatusOnce(bool notify)
 }
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-bool LnnIsAllMultiScreenOff(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsAllMultiScreenOff(void)
 {
     std::lock_guard<std::mutex> lock(g_multiScreenLock);
     bool allOff = true;
@@ -345,7 +351,7 @@ bool LnnIsAllMultiScreenOff(void)
     return allOff;
 }
 
-SoftBusScreenState LnnQueryCenterScreenStatus(void)
+SOFTBUS_SYMBOL_EXPORT SoftBusScreenState LnnQueryCenterScreenStatus(void)
 {
     std::lock_guard<std::mutex> lock(g_multiScreenLock);
     for (const auto &item : g_multiScreenStateList) {
@@ -357,12 +363,12 @@ SoftBusScreenState LnnQueryCenterScreenStatus(void)
     return SOFTBUS_SCREEN_UNKNOWN;
 }
 #else
-bool LnnIsAllMultiScreenOff(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsAllMultiScreenOff(void)
 {
     return false;
 }
 
-SoftBusScreenState LnnQueryCenterScreenStatus(void)
+SOFTBUS_SYMBOL_EXPORT SoftBusScreenState LnnQueryCenterScreenStatus(void)
 {
     return SOFTBUS_SCREEN_UNKNOWN;
 }
@@ -382,6 +388,9 @@ int32_t LnnSubscribeCommonEvent(void)
     }
     LNN_LOGI(LNN_EVENT, "subscribe common event success");
     LnnUpdateOhosAccount(UPDATE_HEARTBEAT);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    (void)HbMultiUserHandleLogin();
+#endif
     LnnUpdateConstraintMapForCurrentAccount();
     if (!LnnIsDefaultOhosAccount()) {
         LnnNotifyAccountStateChangeEvent(SOFTBUS_ACCOUNT_LOG_IN, JudgeDeviceTypeAndGetOsAccountIds());

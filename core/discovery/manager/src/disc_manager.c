@@ -1647,7 +1647,7 @@ SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void DiscLinkStatusChanged(
     }
 }
 
-SOFTBUS_VISIBILITY void DiscDeviceInfoChanged(InfoTypeChanged type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DiscDeviceInfoChanged(InfoTypeChanged type)
 {
     DISC_LOGI(DISC_CONTROL, "type=%{public}d", type);
     if (g_discBleInterface != NULL && g_discBleInterface->UpdateLocalDeviceInfo != NULL) {

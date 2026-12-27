@@ -66,7 +66,11 @@ void InitLedgerMock(LedgerInterfaceMock &hbLnnMock)
     ON_CALL(hbLnnMock, LnnGetRemoteStrInfo(_, _, _, _)).WillByDefault(Return(SOFTBUS_OK));
     ON_CALL(hbLnnMock, LnnRequestLeaveSpecific(_, _, _)).WillByDefault(Return(SOFTBUS_OK));
     ON_CALL(hbLnnMock, LnnGetAllOnlineNodeInfo(_, _)).WillByDefault(Return(SOFTBUS_OK));
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    ON_CALL(hbLnnMock, LnnGetTrustedDevInfoByUser(_, _, _))
+#else
     ON_CALL(hbLnnMock, LnnGetTrustedDevInfo(_, _))
+#endif
         .WillByDefault(LedgerInterfaceMock::ActionOfGetTrustedDevInfoFromDb);
 }
 

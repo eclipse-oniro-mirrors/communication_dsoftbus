@@ -835,11 +835,11 @@ bool IsAppLevelSameAccountTrusted(void)
         AUTH_LOGE(AUTH_HICHAIN, "hichain identity service generate query parameter fail");
         return false;
     }
-    char **credList = NULL;
-    int32_t ret = credManger->queryCredentialByParams(userId, authParams, credList);
+    char *credList = NULL;
+    int32_t ret = credManger->queryCredentialByParams(userId, authParams, &credList);
     cJSON_free(authParams);
     if (ret != HC_SUCCESS) {
-        IdServiceDestroyCredentialList(credList);
+        IdServiceDestroyCredentialList(&credList);
         uint32_t authErrCode = 0;
         (void)GetSoftbusHichainAuthErrorCode((uint32_t)ret, &authErrCode);
         AUTH_LOGE(AUTH_HICHAIN,
@@ -847,11 +847,11 @@ bool IsAppLevelSameAccountTrusted(void)
             ret, authErrCode);
         return false;
     }
-    if (IsInvalidCredList(*credList)) {
-        IdServiceDestroyCredentialList(credList);
+    if (IsInvalidCredList(credList)) {
+        IdServiceDestroyCredentialList(&credList);
         AUTH_LOGE(AUTH_HICHAIN, "not found midea cred");
         return false;
     }
-    IdServiceDestroyCredentialList(credList);
+    IdServiceDestroyCredentialList(&credList);
     return true;
 }

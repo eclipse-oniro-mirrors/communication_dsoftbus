@@ -23,7 +23,9 @@
 #include "lnn_common_utils.h"
 #include "lnn_discovery_manager.h"
 #include "lnn_distributed_net_ledger.h"
+#include "lnn_net_builder.h"
 #include "lnn_heartbeat_ctrl.h"
+#include "lnn_multi_user_process.h"
 #include "lnn_ohos_account.h"
 #include "lnn_ohos_account_adapter.h"
 #include "lnn_physical_subnet_manager.h"
@@ -79,12 +81,13 @@ static bool g_isNightMode = false;
 static bool g_isOOBEEnd = false;
 static bool g_isUnLock = false;
 static bool g_isDeviceRisk = false;
+static bool g_isDeviceLock = false;
 static SoftBusUserState g_backgroundState = SOFTBUS_USER_FOREGROUND;
 
 int32_t RegistIPProtocolManager(void);
 int32_t RegistNewIPProtocolManager(void);
-SOFTBUS_SYMBOL_EXPORT int32_t LnnInitUsbChannelManager(void);
-SOFTBUS_SYMBOL_EXPORT void LnnDeinitUsbChannelManager(void);
+int32_t LnnInitUsbChannelManager(void);
+void LnnDeinitUsbChannelManager(void);
 
 int32_t __attribute__((weak)) RegistNewIPProtocolManager(void)
 {
@@ -97,13 +100,13 @@ int32_t __attribute__((weak)) RegistBtProtocolManager(void)
     return SOFTBUS_OK;
 }
 
-int32_t __attribute__((weak)) LnnInitUsbChannelManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t __attribute__((weak)) LnnInitUsbChannelManager(void)
 {
     LNN_LOGW(LNN_BUILDER, "regist virtual usb channel manager");
     return SOFTBUS_OK;
 }
 
-void __attribute__((weak)) LnnDeinitUsbChannelManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void __attribute__((weak)) LnnDeinitUsbChannelManager(void)
 {
 }
 
@@ -379,6 +382,38 @@ static void NetDeviceRiskStateEventHandler(const LnnEventBasicInfo *info)
     }
 }
 
+static void NetDeviceLockStateEventHandler(const LnnEventBasicInfo *info)
+{
+    if (info == NULL || info->event != LNN_EVENT_DEVICE_LOCK_CHANGED) {
+        LNN_LOGE(LNN_BUILDER, "device lock state change evt handler get invalid param");
+        return;
+    }
+    const LnnDeviceLockChangedEvent *event = (const LnnDeviceLockChangedEvent *)info;
+    SoftBusDeviceLockState deviceLockState = (SoftBusDeviceLockState)event->state;
+    LNN_LOGI(LNN_BUILDER, "device lock state=%{public}d", deviceLockState);
+    switch (deviceLockState) {
+        case SOFTBUS_DEVICE_LOCK:
+            if (g_isDeviceLock) {
+                LNN_LOGI(LNN_BUILDER, "device is lock");
+                break;
+            }
+            g_isDeviceLock = true;
+            AuthStopListening(AUTH_LINK_TYPE_WIFI);
+            LnnStopPublish();
+            LnnStopDiscovery();
+            break;
+        case SOFTBUS_DEVICE_UNLOCK:
+            if (g_isDeviceLock) {
+                NetRiskDeviceOpenAuthPort();
+                LnnRestartNetwork();
+            }
+            g_isDeviceLock = false;
+            break;
+        default:
+            break;
+    }
+}
+
 static void NetConstraintStateEventHandler(const LnnEventBasicInfo *info)
 {
     if (info == NULL || info->event != LNN_EVENT_CONSTRAINT_ENABLE) {
@@ -510,7 +545,7 @@ static void DataShareStateEventHandler(const LnnEventBasicInfo *info)
     }
 }
 
-SOFTBUS_VISIBILITY void LnnGetDataShareInitResult(bool *isDataShareInit)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnGetDataShareInitResult(bool *isDataShareInit)
 {
     if (isDataShareInit == NULL) {
         LNN_LOGE(LNN_BUILDER, "Data share get invalid param");
@@ -537,7 +572,7 @@ int32_t LnnClearNetConfigList(void)
     return SOFTBUS_OK;
 }
 
-int32_t LnnRegistProtocol(LnnProtocolManager *protocolMgr)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnRegistProtocol(LnnProtocolManager *protocolMgr)
 {
     int32_t ret = SOFTBUS_OK;
 
@@ -586,7 +621,7 @@ int32_t UnregistProtocol(LnnProtocolManager *protocolMgr)
     return SOFTBUS_NETWORK_NOT_SUPPORT;
 }
 
-SOFTBUS_VISIBILITY bool LnnVisitNetif(VisitNetifCallback callback, void *data)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnVisitNetif(VisitNetifCallback callback, void *data)
 {
     LnnNetIfMgr *item = NULL;
     VisitNextChoice result = CHOICE_VISIT_NEXT;
@@ -615,7 +650,7 @@ bool LnnVisitProtocol(VisitProtocolCallback callback, void *data)
     return true;
 }
 
-SOFTBUS_VISIBILITY void RestartCoapDiscovery(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void RestartCoapDiscovery(void)
 {
     char ifName[NET_IF_NAME_LEN] = {0};
     int32_t authPort = 0;
@@ -652,6 +687,9 @@ static void OnGroupCreated(const char *groupId, int32_t groupType, int32_t userI
     (void)groupId;
     LNN_LOGI(LNN_BUILDER, "OnGroupCreated, groupType=%{public}d, userId=%{public}d", groupType, userId);
     LnnUpdateOhosAccount(UPDATE_ACCOUNT_ONLY);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    (void)HbMultiUserHandleLogin();
+#endif
     LnnHbOnTrustedRelationIncreased(groupType);
     if (groupType == AUTH_IDENTICAL_ACCOUNT_GROUP) {
         int32_t notifyUserId = (userId > 0) ? userId : JudgeDeviceTypeAndGetOsAccountIds();
@@ -719,7 +757,7 @@ static void RestoreBrNetworkDevices(void)
     (void)memset_s(&infoReport, sizeof(LnnDfxDeviceInfoReport), 0, sizeof(LnnDfxDeviceInfoReport));
     LIST_FOR_EACH_ENTRY_SAFE(item, next, g_nightOnCache, DeviceNightMode, node) {
         if (LnnNotifyDiscoveryDevice(&(item->addrs), &infoReport, true, AUTH_INVALID_USER_ID,
-        AUTH_INVALID_USER_ID) != SOFTBUS_OK) {
+            AUTH_INVALID_USER_ID) != SOFTBUS_OK) {
             LNN_LOGE(LNN_BUILDER, "notify device found failed\n");
         }
         ListDelete(&item->node);
@@ -936,6 +974,10 @@ static int32_t LnnRegisterEvent(void)
         LNN_LOGE(LNN_BUILDER, "Net regist constraint evt handler fail");
         return SOFTBUS_NETWORK_REG_EVENT_HANDLER_ERR;
     }
+    if (LnnRegisterEventHandler(LNN_EVENT_DEVICE_LOCK_CHANGED, NetDeviceLockStateEventHandler) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_BUILDER, "Net regist device lock evt handler fail");
+        return SOFTBUS_NETWORK_REG_EVENT_HANDLER_ERR;
+    }
     if (LnnRegisterEventHandler(LNN_EVENT_USER_SLEEP_STATE_CHANGED, UserSleepChangeEventHandler) != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "register user sleep change event handler failed");
         return SOFTBUS_NETWORK_REG_EVENT_HANDLER_ERR;
@@ -943,7 +985,7 @@ static int32_t LnnRegisterEvent(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitNetworkManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitNetworkManager(void)
 {
     if (SoftBusMutexInit(&g_dataShareLock, NULL) != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "softbus mutex init fail");
@@ -997,14 +1039,14 @@ SOFTBUS_VISIBILITY int32_t LnnInitNetworkManager(void)
     return LnnRegisterEvent();
 }
 
-SOFTBUS_VISIBILITY void LnnSetUnlockState(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnSetUnlockState(void)
 {
     if (IsActiveOsAccountUnlocked()) {
         g_isUnLock = true;
     }
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitNetworkManagerDelay(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitNetworkManagerDelay(void)
 {
     uint32_t i;
     char udid[UDID_BUF_LEN] = {0};
@@ -1032,7 +1074,7 @@ SOFTBUS_VISIBILITY int32_t LnnInitNetworkManagerDelay(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsAutoNetWorkingEnabled(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnIsAutoNetWorkingEnabled(void)
 {
     int32_t localDevTypeId = 0;
     bool isInitCheckSuc = IsLnnInitCheckSucceed(MONITOR_WIFI_NET);
@@ -1052,11 +1094,16 @@ SOFTBUS_VISIBILITY bool LnnIsAutoNetWorkingEnabled(void)
     bool isConstraint = LnnIsOsAccountConstraint();
     LNN_LOGD(LNN_BUILDER,
         "wifi condition state:config=%{public}d, background=%{public}d, nightMode=%{public}d, OOBEEnd=%{public}d, "
-        "unlock=%{public}d, init check=%{public}d, DeviceRisk=%{public}d, Constraint=%{public}d",
+        "unlock=%{public}d, init check=%{public}d, DeviceRisk=%{public}d, DeviceLock=%{public}d, Constraint=%{public}d",
         isConfigEnabled, g_backgroundState == SOFTBUS_USER_BACKGROUND, g_isNightMode, g_isOOBEEnd, g_isUnLock,
-        isInitCheckSuc, g_isDeviceRisk, isConstraint);
+        isInitCheckSuc, g_isDeviceRisk, g_isDeviceLock, isConstraint);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    return isConfigEnabled && (g_backgroundState == SOFTBUS_USER_FOREGROUND) && !g_isNightMode &&
+        g_isOOBEEnd && g_isUnLock && isInitCheckSuc && !g_isDeviceRisk && !g_isDeviceLock && !isConstraint;
+#else
     return isConfigEnabled && (g_backgroundState == SOFTBUS_USER_FOREGROUND) && !g_isNightMode &&
         g_isOOBEEnd && g_isUnLock && isInitCheckSuc && !g_isDeviceRisk && !isConstraint;
+#endif
 }
 
 void LnnDeinitNetworkManager(void)
@@ -1094,11 +1141,12 @@ void LnnDeinitNetworkManager(void)
     LnnUnregisterEventHandler(LNN_EVENT_DATA_SHARE_STATE_CHANGE, DataShareStateEventHandler);
     LnnUnregisterEventHandler(LNN_EVENT_DEVICE_RISK_STATE_CHANGED, NetDeviceRiskStateEventHandler);
     LnnUnregisterEventHandler(LNN_EVENT_CONSTRAINT_ENABLE, NetConstraintStateEventHandler);
+    LnnUnregisterEventHandler(LNN_EVENT_DEVICE_LOCK_CHANGED, NetDeviceLockStateEventHandler);
     LnnUnregisterEventHandler(LNN_EVENT_USER_SLEEP_STATE_CHANGED, UserSleepChangeEventHandler);
     (void)SoftBusMutexDestroy(&g_dataShareLock);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetNetIfTypeByName(const char *ifName, LnnNetIfType *type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetNetIfTypeByName(const char *ifName, LnnNetIfType *type)
 {
     if (ifName == NULL || type == NULL) {
         LNN_LOGE(LNN_BUILDER, "parameters is NULL");
@@ -1114,7 +1162,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetNetIfTypeByName(const char *ifName, LnnNetIfTyp
     return SOFTBUS_NETWORK_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAddrTypeByIfName(const char *ifName, ConnectionAddrType *type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAddrTypeByIfName(const char *ifName, ConnectionAddrType *type)
 {
     if (type == NULL || ifName == NULL) {
         LNN_LOGE(LNN_BUILDER, "parameters is NULL");
@@ -1163,7 +1211,8 @@ static VisitNextChoice FindProtocolByType(const LnnProtocolManager *manager, voi
     }
 }
 
-SOFTBUS_VISIBILITY ListenerModule LnnGetProtocolListenerModule(ProtocolType protocol, ListenerMode mode)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY ListenerModule LnnGetProtocolListenerModule(
+    ProtocolType protocol, ListenerMode mode)
 {
     struct FindProtocolByTypeRequest request = {.protocol = protocol, .manager = NULL};
     if (LnnVisitProtocol(FindProtocolByType, &request)) {

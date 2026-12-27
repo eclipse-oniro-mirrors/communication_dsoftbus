@@ -244,3 +244,8 @@ int32_t BleGattsSendIndication(int32_t serverId, GattsSendIndParam *param)
 {
     return MockBluetooth::GetMocker()->BleGattsSendIndication(serverId, param);
 }
+
+extern "C" bool DiscIsOsAccountConstraint(void)
+{
+    return false;
+}

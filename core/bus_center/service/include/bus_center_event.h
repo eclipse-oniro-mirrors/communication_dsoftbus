@@ -114,6 +114,8 @@ void LnnNotifyAccountSwitchCheckEvent(int32_t userId);
 void LnnNotifyAccountAclChangeEvent(
     const char *udid, int32_t localUserId, int32_t peerUserId, const int64_t *serviceIdList, uint32_t serviceIdCount);
 
+void LnnNotifyDeviceLockChanged(SoftBusDeviceLockState state);
+
 #ifdef __cplusplus
 }
 #endif

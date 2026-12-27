@@ -332,7 +332,7 @@ int32_t LnnSyncWifiDirectAddr(void)
     return SOFTBUS_OK;
 }
 
-int32_t LnnInitLocalP2pInfo(NodeInfo *info)
+SOFTBUS_VISIBILITY int32_t LnnInitLocalP2pInfo(NodeInfo *info)
 {
     if (info == NULL) {
         return SOFTBUS_INVALID_PARAM;

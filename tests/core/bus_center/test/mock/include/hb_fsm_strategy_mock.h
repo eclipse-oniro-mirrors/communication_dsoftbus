@@ -21,6 +21,7 @@
 
 #include "bus_center_manager.h"
 #include "lnn_feature_capability.h"
+#include "lnn_heartbeat_channel_mgr.h"
 #include "lnn_heartbeat_ctrl.h"
 #include "lnn_heartbeat_fsm.h"
 #include "lnn_heartbeat_medium_mgr.h"
@@ -56,6 +57,9 @@ public:
     virtual void LnnRemoveCheckDevStatusMsg(LnnHeartbeatFsm *hbFsm, LnnCheckDevStatusMsgPara *msgPara) = 0;
     virtual int32_t LnnPostStopMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatType type) = 0;
     virtual int32_t LnnStopHeartbeatFsm(LnnHeartbeatFsm *hbFsm) = 0;
+    virtual void LnnDestroyHeartbeatFsm(LnnHeartbeatFsm *hbFsm) = 0;
+    virtual int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId) = 0;
+    virtual bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel) = 0;
     virtual void LnnRemoveSendEndMsg(
         LnnHeartbeatFsm *hbFsm, LnnProcessSendOnceMsgPara *msg, bool wakeupFlag, bool *isRemoved) = 0;
     virtual int32_t LnnPostNextSendOnceMsgToHbFsm(
@@ -76,7 +80,6 @@ public:
     virtual bool LnnIsNeedInterceptBroadcast(bool disableGlass);
     virtual bool LnnIsLocalSupportMcuFeature(void) = 0;
 };
-
 class HeartBeatFSMStrategyInterfaceMock : public HeartBeatFSMStrategyInterface {
 public:
     HeartBeatFSMStrategyInterfaceMock();
@@ -103,6 +106,9 @@ public:
     MOCK_METHOD2(LnnRemoveCheckDevStatusMsg, void(LnnHeartbeatFsm *, LnnCheckDevStatusMsgPara *));
     MOCK_METHOD2(LnnPostStopMsgToHbFsm, int32_t(LnnHeartbeatFsm *, LnnHeartbeatType));
     MOCK_METHOD1(LnnStopHeartbeatFsm, int32_t(LnnHeartbeatFsm *));
+    MOCK_METHOD1(LnnDestroyHeartbeatFsm, void(LnnHeartbeatFsm *));
+    MOCK_METHOD2(LnnHbChannelSetUserId, int32_t(LnnHeartbeatChannel, int32_t));
+    MOCK_METHOD1(LnnHbChannelIsEnabled, bool(LnnHeartbeatChannel));
     MOCK_METHOD4(LnnRemoveSendEndMsg, void(LnnHeartbeatFsm *, LnnProcessSendOnceMsgPara *, bool, bool *));
     MOCK_METHOD3(
         LnnPostNextSendOnceMsgToHbFsm, int32_t(LnnHeartbeatFsm *, const LnnProcessSendOnceMsgPara *, uint64_t));

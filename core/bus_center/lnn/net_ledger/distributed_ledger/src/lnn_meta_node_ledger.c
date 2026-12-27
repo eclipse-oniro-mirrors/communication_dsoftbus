@@ -79,7 +79,7 @@ static MetaNodeStorageInfo *CreateMetaNodeStorageInfo(const MetaNodeConfigInfo *
     return storageInfo;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnActiveMetaNode(const MetaNodeConfigInfo *info, char *metaNodeId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnActiveMetaNode(const MetaNodeConfigInfo *info, char *metaNodeId)
 {
     MetaNodeStorageInfo *storageInfo = NULL;
     int32_t rc = SOFTBUS_NETWORK_ACTIVE_META_NODE_ERR;
@@ -129,7 +129,7 @@ SOFTBUS_VISIBILITY int32_t LnnActiveMetaNode(const MetaNodeConfigInfo *info, cha
     return rc;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnDeactiveMetaNode(const char *metaNodeId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnDeactiveMetaNode(const char *metaNodeId)
 {
     MetaNodeStorageInfo *storageInfo = NULL;
     int32_t rc = SOFTBUS_OK;
@@ -159,7 +159,7 @@ SOFTBUS_VISIBILITY int32_t LnnDeactiveMetaNode(const char *metaNodeId)
     return rc;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetAllMetaNodeInfo(MetaNodeInfo *infos, int32_t *infoNum)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetAllMetaNodeInfo(MetaNodeInfo *infos, int32_t *infoNum)
 {
     MetaNodeStorageInfo *item = NULL;
     int32_t i = 0;
@@ -249,7 +249,7 @@ int32_t LnnGetMetaNodeInfoByNetworkId(const char *networkId, MetaNodeInfo *nodeI
     return ret;
 }
 
-int32_t LnnInitMetaNodeLedger(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitMetaNodeLedger(void)
 {
     if (g_metaNodeList == NULL) {
         g_metaNodeList = CreateSoftBusList();
@@ -262,7 +262,7 @@ int32_t LnnInitMetaNodeLedger(void)
     return SOFTBUS_OK;
 }
 
-void LnnDeinitMetaNodeLedger(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDeinitMetaNodeLedger(void)
 {
     if (g_metaNodeList == NULL) {
         return;

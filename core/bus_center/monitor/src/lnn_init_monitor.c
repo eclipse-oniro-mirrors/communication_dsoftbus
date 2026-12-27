@@ -20,6 +20,7 @@
 #include "lnn_network_manager.h"
 #include "securec.h"
 #include "softbus_adapter_mem.h"
+#include "softbus_def.h"
 
 typedef struct {
     InitDepsStatus status;
@@ -127,7 +128,7 @@ void LnnInitModuleStatusSet(uint32_t module, InitDepsStatus status)
     }
 }
 
-void LnnInitDeviceInfoStatusSet(uint32_t module, InitDepsStatus status)
+SOFTBUS_VISIBILITY void LnnInitDeviceInfoStatusSet(uint32_t module, InitDepsStatus status)
 {
     if (module < LEDGER_INFO_BUTT) {
         int32_t ret = SoftBusMutexLock(&g_lnnDeviceInfoDeps[module].lock);
@@ -156,7 +157,7 @@ static InitDepsStatus LnnInitDeviceInfoStatusGet(uint32_t module)
     return status;
 }
 
-void LnnInitSetDeviceInfoReady(void)
+SOFTBUS_VISIBILITY void LnnInitSetDeviceInfoReady(void)
 {
     g_lnnInitMonitorInfoMgr.deviceInfoReady = true;
     if (g_lnnInitMonitorInfoMgr.depInitEnd) {
@@ -261,8 +262,8 @@ int32_t LnnInitModuleNotifyWithRetryAsync(uint32_t module, ModuleInitCallBack ca
     return SOFTBUS_OK;
 }
 
-int32_t LnnInitModuleNotifyWithRetrySync(uint32_t module, ModuleInitCallBack callback, uint32_t retryMax,
-    uint32_t delay)
+SOFTBUS_VISIBILITY int32_t LnnInitModuleNotifyWithRetrySync(uint32_t module, ModuleInitCallBack callback,
+    uint32_t retryMax, uint32_t delay)
 {
     if (callback == NULL || module >= INIT_DEPS_MODULE_BUTT) {
         LNN_LOGE(LNN_LEDGER, "Invalid param");

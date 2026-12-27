@@ -264,6 +264,18 @@ int32_t LnnDeleteSpecificTrustedDevInfo(const char *udid)
     return GetAuthDeviceDepsIf()->LnnDeleteSpecificTrustedDevInfo(udid);
 }
 
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+int32_t LnnDeleteSpecificTrustedDevInfoByUser(const char *udid, int32_t userId)
+{
+    return GetAuthDeviceDepsIf()->LnnDeleteSpecificTrustedDevInfoByUser(udid, userId);
+}
+
+int32_t LnnDeleteSpecificTrustedDevInfoAllUser(const char *udid)
+{
+    return GetAuthDeviceDepsIf()->LnnDeleteSpecificTrustedDevInfoAllUser(udid);
+}
+#endif
+
 int32_t JudgeDeviceTypeAndGetOsAccountIds(void)
 {
     return GetAuthDeviceDepsIf()->JudgeDeviceTypeAndGetOsAccountIds();

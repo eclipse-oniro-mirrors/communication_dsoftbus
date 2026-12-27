@@ -713,10 +713,10 @@ HWTEST_F(LNNNetworkManagerMockTest, LNN_REGISTER_EVENT_001, TestSize.Level1)
     NiceMock<LnnNetworkManagerInterfaceMock> managerMock;
     const char *groupId = "groupId";
     int32_t groupType = AUTH_IDENTICAL_ACCOUNT_GROUP;
-    EXPECT_CALL(managerMock, LnnOnOhosAccountLogout(_)).WillRepeatedly(Return());
+    EXPECT_CALL(managerMock, LnnOnOhosAccountLogout).WillRepeatedly(Return());
     (void)OnGroupDeleted(groupId, groupType, DEFAULT_MAIN_SCREEN_USER_ID);
     groupType = AUTH_PEER_TO_PEER_GROUP;
-    EXPECT_CALL(managerMock, LnnOnOhosAccountLogout(_)).WillRepeatedly(Return());
+    EXPECT_CALL(managerMock, LnnOnOhosAccountLogout).WillRepeatedly(Return());
     (void)OnGroupDeleted(groupId, groupType, DEFAULT_MAIN_SCREEN_USER_ID);
     int32_t ret = SOFTBUS_OK;
     EXPECT_CALL(managerMock, LnnRegisterEventHandler).WillOnce(Return(SOFTBUS_INVALID_PARAM));
@@ -767,6 +767,32 @@ HWTEST_F(LNNNetworkManagerMockTest, Risk_Device_Leave_Lnn_Test_001, TestSize.Lev
     EXPECT_CALL(managerMock, LnnClearAllNode).WillOnce(Return(SOFTBUS_OK));
     ret = LnnClearAllNode();
     EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+HWTEST_F(LNNNetworkManagerMockTest, NetDeviceRiskStateEventHandler_001, TestSize.Level1)
+{
+    LnnDeviceRiskStateChangeEvent *event =
+        reinterpret_cast<LnnDeviceRiskStateChangeEvent *>(SoftBusCalloc(sizeof(LnnDeviceRiskStateChangeEvent)));
+    event->basic.event = LNN_EVENT_TYPE_MAX;
+    event->status = SOFTBUS_DEVICE_IS_RISK;
+
+    NiceMock<LnnNetworkManagerInterfaceMock> managerMock;
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    EXPECT_CALL(ledgerMock, LnnGetAllOnlineNodeInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+
+    NetDeviceRiskStateEventHandler(NULL);
+
+    NetDeviceRiskStateEventHandler(&event->basic);
+
+    event->basic.event = LNN_EVENT_DEVICE_RISK_STATE_CHANGED;
+    NetDeviceRiskStateEventHandler(&event->basic);
+
+    event->status = SOFTBUS_DEVICE_NOT_RISK;
+    NetDeviceRiskStateEventHandler(&event->basic);
+
+    EXPECT_EQ(event->status, 0);
+
+    SoftBusFree(event);
 }
 
 /*
