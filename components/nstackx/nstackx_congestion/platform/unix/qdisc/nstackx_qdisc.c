@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,7 +22,6 @@
 #include "nstackx_error.h"
 #include "nstackx_log.h"
 #include "nstackx_nlmsg.h"
-#include "nstackx_timer.h"
 
 
 #define TAG "nStackXCongestion"
@@ -30,7 +29,7 @@
 
 static int32_t ProcessQdiscInfoInner(struct rtattr *tb[], int32_t parent)
 {
-    struct rtattr *tbs[TCA_STATS_MAX + 1] = {0};
+    struct rtattr *tbs[TCA_STATS_MAX + 1] = { 0 };
     (void)parent;
 
     struct rtattr *rta = RTA_DATA(tb[TCA_STATS2]); // tb is trusted
@@ -42,7 +41,7 @@ static int32_t ProcessQdiscInfoInner(struct rtattr *tb[], int32_t parent)
         struct gnet_stats_queue q = {0};
         len = NlMin((int32_t)RTA_PAYLOAD(tbs[TCA_STATS_QUEUE]), (int32_t)sizeof(q));
         if (memcpy_s(&q, len, RTA_DATA(tbs[TCA_STATS_QUEUE]), len) == NSTACKX_EOK) {
-            return q.qlen;
+            return (int32_t)q.qlen;
         } else {
             LOGE(TAG, "memcpy_s failed");
         }
@@ -51,7 +50,7 @@ static int32_t ProcessQdiscInfoInner(struct rtattr *tb[], int32_t parent)
     return 0;
 }
 
-static int32_t CheckTcMsgRecv(struct tcmsg *tcMsgRecv, int32_t ifIndex, int32_t protocol)
+static int32_t CheckTcMsgRecv(const struct tcmsg *tcMsgRecv, int32_t ifIndex, int32_t protocol)
 {
     if (tcMsgRecv->tcm_ifindex != ifIndex || tcMsgRecv->tcm_parent != (uint32_t)protocol) {
         return NSTACKX_EINVAL;
@@ -71,7 +70,7 @@ static void ProcessQdiscInfo(struct nlmsghdr *h, void *arg, void *value)
         return;
     }
     struct tcmsg *tcMsgRecv = NLMSG_DATA(h); // h is trusted
-    struct rtattr *tb[TCA_MAX + 1] = {0};
+    struct rtattr *tb[TCA_MAX + 1] = { 0 };
     int32_t len = (int32_t)(h->nlmsg_len);
     len -= NLMSG_LENGTH(sizeof(*tcMsgRecv));
     if (len < 0) {
@@ -96,14 +95,14 @@ static void ProcessQdiscInfo(struct nlmsghdr *h, void *arg, void *value)
     return;
 }
 
-static int32_t GetQdiscUsedLength(const char *devName, int32_t protocol, int32_t *len)
+int32_t GetQdiscUsedLength(const char *devName, int32_t protocol, int32_t *len)
 {
     int32_t sockFd;
     int32_t ret;
     int32_t sendNetlinkRequestCount = SEND_NETLINK_REQUEST_COUNT;
     struct NlmsgCallback nlcb;
     QdiscArg qdiscArg;
-    QdiscValue qdiscValue = {0};
+    QdiscValue qdiscValue = { 0 };
     qdiscArg.ifIndex = (int32_t)if_nametoindex(devName);
     qdiscArg.protocol = protocol;
 
@@ -147,7 +146,7 @@ static inline int32_t CheckQdiscAllLen(int32_t qdiscAllLen)
 
 static int32_t GetQdiscAllLengthFromFile(const char *devName)
 {
-    char qdiscFileName[QDISC_FILE_NAME_NAX_LENGTH] = {0};
+    char qdiscFileName[QDISC_FILE_NAME_NAX_LENGTH] = { 0 };
     int32_t ret = sprintf_s(
         qdiscFileName, QDISC_FILE_NAME_NAX_LENGTH, "/sys/devices/virtual/net/%s/tx_queue_len", devName);
     if (ret <= 0) {
@@ -156,11 +155,10 @@ static int32_t GetQdiscAllLengthFromFile(const char *devName)
     }
 
     char *fileName = qdiscFileName;
-    char absolutePath[PATH_MAX + 1] = {0}; // +1 is avoiding array out of bound
+    char absolutePath[PATH_MAX + 1] = { 0 }; // +1 is avoiding array out of bound
     if (realpath(qdiscFileName, absolutePath) == NULL) {
         LOGE(TAG, "realpath failed");
-    } else {
-        fileName = absolutePath;
+        return NSTACKX_EFAILED;
     }
 
     if (strstr(fileName, "..") != NULL) {
@@ -192,7 +190,7 @@ static int32_t GetQdiscAllLengthFromFile(const char *devName)
     return qdiscAllLen;
 }
 
-static int32_t GetQdiscAllLength(const char *devName)
+int32_t GetQdiscAllLength(const char *devName)
 {
     static int32_t searchFlag = 0;
     static int32_t qdiscAllLength = QDISC_DEFAULT_LENGTH;

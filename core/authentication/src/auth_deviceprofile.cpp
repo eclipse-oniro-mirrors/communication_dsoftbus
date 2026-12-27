@@ -24,7 +24,9 @@
 #include "auth_identity_service_adapter.h"
 #include "bus_center_manager.h"
 #include "distributed_device_profile_client.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_distributed_net_ledger.h"
+#include "lnn_heartbeat_ctrl.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_log.h"
 #include "lnn_net_builder_struct.h"
@@ -98,6 +100,9 @@ void DelNotTrustDevice(const char *udid)
     if (udid == nullptr) {
         LNN_LOGE(LNN_STATE, "udid is null");
         return;
+    }
+    if (GetScreenState() == SOFTBUS_SCREEN_OFF) {
+        LnnSyncDeviceTrustInfoPacked(udid, SH_NOT_TRUSTED_DEVICE_REMOVE);
     }
     uint8_t udidHash[SHA_256_HASH_LEN] = { 0 };
     char hashStr[CUST_UDID_LEN + 1] = { 0 };
@@ -705,6 +710,27 @@ static UpdateDpAclResult UpgradeDefaultUserAcl(
     return PersistDpAclProfile(aclProfile, true);
 }
 
+static bool IsCarDeviceExist(const char *peerUdid)
+{
+    int32_t localDevTypeId = 0;
+    if (LnnGetLocalNumInfo(NUM_KEY_DEV_TYPE_ID, &localDevTypeId) == SOFTBUS_OK &&
+        localDevTypeId == TYPE_CAR_ID) {
+        return true;
+    }
+    if (peerUdid == nullptr) {
+        return false;
+    }
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    if (LnnRetrieveDeviceInfoByUdidPacked(peerUdid, &nodeInfo) != SOFTBUS_OK) {
+        return false;
+    }
+    if (nodeInfo.deviceInfo.deviceTypeId == TYPE_CAR_ID && nodeInfo.deviceInfo.osType == OH_OS_TYPE) {
+        return true;
+    }
+    return false;
+}
+
 static UpdateDpAclResult UpdateDpSameAccountAcl(const std::string peerUdid, int32_t peerUserId,
     int32_t sessionKeyId, int32_t localUserId)
 {
@@ -847,6 +873,13 @@ SOFTBUS_VISIBILITY void UpdateDpSameAccount(UpdateDpAclParams *aclParams, Sessio
         LNN_LOGE(LNN_STATE, "no need write acl");
         return;
     }
+    if (aclState == ACL_NEED_DELAY_CHECK_WITH_CAR) {
+        if (IsCarDeviceExist(aclParams->deviceId)) {
+            LNN_LOGI(LNN_STATE, "car device skip acl write, peerUserId=%{public}d", aclParams->peerUserId);
+            return;
+        }
+        aclState = ACL_CAN_WRITE;
+    }
     int32_t sessionKeyId = DEFAULT_USER_KEY_INDEX;
     std::string peerUdid(aclParams->deviceId);
     UpdateDpAclResult ret = UPDATE_ACL_SUCC;
@@ -881,6 +914,13 @@ SOFTBUS_VISIBILITY void UpdateDpSameAccountWithoutUserKey(UpdateDpAclParams *acl
     if (aclState == ACL_NOT_WRITE) {
         LNN_LOGE(LNN_STATE, "no need write acl");
         return;
+    }
+    if (aclState == ACL_NEED_DELAY_CHECK_WITH_CAR) {
+        if (IsCarDeviceExist(aclParams->deviceId)) {
+            LNN_LOGI(LNN_STATE, "car device skip acl write, peerUserId=%{public}d", aclParams->peerUserId);
+            return;
+        }
+        aclState = ACL_CAN_WRITE;
     }
     int32_t sessionKeyId = DEFAULT_USER_KEY_INDEX;
     std::string peerUdid(aclParams->deviceId);
@@ -1722,7 +1762,7 @@ static void SelectAllAclCollectDevices(
 #endif
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static int32_t g_selectAllAclFillResultByUser(std::vector<std::pair<std::string, int32_t>> &deviceList,
+static int32_t SelectAllAclFillResultByUser(std::vector<std::pair<std::string, int32_t>> &deviceList,
     TrustedInfo **trustedInfoArray, uint32_t *num)
 {
     if (deviceList.empty()) {
@@ -1743,7 +1783,7 @@ static int32_t g_selectAllAclFillResultByUser(std::vector<std::pair<std::string,
     return SOFTBUS_OK;
 }
 #else
-static int32_t g_selectAllAclFillResult(std::unordered_set<std::string> &deviceSet,
+static int32_t SelectAllAclFillResult(std::unordered_set<std::string> &deviceSet,
     TrustedInfo **trustedInfoArray, uint32_t *num)
 {
     if (deviceSet.empty()) {
@@ -1785,12 +1825,12 @@ int32_t SelectAllAcl(TrustedInfo **trustedInfoArray, uint32_t *num)
     std::vector<std::pair<std::string, int32_t>> deviceList;
     SelectAllAclCollectByUser(aclProfiles, userIds, userIdsLen, deviceList);
     SoftBusFree(userIds);
-    return g_selectAllAclFillResultByUser(deviceList, trustedInfoArray, num);
+    return SelectAllAclFillResultByUser(deviceList, trustedInfoArray, num);
 #else
     std::unordered_set<std::string> deviceSet;
     SelectAllAclCollectDevices(aclProfiles, userIds, userIdsLen, deviceSet);
     SoftBusFree(userIds);
-    return g_selectAllAclFillResult(deviceSet, trustedInfoArray, num);
+    return SelectAllAclFillResult(deviceSet, trustedInfoArray, num);
 #endif
 }
 

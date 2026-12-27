@@ -18,8 +18,9 @@
 #include "disc_log.h"
 #include "softbus_error_code.h"
 #include "legacy/softbus_hisysevt_discreporter.h"
+#include "softbus_def.h"
 
-int32_t DiscServerInit(void)
+SOFTBUS_SYMBOL_EXPORT int32_t DiscServerInit(void)
 {
     int32_t ret = DiscMgrInit();
     if (ret != SOFTBUS_OK) {
@@ -29,7 +30,7 @@ int32_t DiscServerInit(void)
     return SOFTBUS_OK;
 }
 
-void DiscServerDeinit(void)
+SOFTBUS_SYMBOL_EXPORT void DiscServerDeinit(void)
 {
     DiscMgrDeinit();
 }

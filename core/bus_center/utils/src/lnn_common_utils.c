@@ -20,7 +20,7 @@
 #include "softbus_adapter_mem.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY bool IsEnableSoftBusHeartbeat(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsEnableSoftBusHeartbeat(void)
 {
     return true;
 }
@@ -35,7 +35,8 @@ bool IsOOBEState(void)
     return state != SOFTBUS_OOBE_END;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnEncryptAesGcm(AesGcmInputParam *in, int32_t keyIndex, uint8_t **out, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnEncryptAesGcm(
+    AesGcmInputParam *in, int32_t keyIndex, uint8_t **out, uint32_t *outLen)
 {
     if (in == NULL || out == NULL || outLen == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -69,7 +70,7 @@ SOFTBUS_VISIBILITY int32_t LnnEncryptAesGcm(AesGcmInputParam *in, int32_t keyInd
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnDecryptAesGcm(AesGcmInputParam *in, uint8_t **out, uint32_t *outLen)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnDecryptAesGcm(AesGcmInputParam *in, uint8_t **out, uint32_t *outLen)
 {
     if (in == NULL || out == NULL || outLen == NULL) {
         return SOFTBUS_INVALID_PARAM;

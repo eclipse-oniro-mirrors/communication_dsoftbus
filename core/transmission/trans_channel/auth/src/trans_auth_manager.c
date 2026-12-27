@@ -208,8 +208,8 @@ static int32_t NotifyOpenAuthChannelSuccess(const AppInfo *appInfo, bool isServe
         appInfo->myData.sessionName, &channelInfo);
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t NotifyOpenAuthChannelFailed(const char *pkgName, int32_t pid, int32_t channelId,
-    int32_t errCode)
+SOFTBUS_SYMBOL_EXPORT int32_t NotifyOpenAuthChannelFailed(
+    const char *pkgName, int32_t pid, int32_t channelId, int32_t errCode)
 {
     return g_cb->OnChannelOpenFailed(pkgName, pid, channelId, CHANNEL_TYPE_AUTH, errCode);
 }
@@ -1159,9 +1159,8 @@ static int32_t PostAuthMsg(AuthChannelInfo *channel, TransEventExtra *extra, con
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransOpenAuthMsgChannelWithPara(const char *sessionName, const LaneConnInfo *connInfo,
-    int32_t *channelId,
-    bool accountInfo)
+SOFTBUS_SYMBOL_EXPORT int32_t TransOpenAuthMsgChannelWithPara(
+    const char *sessionName, const LaneConnInfo *connInfo, int32_t *channelId, bool accountInfo)
 {
     SoftBusHitraceChainBegin("TransOpenAuthMsgChannelWithPara");
     if (!CheckForAuthWithParam(sessionName, connInfo, channelId)) {
@@ -1651,7 +1650,7 @@ void TransAuthDeathCallback(const char *pkgName, int32_t pid)
     TransAuthDestroyChannelList(&destroyList);
 }
 
-int32_t TransAuthGetRoleByAuthId(int32_t authId, bool *isClient)
+SOFTBUS_SYMBOL_EXPORT int32_t TransAuthGetRoleByAuthId(int32_t authId, bool *isClient)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(
         g_authChannelList != NULL, SOFTBUS_NO_INIT, TRANS_CTRL, "g_authChannelList is null.");

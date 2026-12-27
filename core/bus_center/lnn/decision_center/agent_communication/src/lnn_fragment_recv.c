@@ -28,6 +28,7 @@
 #include "softbus_adapter_thread.h"
 #include "softbus_common.h"
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 
 #define FRAGMENT_CONTEXT_TIMEOUT_MS (5 * 60 * 1000)
 
@@ -269,7 +270,7 @@ static int32_t ProcessSingleFragment(SingleFragmentData *singleData, Conversatio
     return SOFTBUS_OK;
 }
 
-int32_t FragmentRecvProcess(const char *udid, const uint8_t *data, uint32_t dataLen,
+SOFTBUS_SYMBOL_EXPORT int32_t FragmentRecvProcess(const char *udid, const uint8_t *data, uint32_t dataLen,
     ConversationChannelType channelType, FragmentRecvCallback callback)
 {
     if (udid == NULL || data == NULL || callback == NULL) {

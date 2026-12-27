@@ -315,9 +315,8 @@ static int32_t ConnGattTransSend(ConnBleConnection *connection, const uint8_t *d
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t ConnBlePostBytesInner(uint32_t connectionId, uint8_t *data, uint32_t dataLen, int32_t pid, int32_t flag,
-    int32_t module, int64_t seq, PostBytesFinishAction postBytesFinishAction)
+SOFTBUS_VISIBILITY int32_t ConnBlePostBytesInner(uint32_t connectionId, uint8_t *data, uint32_t dataLen, int32_t pid,
+    int32_t flag, int32_t module, int64_t seq, PostBytesFinishAction postBytesFinishAction)
 {
     CONN_CHECK_AND_RETURN_RET_LOGW(data != NULL, SOFTBUS_INVALID_PARAM, CONN_BLE,
         "ble post bytes fail, invalid param, data is null, connId=%{public}u, pid=%{public}d, "
@@ -466,8 +465,8 @@ static int64_t ConnBlePackCtrlMsgHeader(ConnPktHead *header, uint32_t dataLen)
     return seq;
 }
 
-SOFTBUS_VISIBILITY
-int64_t ConnBlePackCtlMessage(BleCtlMessageSerializationContext ctx, uint8_t **outData, uint32_t *outDataLen)
+SOFTBUS_VISIBILITY int64_t ConnBlePackCtlMessage(BleCtlMessageSerializationContext ctx, uint8_t **outData,
+    uint32_t *outDataLen)
 {
     char *data = NULL;
     uint32_t dataLen = 0;
@@ -519,7 +518,7 @@ int32_t ConnBleTransConfigPostLimit(const LimitConfiguration *configuration)
     return ret;
 }
 
-uint8_t *ConnCocTransRecv(uint32_t connectionId, LimitedBuffer *buffer, int32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT uint8_t *ConnCocTransRecv(uint32_t connectionId, LimitedBuffer *buffer, int32_t *outLen)
 {
     uint32_t pktHeadLen = sizeof(ConnPktHead);
     if (buffer->length < pktHeadLen) {

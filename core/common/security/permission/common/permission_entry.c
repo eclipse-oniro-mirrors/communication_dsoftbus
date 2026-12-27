@@ -22,8 +22,8 @@
 #include "softbus_adapter_file.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_json_utils.h"
-#include "softbus_utils.h"
 #include "softbus_def.h"
+#include "softbus_utils.h"
 
 #define ENFORCING 1
 
@@ -138,7 +138,7 @@ static bool StrIsEmpty(const char *string)
     return false;
 }
 
-bool StrStartWith(const char *string, const char *target)
+SOFTBUS_VISIBILITY bool StrStartWith(const char *string, const char *target)
 {
     if (string == NULL || target == NULL) {
         COMM_LOGE(COMM_PERM, "invalid param");
@@ -282,7 +282,7 @@ static void PrintAnonymousMessage(const char *src, const char *dest)
     AnonymizeFree(tmpDest);
 }
 
-int32_t CompareString(const char *src, const char *dest, bool regexp)
+SOFTBUS_SYMBOL_EXPORT int32_t CompareString(const char *src, const char *dest, bool regexp)
 {
     if (src == NULL || dest == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -399,7 +399,7 @@ static int32_t CheckPermissionAppInfo(const SoftBusPermissionEntry *pe,
     return SOFTBUS_PERMISSION_DENIED;
 }
 
-bool CheckDBinder(const char *sessionName)
+SOFTBUS_VISIBILITY bool CheckDBinder(const char *sessionName)
 {
     if (StrIsEmpty(sessionName)) {
         return false;
@@ -704,7 +704,9 @@ SoftBusPermissionItem *CreatePermissionItem(int32_t permType, int32_t uid, int32
     pItem->pid = pid;
     pItem->pkgName = (char *)pkgName;
     pItem->actions = actions;
-    (void)GetBundleNameByUid(uid, pItem->bundleName);
+    if (permType == SYSTEM_APP) {
+        (void)GetBundleNameByUid(uid, pItem->bundleName);
+    }
 
     return pItem;
 }
@@ -1011,7 +1013,7 @@ static RpcSaPermissionEntry *ProcessRpcSaPermissionEntry(cJSON *object)
     return permissionEntry;
 }
 
-int32_t LoadRpcPermissionJson(const char *fileName)
+SOFTBUS_SYMBOL_EXPORT int32_t LoadRpcPermissionJson(const char *fileName)
 {
     COMM_CHECK_AND_RETURN_RET_LOGE(fileName != NULL, SOFTBUS_INVALID_PARAM, COMM_PERM, "fileName is null.");
     char *permissonBuf = (char *)SoftBusCalloc(PERMISSION_JSON_LEN);

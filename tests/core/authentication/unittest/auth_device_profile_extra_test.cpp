@@ -1029,7 +1029,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, IS_SK_ID_INVALID_INNER_TEST_002, TestSize.L
 
 /*
  * @tc.name: SELECT_ALL_ACL_COLLECT_DEVICES_TEST_001
- * @tc.desc: Verify SelectAllAclCollectDevices and g_selectAllAclFillResult collect trusted devices.
+ * @tc.desc: Verify SelectAllAclCollectDevices and SelectAllAclFillResult collect trusted devices.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
@@ -1058,7 +1058,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, SELECT_ALL_ACL_COLLECT_DEVICES_TEST_001, Te
 
     TrustedInfo *trustedInfoArray = nullptr;
     uint32_t num = 0;
-    int32_t ret = g_selectAllAclFillResult(deviceSet, &trustedInfoArray, &num);
+    int32_t ret = SelectAllAclFillResult(deviceSet, &trustedInfoArray, &num);
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_EQ(num, 1U);
     if (trustedInfoArray != nullptr) {
@@ -1071,7 +1071,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, SELECT_ALL_ACL_COLLECT_DEVICES_TEST_001, Te
 
 /*
  * @tc.name: SELECT_ALL_ACL_COLLECT_BY_USER_TEST_001
- * @tc.desc: Verify SelectAllAclCollectByUser, IsDeviceInList and g_selectAllAclFillResultByUser collect devices.
+ * @tc.desc: Verify SelectAllAclCollectByUser, IsDeviceInList and SelectAllAclFillResultByUser collect devices.
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
@@ -1101,7 +1101,7 @@ HWTEST_F(AuthDeviceProfileExtraTest, SELECT_ALL_ACL_COLLECT_BY_USER_TEST_001, Te
 
     TrustedInfo *trustedInfoArray = nullptr;
     uint32_t num = 0;
-    int32_t ret = g_selectAllAclFillResultByUser(deviceList, &trustedInfoArray, &num);
+    int32_t ret = SelectAllAclFillResultByUser(deviceList, &trustedInfoArray, &num);
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_EQ(num, 1U);
     if (trustedInfoArray != nullptr) {

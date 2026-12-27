@@ -25,7 +25,7 @@ extern "C" {
 int32_t LnnInitDistributedUserLedger(void);
 void LnnDeinitDistributedUserLedger(void);
 
-int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid);
+int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid, bool isCloudSync);
 void LnnRemoveUserInfoNode(const char *udid);
 int32_t LnnSetUserOfflineByUdid(const char *udid, int32_t localUserId, int32_t peerUserId);
 int32_t LnnRemoveDistributedUserByBothUserIds(const char *udid, int32_t localUserId, int32_t peerUserId);

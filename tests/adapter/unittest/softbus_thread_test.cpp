@@ -1780,4 +1780,130 @@ HWTEST_F(SoftbusThreadTest, SoftBusThreadFullTest001, TestSize.Level0)
     ret = SoftBusThreadJoin(threadSignal, nullptr);
     EXPECT_EQ(SOFTBUS_OK, ret);
 }
+
+/*
+ * @tc.name: SoftBusThreadCreateTest011
+ * @tc.desc: threadAttr policy is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusThreadTest, SoftBusThreadCreateTest011, TestSize.Level0)
+{
+    SoftBusThread thread = 0;
+    SoftBusThreadAttr threadAttr = { 0 };
+    int32_t ret = SoftBusThreadAttrInit(&threadAttr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    threadAttr.policy = 100;
+    ret = SoftBusThreadCreate(&thread, &threadAttr, SoftBusThreadTask, nullptr);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+}
+
+/*
+ * @tc.name: SoftBusThreadCreateTest012
+ * @tc.desc: threadAttr policy is SCHED_RR
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusThreadTest, SoftBusThreadCreateTest012, TestSize.Level0)
+{
+    SoftBusThread thread = 0;
+    SoftBusThreadAttr threadAttr = { 0 };
+    int32_t ret = SoftBusThreadAttrInit(&threadAttr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    threadAttr.policy = SOFTBUS_SCHED_RR;
+    /* thread inherits scheduling policy from caller, creation always succeeds */
+    ret = SoftBusThreadCreate(&thread, &threadAttr, SoftBusThreadTask, nullptr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = SoftBusThreadJoin(thread, nullptr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: SoftBusThreadCreateTest013
+ * @tc.desc: threadAttr detachState is detach
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusThreadTest, SoftBusThreadCreateTest013, TestSize.Level0)
+{
+    SoftBusThread thread = 0;
+    SoftBusThreadAttr threadAttr = { 0 };
+    int32_t ret = SoftBusThreadAttrInit(&threadAttr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    threadAttr.detachState = SOFTBUS_THREAD_DETACH;
+    ret = SoftBusThreadCreate(&thread, &threadAttr, SoftBusThreadTask, nullptr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: SoftBusThreadCreateTest014
+ * @tc.desc: threadAttr detachState is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusThreadTest, SoftBusThreadCreateTest014, TestSize.Level0)
+{
+    SoftBusThread thread = 0;
+    SoftBusThreadAttr threadAttr = { 0 };
+    int32_t ret = SoftBusThreadAttrInit(&threadAttr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    threadAttr.detachState = 100;
+    ret = SoftBusThreadCreate(&thread, &threadAttr, SoftBusThreadTask, nullptr);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+}
+
+/*
+ * @tc.name: SoftBusThreadCreateTest015
+ * @tc.desc: threadAttr prior is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusThreadTest, SoftBusThreadCreateTest015, TestSize.Level0)
+{
+    SoftBusThread thread = 0;
+    SoftBusThreadAttr threadAttr = { 0 };
+    int32_t ret = SoftBusThreadAttrInit(&threadAttr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    threadAttr.prior = static_cast<SoftBusThreadPriority>(100); /* fallback to default priority */
+    ret = SoftBusThreadCreate(&thread, &threadAttr, SoftBusThreadTask, nullptr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = SoftBusThreadJoin(thread, nullptr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: SoftBusThreadCreateTest016
+ * @tc.desc: threadAttr stackSize is valid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusThreadTest, SoftBusThreadCreateTest016, TestSize.Level0)
+{
+    SoftBusThread thread = 0;
+    SoftBusThreadAttr threadAttr = { 0 };
+    int32_t ret = SoftBusThreadAttrInit(&threadAttr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    threadAttr.stackSize = 256 * 1024;
+    ret = SoftBusThreadCreate(&thread, &threadAttr, SoftBusThreadTask, nullptr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = SoftBusThreadJoin(thread, nullptr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: SoftBusThreadCreateTest017
+ * @tc.desc: threadAttr stackSize is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusThreadTest, SoftBusThreadCreateTest017, TestSize.Level0)
+{
+    SoftBusThread thread = 0;
+    SoftBusThreadAttr threadAttr = { 0 };
+    int32_t ret = SoftBusThreadAttrInit(&threadAttr);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    threadAttr.stackSize = 8; /* 8: less than PTHREAD_STACK_MIN */
+    ret = SoftBusThreadCreate(&thread, &threadAttr, SoftBusThreadTask, nullptr);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+}
 } // namespace OHOS

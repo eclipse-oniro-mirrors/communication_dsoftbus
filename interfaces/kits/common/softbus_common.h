@@ -284,6 +284,12 @@ extern "C" {
 #define MAX_KEY_LEN 65
 
 /**
+ * @brief The maximum length of wifi config info.
+ *
+ */
+#define WIFI_CONFIG_INFO_MAX_LEN 256
+
+/**
  * @brief The maximum length of service find capacity.
  *
  */

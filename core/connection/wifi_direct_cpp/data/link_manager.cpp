@@ -28,7 +28,6 @@ SOFTBUS_DEFAULT_USED_EXPORT LinkManager& LinkManager::GetInstance()
     static LinkManager instance;
     return instance;
 }
-
 int LinkManager::AllocateLinkId()
 {
     CONN_LOGD(CONN_WIFI_DIRECT, "enter");
@@ -103,8 +102,7 @@ bool LinkManager::ProcessIfAbsent(InnerLink::LinkType type, const std::string &r
     return true;
 }
 
-SOFTBUS_DEFAULT_USED_EXPORT
-bool LinkManager::ProcessIfPresent(const std::string &remoteMac, const Handler &handler)
+SOFTBUS_DEFAULT_USED_EXPORT bool LinkManager::ProcessIfPresent(const std::string &remoteMac, const Handler &handler)
 {
     CONN_LOGD(CONN_WIFI_DIRECT, "enter");
     std::lock_guard lock(lock_);
@@ -145,8 +143,7 @@ bool LinkManager::ProcessIfPresentByName(const std::string &groupName, const Han
     return true;
 }
 
-SOFTBUS_DEFAULT_USED_EXPORT
-bool LinkManager::ProcessIfAbsent(const std::string &remoteMac, const Handler &handler)
+SOFTBUS_DEFAULT_USED_EXPORT bool LinkManager::ProcessIfAbsent(const std::string &remoteMac, const Handler &handler)
 {
     CONN_LOGD(CONN_WIFI_DIRECT, "enter");
     std::lock_guard lock(lock_);
@@ -169,8 +166,7 @@ bool LinkManager::ProcessIfAbsent(const std::string &remoteMac, const Handler &h
     return true;
 }
 
-SOFTBUS_DEFAULT_USED_EXPORT
-bool LinkManager::ProcessIfPresent(int linkId, const Handler &handler)
+SOFTBUS_DEFAULT_USED_EXPORT bool LinkManager::ProcessIfPresent(int linkId, const Handler &handler)
 {
     CONN_LOGD(CONN_WIFI_DIRECT, "enter");
     std::lock_guard lock(lock_);
@@ -186,8 +182,7 @@ bool LinkManager::ProcessIfPresent(int linkId, const Handler &handler)
     return true;
 }
 
-SOFTBUS_DEFAULT_USED_EXPORT
-void LinkManager::RemoveLink(InnerLink::LinkType type, const std::string &remoteDeviceId)
+SOFTBUS_DEFAULT_USED_EXPORT void LinkManager::RemoveLink(InnerLink::LinkType type, const std::string &remoteDeviceId)
 {
     CONN_LOGD(CONN_WIFI_DIRECT, "enter");
     std::shared_ptr<InnerLink> link;
@@ -235,7 +230,7 @@ SOFTBUS_DEFAULT_USED_EXPORT void LinkManager::RemoveLink(const std::string &remo
     }
 }
 
-void LinkManager::RemoveLinks(InnerLink::LinkType type, bool onlyRemoveConnected)
+SOFTBUS_DEFAULT_USED_EXPORT void LinkManager::RemoveLinks(InnerLink::LinkType type, bool onlyRemoveConnected)
 {
     CONN_LOGD(CONN_WIFI_DIRECT, "enter");
     std::vector<std::shared_ptr<InnerLink>> links;

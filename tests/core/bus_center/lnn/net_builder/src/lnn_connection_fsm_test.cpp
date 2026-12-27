@@ -972,6 +972,159 @@ HWTEST_F(LNNConnectionFsmTest, UPDATE_DEVICE_INFO_TO_MLPS_TEST_001, TestSize.Lev
 }
 
 /*
+ * @tc.name: SET_LNN_CONN_NODE_INFO_SH_NOTIFY_TEST_001
+ * @tc.desc: Verify SetLnnConnNodeInfo notifies MLPS when screen is off, peer does not
+ *           support LP heartbeat and local supports LP heartbeat
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNConnectionFsmTest, SET_LNN_CONN_NODE_INFO_SH_NOTIFY_TEST_001, TestSize.Level1)
+{
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    NiceMock<DistributeLedgerInterfaceMock> disMock;
+    NiceMock<LnnConnFsmInterfaceMock> lnnConnMock;
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    ON_CALL(serviceMock, LnnAsyncCallbackDelayHelper).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(serviceMock, IsFeatureSupport).WillByDefault(Invoke([](uint64_t feature, FeatureCapability capaBit) {
+        return (feature & (1ULL << (uint64_t)capaBit)) != 0;
+    }));
+    ON_CALL(ledgerMock, LnnGetRemoteNodeInfoById).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(ledgerMock, LnnGetBasicInfoByUdid).WillByDefault(Return(SOFTBUS_INVALID_PARAM));
+    ON_CALL(ledgerMock, LnnGetLocalNumU64Info)
+        .WillByDefault(DoAll(SetArgPointee<1>((uint64_t)1 << BIT_BLE_SUPPORT_LP_HEARTBEAT), Return(SOFTBUS_OK)));
+    EXPECT_CALL(lnnConnMock, GetScreenState).WillRepeatedly(Return(SOFTBUS_SCREEN_OFF));
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, SendDeviceStateToMlpsPacked, _, _)).Times(1);
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, LnnSendDeviceStateToMcuPacked, _, _)).Times(0);
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, SetLpKeepAliveStatePacked, _, _)).Times(1);
+
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_EQ(EOK, memcpy_s(nodeInfo.deviceInfo.deviceUdid, UDID_BUF_LEN, PEERUDID, strlen(PEERUDID)));
+    LnnConntionInfo connInfo = {
+        .addr.type = CONNECTION_ADDR_BLE,
+        .nodeInfo = &nodeInfo,
+    };
+    LnnConnectionFsm connFsm = {};
+    EXPECT_NO_FATAL_FAILURE(SetLnnConnNodeInfo(&connInfo, "networkId", &connFsm, SOFTBUS_INVALID_PARAM));
+}
+
+/*
+ * @tc.name: SET_LNN_CONN_NODE_INFO_SH_NOTIFY_TEST_002
+ * @tc.desc: Verify SetLnnConnNodeInfo notifies MLPS when peer supports LP heartbeat
+ *           and local supports LP heartbeat regardless of screen state
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNConnectionFsmTest, SET_LNN_CONN_NODE_INFO_SH_NOTIFY_TEST_002, TestSize.Level1)
+{
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    NiceMock<DistributeLedgerInterfaceMock> disMock;
+    NiceMock<LnnConnFsmInterfaceMock> lnnConnMock;
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    ON_CALL(serviceMock, LnnAsyncCallbackDelayHelper).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(serviceMock, IsFeatureSupport).WillByDefault(Invoke([](uint64_t feature, FeatureCapability capaBit) {
+        return (feature & (1ULL << (uint64_t)capaBit)) != 0;
+    }));
+    ON_CALL(ledgerMock, LnnGetRemoteNodeInfoById).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(ledgerMock, LnnGetBasicInfoByUdid).WillByDefault(Return(SOFTBUS_INVALID_PARAM));
+    ON_CALL(ledgerMock, LnnGetLocalNumU64Info)
+        .WillByDefault(DoAll(SetArgPointee<1>((uint64_t)1 << BIT_BLE_SUPPORT_LP_HEARTBEAT), Return(SOFTBUS_OK)));
+    EXPECT_CALL(lnnConnMock, GetScreenState).WillRepeatedly(Return(SOFTBUS_SCREEN_ON));
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, SendDeviceStateToMlpsPacked, _, _)).Times(1);
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, LnnSendDeviceStateToMcuPacked, _, _)).Times(0);
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, SetLpKeepAliveStatePacked, _, _)).Times(1);
+
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_EQ(EOK, memcpy_s(nodeInfo.deviceInfo.deviceUdid, UDID_BUF_LEN, PEERUDID, strlen(PEERUDID)));
+    nodeInfo.feature = (uint64_t)1 << BIT_BLE_SUPPORT_LP_HEARTBEAT;
+    LnnConntionInfo connInfo = {
+        .addr.type = CONNECTION_ADDR_BLE,
+        .nodeInfo = &nodeInfo,
+    };
+    LnnConnectionFsm connFsm = {};
+    EXPECT_NO_FATAL_FAILURE(SetLnnConnNodeInfo(&connInfo, "networkId", &connFsm, SOFTBUS_INVALID_PARAM));
+}
+
+/*
+ * @tc.name: SET_LNN_CONN_NODE_INFO_SH_NOTIFY_TEST_003
+ * @tc.desc: Verify SetLnnConnNodeInfo does not notify low power side when screen is on
+ *           and peer does not support LP heartbeat while local only supports LP heartbeat
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNConnectionFsmTest, SET_LNN_CONN_NODE_INFO_SH_NOTIFY_TEST_003, TestSize.Level1)
+{
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    NiceMock<DistributeLedgerInterfaceMock> disMock;
+    NiceMock<LnnConnFsmInterfaceMock> lnnConnMock;
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    ON_CALL(serviceMock, LnnAsyncCallbackDelayHelper).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(serviceMock, IsFeatureSupport).WillByDefault(Invoke([](uint64_t feature, FeatureCapability capaBit) {
+        return (feature & (1ULL << (uint64_t)capaBit)) != 0;
+    }));
+    ON_CALL(ledgerMock, LnnGetRemoteNodeInfoById).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(ledgerMock, LnnGetBasicInfoByUdid).WillByDefault(Return(SOFTBUS_INVALID_PARAM));
+    ON_CALL(ledgerMock, LnnGetLocalNumU64Info)
+        .WillByDefault(DoAll(SetArgPointee<1>((uint64_t)1 << BIT_BLE_SUPPORT_LP_HEARTBEAT), Return(SOFTBUS_OK)));
+    EXPECT_CALL(lnnConnMock, GetScreenState).WillRepeatedly(Return(SOFTBUS_SCREEN_ON));
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, SendDeviceStateToMlpsPacked, _, _)).Times(0);
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, LnnSendDeviceStateToMcuPacked, _, _)).Times(0);
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, SetLpKeepAliveStatePacked, _, _)).Times(1);
+
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_EQ(EOK, memcpy_s(nodeInfo.deviceInfo.deviceUdid, UDID_BUF_LEN, PEERUDID, strlen(PEERUDID)));
+    LnnConntionInfo connInfo = {
+        .addr.type = CONNECTION_ADDR_BLE,
+        .nodeInfo = &nodeInfo,
+    };
+    LnnConnectionFsm connFsm = {};
+    EXPECT_NO_FATAL_FAILURE(SetLnnConnNodeInfo(&connInfo, "networkId", &connFsm, SOFTBUS_INVALID_PARAM));
+}
+
+/*
+ * @tc.name: SET_LNN_CONN_NODE_INFO_SH_NOTIFY_TEST_004
+ * @tc.desc: Verify SetLnnConnNodeInfo notifies MCU when local only supports LP MCU
+ *           capability even if screen is off
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNConnectionFsmTest, SET_LNN_CONN_NODE_INFO_SH_NOTIFY_TEST_004, TestSize.Level1)
+{
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    NiceMock<DistributeLedgerInterfaceMock> disMock;
+    NiceMock<LnnConnFsmInterfaceMock> lnnConnMock;
+    NiceMock<LnnServicetInterfaceMock> serviceMock;
+    ON_CALL(serviceMock, LnnAsyncCallbackDelayHelper).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(serviceMock, IsFeatureSupport).WillByDefault(Invoke([](uint64_t feature, FeatureCapability capaBit) {
+        return (feature & (1ULL << (uint64_t)capaBit)) != 0;
+    }));
+    ON_CALL(ledgerMock, LnnGetRemoteNodeInfoById).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(ledgerMock, LnnGetBasicInfoByUdid).WillByDefault(Return(SOFTBUS_INVALID_PARAM));
+    ON_CALL(ledgerMock, LnnGetLocalNumU64Info)
+        .WillByDefault(DoAll(SetArgPointee<1>((uint64_t)1 << BIT_BLE_SUPPORT_LP_MCU_CAPABILITY), Return(SOFTBUS_OK)));
+    EXPECT_CALL(lnnConnMock, GetScreenState).WillRepeatedly(Return(SOFTBUS_SCREEN_OFF));
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, SendDeviceStateToMlpsPacked, _, _)).Times(0);
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, LnnSendDeviceStateToMcuPacked, _, _)).Times(1);
+    EXPECT_CALL(serviceMock, LnnAsyncCallbackDelayHelper(_, SetLpKeepAliveStatePacked, _, _)).Times(1);
+
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_EQ(EOK, memcpy_s(nodeInfo.deviceInfo.deviceUdid, UDID_BUF_LEN, PEERUDID, strlen(PEERUDID)));
+    LnnConntionInfo connInfo = {
+        .addr.type = CONNECTION_ADDR_BLE,
+        .nodeInfo = &nodeInfo,
+    };
+    LnnConnectionFsm connFsm = {};
+    EXPECT_NO_FATAL_FAILURE(SetLnnConnNodeInfo(&connInfo, "networkId", &connFsm, SOFTBUS_INVALID_PARAM));
+}
+
+/*
  * @tc.name: CHECK_REMOTE_ACCOUNT_ID_TEST_001
  * @tc.desc: Verify CheckRemoteAccountId checks and updates accountId based on
  *           local accountId and aclState correctly

@@ -25,6 +25,7 @@ ohos_unittest("DiscBleTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   sources = [
     "$dsoftbus_root_path/core/broadcast/scheduler/src/broadcast_scheduler.c",
     "$dsoftbus_root_path/core/discovery/ble/softbus_ble/src/disc_ble.c",
@@ -97,5 +98,5 @@ ohos_unittest("DiscBleTest") {
 
 group("unittest") {
   testonly = true
-  deps = []
+  deps = [ ":DiscBleTest" ]
 }

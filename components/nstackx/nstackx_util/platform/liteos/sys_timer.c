@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -14,11 +14,14 @@
  */
 
 #include "nstackx_timer.h"
-#include "nstackx_log.h"
-#include "nstackx_error.h"
-#include "securec.h"
+
 #include <signal.h>
 #include <time.h>
+
+#include "nstackx_error.h"
+#include "nstackx_log.h"
+#include "securec.h"
+
 
 #define TAG "nStackXTimer"
 
@@ -65,7 +68,7 @@ static void TimerReadHandle(void *arg)
     return;
 }
 
-int32_t TimerGetRemainTime(Timer *timer, uint32_t *remainTimeMsPtr)
+int32_t TimerGetRemainTime(const Timer *timer, uint32_t *remainTimeMsPtr)
 {
     struct itimerspec currValue = {{0}, {0}};
 

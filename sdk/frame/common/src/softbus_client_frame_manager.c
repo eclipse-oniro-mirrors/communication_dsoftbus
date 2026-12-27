@@ -243,7 +243,7 @@ ERR_EXIT:
     return SOFTBUS_NO_INIT;
 }
 
-int32_t InitSoftBus(const char *pkgName)
+SOFTBUS_SYMBOL_EXPORT int32_t InitSoftBus(const char *pkgName)
 {
     ClientFuncInit();
     COMM_CHECK_AND_RETURN_RET_LOGE(IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX),
@@ -340,7 +340,7 @@ EXIT:
     return 0;
 }
 
-int32_t CheckPackageName(const char *pkgName)
+SOFTBUS_SYMBOL_EXPORT int32_t CheckPackageName(const char *pkgName)
 {
     (void)pkgName;
 #ifdef __LITEOS_M__

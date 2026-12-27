@@ -15,6 +15,9 @@
 
 #include "general_connection_mock.h"
 
+#include "softbus_conn_general_connection.h"
+#include "softbus_tcp_connect_manager.h"
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -136,6 +139,12 @@ ConnectFuncInterface *ConnSleInit(const ConnectCallback *callback)
     return NULL;
 }
 
+ConnectFuncInterface *ConnSleInitPacked(const ConnectCallback *callback)
+{
+    (void)callback;
+    return NULL;
+}
+
 int32_t ProxyChannelManagerInit(void)
 {
     return SOFTBUS_OK;
@@ -176,6 +185,32 @@ ConnectFuncInterface *ConnInitBle(const ConnectCallback *callback)
     };
     g_connectCallback= *callback;
     return &bleFuncInterface;
+}
+
+// The fake manager is only for test targets that do NOT compile the real
+// softbus_conn_general_connection.c. Targets that compile the real
+// implementation must define ENABLE_REAL_GENERAL_CONNECTION to avoid the
+// strong fake overriding the weak real one (which causes a crash on
+// calling function pointers of an all-zero manager).
+#ifndef ENABLE_REAL_GENERAL_CONNECTION
+static GeneralConnectionManager g_generalConnectionManager = {0};
+
+GeneralConnectionManager *GetGeneralConnectionManager(void)
+{
+    return &g_generalConnectionManager;
+}
+
+int32_t InitGeneralConnectionManager(void)
+{
+    return SOFTBUS_OK;
+}
+#endif
+
+int32_t TcpConnSetKeepalive(int32_t fd, bool needKeepalive)
+{
+    (void)fd;
+    (void)needKeepalive;
+    return SOFTBUS_OK;
 }
 }
 }

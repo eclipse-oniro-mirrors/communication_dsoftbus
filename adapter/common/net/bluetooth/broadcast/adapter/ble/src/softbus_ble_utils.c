@@ -299,7 +299,7 @@ SOFTBUS_SYMBOL_EXPORT void SoftbusFilterToBt(BleScanNativeFilter *nativeFilter, 
     }
 }
 
-void SoftbusSetManufactureFilter(BleScanNativeFilter *nativeFilter, uint8_t filterSize)
+SOFTBUS_SYMBOL_EXPORT void SoftbusSetManufactureFilter(BleScanNativeFilter *nativeFilter, uint8_t filterSize)
 {
     DISC_CHECK_AND_RETURN_LOGE(nativeFilter != NULL, DISC_BLE_ADAPTER, "ble scan native filter is null!");
     DISC_CHECK_AND_RETURN_LOGE(filterSize > 0, DISC_BLE_ADAPTER, "filter size is 0 or smaller!");
@@ -389,7 +389,7 @@ SOFTBUS_SYMBOL_EXPORT int GetBtScanMode(uint16_t scanInterval, uint16_t scanWind
     return OHOS_BLE_SCAN_MODE_LOW_POWER;
 }
 
-uint8_t *AssembleAdvData(const SoftbusBroadcastData *data, uint16_t *dataLen)
+SOFTBUS_SYMBOL_EXPORT uint8_t *AssembleAdvData(const SoftbusBroadcastData *data, uint16_t *dataLen)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(data != NULL, NULL, DISC_BLE_ADAPTER, "data is null!");
     DISC_CHECK_AND_RETURN_RET_LOGE(dataLen != NULL, NULL, DISC_BLE_ADAPTER, "data len is null!");
@@ -431,7 +431,7 @@ uint8_t *AssembleAdvData(const SoftbusBroadcastData *data, uint16_t *dataLen)
     return advData;
 }
 
-uint8_t *AssembleRspData(const SoftbusBroadcastPayload *data, uint16_t *dataLen)
+SOFTBUS_SYMBOL_EXPORT uint8_t *AssembleRspData(const SoftbusBroadcastPayload *data, uint16_t *dataLen)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(data != NULL, NULL, DISC_BLE_ADAPTER, "data is null!");
     DISC_CHECK_AND_RETURN_RET_LOGE(dataLen != NULL, NULL, DISC_BLE_ADAPTER, "data len is null!");

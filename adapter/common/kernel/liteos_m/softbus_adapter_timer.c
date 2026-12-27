@@ -19,6 +19,7 @@
 #include <time.h>
 #include "cmsis_os2.h"
 #include "comm_log.h"
+#include "softbus_def.h"
 #include "softbus_error_code.h"
 
 #define MS_PER_SECOND  1000
@@ -113,7 +114,7 @@ int32_t SoftBusGetRealTime(SoftBusSysTime *sysTime)
     return SOFTBUS_OK;
 }
 
-uint64_t SoftBusGetCalendarTime(void)
+SOFTBUS_SYMBOL_EXPORT uint64_t SoftBusGetCalendarTime(void)
 {
     struct timespec time = {0};
     if (clock_gettime(CLOCK_REALTIME, &time) != 0) {

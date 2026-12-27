@@ -179,6 +179,7 @@ ohos_unittest("LaneTest") {
 
 ohos_unittest("PerceptionAdvTest") {
   module_out_path = module_output_path
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   sources = [
     "unittest/perception_advertiser_test.cpp",
     "$dsoftbus_root_path/core/broadcast/scheduler/src/broadcast_scheduler_virtual.c",
@@ -672,8 +673,6 @@ ohos_unittest("LNNConnectionFsmTest") {
   defines += [ "ENABLE_OS_ACCOUNT_CONSTRAINT" ]
   sources = [
     "$dsoftbus_root_path/core/authentication/src/auth_pre_link.c",
-    "$dsoftbus_root_path/core/authentication/src/virtual/auth_tcp_connection_virtual.c",
-    "$dsoftbus_root_path/core/transmission/trans_channel/auth/src/trans_auth_message.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_connId_callback_manager.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_devicename_info.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_net_builder.c",
@@ -699,9 +698,9 @@ ohos_unittest("LNNConnectionFsmTest") {
     "net_builder/src/lnn_auth_mock.cpp",
     "net_builder/src/lnn_connection_fsm_mock.cpp",
     "net_builder/src/lnn_connection_fsm_test.cpp",
-    "net_builder/src/lnn_conn_fsm_stubs.c",
     "net_builder/src/lnn_net_ledger_mock.cpp",
     "net_builder/src/lnn_service_mock.cpp",
+    "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
   ]
 
   include_dirs = lnn_mock_test_include_dirs
@@ -728,6 +727,7 @@ ohos_unittest("LNNConnectionFsmTest") {
     "$dsoftbus_dfx_path:softbus_dfx",
     "$dsoftbus_root_path/adapter:softbus_adapter",
     "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
   ]
 
   if (is_standard_system) {
@@ -1665,8 +1665,8 @@ ohos_unittest("LNNNetLedgerCommonTest") {
     "$dsoftbus_root_path/sdk:softbus_client",
   ]
   if (dsoftbus_feature_lnn_frame) {
-    sources += [ "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/src/lnn_distributed_net_ledger.c" ]
     sources += [
+      "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/src/lnn_distributed_net_ledger.c",
       "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/src/lnn_distributed_net_ledger_manager.c",
       "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     ]
@@ -2656,6 +2656,74 @@ ohos_unittest("LNNTimeSyncOtherTest") {
     "$dsoftbus_root_path/interfaces/inner_kits/transport",
     "$dsoftbus_root_path/interfaces/kits/bus_center",
     "$dsoftbus_root_path/interfaces/kits/common",
+    "$dsoftbus_root_path/tests/core/bus_center/lnn/lane/lane_hub/mock",
+    "$dsoftbus_root_path/tests/core/bus_center/lnn/net_builder/mock",
+    "$dsoftbus_root_path/tests/core/bus_center/mock_common/include",
+  ]
+
+  deps = [
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
+    "$dsoftbus_root_path/sdk:softbus_client",
+  ]
+
+  external_deps = [
+    "cJSON:cjson",
+    "c_utils:utils",
+    "device_auth:deviceauth_sdk",
+    "googletest:gmock",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+  ]
+
+  cflags = [
+    "-fPIC",
+    "-std=c99",
+  ]
+  cflags_cc = cflags
+}
+
+ohos_unittest("LNNTimeSyncBranchTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "$dsoftbus_root_path/tests/core/bus_center/lnn/lane/lane_hub/lnn_lane_hub_time_sync_branch_test.cpp",
+    "$dsoftbus_root_path/tests/core/bus_center/lnn/lane/lane_hub/mock/time_sync_other_mock.cpp",
+  ]
+  include_dirs = [
+    "$dsoftbus_dfx_path/interface/include/form",
+    "$dsoftbus_root_path/adapter/common/include",
+    "$dsoftbus_root_path/adapter/common/net/bluetooth/include",
+    "$dsoftbus_root_path/core/adapter/bus_center/include",
+    "$dsoftbus_root_path/core/authentication/include",
+    "$dsoftbus_root_path/core/authentication/interface",
+    "$dsoftbus_root_path/core/bus_center/interface",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/lane_manager/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/time_sync/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/time_sync/src",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_builder/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/decision_db/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/local_ledger/include",
+    "$dsoftbus_root_path/core/bus_center/service/include",
+    "$dsoftbus_root_path/core/bus_center/utils/include",
+    "$dsoftbus_root_path/core/common/include",
+    "$dsoftbus_root_path/core/connection/p2p/common/include",
+    "$dsoftbus_root_path/core/connection/p2p/interface",
+    "$dsoftbus_root_path/core/discovery/interface",
+    "$dsoftbus_root_path/core/discovery/manager/include",
+    "$dsoftbus_root_path/interfaces/inner_kits/lnn",
+    "$dsoftbus_root_path/interfaces/inner_kits/transport",
+    "$dsoftbus_root_path/interfaces/kits/bus_center",
+    "$dsoftbus_root_path/interfaces/kits/common",
+    "$dsoftbus_root_path/interfaces/kits/lnn",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/lane/lane_hub/mock",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_builder/mock",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/include",
@@ -3722,15 +3790,15 @@ ohos_unittest("LNNTransLaneAsyncTest") {
 }
 
 ohos_unittest("LNNDiscoveryInterfaceTest") {
-  module_out_path = module_output_path
   sanitize = {
     cfi = true
     cfi_cross_dso = true
     debug = false
   }
+
+  module_out_path = module_output_path
   sources = [
     "$dsoftbus_root_path/core/authentication/src/auth_deviceprofile_virtual.cpp",
-    "$dsoftbus_root_path/core/authentication/src/auth_hichain.c",
     "$dsoftbus_root_path/core/authentication/src/auth_hichain_adapter.c",
     "$dsoftbus_root_path/core/authentication/src/auth_interface.c",
     "$dsoftbus_root_path/core/bus_center/lnn/disc_mgr/src/lnn_discovery_interface.c",
@@ -3740,10 +3808,8 @@ ohos_unittest("LNNDiscoveryInterfaceTest") {
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "$dsoftbus_root_path/tests/core/authentication/unittest/auth_common_mock.cpp",
-    "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_command_dm_stub.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_hichain_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_identity_service_mock.cpp",
-    "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_local_ledger_stub.cpp",
     "$dsoftbus_root_path/tests/core/discovery/ble/softbus_ble_mock/bus_center_mock.cpp",
     "disc_mgr/disc_manager_mock.cpp",
     "disc_mgr/lnn_discovery_interface_test.cpp",
@@ -3759,7 +3825,6 @@ ohos_unittest("LNNDiscoveryInterfaceTest") {
     "$dsoftbus_root_path/core/authentication/include",
     "$dsoftbus_root_path/core/authentication/interface",
     "$dsoftbus_root_path/core/bus_center/interface",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/local_ledger/include",
     "$dsoftbus_root_path/core/bus_center/ipc/include",
     "$dsoftbus_root_path/core/bus_center/lnn/disc_mgr/include",
     "$dsoftbus_root_path/core/bus_center/lnn/disc_mgr/src",
@@ -3769,6 +3834,7 @@ ohos_unittest("LNNDiscoveryInterfaceTest") {
     "$dsoftbus_root_path/core/bus_center/lnn/meta_node/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_buscenter/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/local_ledger/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/decision_db/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/include",
@@ -3781,6 +3847,7 @@ ohos_unittest("LNNDiscoveryInterfaceTest") {
     "$dsoftbus_root_path/core/discovery/manager/include",
     "$dsoftbus_root_path/core/frame/common/include",
     "$dsoftbus_root_path/core/frame/init/include",
+    "$dsoftbus_root_path/core/transmission/interface",
     "$dsoftbus_root_path/interfaces/inner_kits/lnn",
     "$dsoftbus_root_path/interfaces/inner_kits/transport",
     "$dsoftbus_root_path/interfaces/kits/adapter",
@@ -3800,12 +3867,13 @@ ohos_unittest("LNNDiscoveryInterfaceTest") {
     "$dsoftbus_dfx_path:softbus_dfx",
     "$dsoftbus_root_path/adapter:softbus_adapter",
     "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
+    "$dsoftbus_root_path/sdk:softbus_client",
   ]
 
   if (is_standard_system) {
     external_deps = [
       "bounds_checking_function:libsec_shared",
-      "cJSON:cjson",
       "c_utils:utils",
       "device_auth:deviceauth_sdk",
       "googletest:gmock",
@@ -3921,7 +3989,7 @@ if (!defined(ohos_lite)) {
     cfi_cross_dso = true
     debug = false
   }
-    defines += [ "ENABLE_OS_ACCOUNT_CONSTRAINT" ]
+    defines += [ "DSOFTBUS_TEST_BUILD", "ENABLE_OS_ACCOUNT_CONSTRAINT" ]
     sources = [
       "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_adapter_virtual.cpp",
       "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_virtual.cpp",
@@ -5042,6 +5110,7 @@ group("unittest") {
     ":LNNSelectRuleTest",
     ":LNNSyncInfoItemTest",
     ":LNNSyncInfoManagerTest",
+    ":LNNTimeSyncBranchTest",
     ":LNNTimeSyncOtherTest",
     ":LNNTimeSyncTest",
     ":LNNTopoManagerTest",

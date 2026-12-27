@@ -811,4 +811,264 @@ HWTEST_F(HeartBeatStrategyTest, LNN_STOPV0_HEARTBEAT_AND_NOT_TRANS_STATE_TEST_02
     int32_t ret = LnnStopV0HeartbeatAndNotTransState();
     EXPECT_EQ(ret, SOFTBUS_NETWORK_POST_MSG_FAIL);
 }
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+/*
+ * @tc.name: LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_01
+ * @tc.desc: invalid channel param test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_01, TestSize.Level1)
+{
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    int32_t ret = LnnStartHbStrategyFsmForChannel((LnnHeartbeatChannel)(-1), HEARTBEAT_TYPE_BLE_V0, 100);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = LnnStartHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_MAX, HEARTBEAT_TYPE_BLE_V0, 100);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_02
+ * @tc.desc: channel not enabled test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_02, TestSize.Level1)
+{
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnHbChannelSetUserId).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnHbChannelIsEnabled).WillByDefault(Return(false));
+    int32_t ret = LnnStartHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_1, HEARTBEAT_TYPE_BLE_V0, 101);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_03
+ * @tc.desc: create fsm fail test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_03, TestSize.Level1)
+{
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnHbChannelSetUserId).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnHbChannelIsEnabled).WillByDefault(Return(true));
+    ON_CALL(hbMock, LnnCreateHeartbeatFsm).WillByDefault(Return(nullptr));
+    int32_t ret = LnnStartHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_1, HEARTBEAT_TYPE_BLE_V0, 101);
+    EXPECT_EQ(ret, SOFTBUS_NETWORK_FSM_CREATE_FAIL);
+}
+
+/*
+ * @tc.name: LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_04
+ * @tc.desc: start fsm fail then destroy test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_04, TestSize.Level1)
+{
+    LnnHeartbeatFsm hbFsm;
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnHbChannelSetUserId).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnHbChannelIsEnabled).WillByDefault(Return(true));
+    ON_CALL(hbMock, LnnCreateHeartbeatFsm).WillByDefault(Return(&hbFsm));
+    ON_CALL(hbMock, LnnStartHeartbeatFsm).WillByDefault(Return(SOFTBUS_NETWORK_FSM_START_FAIL));
+    EXPECT_CALL(hbMock, LnnDestroyHeartbeatFsm).Times(1);
+    int32_t ret = LnnStartHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_1, HEARTBEAT_TYPE_BLE_V0, 101);
+    EXPECT_EQ(ret, SOFTBUS_NETWORK_FSM_START_FAIL);
+}
+
+/*
+ * @tc.name: LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_05
+ * @tc.desc: start fsm success test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_START_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_05, TestSize.Level1)
+{
+    LnnHeartbeatFsm hbFsm;
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnHbChannelSetUserId).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnHbChannelIsEnabled).WillByDefault(Return(true));
+    ON_CALL(hbMock, LnnCreateHeartbeatFsm).WillByDefault(Return(&hbFsm));
+    ON_CALL(hbMock, LnnStartHeartbeatFsm).WillByDefault(Return(SOFTBUS_OK));
+    int32_t ret = LnnStartHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_2, HEARTBEAT_TYPE_BLE_V1, 102);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = LnnStartHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_2, HEARTBEAT_TYPE_BLE_V1, 102);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: LNN_STOP_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_01
+ * @tc.desc: invalid channel and default channel test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_STOP_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_01, TestSize.Level1)
+{
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    LnnStopHbStrategyFsmForChannel((LnnHeartbeatChannel)(-1));
+    LnnStopHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_MAX);
+    LnnStopHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_DEFAULT);
+}
+
+/*
+ * @tc.name: LNN_STOP_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_02
+ * @tc.desc: null fsm and stop success test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_STOP_HB_STRATEGY_FSM_FOR_CHANNEL_TEST_02, TestSize.Level1)
+{
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnHbChannelSetUserId).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnHbChannelIsEnabled).WillByDefault(Return(true));
+    LnnHeartbeatFsm hbFsm;
+    ON_CALL(hbMock, LnnCreateHeartbeatFsm).WillByDefault(Return(&hbFsm));
+    ON_CALL(hbMock, LnnStartHeartbeatFsm).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnStopHeartbeatFsm).WillByDefault(Return(SOFTBUS_OK));
+    LnnStopHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_1);
+    LnnStartHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_1, HEARTBEAT_TYPE_BLE_V0, 101);
+    LnnStopHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_1);
+}
+
+/*
+ * @tc.name: LNN_START_HEARTBEAT_FOR_CHANNEL_TEST_01
+ * @tc.desc: invalid channel param test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_START_HEARTBEAT_FOR_CHANNEL_TEST_01, TestSize.Level1)
+{
+    int32_t ret = LnnStartHeartbeatForChannel((LnnHeartbeatChannel)(-1), DELAY_MILLIS);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = LnnStartHeartbeatForChannel(HEARTBEAT_CHANNEL_MAX, DELAY_MILLIS);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_START_HEARTBEAT_FOR_CHANNEL_TEST_02
+ * @tc.desc: fsm not exist test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_START_HEARTBEAT_FOR_CHANNEL_TEST_02, TestSize.Level1)
+{
+    int32_t ret = LnnStartHeartbeatForChannel(HEARTBEAT_CHANNEL_1, DELAY_MILLIS);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_START_HEARTBEAT_FOR_CHANNEL_TEST_03
+ * @tc.desc: success test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_START_HEARTBEAT_FOR_CHANNEL_TEST_03, TestSize.Level1)
+{
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnHbChannelSetUserId).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnHbChannelIsEnabled).WillByDefault(Return(true));
+    LnnHeartbeatFsm hbFsm;
+    ON_CALL(hbMock, LnnCreateHeartbeatFsm).WillByDefault(Return(&hbFsm));
+    ON_CALL(hbMock, LnnStartHeartbeatFsm).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnPostStartMsgToHbFsm).WillByDefault(Return(SOFTBUS_OK));
+    int32_t ret = LnnStartHbStrategyFsmForChannel(HEARTBEAT_CHANNEL_1, HEARTBEAT_TYPE_BLE_V0, 101);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = LnnStartHeartbeatForChannel(HEARTBEAT_CHANNEL_1, DELAY_MILLIS);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+#endif
+
+/*
+ * @tc.name: MULTI_FG_HEARTBEAT_SPLIT_TEST_01
+ * @tc.desc: MultiFgHeartbeatSplit 8+2+8+2 pattern for CH1
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, MULTI_FG_HEARTBEAT_SPLIT_TEST_01, TestSize.Level1)
+{
+    LnnHeartbeatFsm hbFsm;
+    (void)memset_s(&hbFsm, sizeof(LnnHeartbeatFsm), 0, sizeof(LnnHeartbeatFsm));
+    hbFsm.channel = HEARTBEAT_CHANNEL_1;
+    hbFsm.hbType = HEARTBEAT_TYPE_BLE_V1;
+    hbFsm.strategyType = STRATEGY_HB_SEND_FIXED_PERIOD;
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnVisitHbTypeSet).WillByDefault(Return(true));
+    ON_CALL(hbMock, LnnPostSendBeginMsgToHbFsm).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnPostSendEndMsgToHbFsm).WillByDefault(Return(SOFTBUS_OK));
+    LnnProcessSendOnceMsgPara msgPara;
+    (void)memset_s(&msgPara, sizeof(msgPara), 0, sizeof(msgPara));
+    msgPara.hbType = HEARTBEAT_TYPE_BLE_V1;
+    msgPara.strategyType = STRATEGY_HB_SEND_FIXED_PERIOD;
+    int32_t ret = SendEachSeparately(&hbFsm, &msgPara, NULL, HEARTBEAT_TYPE_BLE_V1, false);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: MULTI_FG_HEARTBEAT_SPLIT_TEST_02
+ * @tc.desc: MultiFgHeartbeatSplit for CH2
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, MULTI_FG_HEARTBEAT_SPLIT_TEST_02, TestSize.Level1)
+{
+    LnnHeartbeatFsm hbFsm;
+    (void)memset_s(&hbFsm, sizeof(LnnHeartbeatFsm), 0, sizeof(LnnHeartbeatFsm));
+    hbFsm.channel = HEARTBEAT_CHANNEL_2;
+    hbFsm.hbType = HEARTBEAT_TYPE_BLE_V1;
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnVisitHbTypeSet).WillByDefault(Return(true));
+    EXPECT_CALL(hbMock, LnnPostSendBeginMsgToHbFsm).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(hbMock, LnnPostSendEndMsgToHbFsm).WillRepeatedly(Return(SOFTBUS_OK));
+    LnnProcessSendOnceMsgPara msgPara;
+    (void)memset_s(&msgPara, sizeof(msgPara), 0, sizeof(msgPara));
+    msgPara.hbType = HEARTBEAT_TYPE_BLE_V1;
+    int32_t ret = SendEachSeparately(&hbFsm, &msgPara, NULL, HEARTBEAT_TYPE_BLE_V1, false);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: MULTI_FG_HEARTBEAT_SPLIT_TEST_03
+ * @tc.desc: DEFAULT channel also uses MultiFgHeartbeatSplit when feature enabled
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, MULTI_FG_HEARTBEAT_SPLIT_TEST_03, TestSize.Level1)
+{
+    LnnHeartbeatFsm hbFsm;
+    (void)memset_s(&hbFsm, sizeof(LnnHeartbeatFsm), 0, sizeof(LnnHeartbeatFsm));
+    hbFsm.channel = HEARTBEAT_CHANNEL_DEFAULT;
+    hbFsm.hbType = HEARTBEAT_TYPE_BLE_V1;
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnVisitHbTypeSet).WillByDefault(Return(true));
+    ON_CALL(hbMock, LnnPostSendBeginMsgToHbFsm).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(hbMock, LnnPostSendEndMsgToHbFsm).WillByDefault(Return(SOFTBUS_OK));
+    LnnProcessSendOnceMsgPara msgPara;
+    (void)memset_s(&msgPara, sizeof(msgPara), 0, sizeof(msgPara));
+    msgPara.hbType = HEARTBEAT_TYPE_BLE_V1;
+    int32_t ret = SendEachSeparately(&hbFsm, &msgPara, NULL, HEARTBEAT_TYPE_BLE_V1, false);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: MULTI_FG_HEARTBEAT_SPLIT_TEST_04
+ * @tc.desc: MultiFgHeartbeatSplit begin fail at phase1 first begin
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, MULTI_FG_HEARTBEAT_SPLIT_TEST_04, TestSize.Level1)
+{
+    LnnHeartbeatFsm hbFsm;
+    (void)memset_s(&hbFsm, sizeof(LnnHeartbeatFsm), 0, sizeof(LnnHeartbeatFsm));
+    hbFsm.channel = HEARTBEAT_CHANNEL_1;
+    NiceMock<HeartBeatFSMStrategyInterfaceMock> hbMock;
+    ON_CALL(hbMock, LnnVisitHbTypeSet).WillByDefault(Return(true));
+    ON_CALL(hbMock, LnnPostSendBeginMsgToHbFsm).WillByDefault(Return(SOFTBUS_NETWORK_POST_MSG_FAIL));
+    LnnProcessSendOnceMsgPara msgPara;
+    (void)memset_s(&msgPara, sizeof(msgPara), 0, sizeof(msgPara));
+    msgPara.hbType = HEARTBEAT_TYPE_BLE_V1;
+    int32_t ret = SendEachSeparately(&hbFsm, &msgPara, NULL, HEARTBEAT_TYPE_BLE_V1, false);
+    EXPECT_EQ(ret, SOFTBUS_NETWORK_POST_MSG_FAIL);
+}
 } // namespace OHOS

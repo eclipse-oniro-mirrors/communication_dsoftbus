@@ -39,6 +39,8 @@ const char *TEST_SESSION_NAME = "ohos.distributedschedule.dms.test";
 const char *TEST_NEW_SESSION_NAME = "test.ohos.distributedschedule.dms.test";
 const char *TEST_FAST_TRANS_DATA = "testFastTransData";
 const char *TEST_DEVICE_ID = "ABCDEF00ABCDEF00ABCDEF00";
+const char *TEST_NETWORK_ID = "ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00";
+const char *TEST_P2P_IP = "192.168.1.111";
 const char *TEST_PKG_NAME = "ohos.distributedschedule.dms.test";
 const char *PEER_UDID = "123412341234abcdef";
 const char *TEST_DSL2_RE_SESSION_NAME = "com.test.security.devicesec";
@@ -2775,4 +2777,165 @@ HWTEST_F(TransLanePendingTest, TransUpdateAuthWithParaLaneConnInfoTest004, TestS
     DestroySoftBusList(g_authWithParaAsyncReqLaneList);
     g_authWithParaAsyncReqLaneList = nullptr;
 }
+
+/*
+ * @tc.name: TransFillAppInfoByConnOptTest001
+ * @tc.desc: trans fill app info by conn opt returns directly and keeps fields unchanged when any param is null,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransFillAppInfoByConnOptTest001, TestSize.Level1)
+{
+    SessionParam param;
+    AppInfo appInfo;
+    LaneConnInfo connInnerInfo;
+    ConnectOption connOpt;
+    TransEventExtra extra;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&connInnerInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    TransFillAppInfoByConnOpt(nullptr, &appInfo, &connInnerInfo, &connOpt, &extra);
+    TransFillAppInfoByConnOpt(&param, nullptr, &connInnerInfo, &connOpt, &extra);
+    TransFillAppInfoByConnOpt(&param, &appInfo, nullptr, &connOpt, &extra);
+    TransFillAppInfoByConnOpt(&param, &appInfo, &connInnerInfo, nullptr, &extra);
+    TransFillAppInfoByConnOpt(&param, &appInfo, &connInnerInfo, &connOpt, nullptr);
+    EXPECT_EQ(0, appInfo.connectType);
+    EXPECT_EQ(0, appInfo.myData.sessionId);
+    EXPECT_EQ(0, extra.linkType);
+    EXPECT_TRUE(extra.peerUdid == nullptr);
+}
+
+/*
+ * @tc.name: TransFillAppInfoByConnOptTest002
+ * @tc.desc: trans fill app info by conn opt fills app info and extra from conn opt, copies p2p localIp when
+ *           osType is OTHER_OS_TYPE and reports unknow osType when osType is negative,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransFillAppInfoByConnOptTest002, TestSize.Level1)
+{
+    SessionParam param;
+    AppInfo appInfo;
+    LaneConnInfo connInnerInfo;
+    ConnectOption connOpt;
+    TransEventExtra extra;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&connInnerInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    param.sessionId = TEST_SESSION_ID;
+    appInfo.osType = OTHER_OS_TYPE;
+    connInnerInfo.type = LANE_P2P;
+    int32_t ret = strcpy_s(connInnerInfo.connInfo.p2p.localIp, IP_LEN, TEST_P2P_IP);
+    ASSERT_EQ(EOK, ret);
+    connOpt.type = CONNECT_P2P;
+    TransFillAppInfoByConnOpt(&param, &appInfo, &connInnerInfo, &connOpt, &extra);
+    EXPECT_EQ(extra.peerUdid, appInfo.peerUdid);
+    EXPECT_EQ(OTHER_OS_TYPE, extra.osType);
+    EXPECT_EQ(CONNECT_P2P, extra.linkType);
+    EXPECT_EQ(CONNECT_P2P, appInfo.connectType);
+    EXPECT_EQ(TEST_SESSION_ID, appInfo.myData.sessionId);
+    EXPECT_STREQ(TEST_P2P_IP, appInfo.myData.addr);
+    appInfo.osType = -1;
+    TransFillAppInfoByConnOpt(&param, &appInfo, &connInnerInfo, &connOpt, &extra);
+    EXPECT_EQ(UNKNOW_OS_TYPE, extra.osType);
+}
+
+/*
+ * @tc.name: TransBuildLaneAllocFailEventTest001
+ * @tc.desc: trans build lane alloc fail event fills extra from app info and sets failed result when reason
+ *           is error, static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransBuildLaneAllocFailEventTest001, TestSize.Level1)
+{
+    AppInfo appInfo;
+    SessionParam param;
+    TransEventExtra extra;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    int32_t ret = strcpy_s(appInfo.peerUdid, DEVICE_ID_SIZE_MAX, TEST_NETWORK_ID);
+    ASSERT_EQ(EOK, ret);
+    ret = strcpy_s(appInfo.peerVersion, DEVICE_VERSION_SIZE_MAX, TEST_P2P_IP);
+    ASSERT_EQ(EOK, ret);
+    appInfo.osType = OTHER_OS_TYPE;
+    param.peerDeviceId = TEST_DEVICE_ID;
+    TransInfo transInfo = { .channelId = TEST_CHANNEL_ID, .channelType = CHANNEL_TYPE_TCP_DIRECT };
+    TransBuildLaneAllocFailEvent(&extra, &transInfo, &appInfo, &param, SOFTBUS_TRANS_GET_LANE_INFO_ERR);
+    EXPECT_STREQ(TEST_NETWORK_ID, extra.peerUdid);
+    EXPECT_STREQ(TEST_P2P_IP, extra.peerDevVer);
+    EXPECT_EQ(OTHER_OS_TYPE, extra.osType);
+    EXPECT_EQ(TEST_CHANNEL_ID, extra.channelId);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_LANE_INFO_ERR, extra.errcode);
+    EXPECT_EQ(EVENT_STAGE_RESULT_FAILED, extra.result);
+}
+
+/*
+ * @tc.name: TransBuildLaneAllocFailEventTest002
+ * @tc.desc: trans build lane alloc fail event with zero-initialized app info sets ok result and invalid
+ *           channel id when reason is SOFTBUS_OK,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransBuildLaneAllocFailEventTest002, TestSize.Level1)
+{
+    AppInfo appInfo;
+    SessionParam param;
+    TransEventExtra extra;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    param.peerDeviceId = TEST_DEVICE_ID;
+    TransInfo transInfo = { .channelId = INVALID_CHANNEL_ID, .channelType = CHANNEL_TYPE_BUTT };
+    TransBuildLaneAllocFailEvent(&extra, &transInfo, &appInfo, &param, SOFTBUS_OK);
+    EXPECT_EQ(SOFTBUS_OK, extra.errcode);
+    EXPECT_EQ(EVENT_STAGE_RESULT_OK, extra.result);
+    EXPECT_EQ(INVALID_CHANNEL_ID, extra.channelId);
+}
+
+/*
+ * @tc.name: RecordFailOpenSessionKpiTest001
+ * @tc.desc: record fail open session kpi records fail kpi with valid app info and conn info,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, RecordFailOpenSessionKpiTest001, TestSize.Level1)
+{
+    AppInfo appInfo;
+    LaneConnInfo connInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    int32_t ret = strcpy_s(appInfo.myData.pkgName, PKG_NAME_SIZE_MAX, "ohos.test.pkg");
+    ASSERT_EQ(EOK, ret);
+    appInfo.timeStart = 0;
+    connInfo.type = LANE_P2P;
+    EXPECT_NO_FATAL_FAILURE(RecordFailOpenSessionKpi(&appInfo, &connInfo, appInfo.timeStart));
+}
+
+/*
+ * @tc.name: RecordFailOpenSessionKpiTest002
+ * @tc.desc: record fail open session kpi records fail kpi with butt link type, empty pkg name and negative
+ *           time start, static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, RecordFailOpenSessionKpiTest002, TestSize.Level1)
+{
+    AppInfo appInfo;
+    LaneConnInfo connInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    connInfo.type = LANE_LINK_TYPE_BUTT;
+    EXPECT_NO_FATAL_FAILURE(RecordFailOpenSessionKpi(&appInfo, &connInfo, -1));
+}
+
 } // namespace OHOS

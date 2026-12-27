@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -19,21 +19,17 @@
 #include "fillp_os.h"
 #include "opt.h"
 
+#ifdef FILLP_NSTACKX_LOG
+#include "nstackx_log.h"
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#ifdef FILLP_LINUX
-
-#ifdef PDT_UT
-
-/* for UT statement coverage */
-#define FILLP_LOG_IN(_level, _type, _pre, fmt, ...)
-
-#else
-
 #if FILLP_LOG_WITH_TIME
 
+#ifdef FILLP_LINUX
 static inline void FillpLogGetNowTime(struct timeval *tv, struct tm *nowTime)
 {
     (void)gettimeofday(tv, FILLP_NULL_PTR);
@@ -41,7 +37,8 @@ static inline void FillpLogGetNowTime(struct timeval *tv, struct tm *nowTime)
     (void)localtime_r(&sec, nowTime);
 }
 
-#define FILLP_LM_LOG_OUTPUT(_type, _level, _pre, fmt, ...) do { \
+#define FILLP_LM_LOG_OUTPUT(_type, _level, _pre, fmt, ...) \
+    do { \
         struct timeval tv; \
         struct tm nowTime; \
         FillpLogGetNowTime(&tv, &nowTime); \
@@ -51,12 +48,35 @@ static inline void FillpLogGetNowTime(struct timeval *tv, struct tm *nowTime)
             (long)tv.tv_usec, __func__, __LINE__, _pre, ##__VA_ARGS__); \
     } while (0)
 
-#else
+#elif defined(FILLP_WIN32)
+
+#define FILLP_LM_LOG_OUTPUT(_type, _level, _pre, fmt, ...) \
+    do { \
+        SYSTEMTIME nowTime; \
+        GetLocalTime(&nowTime); \
+        (*g_fillpLmGlobal.lmCallbackFn.debugCallbackFunc)(_type, _level, 0, \
+            "%02d %02d %02d:%02d:%02d.%06ld %s:[%d] : <%s>" fmt "\r\n", \
+            nowTime.wMonth, nowTime.wDay, nowTime.wHour, nowTime.wMinute, nowTime.wSecond, \
+            (long)nowTime.wMilliseconds, __func__, __LINE__, _pre, ##__VA_ARGS__); \
+    } while (0)
+#endif /* FILLP_WIN32 */
+
+#else /* FILLP_LOG_WITH_TIME */
 
 #define FILLP_LM_LOG_OUTPUT(_type, _level, _pre, fmt, ...) ((*g_fillpLmGlobal.lmCallbackFn.debugCallbackFunc)( \
     _type, _level, 0, "%s:[%d] : <%s>" fmt "\r\n", __func__, __LINE__, _pre, ##__VA_ARGS__))
 
 #endif /* FILLP_LOG_WITH_TIME */
+
+#ifdef FILLP_LINUX
+
+#ifdef FILLP_NSTACKX_LOG
+#define TAG "FILLP"
+uint32_t FillpLevelToNstackxLevel(FillpDebugLevel logLevel);
+#define FILLP_LOG_IN(level, _type, _pre, fmt, ...) \
+    if ((level) >= g_fillpLmGlobal.debugLevel) \
+        NSTACKX_LOG_COMMON(TAG, FillpLevelToNstackxLevel(level), fmt, ##__VA_ARGS__)
+#else /* FILLP_NSTACKX_LOG */
 
 #define FILLP_LOG_IN(_level, _type, _pre, fmt, ...) \
     do { \
@@ -66,13 +86,19 @@ static inline void FillpLogGetNowTime(struct timeval *tv, struct tm *nowTime)
         } \
     } while (0)
 
-#endif
+#endif /* FILLP_NSTACKX_LOG */
 
-#else
+#elif defined(FILLP_WIN32)
 
-#define FILLP_LOG_IN(_level, _type, _pre, fmt, ...)
+#define FILLP_LOG_IN(_level, _type, _pre, fmt, ...) \
+    do { \
+        if ((_level) >= g_fillpLmGlobal.debugLevel && \
+            (g_fillpLmGlobal.lmCallbackFn.debugCallbackFunc != FILLP_NULL_PTR)) { \
+            FILLP_LM_LOG_OUTPUT(_type, _level, _pre, fmt, ##__VA_ARGS__); \
+        } \
+    } while (0)
 
-#endif /* FILLP_LINUX */
+#endif /* FILLP_WIN32 */
 
 #define FILLP_LOGERR(fmt, ...) FILLP_LOG_IN(FILLP_DBG_LVL_ERROR, FILLP_DBG_LOG, "F-LOGERR", fmt, ##__VA_ARGS__)
 
@@ -96,9 +122,8 @@ static inline void FillpLogGetNowTime(struct timeval *tv, struct tm *nowTime)
 
 #ifdef FILLP_MGT_MSG_LOG
 #define FILLP_LOGMGTMSG(fmt, ...) FILLP_LOG_IN(FILLP_DBG_LVL_INFO, FILLP_DBG_LOG, "F-LOGMGTMSG", fmt, ##__VA_ARGS__)
+FILLP_UINT32 FillpApiSetMgtMsgLog(FILLP_INT enable);
 #endif
-
-FILLP_INT FillpApiSetMgtMsgLog(FILLP_INT enable);
 
 #ifdef __cplusplus
 }

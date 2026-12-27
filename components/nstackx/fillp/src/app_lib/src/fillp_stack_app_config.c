@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -100,6 +100,7 @@ static void CopyGlobalConfig(FILLP_CONST FillpAppGlobalConfigsSt *globalConfig, 
     resource->common.disconnectRetryTimeout = globalConfig->timers.disconnectRetrytimeout;
 
     resource->flowControl.constRateEnbale = globalConfig->flowControl.constRateEnbale;
+    /* Support Connection maxRate for Oceanstor */
     resource->flowControl.maxRate = globalConfig->flowControl.maxRate;
     resource->flowControl.maxRecvRate = globalConfig->flowControl.maxRecvRate;
 
@@ -110,6 +111,7 @@ static void CopyGlobalConfig(FILLP_CONST FillpAppGlobalConfigsSt *globalConfig, 
 
     resource->flowControl.pktSize = globalConfig->flowControl.pktSize;
     resource->flowControl.slowStart = globalConfig->flowControl.slowStart;
+    resource->flowControl.differTransmit = globalConfig->flowControl.differTransmit;
 }
 
 /*******************************************************************
@@ -138,6 +140,12 @@ FILLP_INT32 FtAppInitConfigSet(IN FILLP_CONST FillpAppGlobalConfigsSt *globalCon
     }
 
     CopyGlobalConfig(globalConfig, resource);
+
+    /* Support Connection maxRate for Oceanstor */
+    if ((g_spunge && g_spunge->hasInited) &&
+        (g_resource.flowControl.supportFairness == FILLP_FAIRNESS_TYPE_CONN_SET_VAL)) {
+        FillpCalConnRatePercent();
+    }
 
     /* need to post in 2 cases:
     a) if the config is being set for a particular socket
@@ -189,16 +197,18 @@ static void CopySockConfig(FillpAppGlobalConfigsSt *gresource, struct GlobalAppR
     gresource->timers.disconnectRetrytimeout = resource->common.disconnectRetryTimeout;
 
     gresource->flowControl.constRateEnbale = resource->flowControl.constRateEnbale;
+    /* Support Connection maxRate for Oceanstor [BEGIN] */
     gresource->flowControl.maxRate = resource->flowControl.maxRate;
     gresource->flowControl.maxRecvRate = resource->flowControl.maxRecvRate;
 
+    /* Support Connection maxRate for Oceanstor [END] */
 #ifdef FILLP_SERVER_SUPPORT
     gresource->flowControl.oppositeSetRate = resource->flowControl.oppositeSetRate;
 #endif
     gresource->flowControl.pktSize = resource->flowControl.pktSize;
     gresource->flowControl.slowStart = resource->flowControl.slowStart;
+    gresource->flowControl.differTransmit = resource->flowControl.differTransmit;
 }
-
 /*******************************************************************
   Function      : FtInitConfigGet
   Description   : Api is used to Querry the existing configuration values for all the

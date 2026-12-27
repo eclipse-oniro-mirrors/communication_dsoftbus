@@ -698,7 +698,7 @@ int32_t TransUdpChannelSendStream(int32_t channelId, const StreamData *data, con
     return TransSendStream(channelId, data, ext, param);
 }
 
-int32_t TransUdpChannelSetStreamMultiLayer(int32_t channelId, const void *optValue)
+SOFTBUS_SYMBOL_EXPORT int32_t TransUdpChannelSetStreamMultiLayer(int32_t channelId, const void *optValue)
 {
     UdpChannel channel;
     (void)memset_s(&channel, sizeof(UdpChannel), 0, sizeof(UdpChannel));
@@ -909,7 +909,7 @@ int32_t TransUdpChannelSendFile(int32_t channelId, const char *sFileList[], cons
     return TransSendFile(channel.dfileId, sFileList, dFileList, fileCnt);
 }
 
-int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
+SOFTBUS_SYMBOL_EXPORT int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
 {
     if (udpChannel == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -1139,7 +1139,7 @@ int32_t TransSetUdpChannelSessionId(int32_t channelId, int32_t sessionId)
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
-int32_t TransSetUdpChannelRenameHook(int32_t channelId, OnRenameFileCallback onRenameFile)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSetUdpChannelRenameHook(int32_t channelId, OnRenameFileCallback onRenameFile)
 {
     if (onRenameFile == NULL) {
         TRANS_LOGE(TRANS_SDK, "onRenameFile is null");
@@ -1169,7 +1169,7 @@ int32_t TransSetUdpChannelRenameHook(int32_t channelId, OnRenameFileCallback onR
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
-int32_t TransSetUdpChannelTos(int32_t channelId)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSetUdpChannelTos(int32_t channelId)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_SDK, "udp channel manager hasn't init.");

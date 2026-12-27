@@ -58,7 +58,7 @@ public:
     }
 };
 
-extern "C" SOFTBUS_VISIBILITY int32_t RegisterHapUninstallEvent(void)
+extern "C" int32_t RegisterHapUninstallEvent(void)
 {
     MatchingSkills matchingSkills;
     matchingSkills.AddEvent(CommonEventSupport::COMMON_EVENT_PACKAGE_REMOVED);

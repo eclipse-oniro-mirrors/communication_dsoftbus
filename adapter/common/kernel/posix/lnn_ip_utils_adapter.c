@@ -60,7 +60,8 @@ static int32_t GetNetworkIfIp(int32_t fd, struct ifreq *req, char *ip, char *net
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t GetNetworkIpByIfName(const char *ifName, char *ip, char *netmask, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetNetworkIpByIfName(const char *ifName,
+    char *ip, char *netmask, uint32_t len)
 {
     if (ifName == NULL || ip == NULL) {
         COMM_LOGE(COMM_ADAPTER, "ifName or ip buffer is NULL!");
@@ -72,18 +73,19 @@ SOFTBUS_SYMBOL_EXPORT int32_t GetNetworkIpByIfName(const char *ifName, char *ip,
             fd, errno, strerror(errno));
         return SOFTBUS_NETWORK_OPEN_SOCKET_FAIL;
     }
+    fdsan_exchange_owner_tag(fd, 0, LNN_IP_UTILS_FD_OWNER_TAG);
     struct ifreq ifr;
     if (strncpy_s(ifr.ifr_name, sizeof(ifr.ifr_name), ifName, strlen(ifName)) != EOK) {
         COMM_LOGE(COMM_ADAPTER, "copy netIfName fail. netIfName=%{public}s", ifName);
-        close(fd);
+        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return SOFTBUS_STRCPY_ERR;
     }
     int32_t ret = GetNetworkIfIp(fd, &ifr, ip, netmask, len);
     if (ret != SOFTBUS_OK) {
-        close(fd);
+        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return ret;
     }
-    close(fd);
+    fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
     return SOFTBUS_OK;
 }
 
@@ -133,22 +135,23 @@ SOFTBUS_SYMBOL_EXPORT bool GetLinkUpStateByIfName(const char *ifName)
             fd, errno, strerror(errno));
         return false;
     }
+    fdsan_exchange_owner_tag(fd, 0, LNN_IP_UTILS_FD_OWNER_TAG);
     struct ifreq ifr;
     if (strcpy_s(ifr.ifr_name, sizeof(ifr.ifr_name), ifName) != EOK) {
         COMM_LOGE(COMM_ADAPTER, "copy netIfName fail. netIfName=%{public}s", ifName);
-        close(fd);
+        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return false;
     }
     if (ioctl(fd, SIOCGIFFLAGS, (char *)&ifr) < 0) {
         COMM_LOGE(COMM_ADAPTER, "open socket failed");
-        close(fd);
+        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return false;
     }
     if (!((uint16_t)ifr.ifr_flags & IFF_UP)) {
         COMM_LOGE(COMM_ADAPTER, "ifname flag is not up");
-        close(fd);
+        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return false;
     }
-    close(fd);
+    fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
     return true;
 }

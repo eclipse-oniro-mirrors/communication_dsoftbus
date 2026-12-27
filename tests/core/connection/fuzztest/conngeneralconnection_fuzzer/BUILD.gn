@@ -22,6 +22,12 @@ ohos_fuzztest("ConnGeneralConnectionFuzzTest") {
   defines += [ "ENABLE_OS_ACCOUNT_CONSTRAINT" ]
   fuzz_config_file = "$dsoftbus_root_path/tests/core/connection/fuzztest/conngeneralconnection_fuzzer"
 
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = true
+  }
+
   include_dirs = [
     "$dsoftbus_root_path/core/connection/general",
     "$dsoftbus_root_path/core/connection/interface",
@@ -50,6 +56,8 @@ ohos_fuzztest("ConnGeneralConnectionFuzzTest") {
     "$dsoftbus_root_path/tests/common/include",
     "$dsoftbus_root_path/tests/core/connection/general/unittest/mock",
   ]
+
+  defines += [ "ENABLE_REAL_GENERAL_CONNECTION" ]
 
   sources = [
     "$dsoftbus_root_path/core/connection/manager/softbus_conn_manager.c",

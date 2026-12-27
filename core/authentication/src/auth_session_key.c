@@ -246,7 +246,8 @@ SOFTBUS_VISIBILITY int32_t SetSessionKeyAvailable(SessionKeyList *list, int32_t 
     return SOFTBUS_AUTH_SESSION_KEY_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t AddSessionKey(SessionKeyList *list, int32_t index, const SessionKey *key, AuthLinkType type, bool isOldKey)
+SOFTBUS_VISIBILITY int32_t AddSessionKey(SessionKeyList *list, int32_t index, const SessionKey *key, AuthLinkType type,
+    bool isOldKey)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(key != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "key is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(list != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "list is NULL");

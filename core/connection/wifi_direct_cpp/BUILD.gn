@@ -380,10 +380,7 @@ if (!softbus_config_enhance && defined(ohos_lite)) {
         "-fvisibility=hidden",
         "-Os",
       ]
-      ldflags = [
-        "-Wl,--exclude-libs,ALL",
-        "-Wl,-s",
-      ]
+      ldflags = [ "-Wl,--exclude-libs,ALL" ]
       version_script = "libwifi_direct_map"
       defines += [ "__STDC_FORMAT_MACROS" ]
       if (is_asan) {

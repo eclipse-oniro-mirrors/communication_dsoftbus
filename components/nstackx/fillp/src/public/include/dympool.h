@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,6 +18,7 @@
 
 #include "hlist.h"
 #include "queue.h"
+#include "spunge_mem.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,7 +41,6 @@ typedef struct DympItemTypeStruct {
 #define DYMP_ITEM_DATA(_item) ((void *)((char *)(_item) + sizeof(DympItemType)))
 #define DYMP_GET_ITEM_FROM_DATA(_data) ((void *)((char *)(_data) - sizeof(DympItemType)))
 
-
 typedef FILLP_INT (*DympoolCreateCb)(DympItemType *item);
 typedef void (*DympoolDestroyCb)(DympItemType *item);
 typedef struct DympoolItemOperaCb {
@@ -62,7 +62,6 @@ typedef struct DympoolTypeStrunct {
 DympoolType *DympCreatePool(int initSize, int maxSize, int itemSize, FILLP_BOOL autoExpand,
                             DympoolItemOperaCbSt *itemOperaCb);
 
-
 void DympDestroyPool(DympoolType *pool);
 void DympSetConsSafe(DympoolType *pool, FILLP_BOOL safe);
 void DympSetProdSafe(DympoolType *pool, FILLP_BOOL safe);
@@ -71,10 +70,8 @@ int DympAlloc(DympoolType *pool, void **data, int throttleGrow);
 void DympFree(void *data);
 #define DYMP_GET_CUR_SIZE(_pool) (((DympoolType *)(_pool))->currentSize)
 
-
 #ifdef __cplusplus
 }
 #endif
-
 
 #endif /* FILLP_DYMPOOL_H */

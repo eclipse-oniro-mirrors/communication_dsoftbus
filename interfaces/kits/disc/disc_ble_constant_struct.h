@@ -31,6 +31,8 @@
 #define BLE_DISCOVERY_KEY_EXT_CUST               "extCustData"
 #define BLE_DISCOVERY_KEY_ACTION_ID              "actionId"
 #define BLE_DISCOVERY_KEY_PRE_LINKTYPE           "preLinkType"
+#define BLE_DISCOVERY_KEY_DEVICE_TYPE            "deviceType"
+#define BLE_DISCOVERY_KEY_CHANNEL_ID             "channelId"
 
 #define BLE_DISCOVERY_KEY_HML                    "HML"
 

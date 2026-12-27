@@ -529,12 +529,12 @@ int32_t P2pAdapter::SetP2pGroupLiveType(WifiDirectP2pGroupLiveType type)
     return SOFTBUS_OK;
 }
 
-void P2pAdapter::RegisterSetEdcaParam(const SetEdcaParamHook &setEdcaParam)
+SOFTBUS_DEFAULT_USED_EXPORT void P2pAdapter::RegisterSetEdcaParam(const SetEdcaParamHook &setEdcaParam)
 {
     setEdcaParamHook_ = setEdcaParam;
 }
 
-int32_t P2pAdapter::SetEdcaParam(int scene, int speedMode)
+int32_t P2pAdapter::SetEdcaParam(int32_t scene, int32_t speedMode)
 {
     CONN_CHECK_AND_RETURN_RET_LOGW(setEdcaParamHook_ != nullptr, SOFTBUS_NOT_IMPLEMENT, CONN_WIFI_DIRECT,
         "not support");

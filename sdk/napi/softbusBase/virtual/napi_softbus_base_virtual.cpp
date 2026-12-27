@@ -12,7 +12,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "lnn_perception.h"
+#include "napi_softbus_base.h"
 
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"

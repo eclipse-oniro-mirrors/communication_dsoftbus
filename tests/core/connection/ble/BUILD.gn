@@ -196,6 +196,7 @@ ohos_unittest("BleTransTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   include_dirs = [
     "$softbus_adapter_common/include",
     "$dsoftbus_dfx_path/interface/include",
@@ -239,6 +240,7 @@ ohos_unittest("ConnBleTransTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   include_dirs = [
     "$softbus_adapter_common/include",
     "$dsoftbus_dfx_path/interface/include",
@@ -498,6 +500,7 @@ ohos_unittest("BleTransExpandTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   include_dirs = [
     "$dsoftbus_root_path/core/connection/ble/include",
     "$dsoftbus_root_path/core/connection/common/include",
@@ -544,6 +547,7 @@ ohos_unittest("ConnBleTransExtTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   include_dirs = [
     "$softbus_adapter_common/include",
     "$dsoftbus_dfx_path/interface/include",

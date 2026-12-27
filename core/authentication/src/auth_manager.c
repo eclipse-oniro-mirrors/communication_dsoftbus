@@ -784,8 +784,8 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool RawLinkNeedUpdateAuthManager(const
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthManagerSetSessionKey(int64_t authSeq, AuthSessionInfo *info, const SessionKey *sessionKey,
-    bool isConnect, bool isOldKey)
+SOFTBUS_VISIBILITY int32_t AuthManagerSetSessionKey(int64_t authSeq, AuthSessionInfo *info,
+    const SessionKey *sessionKey, bool isConnect, bool isOldKey)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(info != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "info is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(sessionKey != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "sessionKey is NULL");
@@ -833,7 +833,8 @@ SOFTBUS_VISIBILITY int32_t AuthManagerSetSessionKey(int64_t authSeq, AuthSession
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthManagerGetSessionKey(int64_t authSeq, const AuthSessionInfo *info, SessionKey *sessionKey)
+SOFTBUS_VISIBILITY int32_t AuthManagerGetSessionKey(int64_t authSeq, const AuthSessionInfo *info,
+    SessionKey *sessionKey)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(info != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "info is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(sessionKey != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "sessionKey is NULL");

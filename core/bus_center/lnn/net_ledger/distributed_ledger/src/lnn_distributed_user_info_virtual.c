@@ -34,10 +34,11 @@ SOFTBUS_VISIBILITY void LnnRemoveUserInfoNode(const char *udid)
     (void)udid;
 }
 
-int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid)
+int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid, bool isCloudSync)
 {
     (void)userInfo;
     (void)udid;
+    (void)isCloudSync;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 

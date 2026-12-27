@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,13 +15,16 @@
 
 #ifndef FILLP_SOCKETS_H
 #define FILLP_SOCKETS_H
+#include "opt.h"
+#include "queue.h"
 #include "epoll.h"
+#include "hlist.h"
 #include "net.h"
+#include "fillp_bw_det.h"
+#include "fillp_cqe.h"
 
-#ifdef FILLP_LINUX
-#include <errno.h>
-#elif defined(FILLP_WIN32)
-#include <Winsock2.h>
+#ifdef FILLP_SUPPORT_MP
+#include "mp_adapter.h"
 #endif
 
 #ifdef __cplusplus
@@ -57,11 +60,14 @@ struct GlobalAppCommon {
     FILLP_UINT32 connectTimeout;         /* seconds */
     FILLP_UINT16 reserve;                /* Now not used, need to remove it */
     FILLP_UINT16 connRetryTimeout;       /* Testability addition in the code it is 10. */
+    FILLP_UINT8 fecRedundancyLevel;
     FILLP_BOOL enableNackDelay;
     FILLP_BOOL enlargePackIntervalFlag;
+    FILLP_BOOL isSendHistoryNack;
     FILLP_BOOL enableDateOptTimestamp;
     FILLP_UCHAR pad[3];
     FILLP_LLONG nackDelayTimeout;
+    FILLP_LLONG redundancyCheckTime;
     FILLP_UINT32 fcStasticsInterval;
 };
 
@@ -73,7 +79,8 @@ struct GlobalAppFlowControl {
     FILLP_UINT16 pktSize;         /* default pkt size to cal flow rate */
     FILLP_BOOL slowStart;
     FILLP_BOOL constRateEnbale;
-    FILLP_UCHAR reserve[4];
+    FILLP_BOOL differTransmit;
+    FILLP_UCHAR reserve[3];
 };
 
 struct GlobalAppResource {
@@ -82,7 +89,7 @@ struct GlobalAppResource {
     struct GlobalAppFlowControl flowControl;
 };
 
-#define MAX_SPUNGE_TYPE_NUM 24 /* Check with SpungeMsgType it shopuld be more than max elements in this enum */
+#define MAX_SPUNGE_TYPE_NUM 27 /* Check with SpungeMsgType it shopuld be more than max elements in this enum */
 
 struct FtSocket {
     FILLP_INT index;      /* index of table */
@@ -91,21 +98,21 @@ struct FtSocket {
     /* These following members are used for connection and referenced by FtNetconn */
     FILLP_INT coreErrType[MAX_SPUNGE_TYPE_NUM];
 
+    struct HlistNode listenNode;
+    FILLP_INT listenBacklog;
+    SYS_ARCH_SEM acceptSem;
+    FillpQueue *acceptBox;
+
     void *recvPktBuf;
     struct SpungeInstance *inst;
     void *traceHandle; /* Handle provided by FillpTrace callback */
 
-    struct HlistNode listenNode;
-    SYS_ARCH_SEM acceptSem;
-    FillpQueue *acceptBox;
-    FILLP_INT listenBacklog;
-
-    FILLP_UINT32 errEvent;
     struct EventPoll *eventEpoll;
     SysArchAtomic rcvEvent;
     SysArchAtomic sendEvent;
     SysArchAtomic sendEventCount;
     SysArchAtomic epollWaiting;
+    FILLP_UINT32 errEvent;
 
     struct Hlist epTaskList;
     SYS_ARCH_SEM epollTaskListLock;
@@ -123,24 +130,60 @@ struct FtSocket {
     FILLP_LLONG jitter;
     FILLP_LLONG transmit;
 
-    FILLP_UINT16 flags;
+    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check */
     FILLP_UINT16 sockAddrType;
     FILLP_INT socketType;     // get from SockSocket
     FILLP_INT socketProtocol; // get from SockSocket
+    FILLP_UINT16 flags;
 
     FILLP_BOOL isListenSock;
-    FILLP_BOOL isSockBind;
-    FILLP_BOOL lingering;
+    FILLP_BOOL isServer;
+
     FILLP_UINT8 traceFlag; /* Flag for enable indication User/Network */
     FILLP_INT freeTimeCount;
-    FILLP_INT err;
-
+    FILLP_BOOL isSockBind;
     SYS_ARCH_SEM connBlockSem;     /* Used when do connect */
+    SYS_ARCH_SEM connmintpBlockSem;     /* Used when do mintp connect */
     SYS_ARCH_RW_SEM sockConnSem;   /* Used to protect socket resource not freed */
     SYS_ARCH_SEM sockCloseProtect; /* To make sure that only one close message posted to fillp thread */
+    /* [[VPPTECH-108][2016-05-03]] Added End: 64 Bit Padding Re-Check */
+    FILLP_INT err;
     struct GlobalAppResource resConf; /* Total size is 15 * sizeof uint32 */
+    FILLP_BOOL lingering;
     struct linger fillpLinger;
+    FILLP_INT semiReli; /* 0: disable the semi-reliable, not 0 enable the semi-reliable */
     FILLP_INT directlySend; /* directly send packet in the app thread instead of in the main thread */
+    FILLP_BOOL enableMtp;
+    FILLP_BOOL enableDetTp;
+    FILLP_BOOL rttFrameEventOn;
+    FillpEvtCbkFunc skEvtCb;
+#ifdef FILLP_SUPPORT_MP
+    FILLP_INT sockOptLevel;
+    FILLP_INT sockOptName;
+    FILLP_INT tos;
+    FILLP_INT mpOptionLen;
+    FILLP_BOOL enableMpSetting;
+    char schedName[MP_SCHED_NAME_MAX];
+#endif
+
+#ifdef FILLP_SUPPORT_BW_DET
+#ifdef FILLP_SUPPORT_MP
+    FILLP_BOOL bwDetUsedByMp;
+#endif
+    FtSockBwDet *skBwDet;
+#endif
+
+#ifdef FILLP_SUPPORT_CQE
+    FtSockCqe *skCqe;
+#endif
+    FtMiracastVideoParams miracastVideoInfo;
+    FILLP_BOOL sockDataHasSent;
+    FILLP_BOOL frameInfoFeedback;
+    FILLP_BOOL dropFramesUntilNewIFrame;
+    FILLP_UINT8 keyFrameMode;
+    FILLP_UINT16 frameKeepNumDefault;
+
+    SYS_ARCH_SEM sockSendMutex;
 };
 
 #define FILLP_SOCK_SET_ERR(sk, e) ((sk)->err = (e))
@@ -214,7 +257,11 @@ struct FtSocketTable {
 #endif
 
 /* Should this netconn avoid blocking? */
+#if FILLP_LINUX
 #define SOCK_FLAG_NON_BLOCKING 0x0001
+#else
+#define SOCK_FLAG_NON_BLOCKING O_NONBLOCK
+#endif
 
 /* Get the blocking status of netconn calls (@todo: write/send is missing) */
 #define SOCK_IS_NONBLOCKING(sock) (((sock)->flags & SOCK_FLAG_NON_BLOCKING) != 0)

@@ -15,6 +15,8 @@
 
 #include "client_trans_message_service.h"
 
+#include <securec.h>
+
 #include "client_trans_channel_manager.h"
 #include "client_trans_file.h"
 #include "client_trans_file_listener.h"
@@ -151,17 +153,8 @@ int SendBytes(int sessionId, const void *data, unsigned int len)
         (void)TransMultipathMarkDown(sessionId, channelId);
         int32_t altId = INVALID_CHANNEL_ID, altType = CHANNEL_TYPE_BUTT;
         if (TransMultipathGetOtherCtrlChannel(sessionId, channelId, &altId, &altType) == SOFTBUS_OK) {
-            int32_t fbRet = ClientTransChannelSendBytes(altId, altType, data, len);
-            if (fbRet == SOFTBUS_OK) {
-                (void)TransMultipathCloseDeadChannel(sessionId, channelId, channelType, true);
-                return SOFTBUS_OK;
-            }
-            (void)TransMultipathMarkDown(sessionId, altId);
-            (void)TransMultipathCloseDeadChannel(sessionId, channelId, channelType, false);
-            (void)TransMultipathCloseDeadChannel(sessionId, altId, altType, false);
-            return fbRet;
+            return ClientTransChannelSendBytes(altId, altType, data, len);
         }
-        (void)TransMultipathCloseDeadChannel(sessionId, channelId, channelType, false);
     }
     return ret;
 }
@@ -219,17 +212,8 @@ int32_t SendBytesAsync(int32_t socket, uint32_t dataSeq, const void *data, uint3
         (void)TransMultipathMarkDown(socket, channelId);
         int32_t altId = INVALID_CHANNEL_ID, altType = CHANNEL_TYPE_BUTT;
         if (TransMultipathGetOtherCtrlChannel(socket, channelId, &altId, &altType) == SOFTBUS_OK) {
-            int32_t fbRet = ClientTransChannelAsyncSendBytes(altId, altType, data, len, dataSeq);
-            if (fbRet == SOFTBUS_OK) {
-                (void)TransMultipathCloseDeadChannel(socket, channelId, channelType, true);
-                return SOFTBUS_OK;
-            }
-            (void)TransMultipathMarkDown(socket, altId);
-            (void)TransMultipathCloseDeadChannel(socket, channelId, channelType, false);
-            (void)TransMultipathCloseDeadChannel(socket, altId, altType, false);
-            return fbRet;
+            return ClientTransChannelAsyncSendBytes(altId, altType, data, len, dataSeq);
         }
-        (void)TransMultipathCloseDeadChannel(socket, channelId, channelType, false);
     }
     return ret;
 }
@@ -248,7 +232,6 @@ static int32_t CheckBusinessTypeBySessionId(int32_t sessionId, int32_t channelId
     return SOFTBUS_OK;
 }
 
- 
 static int32_t CheckMessageBusinessTypeAndOsType(int32_t sessionId, int32_t channelId, int32_t channelType,
     uint32_t len)
 {
@@ -260,7 +243,7 @@ static int32_t CheckMessageBusinessTypeAndOsType(int32_t sessionId, int32_t chan
     ret = ClientGetChannelOsTypeBySessionId(sessionId, &osType);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret,
         TRANS_MSG, "ClientGetChannelOsTypeBySessionId fail, sessionId=%{public}d", sessionId);
- 
+
     if ((osType == OH_OS_TYPE) && (businessType != BUSINESS_TYPE_MESSAGE) &&
         (businessType != BUSINESS_TYPE_NOT_CARE) && (channelType != CHANNEL_TYPE_AUTH)) {
         TRANS_LOGE(TRANS_MSG, "BusinessType =%{public}d no match, sessionId=%{public}d, osType=%{public}d",
@@ -274,7 +257,6 @@ static int32_t CheckMessageBusinessTypeAndOsType(int32_t sessionId, int32_t chan
             businessType, sessionId, osType);
         return SOFTBUS_TRANS_BUSINESS_TYPE_NOT_MATCH;
     }
- 
     ret = CheckSendLen(channelId, channelType, len, BUSINESS_TYPE_MESSAGE);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret,
         TRANS_MSG, "CheckSendLen fail, len=%{public}u, sessionId=%{public}d", len, sessionId);
@@ -322,6 +304,7 @@ int32_t SendMessage(int sessionId, const void *data, unsigned int len)
         TRANS_LOGE(TRANS_MSG, "Invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
+
     int32_t ret = CheckPermissionState(sessionId);
     if (ret != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_MSG, "no permission, ret=%{public}d", ret);

@@ -235,4 +235,99 @@ HWTEST_F(LNNSyncInfoItemTest, FILL_TARGET_WIFI_CONFIG_TEST_001, TestSize.Level1)
     int32_t ret = FillTargetWifiConfig(targetBssid, TEST_SSID, &conWifiConf, &targetWifiConf);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
+
+/*
+ * @tc.name: WIFI_CONNECT_TO_TARGET_AP_TEST_002
+ * @tc.desc: Verify WifiConnectToTargetAp fills target config and breaks loop
+ *           when wifi device config matches the target ssid
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSyncInfoItemTest, WIFI_CONNECT_TO_TARGET_AP_TEST_002, TestSize.Level1)
+{
+    SoftBusWifiDevConf *result1 = static_cast<SoftBusWifiDevConf *>(SoftBusCalloc(sizeof(SoftBusWifiDevConf)));
+    ASSERT_TRUE(result1 != nullptr);
+    EXPECT_EQ(EOK, strcpy_s(result1->ssid, WIFI_MAX_SSID_LEN, TEST_SSID));
+    EXPECT_EQ(EOK, strcpy_s(result1->preSharedKey, WIFI_MAX_KEY_LEN, TEST_PRE_SHARED_KEY));
+    NiceMock<LnnServicetInterfaceMock> LnnServiceMock;
+    EXPECT_CALL(LnnServiceMock, SoftBusGetWifiDeviceConfig)
+        .WillOnce(DoAll(SetArgPointee<0>(*result1), SetArgPointee<1>(TEST_INT_VALUE), Return(SOFTBUS_OK)));
+    EXPECT_CALL(LnnServiceMock, SoftBusDisconnectDevice).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(LnnServiceMock, SoftBusConnectToDevice).WillRepeatedly(Return(SOFTBUS_OK));
+    const unsigned char targetBssid[] = "123456";
+    int32_t ret = WifiConnectToTargetAp(targetBssid, TEST_SSID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(result1);
+}
+
+/*
+ * @tc.name: LNN_ONRECEIVE_DEVICE_NAME_TEST_002
+ * @tc.desc: Verify OnReceiveDeviceName connects to target AP when msg is valid
+ *           and logs error when WifiConnectToTargetAp fails
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSyncInfoItemTest, LNN_ONRECEIVE_DEVICE_NAME_TEST_002, TestSize.Level1)
+{
+    BssTransInfo msg;
+    (void)memset_s(&msg, sizeof(BssTransInfo), 0, sizeof(BssTransInfo));
+    EXPECT_EQ(EOK, strcpy_s(msg.ssid, WIFI_SSID_LEN, TEST_SSID));
+    SoftBusWifiDevConf *result1 = static_cast<SoftBusWifiDevConf *>(SoftBusCalloc(sizeof(SoftBusWifiDevConf)));
+    ASSERT_TRUE(result1 != nullptr);
+    EXPECT_EQ(EOK, strcpy_s(result1->ssid, WIFI_MAX_SSID_LEN, TEST_SSID));
+    EXPECT_EQ(EOK, strcpy_s(result1->preSharedKey, WIFI_MAX_KEY_LEN, TEST_PRE_SHARED_KEY));
+    NiceMock<LnnNetLedgertInterfaceMock> LedgerMock;
+    EXPECT_CALL(LedgerMock, LnnConvertDlId).WillRepeatedly(Return(SOFTBUS_OK));
+    NiceMock<LnnServicetInterfaceMock> LnnServiceMock;
+    EXPECT_CALL(LnnServiceMock, SoftBusGetWifiDeviceConfig)
+        .WillOnce(DoAll(SetArgPointee<0>(*result1), SetArgPointee<1>(TEST_INT_VALUE), Return(SOFTBUS_OK)))
+        .WillOnce(DoAll(SetArgPointee<0>(*result1), SetArgPointee<1>(TEST_INT_VALUE), Return(SOFTBUS_INVALID_PARAM)));
+    EXPECT_CALL(LnnServiceMock, SoftBusDisconnectDevice).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(LnnServiceMock, SoftBusConnectToDevice).WillRepeatedly(Return(SOFTBUS_OK));
+    /* WifiConnectToTargetAp success branch */
+    EXPECT_NO_FATAL_FAILURE(OnReceiveDeviceName(LNN_INFO_TYPE_DEVICE_NAME, TEST_VALID_PEER_NETWORKID,
+        reinterpret_cast<const uint8_t *>(&msg), sizeof(BssTransInfo)));
+    /* WifiConnectToTargetAp fail branch */
+    EXPECT_NO_FATAL_FAILURE(OnReceiveDeviceName(LNN_INFO_TYPE_DEVICE_NAME, TEST_VALID_PEER_NETWORKID,
+        reinterpret_cast<const uint8_t *>(&msg), sizeof(BssTransInfo)));
+    SoftBusFree(result1);
+}
+
+/*
+ * @tc.name: LNN_ONRECEIVE_BR_OFFLINE_TEST_002
+ * @tc.desc: Verify OnReceiveBrOffline requests leave specific when discType and
+ *           connection code both match, and returns when info does not match
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNSyncInfoItemTest, LNN_ONRECEIVE_BR_OFFLINE_TEST_002, TestSize.Level1)
+{
+    NiceMock<LnnNetLedgertInterfaceMock> LedgerMock;
+    EXPECT_CALL(LedgerMock, LnnConvertDlId).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(LedgerMock, LnnGetCnnCode).WillRepeatedly(Return(0));
+    NiceMock<LnnNetBuilderInterfaceMock> NetBuilderMock;
+    EXPECT_CALL(NetBuilderMock, LnnRequestLeaveSpecific)
+        .WillOnce(Return(SOFTBUS_OK))
+        .WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    /* LnnDiscTypeToConnAddrType is routed through the service mock, keep an instance alive */
+    NiceMock<LnnServicetInterfaceMock> ServiceMock;
+    uint32_t len = sizeof(int32_t);
+    /* discType is BR and peerCode matches local code, request leave specific */
+    uint32_t brMsg = SoftBusHtoNl(static_cast<uint32_t>(DISCOVERY_TYPE_BR));
+    EXPECT_NO_FATAL_FAILURE(OnReceiveBrOffline(LNN_INFO_TYPE_OFFLINE, TEST_VALID_PEER_NETWORKID,
+        reinterpret_cast<const uint8_t *>(&brMsg), len));
+    EXPECT_NO_FATAL_FAILURE(OnReceiveBrOffline(LNN_INFO_TYPE_OFFLINE, TEST_VALID_PEER_NETWORKID,
+        reinterpret_cast<const uint8_t *>(&brMsg), len));
+    /* discType is not BR, return with info error */
+    uint32_t wifiMsg = SoftBusHtoNl(static_cast<uint32_t>(DISCOVERY_TYPE_WIFI));
+    EXPECT_NO_FATAL_FAILURE(OnReceiveBrOffline(LNN_INFO_TYPE_OFFLINE, TEST_VALID_PEER_NETWORKID,
+        reinterpret_cast<const uint8_t *>(&wifiMsg), len));
+    /* peerCode does not match local code, return with info error */
+    uint32_t codeMismatchMsg = SoftBusHtoNl((1U << CONN_CODE_SHIFT) | DISCOVERY_TYPE_BR);
+    EXPECT_NO_FATAL_FAILURE(OnReceiveBrOffline(LNN_INFO_TYPE_OFFLINE, TEST_VALID_PEER_NETWORKID,
+        reinterpret_cast<const uint8_t *>(&codeMismatchMsg), len));
+}
 } // namespace OHOS

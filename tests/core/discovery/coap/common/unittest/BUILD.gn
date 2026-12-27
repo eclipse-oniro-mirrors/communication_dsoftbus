@@ -25,6 +25,7 @@ ohos_unittest("DiscCoapParserTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
   sources = [
     "$dsoftbus_root_path/core/discovery/coap/common/src/disc_coap_parser.c",
     "disc_coap_parser_test.cpp",

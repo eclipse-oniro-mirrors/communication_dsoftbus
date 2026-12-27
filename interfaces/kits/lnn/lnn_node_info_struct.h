@@ -93,6 +93,7 @@ typedef enum {
     ACL_CAN_WRITE,
     ACL_CAN_WRITE_RELATED_APP,
     ACL_NOT_WRITE,
+    ACL_NEED_DELAY_CHECK_WITH_CAR,
 } AclWriteState;
 
 typedef struct {
@@ -234,7 +235,6 @@ typedef struct {
     unsigned char sparkCheck[SPARK_CHECK_LENGTH];
     int32_t localUserId;
     uint64_t displayId;
-int32_t peerUserId;
 } NodeInfo;
 
 typedef struct {

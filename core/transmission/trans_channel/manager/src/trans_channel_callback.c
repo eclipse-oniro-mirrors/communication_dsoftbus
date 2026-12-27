@@ -265,7 +265,7 @@ IServerChannelCallBack *TransServerGetChannelCb(void)
     return &g_channelCallBack;
 }
 
-int32_t TransServerOnChannelLinkDown(const char *pkgName, int32_t pid, const LinkDownInfo *info)
+SOFTBUS_SYMBOL_EXPORT int32_t TransServerOnChannelLinkDown(const char *pkgName, int32_t pid, const LinkDownInfo *info)
 {
     if (pkgName == NULL || info == NULL || info->networkId == NULL) {
         return SOFTBUS_INVALID_PARAM;

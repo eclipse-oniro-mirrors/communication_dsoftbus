@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,10 +16,6 @@
 #ifndef FILLP_PDT_FLOWCONTROL_H
 #define FILLP_PDT_FLOWCONTROL_H
 #include "fillptypes.h"
-
-#ifdef PDT_UT
-#include "pdt_fc_ut.h"
-#endif /* PDT_UT */
 
 #ifdef PDT_MIRACAST
 #include "pdt_fc_miracast.h"
@@ -84,6 +80,10 @@ extern "C" {
 #define FILLP_DEFAULT_APP_SLOW_START FILLP_TRUE /* slow start */
 #endif
 
+#ifndef FILLP_DEFAULT_APP_DIFFER_TRANSMIT
+#define FILLP_DEFAULT_APP_DIFFER_TRANSMIT FILLP_FALSE /* differentiated transmission */
+#endif
+
 #ifndef FILLP_DEFAULT_APP_KEEP_ALIVE_TIME
 #define FILLP_DEFAULT_APP_KEEP_ALIVE_TIME (200 * 1000) /* keep alive time, ms */
 #endif
@@ -104,6 +104,10 @@ extern "C" {
 #endif
 #endif
 
+#ifndef FILLP_DEFAULT_MAX_ASSIST_MSG_ITEM_NUM
+#define FILLP_DEFAULT_MAX_ASSIST_MSG_ITEM_NUM 30
+#endif
+
 #ifndef FILLP_DEFAULT_BFULL_CPU
 #define FILLP_DEFAULT_BFULL_CPU  FILLP_TRUE
 #endif
@@ -120,12 +124,28 @@ extern "C" {
 #define FILLP_DEFAULT_NACK_REPEAT_TIMES 5
 #endif
 
+#ifndef FILLP_DEFAULT_FEC_ENABLE
+#define FILLP_DEFAULT_FEC_ENABLE FILLP_FALSE
+#endif
+
+#ifndef FILLP_DEFAULT_MAX_REDUNDANCY_NUM
+#define FILLP_DEFAULT_MAX_REDUNDANCY_NUM 20
+#endif
+
+#ifndef FILLP_DEFAULT_FEC_REDUNDANCY_LEVEL
+#define FILLP_DEFAULT_FEC_REDUNDANCY_LEVEL FILLP_FEC_REDUNDANCY_LEVEL_LOW
+#endif
+
+#ifndef FILLP_FEC_RAND_DELAY
+#define FILLP_FEC_RAND_DELAY 4
+#endif
+
 #ifndef FILLP_MIN_PACK_INTERVAL
 #define FILLP_MIN_PACK_INTERVAL (50 * 1000) /* min packet interval if rtt is less then default rtt */
 #endif
 
 #ifndef FILLP_DEFAULT_APP_PACK_INTERVAL
-#define FILLP_DEFAULT_APP_PACK_INTERVAL (20 * 1000) /* packet interval (us) */
+#define FILLP_DEFAULT_APP_PACK_INTERVAL (20 * 1000) /* packet interval (us) * // *Edit by sudang */
 #endif
 
 #ifndef FILLP_MINIMUM_SELECT_TIME
@@ -149,8 +169,13 @@ extern "C" {
 #endif
 
 #ifndef FILLP_ALG_DEFAULT_TYPE
-#define FILLP_ALG_DEFAULT_TYPE FILLP_ALG_BASE
+#define FILLP_ALG_DEFAULT_TYPE FILLP_ALG_TWO
 #endif /* FILLP_ALG_DEFAULT_TYPE */
+
+#ifndef FILLP_DEFAULT_ALG_WHEN_PEER_NO_ALG
+/* default fc alg when the peer(the very old version) doesn't support alg selection */
+#define FILLP_DEFAULT_ALG_WHEN_PEER_NO_ALG FILLP_ALG_BASE
+#endif
 
 #ifndef FILLP_DYMM_INCREASE_STEP_SEND
 #define FILLP_DYMM_INCREASE_STEP_SEND 1024
@@ -215,6 +240,10 @@ extern "C" {
 #define FILLP_DEFAULT_NACK_DELAY_TIME 20000
 #endif
 
+#ifndef FILLP_DEFAULT_REDUNDANCY_CHECK_TIME
+#define FILLP_DEFAULT_REDUNDANCY_CHECK_TIME 600
+#endif
+
 #ifndef FILLP_DEFAULT_NACK_RETRY_LEN
 #define FILLP_DEFAULT_NACK_RETRY_LEN 128
 #endif
@@ -227,6 +256,14 @@ extern "C" {
 #define FILLP_DEFAULT_PACK_RETRY_NACK FILLP_FALSE
 #endif
 
+#ifndef FILLP_DEFAULT_HISTORY_NACK_PKT_NACK_NUM
+#define FILLP_DEFAULT_HISTORY_NACK_PKT_NACK_NUM 150
+#endif
+
+#ifndef FILLP_DEFAULT_SEND_HISTORY_NACK
+#define FILLP_DEFAULT_SEND_HISTORY_NACK FILLP_TRUE
+#endif
+
 #ifndef FILLP_DEFAULT_ENLARGE_PACK_INTERVAL
 #define FILLP_DEFAULT_ENLARGE_PACK_INTERVAL FILLP_TRUE
 #endif
@@ -237,19 +274,11 @@ extern "C" {
 #endif
 
 #ifndef FILLP_DEFAULT_UDP_SEND_BUFSIZE
-#ifdef FILLP_MAC
-#define FILLP_DEFAULT_UDP_SEND_BUFSIZE (1 * 1024 * 1024) /* send buffer size */
-#else
 #define FILLP_DEFAULT_UDP_SEND_BUFSIZE (16 * 1024 * 1024) /* send buffer size */
-#endif
 #endif
 
 #ifndef FILLP_DEFAULT_UDP_RECV_BUFSIZE
-#ifdef FILLP_MAC
-#define FILLP_DEFAULT_UDP_RECV_BUFSIZE (1 * 1024 * 1024) /* recv buffer size */
-#else
 #define FILLP_DEFAULT_UDP_RECV_BUFSIZE (16 * 1024 * 1024) /* recv buffer size */
-#endif
 #endif
 
 #ifndef FILLP_DEFAULT_MAX_RECV_RATE
@@ -304,8 +333,8 @@ extern "C" {
 #define FILLP_FLOW_CONTROL_MULTI_NUM_STEP 0.10
 #endif
 
-#ifndef FILLP_FC_NINETY_PERCENT_VAL
-#define FILLP_FC_NINETY_PERCENT_VAL(value) ((value) * 0.8)
+#ifndef FILLP_FC_NINTY_PERCENT_VAL
+#define FILLP_FC_NINTY_PERCENT_VAL(value) ((value) * 0.8)
 #endif
 
 #ifndef FILLP_FLOW_CONTROL_MULTI_NUM_INITIAL_VAL
@@ -352,6 +381,23 @@ extern "C" {
 #define FILLP_MAX_SEND_INTERVAL (10000 << 3)
 #endif
 
+#ifdef FILLP_POWER_SAVING_LINUX
+#define FILLP_POWER_SAVE_SELECT_TIME (100 * 1000 * 1000) /* us */
+#define FILLP_TIMER_ALLOWED_MISTIMING (1000)             /* us */
+
+#ifndef FILLP_MAXIMUM_SELECT_TIME
+#define FILLP_MAXIMUM_SELECT_TIME 1000000 /* us */
+#endif
+
+#ifndef FILLP_NO_EFD_MAXIMUM_SELECT_TIME
+#define FILLP_NO_EFD_MAXIMUM_SELECT_TIME 10000 /* us */
+#endif
+
+#ifndef FILLP_MAX_SELECT_TIME_IN_DESTROYING
+#define FILLP_MAX_SELECT_TIME_IN_DESTROYING 100000 /* us */
+#endif
+#endif /* FILLP_POWER_SAVING_LINUX */
+
 #ifndef FILLP_MAX_CONNECT_TIMEOUT
 #define FILLP_MAX_CONNECT_TIMEOUT (300 * 1000) /* ms */
 #endif
@@ -386,6 +432,10 @@ extern "C" {
 
 #ifndef FILLP_MAX_TX_RX_BURST
 #define FILLP_MAX_TX_RX_BURST 0x7fff
+#endif
+
+#ifndef FILLP_MAX_ASSIST_MSG_ITEM_NUM
+#define FILLP_MAX_ASSIST_MSG_ITEM_NUM (1024 * 6)
 #endif
 
 #ifndef FILLP_MIN_APP_PACK_INTERVAL
@@ -465,8 +515,23 @@ extern "C" {
 #define FILLP_MAX_PKTSEQ_HASH_SIZE 512    // Be sure it is power of 2
 #endif
 
+#ifndef FILLP_DYMM_THROTTLE_GROW
+#define FILLP_DYMM_THROTTLE_GROW FILLP_FALSE
+#endif
+
+#ifndef FILLP_DYMM_THROTTLE_GROW_CONN_LIMIT
+#define FILLP_DYMM_THROTTLE_GROW_CONN_LIMIT 10
+#endif
+
 #ifndef FILLP_DEFAULT_STACK_CORE_LIMIT_RATE
 #define FILLP_DEFAULT_STACK_CORE_LIMIT_RATE 0
+#endif
+
+/*****************************************************************************
+            eBackup 10G parameter Config start
+****************************************************************************/
+#ifndef FILLP_ENABLE_10G_CONFIGS_FOR_EBACKUP_PDT
+#define FILLP_ENABLE_10G_CONFIGS_FOR_EBACKUP_PDT FILLP_FALSE
 #endif
 
 #ifndef FILLP_FC_PKT_LOSS_PROBE_THRESH_MAX_EXT
@@ -525,8 +590,8 @@ extern "C" {
 #define FILLP_FLOW_CONTROL_MULTI_NUM_STEP_EXT 0.042
 #endif
 
-#ifndef FILLP_FC_NINETY_PERCENT_VAL_EXT
-#define FILLP_FC_NINETY_PERCENT_VAL_EXT 0.8
+#ifndef FILLP_FC_NINTY_PERCENT_VAL_EXT
+#define FILLP_FC_NINTY_PERCENT_VAL_EXT 0.8
 #endif
 
 #ifndef FILLP_DEFAULT_BFULL_CPU_THRESHOLD_RATE_EXT
@@ -538,11 +603,48 @@ extern "C" {
 #endif
 
 #ifndef FILLP_DEFAULT_SUPPORT_CHARACTERS
-#define FILLP_DEFAULT_SUPPORT_CHARACTERS 0
+#define FILLP_DEFAULT_SUPPORT_CHARACTERS (FILLP_SUPPORT_PACK_WITH_HRBB | FILLP_SUPPORT_PACK_WITH_PKT_IVAR)
+#endif
+
+#ifndef FILLP_DEFAULT_PACK_HRBB_LIST_MAX_CNT
+#define FILLP_DEFAULT_PACK_HRBB_LIST_MAX_CNT 50 /* max rbb count canbe send with pack */
+#endif
+
+#ifndef FILLP_DEFAULT_RCV_RATE_SMOOTH
+#define FILLP_DEFAULT_RCV_RATE_SMOOTH FILLP_TRUE
 #endif
 
 #ifndef FILLP_DEFAULT_RECVBOX_BRUST
 #define FILLP_DEFAULT_RECVBOX_BRUST 100
+#endif
+
+/* flow control alg3 paramater start */
+#ifndef FILLP_DEFAULT_FC3_STARTUP_DRAIN_EN
+#define FILLP_DEFAULT_FC3_STARTUP_DRAIN_EN FILLP_TRUE /* enableFC3 startup and drain phase */
+#endif
+
+#ifndef FILLP_DEFAULT_FC3_STARTUP_FAST
+#define FILLP_DEFAULT_FC3_STARTUP_FAST FILLP_TRUE /* packet loss will not be checked at FC3 startup status */
+#endif
+
+#ifndef FILLP_DEFAULT_FC3_RTT_PROBE_EN
+#define FILLP_DEFAULT_FC3_RTT_PROBE_EN FILLP_TRUE /* enable rtt probe  stage in probe phase */
+#endif
+
+#ifndef FILLP_DEFAULT_FC3_BW_PROBE_DRAIN2TARGET_EN
+#define FILLP_DEFAULT_FC3_BW_PROBE_DRAIN2TARGET_EN FILLP_TRUE /* enable drain to target(1BDP)  in bw probe stage */
+#endif
+
+#ifndef FILLP_ASSIST_THREAD
+#if defined(FILLP_SUPPORT_WIFI_RATE) || defined(FILLP_QDISC_READ_IN_ASSIST_THREAD) || \
+    defined(FILLP_ASSIST_THREAD_APP_EVENT)
+#error "FILLP_ASSIST_THREAD must be defined when FILLP_SUPPORT_WIFI_RATE or FILLP_QDISC_READ_IN_ASSIST_THREAD or" \
+    "FILLP_ASSIST_THREAD_APP_EVENT is defined"
+#endif
+#endif
+
+#ifndef FILLP_MAX_RTT
+#define FILLP_MAX_RTT   1000000 // in us, general maximum rtt should be less than 1s
 #endif
 
 #ifdef __cplusplus

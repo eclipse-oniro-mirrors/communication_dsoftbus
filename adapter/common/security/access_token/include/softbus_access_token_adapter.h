@@ -44,6 +44,7 @@ int32_t SoftBusCalcPermType(uint64_t fullTokenId, pid_t uid, pid_t pid);
 int32_t SoftBusCheckDynamicPermission(uint64_t tokenId);
 void SoftBusRegisterPermission(uint64_t tokenId, const char *permissionName, const char *pkgName, int32_t pid);
 void SoftBusUnRegisterPermission(int32_t pid);
+void SoftBusUnRegisterPermissionScope(int32_t pid, const char *pkgName, const char *permissionName);
 void SoftBusRegisterPermissionChangeCb(PermissionChangeCb cb);
 void BrProxyRegisterBtPermissionChangeCb(PermissionChangeCb cb);
 int32_t SoftBusGetAccessTokenType(uint64_t tokenId);

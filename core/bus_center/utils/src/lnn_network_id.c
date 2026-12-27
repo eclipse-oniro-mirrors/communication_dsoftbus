@@ -55,7 +55,7 @@ static int32_t GetUuidFromFile(char *id, uint32_t len, bool isUpdate)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGenLocalNetworkId(char *networkId, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGenLocalNetworkId(char *networkId, uint32_t len)
 {
     if (networkId == NULL || len < NETWORK_ID_BUF_LEN) {
         LNN_LOGE(LNN_STATE, "invalid prama");

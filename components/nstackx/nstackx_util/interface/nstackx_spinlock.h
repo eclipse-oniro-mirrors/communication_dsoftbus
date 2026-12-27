@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+/*
+ */
 #ifndef SPINLOCK_H
 #define SPINLOCK_H
 
@@ -46,11 +48,14 @@ static inline void SpinLockInit(Spinlock *spinlock)
 
 static inline int SpinLockTryLock(Spinlock *spinlock)
 {
+#ifdef WIN32
+    return ((InterlockedCompareExchange((LONG volatile *)&spinlock->lock, 1, (LONG)0)) == (LONG)0);
+#else
     if (__sync_bool_compare_and_swap(&spinlock->lock, 0, 1) == 0) {
         return 0;
     }
-
     return 1;
+#endif
 }
 
 static inline void SpinLock(Spinlock *spinlock)
@@ -64,7 +69,11 @@ static inline void SpinLock(Spinlock *spinlock)
 
 static inline void SpinUnlock(Spinlock *spinlock)
 {
+#ifdef WIN32
+    InterlockedExchange((LONG volatile *)&spinlock->lock, 0);
+#else
     __sync_lock_release(&spinlock->lock);
+#endif
 }
 
 #endif /* SPINLOCK_H */

@@ -209,11 +209,20 @@ static UserStorageInfo *FindUserByUserId(SoftBusList *list, int32_t userId)
     return NULL;
 }
 
-static int32_t UpdateExistDistributedUser(DistributedUserInfo *multiUserInfo, const UserInfo *userInfo)
+static int32_t UpdateExistDistributedUser(DistributedUserInfo *multiUserInfo, const UserInfo *userInfo,
+    bool isCloudSync)
 {
     UserStorageInfo *existUser = FindUserByBothUserIds(
         multiUserInfo->userList, userInfo->localUserId, userInfo->userId);
     if (existUser != NULL) {
+        if (isCloudSync && existUser->info.isOnline) {
+            char *anonyUdid = NULL;
+            Anonymize(multiUserInfo->udid, &anonyUdid);
+            LNN_LOGI(LNN_LEDGER, "skip cloud sync, udid=%{public}s, userId=%{public}d, localUserId=%{public}d",
+                AnonymizeWrapper(anonyUdid), userInfo->userId, userInfo->localUserId);
+            AnonymizeFree(anonyUdid);
+            return SOFTBUS_OK;
+        }
         if (IsIgnoreUpdateUserToLedger(existUser->info.updateTimestamp, userInfo->updateTimestamp)) {
             return SOFTBUS_OK;
         }
@@ -226,7 +235,7 @@ static int32_t UpdateExistDistributedUser(DistributedUserInfo *multiUserInfo, co
     return AddUserToDistributedList(multiUserInfo->userList, userInfo);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid)
+SOFTBUS_VISIBILITY int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid, bool isCloudSync)
 {
     if (userInfo == NULL || udid == NULL) {
         LNN_LOGE(LNN_LEDGER, "invalid param");
@@ -246,7 +255,7 @@ SOFTBUS_VISIBILITY int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo
             (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
             return SOFTBUS_INVALID_PARAM;
         }
-        ret = UpdateExistDistributedUser(multiUserInfo, userInfo);
+        ret = UpdateExistDistributedUser(multiUserInfo, userInfo, isCloudSync);
     }
     (void)SoftBusMutexUnlock(&g_distributedUserLedgerLock);
     return ret;

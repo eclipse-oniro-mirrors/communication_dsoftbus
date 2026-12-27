@@ -189,7 +189,7 @@ void TransSrvDataListDeinit(void)
     g_tcpSrvDataList = NULL;
 }
 
-SOFTBUS_VISIBILITY int32_t TransSrvAddDataBufNode(int32_t channelId, int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransSrvAddDataBufNode(int32_t channelId, int32_t fd)
 {
 #define MAX_DATA_BUF 4096
     DataBuf *node = (DataBuf *)SoftBusCalloc(sizeof(DataBuf));
@@ -371,7 +371,8 @@ static int32_t TransSrvGetSeqAndFlagsByChannelId(uint64_t *seq, uint32_t *flags,
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransTdcPostBytes(int32_t channelId, TdcPacketHead *packetHead, const char *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransTdcPostBytes(
+    int32_t channelId, TdcPacketHead *packetHead, const char *data)
 {
     if (data == NULL || packetHead == NULL || packetHead->dataLen == 0) {
         TRANS_LOGE(TRANS_BYTES, "Invalid para.");
@@ -420,8 +421,9 @@ SOFTBUS_VISIBILITY int32_t TransTdcPostBytes(int32_t channelId, TdcPacketHead *p
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t TransTdcPostExternalBytes(int32_t channelId, TdcExternalPacketHead *packetHead, const char *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransTdcPostExternalBytes(
+    int32_t channelId, TdcExternalPacketHead *packetHead,
+    const char *data)
 {
     if (data == NULL || packetHead == NULL || packetHead->dataLen == 0) {
         TRANS_LOGE(TRANS_BYTES, "Invalid para.");
@@ -1456,6 +1458,11 @@ static int32_t ProcessExternalReceivedData(int32_t channelId)
     uint8_t *data = NULL;
     uint32_t dataLen = 0;
 
+    if (((flags & FLAG_EXTERNAL_DEVICE) == 0) || ((flags & FLAG_AUTH_META) == 0)) {
+        TRANS_LOGE(TRANS_CTRL, "srv process recv data: invalid flags=%{public}d.", flags);
+        (void)SoftBusMutexUnlock(&g_tcpSrvDataList->lock);
+        return SOFTBUS_TRANS_UNPACK_PACKAGE_HEAD_FAILED;
+    }
     TRANS_LOGI(TRANS_CTRL, "recv external tdc packet. channelId=%{public}d, flags=%{public}d, seq=%{public}" PRIu64,
         channelId, flags, seq);
     if (DecryptExternalMessage(channelId, pktHead, pktData, &data, &dataLen) != SOFTBUS_OK) {
@@ -2019,7 +2026,7 @@ static int32_t TransCheckTdcOpenBlock(
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransDealTdcChannelOpenResult(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransDealTdcChannelOpenResult(
     int32_t channelId, int32_t openResult, const AccessInfo *accessInfo, pid_t callingPid)
 {
     SessionConn conn = { 0 };

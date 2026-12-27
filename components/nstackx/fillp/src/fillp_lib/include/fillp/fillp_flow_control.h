@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,12 +16,12 @@
 #ifndef FILLP_FC_H
 #define FILLP_FC_H
 
+#include "fillp/fillp_pcb.h"
 #include "fillp/fillp.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 
 #define FILLP_FC_IN_KBPS (8 * 1000)
 #define FILLP_FC_IN_BIT 8
@@ -34,6 +34,9 @@ extern "C" {
 #define NACK_HISTORY_BY_MEMBER_INDEX 1
 
 #define FILLP_FC_RTT_PACK_RATIO 4 // The ratio of rtt and pack period
+
+#define FILLP_FEC_MAX_BDP_RATE 6
+#define FILLP_FEC_MAX_LOSS_RATE 10
 
 #define FILLP_FC_OWD_NEW 1 /* Update one-way-delay(owd) at receiver, new_owd = (7 * old_owd + current_owd) / 8 */
 #define FILLP_FC_OWD_OLD 7
@@ -52,12 +55,14 @@ struct FillpMaxRateSample {
 };
 
 void FillpUpdateRecvRateSample(struct FillpMaxRateSample *maxRateSample, FILLP_UINT32 rateValue, FILLP_UINT8 rateI);
+void FillpCalRedunRate(struct FillpPcb *pcb, FILLP_UINT32 baseRate, FILLP_UINT16 lossRate, FILLP_LLONG rttUs);
 void FillpCalSendInterval(struct FillpPcb *flowControl);
 void fillp_analyse_pack(struct FillpPcb *pcb, struct FillpPktPack *pack);
 void FillpFcTailProtected(struct FillpPcb *pcb, struct FillpPktPack *pack);
 void FillpFcPackInput(struct FillpPcb *pcb, struct FillpPktPack *pack);
-void FillpFcNackInput(struct FillpPcb *pcb, struct FillpPktNack *nack);
-
+#ifdef FILLP_SUPPORT_WIFI_RATE
+void FillpFcNackInput(struct FillpPcb *pcb, FILLP_CONST struct FillpPktNack *nack);
+#endif
 FILLP_INT FillpFcInit(struct FillpPcb *pcb);
 void FillpFcDeinit(struct FillpPcb *pcb);
 void FillpFcDataInput(struct FillpPcb *pcb, FILLP_CONST struct FillpPktHead *pkt);
@@ -65,7 +70,9 @@ void FillpFcRecvDropOne(struct FillpPcb *pcb);
 void FillpFcRecvOutOfOrder(struct FillpPcb *pcb);
 void FillpFcCycle(void *arg);
 void FillpFcRecvLost(struct FillpPcb *pcb, FILLP_UINT32 ones);
+void FillpUpdateHistoryNackByRecvStatus(struct FillpPcb *pcb);
 FILLP_BOOL FillpAppLimitedStatus(struct FillpPcb *pcb, FILLP_UINT32 beginPktNum, FILLP_UINT32 endPktNum);
+FILLP_BOOL FillpFcDifferTransmitCanSend(struct FillpPcb *pcb, FILLP_CONST struct FillpPcbItem *item);
 
 #ifdef __cplusplus
 }

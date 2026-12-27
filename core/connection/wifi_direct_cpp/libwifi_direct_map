@@ -12,6 +12,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+/*
+ * C++ symbols use extern "C++" with demangled names for readability.
+ * Build uses -O2 (see dsoftbus_optimization_level_analysis.md).
+ * Only symbols that survive -O2 inlining are listed here.
+ */
 {
     global:
         AdapterCheckFuncPointer;
@@ -392,7 +398,6 @@
 
             /* WifiDirectTrace */
             "OHOS::SoftBus::WifiDirectTrace::SetRequestId(unsigned long)";
-            "OHOS::SoftBus::WifiDirectTrace::SetRequestId(unsigned long long)";
 
             /* WifiDirectUtils */
             "OHOS::SoftBus::WifiDirectUtils::BandWidthNumberToEnum(int)";
@@ -409,7 +414,6 @@
             "OHOS::SoftBus::WifiDirectUtils::GetInterfaceIpString(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>&)";
             "OHOS::SoftBus::WifiDirectUtils::GetInterfaceMacAddr(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
             "OHOS::SoftBus::WifiDirectUtils::GetLocalConnSubFeature(unsigned long&)";
-            "OHOS::SoftBus::WifiDirectUtils::GetLocalConnSubFeature(unsigned long long&)";
             "OHOS::SoftBus::WifiDirectUtils::GetLocalIpv4Infos()";
             "OHOS::SoftBus::WifiDirectUtils::GetLocalNetworkId()";
             "OHOS::SoftBus::WifiDirectUtils::GetLocalPtk(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
@@ -417,7 +421,6 @@
             "OHOS::SoftBus::WifiDirectUtils::GetLocalUuid()";
             "OHOS::SoftBus::WifiDirectUtils::GetOsType(char const*)";
             "OHOS::SoftBus::WifiDirectUtils::GetRemoteConnSubFeature(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, unsigned long&)";
-            "OHOS::SoftBus::WifiDirectUtils::GetRemoteConnSubFeature(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, unsigned long long&)";
             "OHOS::SoftBus::WifiDirectUtils::GetRemotePtk(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
             "OHOS::SoftBus::WifiDirectUtils::IntToBytes(unsigned int, unsigned int, std::__h::vector<unsigned char, std::__h::allocator<unsigned char>>&)";
             "OHOS::SoftBus::WifiDirectUtils::Is2GBand(int)";
@@ -487,7 +490,6 @@
             "OHOS::SoftBus::Ipv4Info::Marshalling(std::__h::vector<unsigned char, std::__h::allocator<unsigned char>>&) const";
             "OHOS::SoftBus::Ipv4Info::ToIpString() const";
             "OHOS::SoftBus::Ipv4Info::Unmarshalling(unsigned char const*, unsigned long)";
-            "OHOS::SoftBus::Ipv4Info::Unmarshalling(unsigned char const*, unsigned int)";
             "OHOS::SoftBus::P2pAdapter::DestroyGroup(OHOS::SoftBus::P2pAdapter::DestroyGroupParam const&)";
             "OHOS::SoftBus::P2pAdapter::GetApChannel()";
             "OHOS::SoftBus::P2pAdapter::GetChannel5GListIntArray(std::__h::vector<int, std::__h::allocator<int>>&)";
@@ -508,10 +510,10 @@
             "OHOS::SoftBus::P2pAdapter::P2pShareLinkReuse()";
             "OHOS::SoftBus::P2pAdapter::Register(std::__h::function<int (char const*, int)> const&)";
             "OHOS::SoftBus::P2pAdapter::RegisterFastWakeUp(std::__h::function<int (std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, int)> const&)";
+            "OHOS::SoftBus::P2pAdapter::RegisterSetEdcaParam(std::__h::function<int (int, int)> const&)";
             "OHOS::SoftBus::P2pAdapter::RequestGcIp(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>&)";
             "OHOS::SoftBus::P2pBroadcast::GetInstance()";
             "OHOS::SoftBus::P2pBroadcast::RegisterBroadcastListener(OHOS::SoftBus::BroadcastReceiverAction const*, unsigned long, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, OHOS::SoftBus::ListenerPriority, void (*)(OHOS::SoftBus::BroadcastReceiverAction, OHOS::SoftBus::BroadcastParam const&))";
-            "OHOS::SoftBus::P2pBroadcast::RegisterBroadcastListener(OHOS::SoftBus::BroadcastReceiverAction const*, unsigned int, std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&, OHOS::SoftBus::ListenerPriority, void (*)(OHOS::SoftBus::BroadcastReceiverAction, OHOS::SoftBus::BroadcastParam const&))";
             "OHOS::SoftBus::P2pEntity::CancelNewClientJoining(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
             "OHOS::SoftBus::P2pEntity::Connect(OHOS::SoftBus::P2pAdapter::ConnectParam const&)";
             "OHOS::SoftBus::P2pEntity::CreateGroup(OHOS::SoftBus::P2pAdapter::CreateGroupParam const&)";
@@ -616,6 +618,14 @@
             "OHOS::DBinderSoftbusServer::LnnGetRemoteNumU64Info(char const*, InfoKey, unsigned long*)";
             "OHOS::DBinderSoftbusServer::LnnGetRemoteByteInfo(char const*, InfoKey, unsigned char*, unsigned int)";
             "OHOS::DBinderSoftbusServer::LnnGetLocalNumU64Info(InfoKey, unsigned long*)";
+            "OHOS::DBinderSoftbusServer::AuthGetDeviceUuid(long, char*, unsigned short)";
+            "OHOS::DBinderSoftbusServer::AuthGetMetaType(long, bool*)";
+            "OHOS::DBinderSoftbusServer::AuthOpenConn(AuthConnInfo const*, unsigned int, AuthConnCallback const*, bool)";
+            "OHOS::DBinderSoftbusServer::AuthPostTransData(AuthHandle, AuthTransData const*)";
+            "OHOS::DBinderSoftbusServer::LnnConvertDLidToUdid(char const*, IdCategory, char*, unsigned int)";
+            "OHOS::DBinderSoftbusServer::RegAuthTransListener(int, AuthTransListener const*)";
+            "OHOS::DBinderSoftbusServer::TransProxyPipelineGetUuidByChannelId(int, char*, unsigned int)";
+            "OHOS::DBinderSoftbusServer::TransProxyPipelineRegisterListener(TransProxyPipelineMsgType, ITransProxyPipelineListener const*)";
 
         };
     local:

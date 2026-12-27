@@ -211,6 +211,57 @@ HWTEST_F(AuthDeviceProfileTest, IS_NOT_TRUSTED_DEVICE_TEST_001, TestSize.Level1)
 }
 
 /*
+ * @tc.name: DEL_NOT_TRUST_DEVICE_SYNC_SH_REMOVE_TEST_001
+ * @tc.desc: Verify DelNotTrustDevice does not sync removal to sensorhub when udid is null
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthDeviceProfileTest, DEL_NOT_TRUST_DEVICE_SYNC_SH_REMOVE_TEST_001, TestSize.Level1)
+{
+    AuthDeviceProfileInterfaceMock mock;
+    EXPECT_CALL(mock, GetScreenState).Times(0);
+    EXPECT_CALL(mock, LnnSyncDeviceTrustInfoPacked).Times(0);
+    DelNotTrustDevice(nullptr);
+}
+
+/*
+ * @tc.name: DEL_NOT_TRUST_DEVICE_SYNC_SH_REMOVE_TEST_002
+ * @tc.desc: Verify DelNotTrustDevice does not sync removal to sensorhub when screen is on
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthDeviceProfileTest, DEL_NOT_TRUST_DEVICE_SYNC_SH_REMOVE_TEST_002, TestSize.Level1)
+{
+    const char *udid = "testUdid";
+    AuthDeviceProfileInterfaceMock mock;
+    EXPECT_CALL(mock, GetScreenState).WillRepeatedly(Return(SOFTBUS_SCREEN_ON));
+    EXPECT_CALL(mock, LnnSyncDeviceTrustInfoPacked).Times(0);
+    EXPECT_CALL(mock, SoftBusGenerateStrHash).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, ConvertBytesToHexString).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    DelNotTrustDevice(udid);
+}
+
+/*
+ * @tc.name: DEL_NOT_TRUST_DEVICE_SYNC_SH_REMOVE_TEST_003
+ * @tc.desc: Verify DelNotTrustDevice syncs removal to sensorhub when screen is off
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(AuthDeviceProfileTest, DEL_NOT_TRUST_DEVICE_SYNC_SH_REMOVE_TEST_003, TestSize.Level1)
+{
+    const char *udid = "testUdid";
+    AuthDeviceProfileInterfaceMock mock;
+    EXPECT_CALL(mock, GetScreenState).WillRepeatedly(Return(SOFTBUS_SCREEN_OFF));
+    EXPECT_CALL(mock, LnnSyncDeviceTrustInfoPacked(StrEq(udid), SH_NOT_TRUSTED_DEVICE_REMOVE)).Times(1);
+    EXPECT_CALL(mock, SoftBusGenerateStrHash).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, ConvertBytesToHexString).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    DelNotTrustDevice(udid);
+}
+
+/*
  * @tc.name: IS_NOT_TRUSTED_DEVICE_TEST_002
  * @tc.desc: Verify that InsertDpSameAccountAcl and IsNotTrustDevice functions handle various
  *           scenarios related to inserting and checking untrusted devices, including local string

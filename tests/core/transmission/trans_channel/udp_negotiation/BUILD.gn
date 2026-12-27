@@ -370,7 +370,7 @@ group("unittest") {
     ":TransUdpNegoTest",
     ":TransUdpNegotiationExchangeMockTest",
     ":TransUdpNegotiationExchangeTest",
-    #":TransUdpNegotiationTest",
+    ":TransUdpNegotiationTest",
     ":TransUdpStaticTest",
   ]
 }

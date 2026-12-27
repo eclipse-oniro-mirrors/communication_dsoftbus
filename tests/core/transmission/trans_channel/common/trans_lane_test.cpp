@@ -724,6 +724,43 @@ HWTEST_F(TransLaneTest, TransGetLaneLinkTypeBySessionLinkTypeTest004, TestSize.L
 }
 
 /*
+ * @tc.name: TransGetLaneLinkTypeBySessionLinkTypeTest005
+ * @tc.desc: TransGetLaneLinkTypeBySessionLinkType maps 0 to
+ *           LANE_LINK_TYPE_BUTT.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneTest, TransGetLaneLinkTypeBySessionLinkTypeTest005, TestSize.Level1)
+{
+    LinkType type = static_cast<LinkType>(0);
+    LaneLinkType ret = TransGetLaneLinkTypeBySessionLinkType(type);
+    EXPECT_EQ(ret, LANE_LINK_TYPE_BUTT);
+}
+
+/*
+ * @tc.name: TransGetLaneLinkTypeBySessionLinkTypeTest006
+ * @tc.desc: TransGetLaneLinkTypeBySessionLinkType with out-of-range values
+ *           returns LANE_LINK_TYPE_BUTT instead of reading out of bounds.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneTest, TransGetLaneLinkTypeBySessionLinkTypeTest006, TestSize.Level1)
+{
+    LinkType type = static_cast<LinkType>(-1);
+    LaneLinkType ret = TransGetLaneLinkTypeBySessionLinkType(type);
+    EXPECT_EQ(ret, LANE_LINK_TYPE_BUTT);
+    type = static_cast<LinkType>(LINK_TYPE_MAX + 1);
+    ret = TransGetLaneLinkTypeBySessionLinkType(type);
+    EXPECT_EQ(ret, LANE_LINK_TYPE_BUTT);
+    type = static_cast<LinkType>(0x20000000);
+    ret = TransGetLaneLinkTypeBySessionLinkType(type);
+    EXPECT_EQ(ret, LANE_LINK_TYPE_BUTT);
+    type = static_cast<LinkType>(0x7FFFFFFF);
+    ret = TransGetLaneLinkTypeBySessionLinkType(type);
+    EXPECT_EQ(ret, LANE_LINK_TYPE_BUTT);
+}
+
+/*
  * @tc.name: TransformSessionPreferredToLanePreferredTest001
  * @tc.desc: Null param calls for TransformSessionPreferredToLanePreferred do
  *           not crash, and IsDbdSession with null returns false.
@@ -820,6 +857,63 @@ HWTEST_F(TransLaneTest, TransformSessionPreferredToLanePreferredTest004, TestSiz
     TransformSessionPreferredToLanePreferred(sessionParam2, preferred2, nullptr);
     SoftBusFree(sessionParam2);
     SoftBusFree(preferred2);
+    TransReqLanePendingDeinit();
+}
+
+/*
+ * @tc.name: TransformSessionPreferredToLanePreferredTest005
+ * @tc.desc: TransformSessionPreferredToLanePreferred skips out-of-range
+ *           linkType elements and keeps valid ones.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneTest, TransformSessionPreferredToLanePreferredTest005, TestSize.Level1)
+{
+    int32_t ret = TransReqLanePendingInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    SessionAttribute sessionAttr = {.dataType = LANE_T_BUTT, .linkTypeNum = 3};
+    sessionAttr.linkType[0] = LINK_TYPE_WIFI_WLAN_5G;
+    sessionAttr.linkType[1] = static_cast<LinkType>(0x20000000);
+    sessionAttr.linkType[2] = LINK_TYPE_BR;
+    SessionParam *sessionParam = GenerateParamTest(&sessionAttr);
+    ASSERT_NE(sessionParam, nullptr);
+    LanePreferredLinkList *preferred = reinterpret_cast<LanePreferredLinkList *>(
+        SoftBusCalloc(sizeof(LanePreferredLinkList)));
+    ASSERT_NE(preferred, nullptr);
+    (void)memset_s(preferred, sizeof(LanePreferredLinkList), 0, sizeof(LanePreferredLinkList));
+    TransformSessionPreferredToLanePreferred(sessionParam, preferred, nullptr);
+    EXPECT_EQ(preferred->linkTypeNum, 2u);
+    EXPECT_EQ(preferred->linkType[0], LANE_WLAN_5G);
+    EXPECT_EQ(preferred->linkType[1], LANE_BR);
+    SoftBusFree(sessionParam);
+    SoftBusFree(preferred);
+    TransReqLanePendingDeinit();
+}
+
+/*
+ * @tc.name: TransformSessionPreferredToLanePreferredTest006
+ * @tc.desc: TransformSessionPreferredToLanePreferred with all out-of-range
+ *           linkType elements yields an empty preferred list.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneTest, TransformSessionPreferredToLanePreferredTest006, TestSize.Level1)
+{
+    int32_t ret = TransReqLanePendingInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    SessionAttribute sessionAttr = {.dataType = LANE_T_BUTT, .linkTypeNum = 2};
+    sessionAttr.linkType[0] = static_cast<LinkType>(0x20000000);
+    sessionAttr.linkType[1] = static_cast<LinkType>(-1);
+    SessionParam *sessionParam = GenerateParamTest(&sessionAttr);
+    ASSERT_NE(sessionParam, nullptr);
+    LanePreferredLinkList *preferred = reinterpret_cast<LanePreferredLinkList *>(
+        SoftBusCalloc(sizeof(LanePreferredLinkList)));
+    ASSERT_NE(preferred, nullptr);
+    (void)memset_s(preferred, sizeof(LanePreferredLinkList), 0, sizeof(LanePreferredLinkList));
+    TransformSessionPreferredToLanePreferred(sessionParam, preferred, nullptr);
+    EXPECT_EQ(preferred->linkTypeNum, 0u);
+    SoftBusFree(sessionParam);
+    SoftBusFree(preferred);
     TransReqLanePendingDeinit();
 }
 

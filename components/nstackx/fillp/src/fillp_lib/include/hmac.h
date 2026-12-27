@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,11 +16,11 @@
 #ifndef FILLP_HMAC_H
 #define FILLP_HMAC_H
 #include "sha256.h"
+#include "spunge.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 
 /* HMAC PAD value */
 #define FILLP_HMAC_IPAD 0x36u
@@ -28,14 +28,12 @@ extern "C" {
 /* HMAC PAD value */
 #define FILLP_HMAC_OPAD 0x5Cu
 
-
 #define FILLP_HMAC_SHA256_CTX_SIZE 208
 
 typedef struct {
     FillpSha256Ctx hashki[1];
     FillpSha256Ctx hashko[1];
 } FillpHmacSha256Ctx;
-
 
 /**
 * @defgroup FillpHmacSha256
@@ -56,7 +54,6 @@ typedef struct {
 typedef struct {
     FILLP_UINT8 data[FILLP_HMAC_SHA256_CTX_SIZE];
 } FillpHmacSha256;
-
 
 void FillpHmacSha256Init(OUT FillpHmacSha256 ctx[1], IN FILLP_UINT8 *key, FILLP_UINT32 klen,
     struct SpungeInstance *pcbInst);

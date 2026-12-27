@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,11 +22,6 @@
 #define _GNU_SOURCE
 #endif
 
-#ifdef FILLP_MAC
-#include <mach/task.h>
-#include <mach/semaphore.h>
-#endif
-
 #if !defined(FILLP_LW_LITEOS)
 #ifndef __USE_GNU
 #define __USE_GNU
@@ -36,19 +31,21 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
+#ifndef NSTACK_FILLP
 #include <sys/ioctl.h>
 #include <fcntl.h>
+#endif /* NSTACK_FILLP */
 #include <string.h>
+#include <semaphore.h>
 #include <pthread.h>
+#include <errno.h>
 
-#ifndef FILLP_MAC
 #include <sys/prctl.h>
-#endif
 #include <sched.h>
 #include <unistd.h>
 #include <sys/time.h>
 #if !defined(FILLP_LW_LITEOS)
-#include <sys/socket.h>
+#include <sys/socket.h> /* Do not remove this */
 #include <sys/mman.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -60,13 +57,15 @@
 #include "lwip/sockets.h"
 #endif
 
-#if !defined(FILLP_LW_LITEOS) && !defined(FILLP_MAC)
+#if !defined(FILLP_LW_LITEOS)
 #include <sys/epoll.h>
 #endif
 
 #define FILLP_STDCALL
 #define DLL_API __attribute__ ((visibility ("default")))
-#else
+
+#else /* FILLP_LINUX */
+
 #include <WinSock2.h>
 #include <windows.h>
 #include <WinBase.h>
@@ -79,6 +78,8 @@
 #include <tchar.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <Qos2.h>
 #pragma comment(lib, "WS2_32")
 #ifdef DLL_SUPPORT
 #ifdef DLL_IMPLEMENT
@@ -125,6 +126,7 @@ typedef unsigned int FILLP_UINT;
 typedef signed int FILLP_INT;
 typedef unsigned long long FILLP_ULLONG;
 typedef long long FILLP_LLONG;
+typedef uintptr_t FILLP_UPTR;
 typedef signed long FILLP_SLONG;
 typedef unsigned long FILLP_ULONG;
 typedef signed int FILLP_INT32;
@@ -132,6 +134,20 @@ typedef unsigned int FILLP_UINT32;
 
 typedef FILLP_INT FillpErrorType;
 typedef unsigned long DWORD;
+
+#ifndef FILLP_LINUX
+#ifndef F_GETFL
+#define F_GETFL 3
+#endif
+
+#ifndef F_SETFL
+#define F_SETFL 4
+#endif
+
+#ifndef O_NONBLOCK
+#define O_NONBLOCK 04000
+#endif
+#endif /* FILLP_LINUX */
 
 #define FILLP_INVALID_UINT32 0xFFFFFFFF
 #define FILLP_INVALID_INT 0x7FFFFFFF
@@ -168,7 +184,27 @@ typedef unsigned long DWORD;
 #define FILLP_SOCK_CQE_PARAMS 0x8
 #define FILLP_SOCK_MIRACAST_VIDEO_PARAMS 0x9
 #define FILLP_SEMI_RELIABLE 0xa
+#define FILLP_SOCK_MP_ENABLE 0xb
+#define FILLP_SOCK_MULTI_LAYER_PARAMS 0xc
+/* 0xd is used for SO_LINGER */
+#define FILLP_SOCK_FRAME_SEND_THRESHOLD 0xe
+#define FILLP_SOCK_MP_EXTRA_LINK_INFO 0xf
 #define FILLP_SOCK_TRAFFIC 0x10
+#define FILLP_SOCK_FRAME_RTT_REPORT 0x11
+#define FILLP_SOCK_MP_REG_ENCRYPT_CB 0X12
+#define FILLP_SOCK_REALTIME_RTT_MS 0x13
+#define FILLP_SOCK_ENABLE_MINTP 0x14
+#define FILLP_SOCK_ENABLE_DETTP 0x15
+
+#define FILLP_MP_DISABLE 0
+#define FILLP_MP_ENABLE 1
+
+#define FILLP_BW_DET_DISABLE    0
+#define FILLP_BW_DET_RX_ENABLE  1
+#define FILLP_BW_DET_TX_ENABLE  3
+
+#define FILLP_CQE_DISABLE 0
+#define FILLP_CQE_ENABLE  1
 
 #define FILLP_IPV6_ADDR_LEN 4
 
@@ -178,9 +214,27 @@ typedef unsigned long DWORD;
 #define FILLP_ALG_THREE 3
 #define FILLP_ALG_MSG 4
 
+enum {
+    FILLP_SOCK_MP_EXTRA_LINK_INFO_OPERATION_ADD,
+    FILLP_SOCK_MP_EXTRA_LINK_INFO_OPERATION_DEL,
+};
+
+typedef struct {
+    int operation; /* add or del the mp extra link */
+    const char *ifname; /* ifname of the extra link */
+    struct sockaddr_in6 localIp; /* local ip address. it's IPv4 if sin6_family is AF_INET, or IPv6 if AF_INET6 */
+    struct sockaddr_in6 remoteIp; /* remote ip address. it's IPv4 if sin6_family is AF_INET, or IPv6 if AF_INET6 */
+} FillpSockMpExtraLinkInfo;
+
+typedef struct {
+    int (*encrypt)(FILLP_INT sock, const char *inBuf, size_t inBufLen, char *outBuf, size_t outBufLen);
+    int (*decrypt)(FILLP_INT sock, const char *inBuf, size_t inBufLen, char *outBuf, size_t outBufLen);
+} FillpSockMpRegEncCb;
+
 /* define character bit */
 #define FILLP_SUPPORT_PACK_WITH_HRBB 0X01 /* send head receiving buffer bubble in pack packet */
 #define FILLP_SUPPORT_PACK_WITH_PKT_IVAR 0X02
+#define FILLP_SUPPORT_PACK_WITH_FRAME_RTT 0X04
 
 /* Valid opcodes to issue to sys_epoll_ctl() */
 #define SPUNGE_EPOLL_CTL_ADD 1
@@ -228,7 +282,7 @@ enum SpungeSockShutdownCmd {
 #define SPUNGE_EPOLLRDHUP 0x2000    /* Peer closed */
 #endif
 
-#if defined(FILLP_LINUX) && !defined(FILLP_MAC)
+#if defined(FILLP_LINUX)
 #pragma pack(push, 4)
 #else
 #pragma pack(push, 8)
@@ -371,9 +425,12 @@ struct SpungeEpollEvent {
 #endif
 
 #define FILLP_SIZE_T size_t
-#if defined(FILLP_LINUX)
 
+
+#if defined(FILLP_LINUX)
+#ifndef NSTACK_FILLP
 #define FILLP_ATOMIC
+#endif
 
 /**
  * Provides the data to store atomic operations value.
@@ -392,17 +449,15 @@ typedef AtomicT SysArchAtomic;
 #endif
 #endif /* FILLP_ATOMIC */
 
-#ifndef FILLP_MAC
+#if defined(FILLP_LEGACY_SEM)
+#define SYS_ARCH_SEM sem_t
+#else
 typedef struct {
     FILLP_INT counter;
     pthread_mutex_t mutex;
     pthread_cond_t cond;
 } SemT;
 #define SYS_ARCH_SEM SemT
-#endif
-
-#ifdef FILLP_MAC
-#define SYS_ARCH_SEM semaphore_t
 #endif
 
 #if defined(FILLP_LW_LITEOS)
@@ -527,35 +582,11 @@ extern FILLP_INT32 DLL_API FillpApiSetDebugLogLevel(IN FILLP_UINT8 logLevel);
  */
 extern FILLP_UINT32 DLL_API FillpApiConfigLogModules(IN FILLP_ULLONG logModules);
 
-/**
- * @ingroup Callbacks
- * @brief
- * This callback is used to info APP that fillp socket is about to close and destroy, so APP
- * can do something before fillp socket destroy.
- *
- * @param[in] udpSock udp socket fd
- * @param[in] localAddr Indicates the local socket address
- * @param[in] peerAddr Indicates the peer socket address
- *
- * @return
- * void
- */
-typedef void (*FillpSockCloseCbkFunc)(IN FILLP_INT udpSock, IN struct sockaddr *localAddr,
-    IN struct sockaddr *peerAddr);
-
-/**
- * Structure of app callback functions.
- */
-typedef struct {
-    FillpSockCloseCbkFunc fillpSockCloseCbkFunc; /* Registers fillp socket close callback function. */
-} FillpAppCallbackFunc;
-
-typedef void (*FillpEventPollCbFunc)(void *argEpInfo, int fd, int event);
-
 enum {
     NONE,
     VIDEO_I,
     VIDEO_P,
+    VIDEO_P_KEY,
     VIDEO_MAX = 50,
     AUDIO = VIDEO_MAX + 1,
     AUDIO_MAX = 100,
@@ -565,6 +596,7 @@ enum {
 #define FRAME_INFO_BITMAP_FRAME_END 0x00000002 /* last data of the frame,
                                                 * when set, the SLICE_END or the LAYER_END no need to set */
 #define FRAME_INFO_BITMAP_LAYER_END 0x00000004 /* last data of the layer */
+#define FRAME_INFO_BITMAP_EXT 0x80000000
 
 struct FrameInfo {
     FILLP_INT frameType; /* I or P frame */
@@ -576,45 +608,184 @@ struct FrameInfo {
     FILLP_UINT32 bitMap;
 };
 
+enum {
+    FT_FRAME_INFO_FRAME_KEEP_NUM = 1,
+};
+
+struct FtParamsInfoTV {
+    FILLP_UINT32 type;
+    FILLP_LLONG value;
+};
+
+#define FRAME_INFO_EXT_CNT_MAX  0xff
+struct FtFrameInfoExt {
+    struct FrameInfo base;
+    FILLP_UINT32 cnt;
+    struct FtParamsInfoTV *ext;
+};
+
+enum {
+    FT_KEY_FRAME_MODE_NORMAL,
+    FT_KEY_FRAME_MODE_P_FRAME,
+};
+
+typedef struct {
+    FILLP_UINT8 keyFrameMode;
+    FILLP_UINT8 frameInfoFeedback;
+    FILLP_UINT8 dropFramesUntilNewIFrame;
+    FILLP_UINT16 frameKeepNumDefault;
+} FtMultiLayerParams;
+
+typedef struct {
+    FILLP_UINT16 fps;
+    FILLP_UINT16 gop;
+} FtMiracastVideoParams;
+
+/**
+ * the bandwidth status indicator
+ */
+#define FT_BW_STAT_INCREASE 100
+#define FT_BW_STAT_REMAIN 0
+#define FT_BW_STAT_DECREASE (-100)
+
+/**
+ * Structure of bandwidth information.
+ */
+typedef struct {
+    FILLP_INT32 bwStat;
+    FILLP_UINT32 rate; /* kbps */
+} FillpBwInfo;
+
+/**
+ * Structure of jitter information.
+ */
+typedef struct {
+    FILLP_UINT8 jitterLevel; /* range: 0~15 */
+    FILLP_UINT32 bufferTime; /* ms */
+} FillpJitterInfo;
+
+/**
+ * the frame/layer/slice sent status.
+ */
+enum {
+    FT_FRAME_UNSEND,
+    FT_FRAME_SENDING,
+    FT_FRAME_RETRING,
+    FT_FRAME_RECEIVED,
+    FT_FRAME_DROPPED,
+    FT_FRAME_UNMANAGED,
+};
+
+typedef struct {
+    FILLP_UINT32 queueUsage;
+    FILLP_UINT32 cachedFrameCnt;
+} FillpFramePcbInfo;
+
+/**
+ * Structure of frame/slice sent info.
+ */
+typedef struct {
+    FILLP_INT32 seq;
+    FILLP_INT32 level;
+    FILLP_INT32 subSeqNum;
+    FILLP_INT32 status;
+    FILLP_UINT32 interval;
+    FillpFramePcbInfo pcbStat;
+} FillpFrameSentInfo;
+
+#define FILLP_TRAFFIC_LEN 32
+
+typedef struct {
+    FILLP_UCHAR stats[FILLP_TRAFFIC_LEN];
+} FillpTrafficInfo;
+
+enum {
+    FILLP_QOS_STATE_BAD,
+    FILLP_QOS_STATE_GOOD,
+};
+
+typedef struct {
+    FILLP_INT qosState;
+    FILLP_INT meanRtt;
+    FILLP_INT bwStat;
+} FillpQosInfo;
+
+#define FILLP_MP_DFX_STR_LEN 64
+
+typedef struct {
+    FILLP_INT mpRatio; /* time ratio of mp enabled in the whole session */
+    FILLP_CHAR subPathRatio[FILLP_MP_DFX_STR_LEN]; /* contribution of the secondary flow */
+    FILLP_INT averageFrameDelayDecreased; /* absolute frame delay gain when mp is enabled */
+    FILLP_CHAR mpStatus[FILLP_MP_DFX_STR_LEN]; /* counts or reason of mp enabled or mp disabled event */
+    FILLP_CHAR errorInfo[FILLP_MP_DFX_STR_LEN]; /* counts of each error */
+    FILLP_CHAR *extend; /* not used now, just for extension */
+} FillpMpDfxInfo;
+
+typedef struct {
+    FILLP_UINT seq;
+    FILLP_UINT frameRtt;
+    FILLP_UINT rtt;
+    FILLP_UINT recvCost;
+} FillpFrameRttInfo;
+
 /**
  * the event type
  */
 typedef enum {
-    FT_EVT_FRAME_STATS,
+    FT_EVT_BW_DET = 1,
+    FT_EVT_JITTER_DET,
+    FT_EVT_FRAME_SENT,
     FT_EVT_TRAFFIC_DATA,
+    FT_EVT_QOS_STATE,
+    FT_EVT_MP_DFX,
+    FT_EVT_ASSIST_THREAD_DOWN, /* this event will be reported only by the main thread */
+    FT_EVT_FRAME_RTT,
+    FT_EVT_FRAME_STATS,
     FT_EVT_MAX,
 } FtEnumEventType;
 
 typedef enum {
-    FILLP_FRAME_COST_LT10MS = 0,
-    FILLP_FRAME_COST_LT30MS,
-    FILLP_FRAME_COST_LT50MS,
-    FILLP_FRAME_COST_LT75MS,
-    FILLP_FRAME_COST_LT100MS,
-    FILLP_FRAME_COST_LT120MS,
-    FILLP_FRAME_COST_GE120MS,
-    FILLP_FRAME_COST_MAX,
+    FILLP_FRAME_COST_LT10MS = 0, /* < 10ms */
+    FILLP_FRAME_COST_LT30MS,     /* < 30ms */
+    FILLP_FRAME_COST_LT50MS,     /* < 50ms */
+    FILLP_FRAME_COST_LT75MS,     /* < 75ms */
+    FILLP_FRAME_COST_LT100MS,    /* < 100ms */
+    FILLP_FRAME_COST_LT120MS,    /* < 120ms */
+    FILLP_FRAME_COST_GE120MS,    /* >= 120ms */
+    FILLP_FRAME_COST_MAX
 } FillpFrameCost;
 
 typedef enum {
-    FILLP_FRAME_BIT_RATE_LT3M = 0,
-    FILLP_FRAME_BIT_RATE_LT6M,
-    FILLP_FRAME_BIT_RATE_LT10M,
-    FILLP_FRAME_BIT_RATE_LT20M,
-    FILLP_FRAME_BIT_RATE_LT30M,
-    FILLP_FRAME_BIT_RATE_GE30M,
-    FILLP_FRAME_BIT_RATE_MAX,
+    FILLP_FRAME_COST_THRESHOLD_10MS = 10,
+    FILLP_FRAME_COST_THRESHOLD_30MS = 30,
+    FILLP_FRAME_COST_THRESHOLD_50MS = 50,
+    FILLP_FRAME_COST_THRESHOLD_75MS = 75,
+    FILLP_FRAME_COST_THRESHOLD_100MS = 100,
+    FILLP_FRAME_COST_THRESHOLD_120MS = 120,
+} FillpFrameCostThreshold;
+
+typedef enum {
+    FILLP_FRAME_BIT_RATE_LT3M = 0, /* < 3Mbps */
+    FILLP_FRAME_BIT_RATE_LT6M,     /* < 6Mbps */
+    FILLP_FRAME_BIT_RATE_LT10M,    /* < 10Mbps */
+    FILLP_FRAME_BIT_RATE_LT20M,    /* < 20Mbps */
+    FILLP_FRAME_BIT_RATE_LT30M,    /* < 30Mbps */
+    FILLP_FRAME_BIT_RATE_GE30M,    /* >= 30Mbps */
+    FILLP_FRAME_BIT_RATE_MAX
 } FillpFrameBitRate;
+
+typedef enum {
+    FILLP_FRAME_BIT_RATE_THRESHOLD_3M = 3,
+    FILLP_FRAME_BIT_RATE_THRESHOLD_6M = 6,
+    FILLP_FRAME_BIT_RATE_THRESHOLD_10M = 10,
+    FILLP_FRAME_BIT_RATE_THRESHOLD_20M = 20,
+    FILLP_FRAME_BIT_RATE_THRESHOLD_30M = 30,
+} FillpFrameBitRateThreshold;
 
 typedef struct {
     FILLP_UINT32 costTimeStatsCnt[FILLP_FRAME_COST_MAX];
     FILLP_UINT32 sendBitRateStatsCnt[FILLP_FRAME_BIT_RATE_MAX];
 } FillpFrameSendStats;
-
-#define FILLP_TRAFFIC_LEN 32
-typedef struct {
-    FILLP_UCHAR stats[FILLP_TRAFFIC_LEN];
-} FillpTrafficInfo;
 
 /**
  * Structure of event callback information.
@@ -622,8 +793,14 @@ typedef struct {
 typedef struct {
     FtEnumEventType evt;
     union {
-        FillpFrameSendStats frameSendStats;
+        FillpBwInfo bwInfo; /* with FT_EVT_BW_DET */
+        FillpJitterInfo jitterInfo; /* with FT_EVT_JITTER_DET */
+        FillpFrameSentInfo frameSentInfo;
         FillpTrafficInfo trafficData;
+        FillpQosInfo qosInfo;
+        FillpMpDfxInfo mpDfxInfo;
+        FillpFrameRttInfo frameRttInfo;
+        FillpFrameSendStats frameSendStats;
         FILLP_UINT32 reserved;
     } info;
 } FtEventCbkInfo;
@@ -641,7 +818,63 @@ typedef struct {
  */
 typedef FILLP_INT (*FillpEvtCbkFunc)(IN FILLP_INT fd, IN FILLP_CONST FtEventCbkInfo *info);
 
-#define FILLP_DFX_EVENT_NAME_LEN 33
+#define FT_BW_DET_PARAM_NUM  16
+#define FT_BW_DET_MEAN_NUM   2
+#define FT_BW_DET_EVT_MIN_HOLD_TIME  (30 * 1000 * 1000)
+#define FT_BW_DET_JITTER_MIN_HOLD_TIME  (3 * 1000 * 1000)
+#define FT_BW_DET_JITTER_MIN_THRESHOLD  (300 * 1000)
+typedef enum {
+    FT_BW_DET_ALG_PKT_INTVL = 1,
+} FtEnumBwDetType;
+
+/**
+ * Structure of bandwidth detection parameters.
+ */
+typedef struct {
+    FtEnumBwDetType type;
+    union {
+        struct {
+            FILLP_UINT32 bwDetWindow;
+            FILLP_UINT32 bwDetMinPktIntvlNum; /* the minimum number of the packet interval that the algo needs */
+            FILLP_UINT32 bwDetRateWindow;
+            FILLP_UINT16 bwDetStep;
+            FILLP_UINT16 bwDetMean[FT_BW_DET_MEAN_NUM];
+            FILLP_UINT16 num; /* the first 'num' elements of the following array are accessible */
+            FILLP_UINT32 param[FT_BW_DET_PARAM_NUM];
+            FILLP_UINT32 evtHoldTime; /* us */
+            FILLP_UINT32 maxJitterHoldTime;
+            FILLP_UINT32 jitterThreshold;
+        } algo1;
+    } p;
+} FtBwDetParams;
+
+typedef enum {
+    FT_CQE_ALG_FRAME_INTVL      = 1,
+} FtEnumCqeType;
+
+#define FT_CQE_PARAM_NUM  16
+#define FT_FRAME_EVT_MIN_HOLD_TIME  (10 * 1000 * 1000)
+
+/**
+ * Structure of Connection Quality Evaluation parameters.
+ */
+typedef struct {
+    FtEnumCqeType type;
+    union {
+        struct {
+            FILLP_UINT16 sampleWinLen;
+            FILLP_UINT16 num; /* the first `num` elements of the following array are accessible */
+            FILLP_UINT32 param[FT_CQE_PARAM_NUM];
+            FILLP_UINT32 evtHoldTime; /* us */
+        } algo1;
+    } p;
+} FtCqeParams;
+
+#ifdef FILLP_LINUX
+#define FILLP_OPT_FRAME_TX_REAL_TIME_SUPPORT
+#endif
+
+#define FILLP_DFX_EVENT_NAME_LEN 128
 
 typedef enum {
     FILLP_DFX_EVENT_TYPE_FAULT,

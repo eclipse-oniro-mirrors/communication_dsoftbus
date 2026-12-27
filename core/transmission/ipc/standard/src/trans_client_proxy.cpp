@@ -354,14 +354,20 @@ int32_t ClientIpcQueryPermission(const char *pkgName, const char *bundleName, bo
         TRANS_LOGE(TRANS_SDK, "invalid param.");
         return SOFTBUS_INVALID_PARAM;
     }
- 
-    sptr<IRemoteObject> clientObject = SoftbusClientInfoManager::GetInstance().GetSoftbusClientProxy(pkgName);
+
+    int32_t certifiedPid = SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid();
+    if (certifiedPid == -1) {
+        TRANS_LOGE(TRANS_SDK, "push service pid not certified, pkgname=%{public}s", pkgName);
+        return SOFTBUS_TRANS_GET_CLIENT_PROXY_NULL;
+    }
+    sptr<IRemoteObject> clientObject = SoftbusClientInfoManager::GetInstance().GetSoftbusClientProxy(pkgName,
+        certifiedPid);
     sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(clientObject);
     if (clientProxy == nullptr) {
         TRANS_LOGE(TRANS_SDK, "softbus client proxy is nullptr!");
         return SOFTBUS_TRANS_GET_CLIENT_PROXY_NULL;
     }
- 
+
     return clientProxy->OnBrProxyQueryPermission(bundleName, isEmpowered);
 }
 

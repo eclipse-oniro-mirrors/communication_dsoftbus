@@ -49,6 +49,7 @@ ohos_unittest("SoftbusServerStubTest") {
     "$dsoftbus_root_path/core/discovery/interface",
     "$dsoftbus_root_path/core/discovery/manager/include",
     "$dsoftbus_root_path/core/frame/common/include",
+    "$dsoftbus_root_path/core/frame/init/include",
     "$dsoftbus_root_path/core/frame/standard/init/include",
     "$dsoftbus_root_path/core/frame/standard/init/src",
     "$dsoftbus_root_path/core/transmission/common/include",
@@ -260,7 +261,7 @@ group("unittest") {
   deps = [
     ":SoftbusClientInfoManagerTest",
     ":SoftbusGEnhanceTest",
-    #":SoftbusServerTest",
+    ":SoftbusServerTest",
   ]
   if (dsoftbus_access_token_feature && support_jsapi) {
     deps += [ ":SoftbusServerStubTest" ]

@@ -15,13 +15,13 @@
 
 #include "trans_auth_lane_pending_ctl.h"
 
-#include "softbus_def.h"
 #include <securec.h>
 
 #include "trans_log.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
 #include "softbus_utils.h"
+#include "softbus_def.h"
 
 static SoftBusList *g_authWithParaAsyncReqLaneList = NULL;
 
@@ -159,8 +159,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t TransAuthWithParaDelLaneReqById(uint32_t laneReqId
     return SOFTBUS_TRANS_AUTH_CHANNEL_NOT_FOUND;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransUpdateAuthWithParaLaneConnInfo(uint32_t laneHandle, bool bSucc,
-    const LaneConnInfo *connInfo, int32_t errCode)
+SOFTBUS_SYMBOL_EXPORT int32_t TransUpdateAuthWithParaLaneConnInfo(
+    uint32_t laneHandle, bool bSucc, const LaneConnInfo *connInfo, int32_t errCode)
 {
     if (g_authWithParaAsyncReqLaneList == NULL) {
         TRANS_LOGE(TRANS_SVC, "lane pending list no init.");
@@ -191,8 +191,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t TransUpdateAuthWithParaLaneConnInfo(uint32_t laneH
     return SOFTBUS_TRANS_NODE_NOT_FOUND;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransAuthWithParaGetLaneReqByLaneReqId(uint32_t laneReqId,
-    TransAuthWithParaNode *paraNode)
+SOFTBUS_SYMBOL_EXPORT int32_t TransAuthWithParaGetLaneReqByLaneReqId(
+    uint32_t laneReqId, TransAuthWithParaNode *paraNode)
 {
     if (paraNode == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid paraNode");

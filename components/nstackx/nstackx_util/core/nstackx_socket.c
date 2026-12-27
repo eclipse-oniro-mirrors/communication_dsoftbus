@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,10 +22,11 @@
 #include "securec.h"
 
 #define NSTACKX_MAX_LISTEN_NUMBER 3
-#define NSTACKX_TCP_SOCKET_BUFFER_SIZE (1 * 1024 * 1024)
+#define NSTACKX_TCP_SOCKET_BUFFER_SIZE (8 * 1024 * 1024)
 
 #define TAG "nStackXSocket"
 
+#ifndef NSTACKX_WITH_LITEOS_M
 void CloseSocket(Socket *socket)
 {
     if (socket == NULL) {
@@ -35,7 +36,9 @@ void CloseSocket(Socket *socket)
     socket->sockfd = INVALID_SOCKET;
     free(socket);
 }
+#endif
 
+#if !defined(NSTACKX_WITH_LITEOS)
 static void GetTcpSocketBufSize(SocketDesc fd)
 {
     int32_t ret;
@@ -83,43 +86,73 @@ static int32_t SetTcpSocketBufSize(SocketDesc fd, int32_t bufSize)
     GetTcpSocketBufSize(fd);
     return NSTACKX_EOK;
 }
+#endif
+
+static void GetTcpSocketAddr(Socket *socket, const struct sockaddr_in *sockAddr)
+{
+    socklen_t addrLen = sizeof(struct sockaddr_in6);
+    int32_t err = getsockname(socket->sockfd, (struct sockaddr *)&socket->srcAddr6, &addrLen);
+    if (err != 0) {
+        LOGE(TAG, "getsockname failed %d", GetErrno());
+    }
+
+    if (sockAddr->sin_family == AF_INET) {
+        socket->dstAddr = *sockAddr;
+    } else if (sockAddr->sin_family == AF_INET6) {
+        socket->dstAddr6 = *(const struct sockaddr_in6 *)sockAddr;
+    }
+}
 
 static int32_t ConnectTcpServerWithTargetDev(Socket *clientSocket, const struct sockaddr_in *sockAddr,
-                                             const char *localInterface)
+                                             const char *localInterface, uint8_t blockConnect)
 {
-    socklen_t addrLen = sizeof(struct sockaddr_in);
+    socklen_t addrLen = sockAddr->sin_family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
 
-    clientSocket->sockfd = socket(AF_INET, SOCK_STREAM, 0);
+    clientSocket->sockfd = socket(sockAddr->sin_family, SOCK_STREAM, 0);
     if (clientSocket->sockfd == INVALID_SOCKET) {
         LOGE(TAG, "socket create failed, error :%d", GetErrno());
         return NSTACKX_EFAILED;
     }
+#if !defined(NSTACKX_WITH_LITEOS)
     if (SetTcpSocketBufSize(clientSocket->sockfd, NSTACKX_TCP_SOCKET_BUFFER_SIZE) != NSTACKX_EOK) {
         LOGE(TAG, "set socket buf failed");
+        goto FAIL_SOCKET;
     }
-    if (SetSocketNonBlock(clientSocket->sockfd) != NSTACKX_EOK) {
+#endif
+
+    // connect is blocked by default. if blockConnect is NSTACKX_FALSE, set connect as nonblock
+    if (blockConnect == NSTACKX_FALSE && SetSocketNonBlock(clientSocket->sockfd) != NSTACKX_EOK) {
         LOGE(TAG, "set socket nonblock failed");
+        goto FAIL_SOCKET;
     }
-    if (localInterface == NULL) {
-        BindToDevInTheSameLan(clientSocket->sockfd, sockAddr);
-    } else {
-        LOGI(TAG, "bind to target interface %s", localInterface);
-        if (BindToTargetDev(clientSocket->sockfd, localInterface) != NSTACKX_EOK) {
-            LOGE(TAG, "can't bind to target interface %s", localInterface);
+
+    if (sockAddr->sin_family == AF_INET) {
+        if (localInterface == NULL) {
+            BindToDevInTheSameLan(clientSocket->sockfd, sockAddr);
         } else {
-            LOGI(TAG, "bind to target interface %s successfully", localInterface);
+            LOGI(TAG, "bind to target interface %s", localInterface);
+            if (BindToTargetDev(clientSocket->sockfd, localInterface) != NSTACKX_EOK) {
+                LOGE(TAG, "can't bind to target interface %s", localInterface);
+            } else {
+                LOGI(TAG, "bind to target interface %s successfully", localInterface);
+            }
         }
     }
+    LOGI(TAG, "start to connect");
     int32_t ret = connect(clientSocket->sockfd, (struct sockaddr *)sockAddr, addrLen);
-    if (ret != 0) {
-        if (!SocketOpInProgress()) {
-            LOGE(TAG, "connect error, %d", GetErrno());
-            goto FAIL_SOCKET;
-        }
+    if (ret != 0 && !SocketOpInProgress()) {
+        LOGE(TAG, "connect error, %d", GetErrno());
+        goto FAIL_SOCKET;
     }
     LOGI(TAG, "connect success");
 
-    clientSocket->dstAddr = *sockAddr;
+    // after blocked connect, set nonblock to send & recv
+    if (blockConnect == NSTACKX_TRUE && SetSocketNonBlock(clientSocket->sockfd) != NSTACKX_EOK) {
+        LOGE(TAG, "set socket nonblock failed");
+        goto FAIL_SOCKET;
+    }
+
+    GetTcpSocketAddr(clientSocket, sockAddr);
     return NSTACKX_EOK;
 
 FAIL_SOCKET:
@@ -131,10 +164,9 @@ FAIL_SOCKET:
 static int32_t ConnectUdpServerWithTargetDev(Socket *clientSocket, const struct sockaddr_in *sockAddr,
                                              const char *localInterface)
 {
-    int32_t ret = 0;
-    struct sockaddr_in tmpAddr;
-    socklen_t srcAddrLen = sizeof(struct sockaddr_in);
-    clientSocket->sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+    socklen_t addrLen = sockAddr->sin_family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
+
+    clientSocket->sockfd = socket(sockAddr->sin_family, SOCK_DGRAM, 0);
     if (clientSocket->sockfd == INVALID_SOCKET) {
         LOGE(TAG, "socket create failed, error :%d", GetErrno());
         return NSTACKX_EFAILED;
@@ -144,29 +176,34 @@ static int32_t ConnectUdpServerWithTargetDev(Socket *clientSocket, const struct 
         goto FAIL_SOCKET;
     }
 
-    if (localInterface == NULL) {
-        BindToDevInTheSameLan(clientSocket->sockfd, sockAddr);
-    } else {
-        if (BindToTargetDev(clientSocket->sockfd, localInterface) != NSTACKX_EOK) {
-            LOGE(TAG, "can't bind to target interface %s", localInterface);
+    if (sockAddr->sin_family == AF_INET) {
+        if (localInterface == NULL) {
+            BindToDevInTheSameLan(clientSocket->sockfd, sockAddr);
         } else {
-            LOGI(TAG, "bind to target interface %s successfully", localInterface);
+            if (BindToTargetDev(clientSocket->sockfd, localInterface) != NSTACKX_EOK) {
+                LOGE(TAG, "can't bind to target interface %s", localInterface);
+            } else {
+                LOGI(TAG, "bind to target interface %s successfully", localInterface);
+            }
         }
     }
-    ret = connect(clientSocket->sockfd, (struct sockaddr *)sockAddr, sizeof(struct sockaddr));
+    LOGI(TAG, "connect to peer, port=%#x", sockAddr->sin_port);
+    int32_t ret = connect(clientSocket->sockfd, (struct sockaddr *)sockAddr, addrLen);
     if (ret != 0) {
         LOGE(TAG, "connect to udp server failed %d", GetErrno());
         goto FAIL_SOCKET;
     }
 
-    (void)memset_s(&tmpAddr, sizeof(tmpAddr), 0, sizeof(tmpAddr));
-    ret = getsockname(clientSocket->sockfd, (struct sockaddr *)&tmpAddr, &srcAddrLen);
+    ret = getsockname(clientSocket->sockfd, (struct sockaddr *)&clientSocket->srcAddr, &addrLen);
     if (ret != 0) {
         LOGE(TAG, "getsockname failed %d", GetErrno());
         goto FAIL_SOCKET;
     }
-    clientSocket->dstAddr = *sockAddr;
-    clientSocket->srcAddr = tmpAddr;
+    if (sockAddr->sin_family == AF_INET) {
+        clientSocket->dstAddr = *sockAddr;
+    } else {
+        clientSocket->dstAddr6 = *(struct sockaddr_in6 *)sockAddr;
+    }
     return NSTACKX_EOK;
 FAIL_SOCKET:
     CloseSocketInner(clientSocket->sockfd);
@@ -174,45 +211,49 @@ FAIL_SOCKET:
     return NSTACKX_EFAILED;
 }
 
+static int32_t SetSocketReuse(Socket *serverSocket, int32_t *reuse)
+{
+    int optName;
+#if defined(_WIN32) || defined(_WIN64)
+    optName = SO_REUSEADDR;
+#else
+    optName = SO_REUSEPORT;
+#endif
+    if (setsockopt(serverSocket->sockfd, SOL_SOCKET, optName, reuse, sizeof(int32_t)) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
 static int32_t CreateTcpServer(Socket *serverSocket, const struct sockaddr_in *sockAddr)
 {
     int32_t reuse = 1;
-    struct sockaddr_in localAddr;
-    socklen_t len = sizeof(localAddr);
+    socklen_t len = sockAddr->sin_family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
 
-    serverSocket->sockfd = socket(AF_INET, SOCK_STREAM, 0);
+    serverSocket->sockfd = socket(sockAddr->sin_family, SOCK_STREAM, 0);
     if (serverSocket->sockfd == INVALID_SOCKET) {
         LOGE(TAG, "create socket failed, error :%d", GetErrno());
         return NSTACKX_EFAILED;
     }
     if (SetSocketNonBlock(serverSocket->sockfd) != NSTACKX_EOK) {
-        LOGE(TAG, "set socket nonblock failed");
+        LOGE(TAG, "set socket nonblock failed, error :%d", GetErrno());
         goto FAIL_SOCKET;
     }
-
-    if (setsockopt(serverSocket->sockfd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
+    if (SetSocketReuse(serverSocket, &reuse) != 0) {
         LOGE(TAG, "Failed to set server socket! error :%d", GetErrno());
         goto FAIL_SOCKET;
     }
 
-    (void)memset_s(&localAddr, sizeof(localAddr), 0, sizeof(localAddr));
-    /* Bind to ANY source ip address and random port number */
-    localAddr.sin_family = AF_INET;
-    localAddr.sin_port = sockAddr->sin_port;
-    if (sockAddr->sin_addr.s_addr != 0) {
-        localAddr.sin_addr.s_addr = sockAddr->sin_addr.s_addr;
-    } else {
-        localAddr.sin_addr.s_addr = INADDR_ANY;
-    }
-
-    if (bind(serverSocket->sockfd, (struct sockaddr *)&localAddr, len) != 0) {
+    if (bind(serverSocket->sockfd, (struct sockaddr *)sockAddr, len) != 0) {
         LOGE(TAG, "Failed to bind socket error :%d", GetErrno());
         goto FAIL_SOCKET;
     }
 
-    if (sockAddr->sin_addr.s_addr != 0 &&
-        BindToDevice(serverSocket->sockfd, sockAddr) != NSTACKX_EOK) {
-        LOGE(TAG, "Failed to bind socket to device");
+    if (sockAddr->sin_family == AF_INET) {
+        if (sockAddr->sin_addr.s_addr != 0 &&
+            BindToDevice(serverSocket->sockfd, sockAddr) != NSTACKX_EOK) {
+            LOGE(TAG, "Failed to bind socket to device");
+        }
     }
 
     if (getsockname(serverSocket->sockfd, (struct sockaddr *)&(serverSocket->srcAddr), &len) != 0) {
@@ -225,12 +266,6 @@ static int32_t CreateTcpServer(Socket *serverSocket, const struct sockaddr_in *s
         goto FAIL_SOCKET;
     }
 
-    /* Note: Here we rely on that an accepted socket will inherit SO_SNDBUF and SO_RCVBUF
-        options from the listening socket. */
-    if (SetTcpSocketBufSize(serverSocket->sockfd, NSTACKX_TCP_SOCKET_BUFFER_SIZE) != NSTACKX_EOK) {
-        LOGE(TAG, "Failed to set socket buff size:%u", NSTACKX_TCP_SOCKET_BUFFER_SIZE);
-    }
-
     return NSTACKX_EOK;
 FAIL_SOCKET:
     CloseSocketInner(serverSocket->sockfd);
@@ -240,46 +275,40 @@ FAIL_SOCKET:
 
 static int32_t CreateUdpServer(Socket *serverSocket, const struct sockaddr_in *sockAddr)
 {
+    int32_t reuse = 1;
     if (sockAddr == NULL) {
         LOGE(TAG, "sockAddr is null");
         return NSTACKX_EFAILED;
     }
-    int32_t reuse = 1;
-    struct sockaddr_in localAddr;
-    socklen_t len = sizeof(localAddr);
-    serverSocket->sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+
+    socklen_t len = sockAddr->sin_family == AF_INET ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
+    serverSocket->sockfd = socket(sockAddr->sin_family, SOCK_DGRAM, 0);
     if (serverSocket->sockfd == INVALID_SOCKET) {
         LOGE(TAG, "create socket failed, error :%d", GetErrno());
         return NSTACKX_EFAILED;
     }
 
     if (SetSocketNonBlock(serverSocket->sockfd) != NSTACKX_EOK) {
-        LOGE(TAG, "set socket nonblock failed");
+        LOGE(TAG, "set socket nonblock failed, error :%d", GetErrno());
         goto FAIL_SOCKET;
     }
 
-    if (setsockopt(serverSocket->sockfd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) != 0) {
+    if (SetSocketReuse(serverSocket, &reuse) != 0) {
         LOGE(TAG, "Failed to set server socket! error :%d", GetErrno());
         goto FAIL_SOCKET;
     }
 
-    (void)memset_s(&localAddr, sizeof(localAddr), 0, sizeof(localAddr));
-    /* Bind to ANY source ip address and random port number */
-    localAddr.sin_family = AF_INET;
-    localAddr.sin_port = sockAddr->sin_port;
-    if (sockAddr->sin_addr.s_addr != 0) {
-        localAddr.sin_addr.s_addr = sockAddr->sin_addr.s_addr;
-    } else {
-        localAddr.sin_addr.s_addr = INADDR_ANY;
-    }
-    if (bind(serverSocket->sockfd, (struct sockaddr *)&localAddr, len) != 0) {
+    LOGI(TAG, "To bind, sockAddr port: %#x", sockAddr->sin_port);
+    if (bind(serverSocket->sockfd, (struct sockaddr *)sockAddr, len) != 0) {
         LOGE(TAG, "Failed to bind socket, error :%d", GetErrno());
         goto FAIL_SOCKET;
     }
 
-    if (sockAddr->sin_addr.s_addr != 0 &&
-        BindToDevice(serverSocket->sockfd, sockAddr) != NSTACKX_EOK) {
-        LOGE(TAG, "Failed to bind socket to device");
+    if (sockAddr->sin_family == AF_INET) {
+        if (sockAddr->sin_addr.s_addr != 0 &&
+            BindToDevice(serverSocket->sockfd, sockAddr) != NSTACKX_EOK) {
+            LOGE(TAG, "Failed to bind socket to device");
+        }
     }
 
     if (getsockname(serverSocket->sockfd, (struct sockaddr *)(&serverSocket->srcAddr), &len) != 0) {
@@ -295,7 +324,7 @@ FAIL_SOCKET:
 }
 
 Socket *ClientSocketWithTargetDev(SocketProtocol protocol, const struct sockaddr_in *sockAddr,
-                                  const char *localInterface)
+                                  const char *localInterface, uint8_t blockConnect)
 {
     int32_t ret;
     if (sockAddr == NULL) {
@@ -310,13 +339,13 @@ Socket *ClientSocketWithTargetDev(SocketProtocol protocol, const struct sockaddr
     switch (protocol) {
         case NSTACKX_PROTOCOL_TCP:
             socket->protocol = NSTACKX_PROTOCOL_TCP;
-            ret = ConnectTcpServerWithTargetDev(socket, sockAddr, localInterface);
+            ret = ConnectTcpServerWithTargetDev(socket, sockAddr, localInterface, blockConnect);
             break;
         case NSTACKX_PROTOCOL_UDP:
             socket->protocol = NSTACKX_PROTOCOL_UDP;
             ret = ConnectUdpServerWithTargetDev(socket, sockAddr, localInterface);
             break;
-        case NSTACKX_PROTOCOL_D2D:
+        case NSTACKX_PROTOCOL_MTP:
             LOGE(TAG, "d2d not support");
             ret = NSTACKX_EFAILED;
             break;
@@ -337,7 +366,7 @@ Socket *ClientSocketWithTargetDev(SocketProtocol protocol, const struct sockaddr
 
 Socket *ClientSocket(SocketProtocol protocol, const struct sockaddr_in *sockAddr)
 {
-    return ClientSocketWithTargetDev(protocol, sockAddr, NULL);
+    return ClientSocketWithTargetDev(protocol, sockAddr, NULL, NSTACKX_FALSE);
 }
 
 Socket *ServerSocket(SocketProtocol protocol, const struct sockaddr_in *sockAddr)
@@ -361,8 +390,8 @@ Socket *ServerSocket(SocketProtocol protocol, const struct sockaddr_in *sockAddr
             socket->protocol = NSTACKX_PROTOCOL_UDP;
             ret = CreateUdpServer(socket, sockAddr);
             break;
-        case NSTACKX_PROTOCOL_D2D:
-            socket->protocol = NSTACKX_PROTOCOL_D2D;
+        case NSTACKX_PROTOCOL_MTP:
+            socket->protocol = NSTACKX_PROTOCOL_MTP;
             ret = NSTACKX_EFAILED;
             LOGE(TAG, "d2d not support");
             break;
@@ -393,16 +422,26 @@ static int32_t CheckAcceptSocketValid(const Socket *serverSocket)
 
 static int32_t SetAcceptSocket(SocketDesc acceptFd)
 {
-    struct sockaddr_in localAddr;
+#if !defined(NSTACKX_WITH_LITEOS)
+    if (SetTcpSocketBufSize(acceptFd, NSTACKX_TCP_SOCKET_BUFFER_SIZE) != NSTACKX_EOK) {
+        LOGE(TAG, "set socket buf failed");
+        return NSTACKX_EFAILED;
+    }
+#endif
+
+    struct sockaddr_in6 localAddr;
     socklen_t localAddrLen = sizeof(localAddr);
     (void)memset_s(&localAddr, localAddrLen, 0, localAddrLen);
     if (getsockname(acceptFd, (struct sockaddr *)&localAddr, &localAddrLen) != 0) {
-        LOGE(TAG, "get socket name fail %d", GetErrno());
+        LOGE(TAG, "get socket name failed %d", GetErrno());
         return NSTACKX_EFAILED;
     }
-    /* It will always failed on devices without system authority, such as third-party devices. */
-    if (BindToDevice(acceptFd, &localAddr) != NSTACKX_EOK) {
-        LOGW(TAG, "Accept client bind to device failed");
+
+    if (localAddr.sin6_family == AF_INET) {
+        /* It will always failed on devices without system authority, such as third-party devices. */
+        if (BindToDevice(acceptFd, (struct sockaddr_in *)&localAddr) != NSTACKX_EOK) {
+            LOGW(TAG, "Accept client bind to device failed");
+        }
     }
 
     if (SetSocketNonBlock(acceptFd) != NSTACKX_EOK) {
@@ -415,8 +454,11 @@ static int32_t SetAcceptSocket(SocketDesc acceptFd)
 Socket *AcceptSocket(Socket *serverSocket)
 {
     struct sockaddr_in clientAddr;
-    socklen_t addrLen = sizeof(clientAddr);
-    (void)memset_s(&clientAddr, addrLen, 0, addrLen);
+    struct sockaddr_in6 clientAddr6;
+    bool isIp4 = serverSocket->srcAddr.sin_family == AF_INET;
+    struct sockaddr *addr = isIp4 ? (struct sockaddr *)&clientAddr : (struct sockaddr *)&clientAddr6;
+    socklen_t addrLen = isIp4 ? sizeof(clientAddr) : sizeof(clientAddr6);
+    (void)memset_s(addr, addrLen, 0, addrLen);
 
     if (CheckAcceptSocketValid(serverSocket) != NSTACKX_EOK) {
         LOGE(TAG, "invalue Socket for accept \n");
@@ -430,7 +472,7 @@ Socket *AcceptSocket(Socket *serverSocket)
     }
     clientSocket->protocol = NSTACKX_PROTOCOL_TCP;
     clientSocket->isServer = NSTACKX_FALSE;
-    clientSocket->sockfd = accept(serverSocket->sockfd, (struct sockaddr *)&clientAddr, &addrLen);
+    clientSocket->sockfd = accept(serverSocket->sockfd, addr, &addrLen);
     if (clientSocket->sockfd == INVALID_SOCKET) {
         LOGE(TAG, "accept return error: %d", GetErrno());
         goto L_SOCKET_FAIL;
@@ -441,7 +483,11 @@ Socket *AcceptSocket(Socket *serverSocket)
         goto L_SOCKET_FAIL;
     }
 
-    clientSocket->dstAddr = clientAddr;
+    if (isIp4) {
+        clientSocket->dstAddr = clientAddr;
+    } else {
+        clientSocket->dstAddr6 = clientAddr6;
+    }
 
     return clientSocket;
 L_SOCKET_FAIL:
@@ -459,17 +505,28 @@ int32_t CheckSocketError(void)
     if (SocketOpWouldBlock()) {
         ret = NSTACKX_EAGAIN;
     } else {
+        ret = ErrnoToNstackxErrorCode(GetErrno());
         LOGE(TAG, "sendto/recvfrom error: %d", GetErrno());
-        ret = NSTACKX_EFAILED;
     }
     return ret;
 }
 
 static int32_t SocketSendUdp(const Socket *socket, const uint8_t *buffer, size_t length)
 {
-    socklen_t dstAddrLen = sizeof(struct sockaddr_in);
+    bool isIp4 = socket->dstAddr.sin_family == AF_INET;
+    struct sockaddr *addr = isIp4 ? (struct sockaddr *)&socket->dstAddr : (struct sockaddr *)&socket->dstAddr6;
+    socklen_t addrLen = isIp4 ? sizeof(socket->dstAddr) : sizeof(socket->dstAddr6);
 
-    int32_t ret = (int32_t)sendto(socket->sockfd, buffer, length, 0, (struct sockaddr *)&socket->dstAddr, dstAddrLen);
+    int32_t ret = (int32_t)sendto(socket->sockfd, buffer, length, 0, (struct sockaddr *)addr, addrLen);
+    if (ret <= 0) {
+        ret = CheckSocketError();
+    }
+    return ret;
+}
+
+static int32_t SocketSendTcp(const Socket *socket, const uint8_t *buffer, size_t length)
+{
+    int32_t ret = (int32_t)send(socket->sockfd, buffer, length, 0);
     if (ret <= 0) {
         ret = CheckSocketError();
     }
@@ -486,7 +543,7 @@ int32_t SocketSend(const Socket *socket, const uint8_t *buffer, size_t length)
     }
 
     if (socket->protocol == NSTACKX_PROTOCOL_TCP) {
-        ret = (int32_t)send(socket->sockfd, buffer, length, 0);
+        ret = SocketSendTcp(socket, buffer, length);
     } else if (socket->protocol == NSTACKX_PROTOCOL_UDP) {
         ret = SocketSendUdp(socket, buffer, length);
     } else {
@@ -500,8 +557,16 @@ static int32_t SocketRecvTcp(const Socket *socket, uint8_t *buffer, size_t lengt
                              const socklen_t *addrLen)
 {
     int32_t ret = (int32_t)recv(socket->sockfd, buffer, length, 0);
-    if (srcAddr != NULL && *addrLen >= (socklen_t)sizeof(struct sockaddr_in)) {
-        *srcAddr = socket->dstAddr;
+    if (srcAddr != NULL) {
+        if (socket->dstAddr.sin_family == AF_INET) {
+            if (*addrLen >= (socklen_t)sizeof(struct sockaddr_in)) {
+                *srcAddr = socket->dstAddr;
+            }
+        } else if (socket->dstAddr.sin_family == AF_INET6) {
+            if (*addrLen >= (socklen_t)sizeof(struct sockaddr_in6)) {
+                *(struct sockaddr_in6 *)srcAddr = socket->dstAddr6;
+            }
+        }
     }
     return ret;
 }
@@ -509,18 +574,12 @@ static int32_t SocketRecvTcp(const Socket *socket, uint8_t *buffer, size_t lengt
 static int32_t SocketRecvUdp(const Socket *socket, uint8_t *buffer, size_t length, struct sockaddr_in *srcAddr,
                              const socklen_t *addrLen)
 {
-    struct sockaddr_in addr;
-    socklen_t len = sizeof(struct sockaddr_in);
-    (void)memset_s(&addr, sizeof(addr), 0, sizeof(addr));
-    int32_t ret = (int32_t)recvfrom(socket->sockfd, buffer, length, 0, (struct sockaddr *)&addr, &len);
+    socklen_t len = *addrLen;
+    int32_t ret = (int32_t)recvfrom(socket->sockfd, buffer, length, 0, (struct sockaddr *)srcAddr, &len);
     if (ret < 0) {
         ret = CheckSocketError();
-    } else if (ret == 0 || addr.sin_port == 0 || addr.sin_family != AF_INET) {
+    } else if (ret == 0 || srcAddr->sin_port == 0) {
         ret = NSTACKX_EAGAIN;
-    } else {
-        if (srcAddr != NULL && *addrLen >= (socklen_t)sizeof(struct sockaddr_in)) {
-            *srcAddr = addr;
-        }
     }
     return ret;
 }

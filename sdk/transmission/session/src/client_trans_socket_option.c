@@ -154,6 +154,41 @@ static int32_t TransGetKeyType(
     return SOFTBUS_OK;
 }
 
+static int32_t TransSetDisconnectPolicy(
+    int32_t socket, OptLevel level, OptType optType, void *optValue, int32_t optValueSize)
+{
+    (void)optType;
+    if (socket <= 0) {
+        TRANS_LOGE(TRANS_SDK, "invalid socket=%{public}d", socket);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (level != OPT_LEVEL_SOFTBUS) {
+        TRANS_LOGE(TRANS_SDK, "invalid level=%{public}d, socket=%{public}d", level, socket);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (optValueSize != (int32_t)sizeof(DisconnectPolicy)) {
+        TRANS_LOGE(TRANS_SDK, "invalid optValueSize=%{public}d, socket=%{public}d", optValueSize, socket);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    DisconnectPolicy policy = *(DisconnectPolicy *)optValue;
+    if (policy < DISCONNECT_POLICY_DEFAULT || policy >= DISCONNECT_POLICY_BUTT) {
+        TRANS_LOGE(TRANS_SDK, "invalid policy=%{public}d, socket=%{public}d", policy, socket);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    int32_t channelId = INVALID_CHANNEL_ID;
+    int32_t type = CHANNEL_TYPE_BUTT;
+    int32_t ret = ClientGetChannelBySessionId(socket, &channelId, &type, NULL);
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "get channel fail, socket=%{public}d, ret=%{public}d", socket, ret);
+        return ret;
+    }
+    if (type != CHANNEL_TYPE_PROXY) {
+        TRANS_LOGE(TRANS_SDK, "not proxy channel, socket=%{public}d, type=%{public}d", socket, type);
+        return SOFTBUS_TRANS_INVALID_CHANNEL_TYPE;
+    }
+    return ServerIpcSetDisconnectPolicy(channelId, policy);
+}
+
 static bool TransIsWirelessRoute(int32_t routeType)
 {
     return routeType == WIFI_STA || routeType == WIFI_P2P || routeType == WIFI_P2P_REUSE;
@@ -215,41 +250,6 @@ static int32_t TransSetWirelessLinkCtrl(
         return SOFTBUS_TRANS_WIRELESS_LINK_ALREADY_EXIST;
     }
     return ServerIpcSetWirelessLinkCtrl(socket);
-}
-
-static int32_t TransSetDisconnectPolicy(
-    int32_t socket, OptLevel level, OptType optType, void *optValue, int32_t optValueSize)
-{
-    (void)optType;
-    if (socket <= 0) {
-        TRANS_LOGE(TRANS_SDK, "invalid socket=%{public}d", socket);
-        return SOFTBUS_INVALID_PARAM;
-    }
-    if (level != OPT_LEVEL_SOFTBUS) {
-        TRANS_LOGE(TRANS_SDK, "invalid level=%{public}d, socket=%{public}d", level, socket);
-        return SOFTBUS_INVALID_PARAM;
-    }
-    if (optValueSize != (int32_t)sizeof(DisconnectPolicy)) {
-        TRANS_LOGE(TRANS_SDK, "invalid optValueSize=%{public}d, socket=%{public}d", optValueSize, socket);
-        return SOFTBUS_INVALID_PARAM;
-    }
-    DisconnectPolicy policy = *(DisconnectPolicy *)optValue;
-    if (policy < DISCONNECT_POLICY_DEFAULT || policy >= DISCONNECT_POLICY_BUTT) {
-        TRANS_LOGE(TRANS_SDK, "invalid policy=%{public}d, socket=%{public}d", policy, socket);
-        return SOFTBUS_INVALID_PARAM;
-    }
-    int32_t channelId = INVALID_CHANNEL_ID;
-    int32_t type = CHANNEL_TYPE_BUTT;
-    int32_t ret = ClientGetChannelBySessionId(socket, &channelId, &type, NULL);
-    if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "get channel fail, socket=%{public}d, ret=%{public}d", socket, ret);
-        return ret;
-    }
-    if (type != CHANNEL_TYPE_PROXY) {
-        TRANS_LOGE(TRANS_SDK, "not proxy channel, socket=%{public}d, type=%{public}d", socket, type);
-        return SOFTBUS_TRANS_INVALID_CHANNEL_TYPE;
-    }
-    return ServerIpcSetDisconnectPolicy(channelId, policy);
 }
 
 static int32_t TransSetEdca(

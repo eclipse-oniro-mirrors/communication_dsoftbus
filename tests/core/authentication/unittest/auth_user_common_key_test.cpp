@@ -311,6 +311,41 @@ HWTEST_F(AuthUserCommonKeyTest, DEINIT_USERKEY_LIST_Test_001, TestSize.Level1)
 }
 
 /*
+ * @tc.name: GET_USER_KEY_INFO_GROUP_SHARE_Test_001
+ * @tc.desc: 1.The input parameter is null.2.g_userKeyList is null
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUserCommonKeyTest, GET_USER_KEY_INFO_GROUP_SHARE_Test_001, TestSize.Level1)
+{
+    int32_t ret = GetUserKeyInfoGroupShare(NULL, NULL);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    AuthACLInfo acl = {
+        .isServer = true,
+        .sourceUserId = 1,
+        .sinkUserId = 2,
+        .sourceTokenId = 3,
+        .sinkTokenId = 4,
+        .sourceUdid = { 'a', 'b' },
+        .sinkUdid = { 'c', 'd' },
+        .sourceAccountId = { 'e', 'f' },
+        .sinkAccountId = { 'g', 'h' },
+    };
+    ret = GetUserKeyInfoGroupShare(&acl, NULL);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    AuthUserKeyInfo userKeyInfo = {
+        .deviceKey = { 1, 2, 3, 4, 5, 6 },
+        .keyLen = 6,
+        .time = 0,
+        .keyIndex = 1,
+    };
+    ret = GetUserKeyInfoGroupShare(&acl, &userKeyInfo);
+    EXPECT_EQ(ret, SOFTBUS_NO_INIT);
+}
+
+/*
  * @tc.name: AUTH_USER_KEY_INIT_MULTI_TEST_001
  * @tc.desc: Test multiple AuthUserKeyInit calls
  * @tc.type: FUNC

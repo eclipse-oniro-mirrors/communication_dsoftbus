@@ -414,15 +414,7 @@ bool TransMultipathDelReserveLinkDown(
         return false;
     }
     if (!onlyReserveLinkDown) {
-        int32_t tmpId = sessionNode->channelId;
-        sessionNode->channelId = sessionNode->channelIdReserve;
-        sessionNode->channelIdReserve = tmpId;
-        ChannelType tmpType = sessionNode->channelType;
-        sessionNode->channelType = sessionNode->channelTypeReserve;
-        sessionNode->channelTypeReserve = tmpType;
-        int32_t tmpRoute = sessionNode->routeType;
-        sessionNode->routeType = sessionNode->routeTypeReserve;
-        sessionNode->routeTypeReserve = tmpRoute;
+        (void)TransMultipathSwapPrimaryAndReserveOnNode(sessionNode, deadChannelId);
     }
     DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, true);
     if (destroyNode != NULL) {
@@ -576,6 +568,31 @@ int32_t TransMultipathGetOtherCtrlChannelOnNode(
     return SOFTBUS_OK;
 }
 
+int32_t TransMultipathSwapPrimaryAndReserveOnNode(SessionInfo *node, int32_t deadChannelId)
+{
+    if (node == NULL) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (node->channelId != deadChannelId || node->channelIdReserve == INVALID_CHANNEL_ID) {
+        TRANS_LOGW(TRANS_SDK,
+            "no need swap, deadChannelId=%{public}d, channelId=%{public}d, channelIdReserve=%{public}d",
+            deadChannelId, node->channelId, node->channelIdReserve);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    int32_t tmpId = node->channelId;
+    node->channelId = node->channelIdReserve;
+    node->channelIdReserve = tmpId;
+    ChannelType tmpType = node->channelType;
+    node->channelType = node->channelTypeReserve;
+    node->channelTypeReserve = tmpType;
+    int32_t tmpRoute = node->routeType;
+    node->routeType = node->routeTypeReserve;
+    node->routeTypeReserve = tmpRoute;
+    TRANS_LOGI(TRANS_SDK, "promote reserve to primary, sessionId=%{public}d, channelId=%{public}d",
+        node->sessionId, node->channelId);
+    return SOFTBUS_OK;
+}
+
 int32_t TransMultipathMarkUpOnNode(SessionInfo *node, int32_t routeType)
 {
     if (node == NULL) {
@@ -638,6 +655,27 @@ int32_t TransMultipathGetOtherCtrlChannel(
         return ret;
     }
     ret = TransMultipathGetOtherCtrlChannelOnNode(sessionNode, failChannelId, altChannelId, altChannelType);
+    UnlockClientSessionServerList();
+    return ret;
+}
+
+int32_t TransMultipathSwapPrimaryAndReserve(int32_t sessionId, int32_t deadChannelId)
+{
+    int32_t ret = LockClientSessionServerList();
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "lock failed, ret=%{public}d", ret);
+        return ret;
+    }
+
+    ClientSessionServer *serverNode = NULL;
+    SessionInfo *sessionNode = NULL;
+    ret = GetSessionById(sessionId, &serverNode, &sessionNode);
+    if (ret != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "socketFd=%{public}d not found, ret=%{public}d", sessionId, ret);
+        return ret;
+    }
+    ret = TransMultipathSwapPrimaryAndReserveOnNode(sessionNode, deadChannelId);
     UnlockClientSessionServerList();
     return ret;
 }

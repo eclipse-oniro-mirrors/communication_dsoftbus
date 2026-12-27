@@ -712,11 +712,11 @@ EXIT:
     return SOFTBUS_OK;
 }
 
-static void ReadSessionAttrs(MessageParcel &data, SessionAttribute *getAttr)
+static bool ReadSessionAttrs(MessageParcel &data, SessionAttribute *getAttr)
 {
     if (getAttr == nullptr) {
         COMM_LOGE(COMM_SVC, "ReadSessionAttrs getAttr is nullptr");
-        return;
+        return false;
     }
     LinkType *pGetArr = nullptr;
 
@@ -734,9 +734,17 @@ static void ReadSessionAttrs(MessageParcel &data, SessionAttribute *getAttr)
             COMM_LOGE(COMM_SVC, "LinkType copy failed linkTypeNum = %{public}d, dataType = %{public}d",
                 getAttr->linkTypeNum, getAttr->dataType);
         }
+        for (int32_t i = 0; i < getAttr->linkTypeNum; ++i) {
+            if ((uint32_t)(int32_t)getAttr->linkType[i] > LINK_TYPE_MAX) {
+                COMM_LOGE(COMM_SVC, "invalid linkType=%{public}d, index=%{public}d",
+                    (int32_t)getAttr->linkType[i], i);
+                return false;
+            }
+        }
     }
 
     getAttr->attr.streamAttr.streamType = data.ReadInt32();
+    return true;
 }
 
 static bool ReadQosInfo(MessageParcel &data, SessionParam &param)
@@ -867,7 +875,10 @@ int32_t SoftBusServerStub::OpenSessionInner(MessageParcel &data, MessageParcel &
     SoftBusOpenSessionStatus isSucc = SOFTBUS_EVT_OPEN_SESSION_FAIL;
     char networkId[NETWORK_ID_BUF_LEN] = { 0 };
     ReadSessionInfo(data, param);
-    ReadSessionAttrs(data, &getAttr);
+    if (!ReadSessionAttrs(data, &getAttr)) {
+        retReply = SOFTBUS_INVALID_PARAM;
+        goto EXIT;
+    }
     param.attr = &getAttr;
     COMM_CHECK_AND_RETURN_RET_LOGE(ReadQosInfo(data, param), SOFTBUS_IPC_ERR, COMM_SVC, "failed to read qos info");
     if (param.sessionName == nullptr || param.peerSessionName == nullptr || param.peerDeviceId == nullptr ||

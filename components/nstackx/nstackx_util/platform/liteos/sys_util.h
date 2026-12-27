@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -45,15 +45,14 @@ extern "C" {
 #endif /* htobe64 */
 
 #define PATH_SEPARATOR '/'
+#define PATH_SEPARATOR_STR "/"
 #define INVALID_TID (pthread_t)(-1)
 
 #ifdef LWIP_LITEOS_A_COMPAT
-#ifndef atomic_t
 typedef uint64_t atomic_t;
-#endif
 
-#define NSTACKX_ATOM_FETCH(ptr) (*ptr)
-#define NSTACKX_ATOM_SET(ptr, i) ((*ptr) = (i))
+#define NSTACKX_ATOM_FETCH(ptr) (*(ptr))
+#define NSTACKX_ATOM_SET(ptr, i) ((*(ptr)) = (i))
 #define NSTACKX_ATOM_FETCH_INC(ptr) __sync_fetch_and_add((ptr), 1)
 #define NSTACKX_ATOM_FETCH_DEC(ptr) __sync_fetch_and_sub((ptr), 1)
 #define NSTACKX_ATOM_ADD_RETURN(ptr, i) __sync_add_and_fetch((ptr), i)
@@ -77,8 +76,14 @@ static inline int32_t GetErrno(void)
 
 #define CloseSocketInner CloseDesc
 #define gettid() (pid_t)pthread_self()
+
+static inline pthread_t PthreadSelf(void)
+{
+    return pthread_self();
+}
+
 NSTACKX_EXPORT void CloseDesc(int32_t desc);
-NSTACKX_EXPORT int32_t GetInterfaceList(struct ifconf *ifc, struct ifreq *buf, uint32_t size);
+NSTACKX_EXPORT int32_t GetInterfaceList(struct ifconf *ifc, const struct ifreq *buf, uint32_t size);
 NSTACKX_EXPORT int32_t GetInterfaceIP(int32_t fd, struct ifreq *interface);
 NSTACKX_EXPORT int32_t GetTargetInterface(const struct sockaddr_in *dstAddr, struct ifreq *localDev);
 

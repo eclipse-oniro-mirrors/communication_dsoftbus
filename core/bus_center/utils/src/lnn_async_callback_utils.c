@@ -113,7 +113,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnAsyncCallbackHelper(SoftBusLooper *looper, LnnA
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnAsyncCallbackDelayHelper(SoftBusLooper *looper, LnnAsyncCallbackFunc callback,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnAsyncCallbackDelayHelper(
+    SoftBusLooper *looper, LnnAsyncCallbackFunc callback,
     void *para, uint64_t delayMillis)
 {
     AsyncCallbackInfo *info = NULL;

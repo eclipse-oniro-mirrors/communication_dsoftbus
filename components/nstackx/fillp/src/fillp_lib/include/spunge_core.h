@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,17 +15,39 @@
 
 #ifndef SPUNGE_CORE_H
 #define SPUNGE_CORE_H
+#include "fillpinc.h"
 #include "spunge.h"
+#include "lf_ring.h"
+#include "queue.h"
+#include "log.h"
+#include "hlist.h"
+#include "pcb.h"
+#include "spunge_mem.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+#define FILLP_DEFAULT_APP_TX_BURST_10G_EXT 1024
+#define FILLP_DEFAULT_APP_SEND_CACHE_10G_EXT 81920
+#define FILLP_DEFAULT_APP_RECV_CACHE_10G_EXT 81920
+#define FILLP_DEFAULT_REDUNDANCY_CHECK_TIME_10G_EXT 600
+#define FILLP_DEFAULT_MAX_RATE_10G_EXT 6000000
+#define FILLP_DEFAULT_INITIAL_RATE_10G_EXT 2000
+#define FILLP_DEFAULT_RX_BURST_10G_EXT 1024
+#define FILLP_DEFAULT_MAX_SOCK_NUM_10G_EXT 755
+#define FILLP_DEFAULT_MAX_CONNECTION_NUM_10G_EXT 755
+#define FILLP_DEFAULT_NACK_REPEAT_TIMES_10G_EXT 3
+#define FILLP_DEFAULT_MAX_REDUNDANCY_NUM_10G_EXT 20
+#define FILLP_FLOW_CONTROL_MULTI_NUM_INITIAL_VAL_10G_EXT 2.65
+#define FILLP_FC_MULTI_ADJUST_CONST_10G_EXT 1.25
+#define FILLP_FLOW_CONTROL_MULTI_NUM_STEP_10G_EXT 0.0392
+#define FILLP_FC_NINTY_PERCENT_VAL_10G_EXT 0.95
+
 /* Refresh time is 30 minutes */
 #define FILLP_KEY_REFRESH_TIME 1800000000
 
 #define SPUNGE_SOCKET_BOX_SIZE 1024
-
 
 #define FILLP_FC_PREV_ADJUSTMENT_RATE_LOW_VAL 0.98
 #define FILLP_FC_PREV_ADJUSTMENT_RATE_HIGH_VAL 1.02
@@ -35,7 +57,6 @@ extern "C" {
 
 /* fillp value to calcuate the send rate */
 #define FILLP_FC_STABLESTATE_VAL_2 5
-
 
 /* fillp send rate multiple factor value */
 
@@ -50,11 +71,17 @@ extern "C" {
 /* fillp max rate limit value */
 #define FILLP_FC_MAX_RATE_LIMIT_VAL 1000
 
+/* Implementing Fair Bandwidth sharing among sockets [BEGIN] */
 /* FillP needs to calculate the fairness every 200 milliseconds */
 #define SPUNGE_WEIGHT_ADJUST_INTERVAL 200000
+/* Implementing Fair Bandwidth sharing among sockets [END] */
 #define SPUNGE_TOKEN_TIMER_MAX_INTERVAL 1000 /* 1 ms */
 
+#ifdef FILLP_POWER_SAVE
+#define SPUNGE_TOKEN_TIMER_MAX_INTERVAL_RATE_ZERO 500000 /* 500 ms */
+#else
 #define SPUNGE_TOKEN_TIMER_MAX_INTERVAL_RATE_ZERO SPUNGE_TOKEN_TIMER_MAX_INTERVAL
+#endif
 
 #define SPUNGE_TOKEN_MAX_BURST_TIME 10000 /* 10 ms */
 
@@ -75,7 +102,6 @@ void SpungePushRecvdDataToStack(void *arg);
 void SpungeDestroySockTable(struct FtSocketTable *table);
 struct FtSocketTable *SpungeCreateSockTable(FILLP_UINT maxSock);
 
-
 static __inline struct SockOsSocket *SockOsListEntry(struct HlistNode *node)
 {
     return (struct SockOsSocket *)((char *)(node) - (uintptr_t)(&(((struct SockOsSocket *)0)->osListNode)));
@@ -87,11 +113,10 @@ void FillpServerRecvRateAdjustment(struct SpungeInstance *inst, FILLP_UINT32 cal
 void FillpServerSendRateAdjustment(struct SpungeInstance *inst, FILLP_UINT32 calcSendTotalRate, FILLP_INT realSendConn,
     FILLP_UINT32 *connSendCalLimit);
 
-
 /* Implementing Fair Bandwidth sharing among sockets */
 void FillpCalculateFairness(struct SpungeInstance *inst);
 
-FILLP_BOOL FillpKillCore(void);
+FILLP_BOOL FillpKillAllowed(const struct SpungeInstance *inst);
 
 void FillpCheckPcbNackListToSend(void *args);
 
@@ -112,9 +137,12 @@ void SpungeCheckItemWaitTokenList(struct SpungeTokenBucke *stb);
 void SpungeTokenBucketAddFpcb(struct FillpPcb *fpcb);
 void SpungeTokenBucketDelFpcb(struct FillpPcb *fpcb);
 
+#ifdef FILLP_POWER_SAVING_LINUX
+void SpungeNotifyThread(FILLP_CONST struct SpungeInstance *inst);
+#endif
+
 #ifdef __cplusplus
 }
 #endif
-
 
 #endif /* SPUNGE_CORE_H */

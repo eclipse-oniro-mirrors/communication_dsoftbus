@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -43,6 +43,7 @@ bool GetIsNotifyPerDevice(void);
 void NotifyDeviceListChanged(const NSTACKX_DeviceInfo *deviceList, uint32_t deviceCount);
 void NotifyDeviceFound(const NSTACKX_DeviceInfo *deviceList, uint32_t deviceCount);
 void NotificationReceived(const NSTACKX_NotificationConfig *notification);
+void NotifyServiceDataReceived(const NSTACKX_ReportServiceData *data);
 
 #ifndef DFINDER_USE_MINI_NSTACKX
 void NotifyMsgReceived(const char *moduleName, const char *deviceId, const uint8_t *data,

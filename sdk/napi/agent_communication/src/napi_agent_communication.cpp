@@ -586,7 +586,7 @@ static napi_value NapiRegisterConversationListenerSync(napi_env env, size_t argc
     }
     LogListenerParam("RegisterConversationListener start", bundleName, abilityName);
 
-    napi_value dataCallback = argv[2];
+    napi_value dataCallback = argv[ARGC_TWO];
     napi_valuetype dataType;
     napi_status status = napi_typeof(env, dataCallback, &dataType);
     if (status != napi_ok || dataType != napi_function) {
@@ -654,7 +654,7 @@ static napi_value NapiunRegisterConversationListenerSync(napi_env env, size_t ar
     std::string bundleName;
     std::string abilityName;
 
-    if (!ParseString(env, bundleName, argv[0]) || !ParseString(env, abilityName, argv[1]) ||
+    if (!ParseString(env, bundleName, argv[0]) || !ParseString(env, abilityName, argv[ARGC_ONE]) ||
         bundleName.size() >= BUNDLE_NAME_LEN || abilityName.size() >= ABILITY_NAME_LEN ||
         bundleName.empty() || abilityName.empty()) {
         COMM_LOGE(COMM_SDK, "invalid business args");

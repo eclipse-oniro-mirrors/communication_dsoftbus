@@ -24,6 +24,7 @@ ohos_unittest("GeneralConnectionTest") {
     cfi_cross_dso = true
     debug = false
   }
+  defines += [ "DSOFTBUS_TEST_BUILD", "ENABLE_REAL_GENERAL_CONNECTION" ]
   include_dirs = [
     "$dsoftbus_root_path/core/adapter/bus_center/include",
     "$dsoftbus_root_path/core/bus_center/service/include",
@@ -91,7 +92,10 @@ ohos_unittest("GeneralConnectionConstraintTest") {
     cfi_cross_dso = true
     debug = false
   }
-  defines += [ "ENABLE_OS_ACCOUNT_CONSTRAINT" ]
+  defines += [
+    "ENABLE_OS_ACCOUNT_CONSTRAINT",
+    "ENABLE_REAL_GENERAL_CONNECTION",
+  ]
   include_dirs = [
     "$dsoftbus_root_path/core/adapter/bus_center/include",
     "$dsoftbus_root_path/core/bus_center/service/include",

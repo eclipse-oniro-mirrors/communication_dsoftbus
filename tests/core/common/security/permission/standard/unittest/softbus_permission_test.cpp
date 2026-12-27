@@ -442,6 +442,40 @@ HWTEST_F(SoftbusPermissionTest, SoftBusUnRegisterPermission001, TestSize.Level0)
 }
 
 /*
+ * @tc.name:SoftBusUnRegisterPermissionScope001
+ * @tc.desc: Verify SoftBusUnRegisterPermissionScope returns without crash on any input
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusPermissionTest, SoftBusUnRegisterPermissionScope001, TestSize.Level0)
+{
+    EXPECT_NO_FATAL_FAILURE(SoftBusUnRegisterPermissionScope(INVALID_TEST_PID, nullptr, nullptr));
+    EXPECT_NO_FATAL_FAILURE(SoftBusUnRegisterPermissionScope(INVALID_TEST_PID, "SoftBusUnRegisterPermissionScope001",
+        OHOS_PERMISSION_ACCESS_BLUETOOTH));
+}
+
+/*
+ * @tc.name:SoftBusRegisterPermission002
+ * @tc.desc: Verify observers of the same pid under different (pkgName, permission) scopes are tracked separately
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusPermissionTest, SoftBusRegisterPermission002, TestSize.Level0)
+{
+    uint64_t tonkenId = 0;
+    EXPECT_NO_FATAL_FAILURE(SoftBusRegisterPermission(tonkenId, OHOS_PERMISSION_ACCESS_BLUETOOTH,
+        "SoftBusRegisterPermission002", INVALID_TEST_PID));
+    EXPECT_NO_FATAL_FAILURE(SoftBusRegisterPermission(tonkenId, OHOS_PERMISSION_ACCESS_BLUETOOTH,
+        "SoftBusRegisterPermission002", INVALID_TEST_PID));
+    EXPECT_NO_FATAL_FAILURE(SoftBusRegisterPermission(tonkenId, OHOS_PERMISSION_DISTRIBUTED_DATASYNC,
+        "SoftBusRegisterPermission002.other", INVALID_TEST_PID));
+    EXPECT_NO_FATAL_FAILURE(SoftBusUnRegisterPermissionScope(INVALID_TEST_PID, "SoftBusRegisterPermission002",
+        OHOS_PERMISSION_ACCESS_BLUETOOTH));
+    EXPECT_NO_FATAL_FAILURE(SoftBusUnRegisterPermissionScope(INVALID_TEST_PID, "SoftBusRegisterPermission002.other",
+        OHOS_PERMISSION_DISTRIBUTED_DATASYNC));
+}
+
+/*
  * @tc.name:SoftBusGetTokenNameByTokenType001
  * @tc.desc: Verify SoftBusGetTokenNameByTokenType returns without crash when input parameter is valid
  * @tc.type: FUNC

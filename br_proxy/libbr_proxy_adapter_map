@@ -14,10 +14,10 @@
  */
 {
     global:
-        "ProxyChannelMgrGetAbilityName";
-        "StartAbility";
-        "Unrestricted";
-        "GetRunningProcessInformation";
+        ProxyChannelMgrGetAbilityName;
+        StartAbility;
+        Unrestricted;
+        GetRunningProcessInformation;
     local:
         *;
 };

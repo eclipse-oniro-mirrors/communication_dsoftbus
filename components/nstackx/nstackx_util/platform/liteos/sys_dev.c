@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,33 +13,45 @@
  * limitations under the License.
  */
 
+#include <arpa/inet.h>
+#include <ifaddrs.h>
 #include "nstackx_dev.h"
-#include "nstackx_util.h"
 #include "nstackx_error.h"
 #include "nstackx_log.h"
+#include "nstackx_util.h"
 #include "securec.h"
 
 #define TAG "nStackXDev"
 
-static int32_t GetConnectionTypeByDevName(const char *devName, uint32_t devNameLen, uint16_t *connectType)
+static int32_t GetConnectionTypeByDevName(const char *devName, uint32_t devNameLen, ConnectType *connectType)
 {
     int32_t ret = NSTACKX_EFAILED;
     uint32_t p2pNameLen = (uint32_t)strlen(P2P_DEV_NAME_PRE);
     uint32_t wlanNameLen = (uint32_t)strlen(WLAN_DEV_NAME_PRE);
+    uint32_t ethNameLen = (uint32_t)strlen(ETH_DEV_NAME_PRE);
+    uint32_t hmlNameLen = (uint32_t)strlen(HML_DEV_NAME_PRE);
 
     if (devNameLen >= p2pNameLen && memcmp(devName, P2P_DEV_NAME_PRE, p2pNameLen) == 0) {
         *connectType = CONNECT_TYPE_P2P;
         ret = NSTACKX_EOK;
         LOGI(TAG, "connType is P2P(%hu)", *connectType);
+    } else if (devNameLen >= hmlNameLen && memcmp(devName, HML_DEV_NAME_PRE, hmlNameLen) == 0) {
+        *connectType = CONNECT_TYPE_P2P;
+        LOGI(TAG, "connType is HMLP2P(%hu)", *connectType);
+        ret = NSTACKX_EOK;
     } else if (devNameLen >= wlanNameLen && memcmp(devName, WLAN_DEV_NAME_PRE, wlanNameLen) == 0) {
         *connectType = CONNECT_TYPE_WLAN;
         LOGI(TAG, "connType is WLAN(%hu)", *connectType);
         ret = NSTACKX_EOK;
+    } else if (devNameLen >= ethNameLen && memcmp(devName, ETH_DEV_NAME_PRE, ethNameLen) == 0) {
+        *connectType = CONNECT_TYPE_P2P;
+        ret = NSTACKX_EOK;
+        LOGI(TAG, "connType is eth(%hu)", *connectType);
     }
     return ret;
 }
 
-static int32_t GetInterfaceInfo(int32_t fd, int32_t option, struct ifreq *interface)
+static int32_t GetInterfaceInfo(int32_t fd, uint32_t option, struct ifreq *interface)
 {
     if (interface == NULL) {
         return NSTACKX_EINVAL;
@@ -71,7 +83,7 @@ static int32_t GetInterfaceNetMask(int32_t fd, struct ifreq *interface)
     return GetInterfaceInfo(fd, SIOCGIFNETMASK, interface);
 }
 
-int32_t GetInterfaceList(struct ifconf *ifc, struct ifreq *buf, uint32_t size)
+int32_t GetInterfaceList(struct ifconf *ifc, const struct ifreq *buf, uint32_t size)
 {
     int32_t fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) {
@@ -87,9 +99,9 @@ int32_t GetInterfaceList(struct ifconf *ifc, struct ifreq *buf, uint32_t size)
     return fd;
 }
 
-int32_t GetConnectionTypeByDev(const uint32_t sourceIp, uint16_t *connectType)
+int32_t GetConnectionTypeByDev(const uint32_t sourceIp, ConnectType *connectType)
 {
-    struct ifreq buf[INTERFACE_MAX];
+    struct ifreq buf[INTERFACE_MAX] = { 0 };
     struct ifconf ifc;
 
     uint32_t ethNameLen = (uint32_t)strlen(ETH_DEV_NAME_PRE);
@@ -130,6 +142,15 @@ L_ERROR:
     return NSTACKX_EFAILED;
 }
 
+int32_t GetConnectionTypeByIfIndex(uint32_t ifIdx, ConnectType *connectType)
+{
+    char ifName[IF_NAMESIZE];
+
+    if (if_indextoname(ifIdx, ifName) == NULL)
+        return NSTACKX_EFAILED;
+    return GetConnectionTypeByDevName(ifName, IF_NAMESIZE, connectType);
+}
+
 static int32_t FindDevByInterfaceIP(int32_t fd, struct ifconf ifc, struct ifreq buf[], uint32_t sourceIP)
 {
     int32_t i;
@@ -152,7 +173,7 @@ static int32_t FindDevByInterfaceIP(int32_t fd, struct ifconf ifc, struct ifreq 
 
 int32_t GetInterfaceNameByIP(uint32_t sourceIP, char *interfaceName, size_t nameLen)
 {
-    struct ifreq buf[INTERFACE_MAX];
+    struct ifreq buf[INTERFACE_MAX] = { 0 };
     struct ifconf ifc;
     int32_t devIndex;
     int32_t ret = NSTACKX_EOK;
@@ -198,7 +219,7 @@ static int32_t BindToDeviceInner(int32_t sockfd, const struct ifreq *ifBinding)
  */
 int32_t BindToDevice(SocketDesc sockfd, const struct sockaddr_in *localAddr)
 {
-    struct ifreq buf[INTERFACE_MAX];
+    struct ifreq buf[INTERFACE_MAX] = { 0 };
     struct ifconf ifc;
     struct ifreq *ifBinding = NULL;
     uint32_t ethNameLen = (uint32_t)strlen(ETH_DEV_NAME_PRE);
@@ -247,9 +268,9 @@ L_ERROR:
 
 int32_t GetIfBroadcastIp(const char *ifName, char *ipString, size_t ipStringLen)
 {
-    struct ifreq buf[INTERFACE_MAX];
+    struct ifreq buf[INTERFACE_MAX] = { 0 };
     struct ifconf ifc;
-    uint8_t foundIp = NSTACKX_FALSE;
+    uint8_t foundIp;
 
     if (ifName == NULL) {
         return NSTACKX_EFAILED;
@@ -262,6 +283,7 @@ int32_t GetIfBroadcastIp(const char *ifName, char *ipString, size_t ipStringLen)
 
     int32_t ifreqLen = (int32_t)sizeof(struct ifreq);
     int32_t interfaceNum = (int32_t)(ifc.ifc_len / ifreqLen);
+    foundIp = NSTACKX_FALSE;
     for (int32_t i = 0; i < interfaceNum && i < INTERFACE_MAX; i++) {
         if (strlen(buf[i].ifr_name) < strlen(ifName)) {
             continue;
@@ -314,7 +336,7 @@ static uint8_t IsValidInterface(const char *interfaceName)
 
 int32_t GetTargetInterface(const struct sockaddr_in *dstAddr, struct ifreq *localDev)
 {
-    struct ifreq buf[INTERFACE_MAX];
+    struct ifreq buf[INTERFACE_MAX] = { 0 };
     struct ifconf ifc;
     uint32_t localIp;
     uint32_t netMask;
@@ -378,7 +400,7 @@ void BindToDevInTheSameLan(SocketDesc sockfd, const struct sockaddr_in *sockAddr
 
 int32_t BindToTargetDev(SocketDesc sockfd, const char *targetInterfaceName)
 {
-    struct ifreq buf[INTERFACE_MAX];
+    struct ifreq buf[INTERFACE_MAX] = { 0 };
     struct ifconf ifc;
     int32_t ret = NSTACKX_EFAILED;
     int32_t fd = GetInterfaceList(&ifc, buf, sizeof(buf));

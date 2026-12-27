@@ -306,8 +306,7 @@ void TransDelItemByPackageName(const char *pkgName, int32_t pid)
     TRANS_LOGI(TRANS_CTRL, "del pkgName=%{public}s", pkgName);
 }
 
-SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetPkgNameBySessionName(
-    const char *sessionName, char *pkgName, uint16_t len)
+SOFTBUS_VISIBILITY int32_t TransGetPkgNameBySessionName(const char *sessionName, char *pkgName, uint16_t len)
 {
     if (sessionName == NULL || pkgName == NULL || len == 0) {
         TRANS_LOGE(TRANS_CTRL, "param error");
@@ -344,7 +343,7 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetPkgNameBySessionName(
     return SOFTBUS_TRANS_SESSION_NAME_NO_EXIST;
 }
 
-SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetUidAndPid(const char *sessionName, int32_t *uid, int32_t *pid)
+SOFTBUS_VISIBILITY int32_t TransGetUidAndPid(const char *sessionName, int32_t *uid, int32_t *pid)
 {
     if (sessionName == NULL || (uid == NULL && pid == NULL)) {
         return SOFTBUS_INVALID_PARAM;

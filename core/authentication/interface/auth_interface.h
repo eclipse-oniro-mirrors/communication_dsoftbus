@@ -37,7 +37,6 @@ int32_t AuthStartVerify(const AuthConnInfo *connInfo, const AuthVerifyParam *aut
     const AuthVerifyCallback *callback);
 int32_t AuthStartConnVerify(const AuthConnInfo *connInfo, uint32_t requestId, const AuthConnCallback *connCallback,
     const AuthConnVerifyParam *param);
-bool AuthIsCarPeerMultiUserPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint);
 void AuthHandleLeaveLNN(AuthHandle authHandle);
 int32_t AuthFlushDevice(const char *uuid, AuthLinkType type);
 int32_t AuthSendKeepaliveOption(const char *uuid, ModeCycle cycle);
@@ -52,6 +51,7 @@ void UnregGroupChangeListener(void);
 
 TrustedReturnType AuthHasTrustedRelation(void);
 bool AuthIsPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint);
+bool AuthIsCarPeerMultiUserPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint);
 bool IsAuthHasTrustedRelation(void);
 bool IsSameAccountDevice(const DeviceInfo *device);
 bool AuthHasSameAccountGroup(void);

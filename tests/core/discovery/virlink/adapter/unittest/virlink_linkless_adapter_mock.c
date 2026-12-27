@@ -21,8 +21,9 @@
 #include "auth_manager.h"
 #include "wifi_direct_manager.h"
 #include "lnn_distributed_net_ledger.h"
+#include "softbus_def.h"
 
-int32_t LnnConvertDlId(const char *srcId, IdCategory srcIdType, IdCategory dstIdType,
+SOFTBUS_SYMBOL_EXPORT int32_t LnnConvertDlId(const char *srcId, IdCategory srcIdType, IdCategory dstIdType,
     char *dstIdBuf, uint32_t dstIdBufLen)
 {
     (void)srcId;
@@ -51,7 +52,7 @@ SOFTBUS_SYMBOL_EXPORT void AuthDeviceGetLatestIdByUuid(const char *uuid, AuthLin
     }
 }
 
-int32_t AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
+SOFTBUS_SYMBOL_EXPORT int32_t AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
 {
     (void)authHandle;
     (void)dataInfo;
@@ -59,7 +60,7 @@ int32_t AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
 }
 
 static AuthManager g_testAuthMgr;
-AuthManager *GetAuthManagerByAuthId(int64_t authId)
+SOFTBUS_SYMBOL_EXPORT AuthManager *GetAuthManagerByAuthId(int64_t authId)
 {
     (void)authId;
     g_testAuthMgr.udid[0] = 'd';
@@ -72,13 +73,13 @@ void DelAuthManager(AuthManager *auth, int32_t type)
     (void)type;
 }
 
-void DelDupAuthManager(AuthManager *auth)
+SOFTBUS_SYMBOL_EXPORT void DelDupAuthManager(AuthManager *auth)
 {
     (void)auth;
 }
 
 static AuthTransListener g_authTransListenerMock;
-int32_t RegAuthTransListener(int32_t module, const AuthTransListener *listener)
+SOFTBUS_SYMBOL_EXPORT int32_t RegAuthTransListener(int32_t module, const AuthTransListener *listener)
 {
     if (listener == NULL) {
         return -1;

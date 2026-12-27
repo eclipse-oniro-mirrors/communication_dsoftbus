@@ -1134,12 +1134,14 @@ static int32_t CreateWDLinkInfo(uint32_t p2pRequestId, const struct WifiDirectLi
     if (ret != SOFTBUS_OK) {
         return ret;
     }
+    if (strcpy_s(linkInfo->networkId, NETWORK_ID_BUF_LEN, reqInfo.laneRequestInfo.networkId) != EOK) {
+        LNN_LOGE(LNN_LANE, "strcpy networkId failed");
+    }
     if (LnnGetRemoteStrInfo(reqInfo.laneRequestInfo.networkId, STRING_KEY_DEV_UDID,
         linkInfo->peerUdid, UDID_BUF_LEN) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "get udid error");
         isRaw = true;
     }
-
     if (isRaw) {
         return CreateRawWifiDirectInfo(link, linkInfo, &reqInfo);
     } else {
@@ -2321,6 +2323,12 @@ static void TryConcurrencyToConn(const LinkRequest *request, uint32_t laneLinkRe
             wifiDirectInfo->requestId) != SOFTBUS_OK) {
             LNN_LOGE(LNN_LANE, "pre link update reuse link lane req id fail");
         }
+        return;
+    }
+    if (IsServiceIdPreLinkByActionIdPacked(request->actionAddr)) {
+        wifiDirectInfo->connectType = WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML;
+        wifiDirectInfo->ipAddrType = IPV4;
+        LNN_LOGI(LNN_LANE, "serviceId is pre link by actionId, actionAddr=%{public}u", request->actionAddr);
     }
 }
 

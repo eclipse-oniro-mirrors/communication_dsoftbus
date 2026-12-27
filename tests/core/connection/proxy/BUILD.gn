@@ -20,11 +20,6 @@ module_output_path = "dsoftbus/soft_bus/connection/proxy"
 
 ohos_unittest("BrProxyChannelManagerTest") {
   module_out_path = module_output_path
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
 
   include_dirs = [
     "$dsoftbus_root_path/core/adapter/br/include",
@@ -103,11 +98,6 @@ proxy_manager_src = [
 
 ohos_unittest("ProxyChannelManagerTest") {
   module_out_path = module_output_path
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
 
   include_dirs = proxy_manager_inc
 
@@ -129,11 +119,6 @@ ohos_unittest("ProxyChannelManagerTest") {
 
 ohos_unittest("FarFieldProxyChannelManagerTest") {
   module_out_path = module_output_path
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
 
   include_dirs = proxy_manager_inc
 

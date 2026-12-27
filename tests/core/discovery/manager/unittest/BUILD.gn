@@ -46,7 +46,7 @@ ohos_unittest("DiscManagerTest") {
 
   deps = [
     "$dsoftbus_dfx_path:softbus_dfx",
-    "$dsoftbus_root_path/components/nstackx/nstackx_ctrl",
+    "$dsoftbus_root_path/components/nstackx/nstackx_ctrl:nstackx_ctrl",
     "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/sdk:softbus_client",
   ]
@@ -74,6 +74,7 @@ ohos_unittest("DiscManagerMockTest") {
     "coap_mock.cpp",
     "constraint_mock.cpp",
     "disc_manager_mock_test.cpp",
+    "lnn_devicename_mock.cpp",
     "nfc_mock.cpp",
     "usb_mock.cpp",
   ]
@@ -132,6 +133,7 @@ ohos_unittest("DiscManagerScreenTest") {
     "constraint_mock.cpp",
     "coap_mock.cpp",
     "disc_manager_screen_test.cpp",
+    "lnn_devicename_mock.cpp",
     "nfc_mock.cpp",
     "usb_mock.cpp",
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_adapter_virtual.cpp",
@@ -158,6 +160,7 @@ ohos_unittest("DiscManagerScreenTest") {
     "$dsoftbus_core_path/discovery/ble/virtual_link_ble/include",
     "$dsoftbus_root_path/core/discovery/nfc/dispatcher/include",
     "$dsoftbus_root_path/core/adapter/bus_center/include",
+    "$dsoftbus_root_path/adapter/common/bus_center/include",
     "$dsoftbus_root_path/adapter/common/bus_center/include",
   ]
 

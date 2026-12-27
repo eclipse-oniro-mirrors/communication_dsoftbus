@@ -71,7 +71,11 @@ void DataReceivedFuzzTest(FuzzedDataProvider &provider)
     const auto dataSize = provider.ConsumeIntegral<uint32_t>();
     auto data = provider.ConsumeBytes<uint8_t>(dataSize);
     auto *dataStr = reinterpret_cast<char *>(data.data());
-    g_proxyListener.onDataReceived(channelId, dataStr, data.size());
+    if (g_proxyListener.onDataReceived != nullptr) {
+        g_proxyListener.onDataReceived(channelId, dataStr, data.size());
+    } else {
+        CONN_LOGI(CONN_TEST, "proxy listener not registered, skip data received fuzz");
+    }
     SoftBusSleepMs(WAIT_CLEAE_TIME);
 }
 } // namespace OHOS

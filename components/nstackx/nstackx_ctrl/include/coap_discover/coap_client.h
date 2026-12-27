@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -27,6 +27,7 @@ extern "C" {
 #define COAP_SERVICE_DISCOVER_URI "service_discover"
 #define COAP_SERVICE_MSG_URI "service_msg"
 #define COAP_SERVICE_NOTIFICATION_URI "short_notification_message"
+#define COAP_SERVICE_DATA_URI "service_data"
 
 typedef struct {
     coap_proto_t proto;

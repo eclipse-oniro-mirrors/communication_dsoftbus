@@ -35,8 +35,7 @@ int InterfaceManager::UpdateInterface(InterfaceInfo::InterfaceType type, const U
     return updater(interfaces_[static_cast<int>(type)]);
 }
 
-SOFTBUS_DEFAULT_USED_EXPORT
-int InterfaceManager::ReadInterface(InterfaceInfo::InterfaceType type, const Reader &reader)
+SOFTBUS_DEFAULT_USED_EXPORT int InterfaceManager::ReadInterface(InterfaceInfo::InterfaceType type, const Reader &reader)
 {
     std::shared_lock lock(lock_);
     return reader(interfaces_[static_cast<int>(type)]);

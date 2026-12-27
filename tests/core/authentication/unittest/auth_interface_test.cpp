@@ -963,6 +963,36 @@ HWTEST_F(AuthOtherMockTest, IS_SAME_ACCOUNT_ID_TEST_004, TestSize.Level1)
 }
 
 /*
+ * @tc.name: CHECK_ACL_INFO_IS_ACCESSER_TEST_001
+ * @tc.desc: get local localUdid fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherMockTest, CHECK_ACL_INFO_IS_ACCESSER_TEST_001, TestSize.Level1)
+{
+    int32_t ret = CheckAclInfoIsAccesser(NULL, NULL);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    AuthACLInfo acl = {
+        .isServer = true,
+        .sourceUserId = 1,
+        .sinkUserId = 2,
+        .sourceTokenId = 3,
+        .sinkTokenId = 4,
+        .sourceUdid = { 'a', 'b' },
+        .sinkUdid = { 'c', 'd' },
+        .sourceAccountId = { 'e', 'f' },
+        .sinkAccountId = { 'g', 'h' },
+    };
+    ret = CheckAclInfoIsAccesser(&acl, NULL);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    bool isAccesser = true;
+    ret = CheckAclInfoIsAccesser(&acl, &isAccesser);
+    EXPECT_EQ(ret, SOFTBUS_NETWORK_GET_LOCAL_NODE_INFO_ERR);
+}
+
+/*
  * @tc.name: AUTH_OPEN_CONN_WITH_OTHER_OS_TYPE_TEST_001
  * @tc.desc: Verify that AuthOpenConnWithOtherOsType returns SOFTBUS_INVALID_PARAM when provided with
  *           null info, null networkId, or null callback.

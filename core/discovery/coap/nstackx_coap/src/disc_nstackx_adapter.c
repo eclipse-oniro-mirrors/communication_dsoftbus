@@ -342,6 +342,7 @@ static NSTACKX_Parameter g_nstackxCallBack = {
     .onMsgReceived = NULL,
     .onDFinderMsgReceived = NULL,
     .onNotificationReceived = OnNotificationReceived,
+    .onServiceDataReceived = NULL,
 };
 
 int32_t DiscCoapRegisterCb(const DiscInnerCallback *discCoapCb)

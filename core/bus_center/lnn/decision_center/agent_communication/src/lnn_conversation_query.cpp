@@ -1990,6 +1990,7 @@ static void FreeUnpackedMsg(UnpackedMsg *result)
 }
 
 void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
+void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
 {
     if (udid == nullptr || data == nullptr || length == 0) {
         LNN_LOGE(LNN_EVENT, "param invalid");

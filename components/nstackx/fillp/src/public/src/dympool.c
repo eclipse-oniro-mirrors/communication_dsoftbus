@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -51,7 +51,7 @@ DympoolType *DympCreatePool(int initSize, int maxSize, int itemSize, FILLP_BOOL 
 
     pool->currentSize = DympAskMoreMemory(pool, initSize, FILLP_FALSE);
     if (pool->currentSize <= 0) {
-        FILLP_LOGERR("Initial memory fail");
+        FILLP_LOGERR("initiate memory failed");
         goto CREATE_FAIL;
     }
 
@@ -162,7 +162,7 @@ static int DympExpandMemory(DympoolType *pool, int stepSizeWork)
     }
 
     pool->currentSize += itemCount;
-    if (itemCount != 0) {
+    if (itemCount) {
         mem->itemCnt = itemCount;
         FILLP_LOGINF("stepSize:%d, Current pool size:%d", itemCount, pool->currentSize);
     } else {
@@ -178,6 +178,9 @@ int DympAskMoreMemory(DympoolType *pool, int stepSize, int throttleGrow)
     int stepSizeWork = stepSize;
     int maxSizeRemain;
     int tempMax;
+#if FILLP_DYMM_THROTTLE_GROW
+    struct SpungeInstance *inst = SPUNGE_GET_CUR_INSTANCE();
+#endif
 
     FILLP_UNUSED_PARA(throttleGrow);
 
@@ -187,6 +190,19 @@ int DympAskMoreMemory(DympoolType *pool, int stepSize, int throttleGrow)
     }
 
     tempMax = pool->maxSize;
+
+    /* FILLP_DYMM_THROTTLE_GROW is always FALSE for PDTs other than ebackup, so windows
+        compilation issues: warning C4127: conditional expression is constant
+        As this is already anlaysed as part of PCLINT and disabled the warning 506, code is not
+        modified.
+    */
+#if FILLP_DYMM_THROTTLE_GROW
+    if (throttleGrow == FILLP_TRUE) {
+        if (inst->pcbList.list.size > FILLP_DYMM_THROTTLE_GROW_CONN_LIMIT) {
+            tempMax = (tempMax / ((FILLP_INT)inst->pcbList.list.size / FILLP_DYMM_THROTTLE_GROW_CONN_LIMIT));
+        }
+    }
+#endif
 
     maxSizeRemain = tempMax - pool->currentSize;
     if (maxSizeRemain <= 0) {
@@ -200,7 +216,6 @@ int DympAskMoreMemory(DympoolType *pool, int stepSize, int throttleGrow)
     return DympExpandMemory(pool, stepSizeWork);
 }
 
-
 int DympAlloc(DympoolType *pool, void **data, int throttleGrow)
 {
     DympItemType *tmp = FILLP_NULL_PTR;
@@ -208,7 +223,7 @@ int DympAlloc(DympoolType *pool, void **data, int throttleGrow)
     int i;
 
     if ((pool == FILLP_NULL_PTR) || (data == FILLP_NULL_PTR)) {
-        FILLP_LOGERR("MemPool pointer is invalid \n");
+        FILLP_LOGERR("MemPool pointer is invalid");
         return ERR_NULLPTR;
     }
 
@@ -239,11 +254,9 @@ void DympFree(void *data)
 
     item = (DympItemType *)DYMP_GET_ITEM_FROM_DATA(data);
     if (FillpQueuePush(item->mp, (void *)&item, FILLP_FALSE, 1) != ERR_OK) {
-        FILLP_LOGWAR("Mem Pool free enqueue Error \n");
+        FILLP_LOGWAR("Mem Pool free enqueue Error");
         return;
     }
-
-    return;
 }
 
 #ifdef __cplusplus

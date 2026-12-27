@@ -74,6 +74,14 @@ SOFTBUS_SYMBOL_EXPORT void SoftBusUnRegisterPermission(int32_t pid)
     (void)pid;
 }
 
+SOFTBUS_SYMBOL_EXPORT void SoftBusUnRegisterPermissionScope(int32_t pid, const char *pkgName,
+    const char *permissionName)
+{
+    (void)pid;
+    (void)pkgName;
+    (void)permissionName;
+}
+
 SOFTBUS_SYMBOL_EXPORT void SoftBusRegisterPermissionChangeCb(PermissionChangeCb cb)
 {
     (void)cb;

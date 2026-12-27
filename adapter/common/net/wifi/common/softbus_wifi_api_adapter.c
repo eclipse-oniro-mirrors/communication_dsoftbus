@@ -78,7 +78,8 @@ static int32_t ConvertWifiDevConfFromSoftBusWifiConf(const SoftBusWifiDevConf *r
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusGetWifiDeviceConfig(SoftBusWifiDevConf *configList, uint32_t *num)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SoftBusGetWifiDeviceConfig(
+    SoftBusWifiDevConf *configList, uint32_t *num)
 {
     WifiDeviceConfig *result = NULL;
     uint32_t wifiConfigSize;
@@ -132,7 +133,7 @@ SOFTBUS_VISIBILITY int32_t SoftBusGetWifiDeviceConfig(SoftBusWifiDevConf *config
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusConnectToDevice(const SoftBusWifiDevConf *wifiConfig)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusConnectToDevice(const SoftBusWifiDevConf *wifiConfig)
 {
     if (wifiConfig == NULL) {
         LNN_LOGE(LNN_STATE, "para wifiConfig is NULL");
@@ -153,7 +154,7 @@ SOFTBUS_VISIBILITY int32_t SoftBusConnectToDevice(const SoftBusWifiDevConf *wifi
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusDisconnectDevice(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDisconnectDevice(void)
 {
     return Disconnect();
 }
@@ -198,7 +199,7 @@ static int32_t FindFreeCallbackIndex(void)
     return i;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusRegisterWifiEvent(ISoftBusScanResult *cb)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusRegisterWifiEvent(ISoftBusScanResult *cb)
 {
     if (cb == NULL) {
         LNN_LOGE(LNN_STATE, "invalid para");
@@ -302,7 +303,7 @@ static bool IsScanResultCbEmpty(void)
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusUnRegisterWifiEvent(ISoftBusScanResult *cb)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusUnRegisterWifiEvent(ISoftBusScanResult *cb)
 {
     if (cb == NULL) {
         LNN_LOGE(LNN_STATE, "invalid para");
@@ -328,7 +329,7 @@ SOFTBUS_VISIBILITY int32_t SoftBusUnRegisterWifiEvent(ISoftBusScanResult *cb)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusGetChannelListFor5G(int32_t *channelList, int32_t num)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGetChannelListFor5G(int32_t *channelList, int32_t num)
 {
     if (channelList == NULL) {
         LNN_LOGW(LNN_STATE, "para channelList is NULL");
@@ -342,7 +343,7 @@ SOFTBUS_VISIBILITY int32_t SoftBusGetChannelListFor5G(int32_t *channelList, int3
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY SoftBusBand SoftBusGetLinkBand(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SoftBusBand SoftBusGetLinkBand(void)
 {
     WifiLinkedInfo result;
     if (GetLinkedInfo(&result) != WIFI_SUCCESS) {
@@ -359,7 +360,7 @@ SOFTBUS_VISIBILITY SoftBusBand SoftBusGetLinkBand(void)
     }
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusGetLinkedInfo(SoftBusWifiLinkedInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGetLinkedInfo(SoftBusWifiLinkedInfo *info)
 {
     if (info == NULL) {
         LNN_LOGE(LNN_STATE, "invalid para");
@@ -397,22 +398,22 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGetCurrentGroup(SoftBusWifiP2pGroupInfo *gr
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool SoftBusHasWifiDirectCapability(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool SoftBusHasWifiDirectCapability(void)
 {
     return true;
 }
 
-SOFTBUS_VISIBILITY bool SoftBusIsWifiTripleMode(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool SoftBusIsWifiTripleMode(void)
 {
     return false;
 }
 
-SOFTBUS_VISIBILITY char* SoftBusGetWifiInterfaceCoexistCap(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT char* SoftBusGetWifiInterfaceCoexistCap(void)
 {
     return NULL;
 }
 
-SOFTBUS_VISIBILITY bool SoftBusIsWifiActive(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool SoftBusIsWifiActive(void)
 {
     int wifiState = IsWifiActive();
     LNN_LOGI(LNN_STATE, "wifiState=%{public}d", wifiState);
@@ -432,7 +433,7 @@ SOFTBUS_SYMBOL_EXPORT bool SoftBusIsHotspotActive(void)
     return false;
 }
 
-SOFTBUS_VISIBILITY SoftBusWifiDetailState SoftBusGetWifiState(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SoftBusWifiDetailState SoftBusGetWifiState(void)
 {
     WifiDetailState wifiState;
     if (GetWifiDetailState(&wifiState) != WIFI_SUCCESS) {

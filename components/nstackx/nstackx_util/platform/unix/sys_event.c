@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,9 +13,9 @@
  * limitations under the License.
  */
 
+#include "nstackx_error.h"
 #include "nstackx_event.h"
 #include "nstackx_log.h"
-#include "nstackx_error.h"
 #include "nstackx_util.h"
 #include "securec.h"
 
@@ -73,7 +73,7 @@ int32_t PostEvent(const List *eventNodeChain, EpollDesc epollfd, EventHandle han
 
     ret = (int32_t)write(node->pipeFd[PIPE_IN], &event, sizeof(event));
     if (ret != (int32_t)sizeof(event)) {
-        LOGE(TAG, "failed to write to pipe: %d", errno);
+        LOGE(TAG, "failed to write to pipe fd %d errno: %d", node->pipeFd[PIPE_IN], errno);
         return NSTACKX_EFAILED;
     }
     return NSTACKX_EOK;

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -20,9 +20,7 @@
 
 int32_t CheckFdSetSize(SocketDesc sock)
 {
-    if (sock >= FD_SETSIZE) {
-        return NSTACKX_EFAILED;
-    }
+    (void)sock;
     return NSTACKX_EOK;
 }
 
@@ -31,12 +29,6 @@ int32_t CreateReceiverPipe(DFileSession *session)
     if (pipe(session->receiverPipe) < 0) {
         LOGE(TAG, "create pipe error: %d", errno);
         return NSTACKX_EFAILED;
-    }
-
-    /* Note: If the monitoring method is not select, this restriction should be removed */
-    if (session->receiverPipe[PIPE_OUT] >= FD_SETSIZE) {
-        LOGE(TAG, "pipe fd %d is too big for monitoring by select", session->receiverPipe[PIPE_OUT]);
-        goto L_ERR_FAILED;
     }
 
     for (uint32_t i = 0; i < PIPE_FD_NUM; i++) {
@@ -55,8 +47,7 @@ int32_t CreateReceiverPipe(DFileSession *session)
     }
     return NSTACKX_EOK;
 L_ERR_FAILED:
-    CloseDesc(session->receiverPipe[PIPE_OUT]);
-    CloseDesc(session->receiverPipe[PIPE_IN]);
+    DestroyReceiverPipe(session);
     return NSTACKX_EFAILED;
 }
 
@@ -67,4 +58,9 @@ void NotifyPipeEvent(const DFileSession *session)
     if (write(session->receiverPipe[PIPE_IN], &notify, sizeof(notify)) <= 0) {
         LOGE(TAG, "write to receiver pipe failed. errno %d", errno);
     }
+}
+
+int32_t NSendFile(BlockFrame *block, int tofd, int fromfd, int64_t offset, size_t count)
+{
+    return NSendFileUnix(block, tofd, fromfd, offset, count);
 }

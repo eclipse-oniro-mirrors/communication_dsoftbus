@@ -63,6 +63,8 @@ bool TransMultipathNeedDelReserve(SessionInfo *sessionNode, int32_t routeType, b
 bool TransMultipathDelReserveLinkDown(
     SessionInfo *sessionNode, const ClientSessionServer *server, ListNode *destroyList, int32_t routeType);
 
+int32_t TransMultipathSwapPrimaryAndReserve(int32_t sessionId, int32_t deadChannelId);
+
 void TransMultipathUpdateClosingState(SessionInfo *sessionNode, bool isClosing);
 
 /* ========== Event reporting ========== */
@@ -103,6 +105,8 @@ int32_t TransMultipathClearChannelSlotOnNode(SessionInfo *node, int32_t channelI
 
 int32_t TransMultipathGetOtherCtrlChannelOnNode(
     const SessionInfo *node, int32_t failChannelId, int32_t *altChannelId, int32_t *altChannelType);
+
+int32_t TransMultipathSwapPrimaryAndReserveOnNode(SessionInfo *node, int32_t deadChannelId);
 
 int32_t TransMultipathMarkUpOnNode(SessionInfo *node, int32_t routeType);
 

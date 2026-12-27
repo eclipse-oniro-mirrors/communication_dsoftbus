@@ -61,7 +61,7 @@ static int32_t InitStorageConfigPath(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnGetFullStoragePath(LnnFileId id, char *path, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnGetFullStoragePath(LnnFileId id, char *path, uint32_t len)
 {
     if (path == NULL) {
         LNN_LOGE(LNN_STATE, "path is null");
@@ -86,7 +86,7 @@ SOFTBUS_VISIBILITY int32_t LnnGetFullStoragePath(LnnFileId id, char *path, uint3
     return SOFTBUS_OK;
 }
 
-int32_t LnnRemoveStorageConfigPath(LnnFileId id)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnRemoveStorageConfigPath(LnnFileId id)
 {
     char filePath[SOFTBUS_MAX_PATH_LEN] = {0};
     if (LnnGetFullStoragePath(id, filePath, SOFTBUS_MAX_PATH_LEN) != SOFTBUS_OK) {
