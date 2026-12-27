@@ -50,11 +50,6 @@ public:
 void LnnConversationQueryMockTest::SetUpTestCase()
 {
     ResetConversationQueryMockFlags();
-    SetMockAuthManager(nullptr);
-    {
-        std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
-        g_nearFieldChannelVec.clear();
-    }
 }
 
 void LnnConversationQueryMockTest::TearDownTestCase() { }
@@ -62,6 +57,11 @@ void LnnConversationQueryMockTest::TearDownTestCase() { }
 void LnnConversationQueryMockTest::SetUp()
 {
     ResetConversationQueryMockFlags();
+    SetMockAuthManager(nullptr);
+    {
+        std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
+        g_nearFieldChannelVec.clear();
+    }
 }
 
 void LnnConversationQueryMockTest::TearDown()
