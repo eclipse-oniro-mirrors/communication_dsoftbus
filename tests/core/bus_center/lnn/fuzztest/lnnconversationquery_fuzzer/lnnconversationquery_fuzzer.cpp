@@ -539,7 +539,7 @@ bool LnnNearFieldChannelTest(FuzzedDataProvider &provider)
     OnLaneAllocSuccess(laneHandle, nullptr);
     OnLaneAllocFail(laneHandle, provider.ConsumeIntegral<int32_t>());
     DelNearFieldChannelNodeByLaneHandle(laneHandle);
-    DelSendMsgCacheByNetworkId(networkId.c_str());
+    DelSendMsgCache(networkId.c_str());
     return true;
 }
 
