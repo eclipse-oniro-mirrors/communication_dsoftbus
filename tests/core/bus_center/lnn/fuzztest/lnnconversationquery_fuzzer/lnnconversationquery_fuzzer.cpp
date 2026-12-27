@@ -509,7 +509,7 @@ bool LnnAckWaitTest(FuzzedDataProvider &provider)
     uint32_t msgId = provider.ConsumeIntegral<uint32_t>();
     (void)AddAckWaitItem(msgId, udid.c_str(), &info);
     (void)AddAckWaitItem(msgId, udid.c_str(), &info);
-    HandleAckReceived(msgId, provider.ConsumeIntegral<int32_t>());
+    CompleteAckWait(msgId, provider.ConsumeIntegral<int32_t>());
     (void)WaitForAck(msgId);
     (void)WaitForAck(provider.ConsumeIntegral<uint32_t>());
     RemoveAckWaitItem(msgId, provider.ConsumeBool());
@@ -534,7 +534,7 @@ bool LnnNearFieldChannelTest(FuzzedDataProvider &provider)
         provider.ConsumeIntegralInRange<uint32_t>(1, FUZZ_CACHE_MSG_MAX_LEN));
     std::string udid = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(0, MAX_FUZZ_STR_LEN));
-    SendParam cacheParam = { udid.c_str(), &info, msg.c_str(), static_cast<uint32_t>(msg.size()) };
+    SendParam cacheParam = { udid.c_str(), &info, msg.c_str(), static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
     (void)AddSendMsgCache(cacheParam, networkId.c_str());
     OnLaneAllocSuccess(laneHandle, nullptr);
     OnLaneAllocFail(laneHandle, provider.ConsumeIntegral<int32_t>());
@@ -572,7 +572,7 @@ bool LnnNearFieldDataRecvTest(FuzzedDataProvider &provider)
     if (strncpy_s(authManager.udid, UDID_BUF_LEN, udid.c_str(), udid.size()) != EOK) {
         return false;
     }
-    ProcessNearFieldReceivedData(&authManager, &transData, &header);
+    ProcessNearFieldReceivedData(FUZZ_ONLINE_NETWORK_ID, &transData, &header);
     OnNearFieldDisconnected(authHandle);
     return true;
 }
@@ -654,14 +654,13 @@ bool LnnMsgIdAndSendTest(FuzzedDataProvider &provider)
     std::string msg = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_MSG_MAX_LEN));
     uint32_t msgId = 0;
-    (void)GetMsgId(provider.ConsumeBool(), provider.ConsumeIntegral<uint32_t>(), &msgId, udid.c_str(), &info);
-    SendMsgData msgData = { msg.c_str(), static_cast<uint32_t>(msg.size()) };
-    (void)LnnSendCtrlMsgByFarField(&msgData, udid.c_str(), &info, nullptr, nullptr);
+    SendParam farFieldParam = { udid.c_str(), &info, msg.c_str(), static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
+    (void)LnnSendCtrlMsgByFarField(farFieldParam, udid.c_str(), nullptr, nullptr);
     AckMsgInfo ackInfo = { true, provider.ConsumeIntegral<uint32_t>(), provider.ConsumeIntegral<int32_t>() };
-    (void)LnnSendCtrlMsgByFarField(&msgData, udid.c_str(), &info, &ackInfo, nullptr);
-    SendParam nearFieldParam = { udid.c_str(), &info, msg.c_str(), static_cast<uint32_t>(msg.size()) };
+    (void)LnnSendCtrlMsgByFarField(farFieldParam, udid.c_str(), &ackInfo, nullptr);
+    SendParam nearFieldParam = { udid.c_str(), &info, msg.c_str(), static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
     (void)LnnSendCtrlMsgByNearField(nearFieldParam, networkId.c_str());
-    (void)SendNearFieldMsg(msg.c_str(), static_cast<uint32_t>(msg.size()), networkId.c_str(), &info, nullptr);
+    (void)SendNearFieldMsg(nearFieldParam, networkId.c_str(), nullptr);
 
     CloudMsgOutput output = { nullptr, 0 };
     (void)PackAndCompressCloudMsg(msg.c_str(), static_cast<uint32_t>(msg.size()), &info, &output, nullptr);
@@ -692,8 +691,7 @@ bool LnnSendNearFieldMsgDeepTest(FuzzedDataProvider &provider)
     std::string msg = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(1, FUZZ_UNPACK_DATA_MAX_LEN));
     AckMsgInfo ackInfo = { true, provider.ConsumeIntegral<uint32_t>(), provider.ConsumeIntegral<int32_t>() };
-    (void)SendNearFieldMsg(msg.c_str(), static_cast<uint32_t>(msg.size()), FUZZ_ONLINE_NETWORK_ID3,
-        &info, &ackInfo);
+    (void)SendNearFieldMsg(nearFieldParam, FUZZ_ONLINE_NETWORK_ID3, &ackInfo);
     return true;
 }
 
@@ -767,9 +765,9 @@ bool LnnCacheAndReplayTest(FuzzedDataProvider &provider)
     const char *udid = "test_udid";
     std::string data = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(1, FUZZ_CACHE_MSG_MAX_LEN));
-    (void)AddMsgToCache(udid, data.c_str(), static_cast<uint32_t>(data.size()), &info,
+    (void)AddReceivedMsgCache(udid, data.c_str(), static_cast<uint32_t>(data.size()), &info,
         static_cast<ConversationChannelType>(provider.ConsumeIntegralInRange<int32_t>(0, CONVERSATION_MAX - 1)));
-    (void)AddMsgToCache(udid, data.c_str(), 0, &info, CONVERSATION_FAR_FIELD_PUSH);
+    (void)AddReceivedMsgCache(udid, data.c_str(), 0, &info, CONVERSATION_FAR_FIELD_PUSH);
     uint32_t msgId = provider.ConsumeIntegral<uint32_t>();
     (void)CheckAndUpdateReplay(udid, msgId);
     (void)CheckAndUpdateReplay(udid, msgId);
@@ -777,7 +775,7 @@ bool LnnCacheAndReplayTest(FuzzedDataProvider &provider)
     std::vector<uint32_t> recentMsgIds = { provider.ConsumeIntegral<uint32_t>(), msgId };
     (void)IsMsgIdInRecentList(recentMsgIds, msgId, udid);
     ProcessCachedMessages(&info);
-    CloudQueryMsgCacheVec tempVec;
+    std::vector<CloudQueryMsgCache> tempVec;
     CloudQueryMsgCache node;
     (void)memset_s(&node, sizeof(CloudQueryMsgCache), 0, sizeof(CloudQueryMsgCache));
     node.data = static_cast<char *>(SoftBusCalloc(FUZZ_CACHE_NODE_DATA_SIZE));
@@ -817,7 +815,6 @@ bool LnnSupportAndInfoTest(FuzzedDataProvider &provider)
     (void)GetDeviceNodeInfo(deviceId.c_str(), &remoteInfo);
     (void)PrintAndGetDeviceNodeInfo(provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_PRINT_LEN_MAX),
         deviceId.c_str(), &remoteInfo);
-    (void)GetDeviceIdByUdid(deviceId.c_str(), &remoteInfo);
     LnnEventExtra extra = { 0 };
     DfxRecordPostConversationData(provider.ConsumeIntegralInRange<uint64_t>(0, FUZZ_DFX_BEGIN_TIME_MAX),
         provider.ConsumeIntegral<int32_t>(), &extra);
@@ -840,15 +837,15 @@ bool LnnProcessReceivedDataTest(FuzzedDataProvider &provider)
         provider.ConsumeIntegralInRange<uint32_t>(0, MAX_FUZZ_STR_LEN));
     std::string actualMsg = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(1, FUZZ_CACHE_MSG_MAX_LEN));
-    ProcessReceivedDataInput input = { udid.c_str(), &info, actualMsg.c_str(),
-        static_cast<uint32_t>(actualMsg.size()),
+    UnpackedMsg result;
+    (void)memset_s(&result, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
+    result.msg = actualMsg.c_str();
+    result.msgLen = static_cast<uint32_t>(actualMsg.size());
+    (void)CheckAndSendPrimaryUserAck(udid.c_str(), &info, provider.ConsumeIntegral<uint32_t>());
+    (void)ProcessFarFieldReceivedMsg(udid.c_str(), provider.ConsumeIntegral<uint32_t>(), &result);
+    (void)ProcessNearFieldUnpackedMsg(FUZZ_ONLINE_NETWORK_ID,
         static_cast<ConversationChannelType>(provider.ConsumeIntegralInRange<int32_t>(0, CONVERSATION_MAX - 1)),
-        provider.ConsumeIntegral<uint32_t>() };
-    (void)CheckAndSendPrimaryUserAck(&input);
-    (void)ProcessReceivedCloudQueryData(&input);
-    ProcessReceivedDataInput emptyInput = { udid.c_str(), &info, nullptr, 0,
-        CONVERSATION_FAR_FIELD_PUSH, provider.ConsumeIntegral<uint32_t>() };
-    (void)ProcessReceivedCloudQueryData(&emptyInput);
+        provider.ConsumeIntegral<uint32_t>(), &result);
     return true;
 }
 
@@ -866,6 +863,63 @@ bool LnnTryAggregateFragmentTest(FuzzedDataProvider &provider)
     }
     return true;
 }
+bool LnnOnRecvConversationSyncInfoTest(FuzzedDataProvider &provider)
+{
+    std::string networkId = provider.ConsumeBytesAsString(
+        provider.ConsumeIntegralInRange<uint32_t>(0, NETWORK_ID_BUF_LEN - 1));
+    uint32_t len = provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_CLOUD_PAYLOAD_MAX_LEN);
+    std::vector<uint8_t> msg = provider.ConsumeBytes<uint8_t>(len);
+    OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION, networkId.c_str(), msg.data(), len);
+    return true;
+}
+
+bool LnnUnpackAndProcessTest(FuzzedDataProvider &provider)
+{
+    ConversationBusiness info;
+    if (!FillConversationBusiness(provider, info)) {
+        return false;
+    }
+    std::string payload = provider.ConsumeBytesAsString(
+        provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_UNPACK_DATA_MAX_LEN));
+    UnpackedMsg result;
+    (void)memset_s(&result, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
+    if (UnpackReceivedMsg(reinterpret_cast<const uint8_t *>(payload.c_str()),
+        static_cast<uint32_t>(payload.size()), &result) == SOFTBUS_OK) {
+        (void)DeliverMsgToBusiness(FUZZ_ONLINE_NETWORK_ID, CONVERSATION_NEAR_FIELD_SYNC_INFO, &result);
+        FreeUnpackedMsg(&result);
+    }
+    return true;
+}
+
+bool LnnSendCtrlMsgBySyncInfoTest(FuzzedDataProvider &provider)
+{
+    ConversationBusiness info;
+    if (!FillConversationBusiness(provider, info)) {
+        return false;
+    }
+    std::string networkId = provider.ConsumeBytesAsString(
+        provider.ConsumeIntegralInRange<uint32_t>(0, NETWORK_ID_BUF_LEN - 1));
+    std::string msg = provider.ConsumeBytesAsString(
+        provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_MSG_MAX_LEN));
+    SendParam param = { networkId.c_str(), &info, msg.c_str(),
+        static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
+    AckMsgInfo ackInfo = { provider.ConsumeBool(), provider.ConsumeIntegral<uint32_t>(),
+        provider.ConsumeIntegral<int32_t>() };
+    (void)LnnSendCtrlMsgBySyncInfo(param, networkId.c_str(),
+        provider.ConsumeBool() ? &ackInfo : nullptr);
+    return true;
+}
+
+bool LnnIsReplayMsgTest(FuzzedDataProvider &provider)
+{
+    std::string networkId = provider.ConsumeBytesAsString(
+        provider.ConsumeIntegralInRange<uint32_t>(0, NETWORK_ID_BUF_LEN - 1));
+    uint32_t msgId = provider.ConsumeIntegral<uint32_t>();
+    (void)IsReplayMsg(networkId.c_str(), msgId);
+    (void)IsReplayMsg(nullptr, msgId);
+    return true;
+}
+
 } // namespace OHOS
 
 /* Fuzzer entry point */
@@ -902,5 +956,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     OHOS::LnnSupportAndInfoTest(provider);
     OHOS::LnnProcessReceivedDataTest(provider);
     OHOS::LnnTryAggregateFragmentTest(provider);
+    OHOS::LnnOnRecvConversationSyncInfoTest(provider);
+    OHOS::LnnUnpackAndProcessTest(provider);
+    OHOS::LnnSendCtrlMsgBySyncInfoTest(provider);
+    OHOS::LnnIsReplayMsgTest(provider);
     return 0;
 }
