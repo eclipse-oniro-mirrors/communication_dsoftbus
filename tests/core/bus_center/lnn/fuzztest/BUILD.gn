@@ -18,6 +18,7 @@ group("fuzztest") {
     "handleconversationregisterlistener_fuzzer:HandleConversationRegisterListenerFuzzTest",
     "handleconversationremovelistener_fuzzer:HandleConversationRemoveListenerFuzzTest",
     "handlegettrusteddevices_fuzzer:HandleGetTrustedDevicesFuzzTest",
+    "lnnconversationquery_fuzzer:LnnConversationQueryFuzzTest",
     "lnnnetbuilder_fuzzer:LnnNetBuilderFuzzTest",
     "lnnslecapability_fuzzer:LnnSleCapabilityFuzzTest",
     "lnnsyncinfomanager_fuzzer:LnnSyncInfoManagerFuzzTest",

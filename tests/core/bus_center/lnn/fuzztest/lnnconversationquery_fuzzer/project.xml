@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fuzz_config>
+  <fuzztest>
+    <!-- LnnConversationQuery fuzzer for agent_communication module -->
+    <coverage_files>
+      lnn_conversation_query.cpp
+      lnn_cloud_query_fragment.c
+      lnn_fragment_recv.c
+    </coverage_files>
+  </fuzztest>
+</fuzz_config>
