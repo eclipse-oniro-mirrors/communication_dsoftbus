@@ -52,6 +52,7 @@ constexpr int32_t LANE_REQUEST_ID = 0;
 constexpr uint32_t AUTH_REQUEST_ID = 1;
 constexpr uint32_t P2P_REQ_ID = 0;
 constexpr uint32_t NEW_P2P_REQ_ID = 1;
+constexpr uint32_t CREATE_WD_REQ_ID = 100;
 
 static SoftBusCond g_cond = {0};
 static SoftBusMutex g_lock = {0};
@@ -158,6 +159,19 @@ int32_t LnnSyncPtkFailed(const char *networkId)
 {
     (void)networkId;
     return SOFTBUS_INVALID_PARAM;
+}
+
+static void FillWdLinkReqNetworkId(uint32_t p2pRequestId, char fillChar)
+{
+    P2pLinkReqList *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, g_p2pLinkList, P2pLinkReqList, node) {
+        if (item->p2pInfo.p2pRequestId == p2pRequestId) {
+            (void)memset_s(item->laneRequestInfo.networkId, sizeof(item->laneRequestInfo.networkId), fillChar,
+                sizeof(item->laneRequestInfo.networkId));
+            item->laneRequestInfo.isSupportIpv6 = false;
+            return;
+        }
+    }
 }
 
 static void OnLaneLinkFail(uint32_t reqId, int32_t reason, LaneLinkType linkType)
@@ -1245,6 +1259,97 @@ HWTEST_F(LNNLaneLinkP2pTest, CREATE_WD_LINK_INFO_TEST_001, TestSize.Level1)
     char peerIp[IP_LEN] = "127.1.1.1";
     bool result = IsMetaAuthExist(peerIp);
     EXPECT_FALSE(result);
+}
+
+/*
+* @tc.name: CREATE_WD_LINK_INFO_TEST_002
+* @tc.desc: CreateWDLinkInfo test networkId is copied to linkInfo when request networkId is not empty
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkP2pTest, CREATE_WD_LINK_INFO_TEST_002, TestSize.Level1)
+{
+    struct WifiDirectLink link;
+    (void)memset_s(&link, sizeof(struct WifiDirectLink), 0, sizeof(struct WifiDirectLink));
+    (void)strcpy_s(link.localIp, sizeof(link.localIp), "127.1.1.1");
+    (void)strcpy_s(link.remoteIp, sizeof(link.remoteIp), "127.1.1.2");
+    link.linkType = WIFI_DIRECT_LINK_TYPE_HML;
+    LaneLinkInfo linkInfo;
+    (void)memset_s(&linkInfo, sizeof(LaneLinkInfo), 0, sizeof(LaneLinkInfo));
+    LinkRequest request = {};
+    (void)strcpy_s(request.peerNetworkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID);
+    request.linkType = LANE_HML;
+    request.pid = ASYNCSUCC;
+    LaneLinkCb callback = {0};
+    int32_t ret = AddP2pLinkReqItem(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID, LANE_REQUEST_ID, &request, &callback);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    ret = CreateWDLinkInfo(CREATE_WD_REQ_ID, &link, &linkInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(linkInfo.type, LANE_HML);
+    EXPECT_STREQ(linkInfo.networkId, NODE_NETWORK_ID);
+    ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+* @tc.name: CREATE_WD_LINK_INFO_TEST_003
+* @tc.desc: CreateWDLinkInfo test with empty request networkId
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkP2pTest, CREATE_WD_LINK_INFO_TEST_003, TestSize.Level1)
+{
+    struct WifiDirectLink link;
+    (void)memset_s(&link, sizeof(struct WifiDirectLink), 0, sizeof(struct WifiDirectLink));
+    (void)strcpy_s(link.remoteIp, sizeof(link.remoteIp), "127.1.1.2");
+    link.linkType = WIFI_DIRECT_LINK_TYPE_HML;
+    LaneLinkInfo linkInfo;
+    (void)memset_s(&linkInfo, sizeof(LaneLinkInfo), 0, sizeof(LaneLinkInfo));
+    LinkRequest request = {};
+    request.linkType = LANE_HML;
+    request.pid = ASYNCSUCC;
+    LaneLinkCb callback = {0};
+    int32_t ret = AddP2pLinkReqItem(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID, LANE_REQUEST_ID, &request, &callback);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    ret = CreateWDLinkInfo(CREATE_WD_REQ_ID, &link, &linkInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(linkInfo.type, LANE_HML_RAW);
+    EXPECT_EQ(linkInfo.networkId[0], '\0');
+    ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+* @tc.name: CREATE_WD_LINK_INFO_TEST_004
+* @tc.desc: CreateWDLinkInfo test continue to build link info when copy networkId fails
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkP2pTest, CREATE_WD_LINK_INFO_TEST_004, TestSize.Level1)
+{
+    struct WifiDirectLink link;
+    (void)memset_s(&link, sizeof(struct WifiDirectLink), 0, sizeof(struct WifiDirectLink));
+    link.linkType = WIFI_DIRECT_LINK_TYPE_P2P;
+    LaneLinkInfo linkInfo;
+    (void)memset_s(&linkInfo, sizeof(LaneLinkInfo), 0, sizeof(LaneLinkInfo));
+    LinkRequest request = {};
+    (void)strcpy_s(request.peerNetworkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID);
+    request.linkType = LANE_P2P;
+    LaneLinkCb callback = {0};
+    int32_t ret = AddP2pLinkReqItem(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID, LANE_REQUEST_ID, &request, &callback);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    FillWdLinkReqNetworkId(CREATE_WD_REQ_ID, 'A');
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    ret = CreateWDLinkInfo(CREATE_WD_REQ_ID, &link, &linkInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(linkInfo.type, LANE_HML_RAW);
+    ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
 /*

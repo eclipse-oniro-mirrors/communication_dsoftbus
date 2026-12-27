@@ -1149,11 +1149,13 @@ HWTEST_F(LNNTransLaneMockTest, LNN_HANDLE_LANE_FREE_UNUSED_LINK_003, TestSize.Le
 HWTEST_F(LNNTransLaneMockTest, LNN_HANDLE_LANE_FREE_UNUSED_LINK_004, TestSize.Level1)
 {
     NiceMock<LaneDepsInterfaceMock> laneMock;
+    NiceMock<LnnWifiAdpterInterfaceMock> lnnMock;
     uint32_t laneReqId = 1;
     LaneLinkInfo info = {
         .type = LANE_P2P,
     };
     EXPECT_CALL(laneMock, LnnGetNetworkIdByUdid).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_CALL(lnnMock, LnnDisconnectP2p).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_NO_FATAL_FAILURE(FreeUnusedLink(laneReqId, &info));
 }
 
@@ -1174,6 +1176,82 @@ HWTEST_F(LNNTransLaneMockTest, LNN_HANDLE_LANE_FREE_UNUSED_LINK_005, TestSize.Le
     EXPECT_CALL(laneMock, LnnGetNetworkIdByUdid).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(lnnMock, LnnDisconnectP2p).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_NO_FATAL_FAILURE(FreeUnusedLink(laneReqId, &info));
+}
+
+/*
+* @tc.name: LNN_HANDLE_LANE_FREE_UNUSED_LINK_006
+* @tc.desc: free unused link with p2p type and request node not found, disconnect by linkInfo networkId
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNTransLaneMockTest, LNN_HANDLE_LANE_FREE_UNUSED_LINK_006, TestSize.Level1)
+{
+    NiceMock<LnnWifiAdpterInterfaceMock> lnnMock;
+    uint32_t laneReqId = 1;
+    LaneLinkInfo info = {};
+    info.type = LANE_P2P;
+    EXPECT_EQ(EOK, strcpy_s(info.networkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID_C));
+    EXPECT_CALL(lnnMock, LnnDisconnectP2p(StrEq(NODE_NETWORK_ID_C), laneReqId))
+        .Times(1)
+        .WillOnce(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(FreeUnusedLink(laneReqId, &info));
+}
+
+/*
+* @tc.name: LNN_HANDLE_LANE_FREE_UNUSED_LINK_007
+* @tc.desc: free unused link with hml type and request node not found, disconnect by linkInfo networkId
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNTransLaneMockTest, LNN_HANDLE_LANE_FREE_UNUSED_LINK_007, TestSize.Level1)
+{
+    NiceMock<LnnWifiAdpterInterfaceMock> lnnMock;
+    uint32_t laneReqId = 1;
+    LaneLinkInfo info = {};
+    info.type = LANE_HML;
+    EXPECT_EQ(EOK, strcpy_s(info.networkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID_C));
+    EXPECT_CALL(lnnMock, LnnDisconnectP2p(StrEq(NODE_NETWORK_ID_C), laneReqId))
+        .Times(1)
+        .WillOnce(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(FreeUnusedLink(laneReqId, &info));
+}
+
+/*
+* @tc.name: LNN_HANDLE_LANE_FREE_UNUSED_LINK_008
+* @tc.desc: free unused link with request node found, disconnect by reqInfo networkId instead of linkInfo networkId
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNTransLaneMockTest, LNN_HANDLE_LANE_FREE_UNUSED_LINK_008, TestSize.Level1)
+{
+    NiceMock<LaneDepsInterfaceMock> mock;
+    NiceMock<TransLaneDepsInterfaceMock> laneMock;
+    NiceMock<LnnWifiAdpterInterfaceMock> lnnMock;
+    LaneInterface *transObj = TransLaneGetInstance();
+    EXPECT_TRUE(transObj != nullptr);
+    LaneResource resourceItem = {};
+    resourceItem.link.type = LANE_HML;
+    resourceItem.clientRef = 1;
+    MockAllocLaneByQos(mock, laneMock, resourceItem);
+    LaneAllocInfo allocInfo = {};
+    allocInfo.type = LANE_TYPE_TRANS;
+    EXPECT_EQ(EOK, strcpy_s(allocInfo.networkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID));
+    g_listenerCb.onLaneAllocSuccess = OnLaneAllocSuccessHml;
+    SetIsNeedCondWait();
+    int32_t ret = transObj->allocLaneByQos(LANE_REQ_ID_ONE, (const LaneAllocInfo *)&allocInfo, &g_listenerCb);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    CondWait();
+
+    LaneLinkInfo info = {};
+    info.type = LANE_HML;
+    EXPECT_EQ(EOK, strcpy_s(info.networkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID_C));
+    EXPECT_CALL(lnnMock, LnnDisconnectP2p(StrEq(NODE_NETWORK_ID), LANE_REQ_ID_ONE))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(FreeUnusedLink(LANE_REQ_ID_ONE, &info));
+
+    EXPECT_EQ(transObj->freeLane(LANE_REQ_ID_ONE), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(NotifyFreeLaneResult(LANE_REQ_ID_ONE, SOFTBUS_OK));
 }
 
 /*
