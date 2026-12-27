@@ -48,6 +48,8 @@ typedef struct {
     int32_t laneCheckLinkValidRet;
     int32_t regSyncInfoHandlerRet;
     int32_t dataSliceRet;
+    int32_t fragmentWriteRet;
+    int32_t fragmentParseRet;
     bool aggregateComplete;
     uint32_t aggregateMsgId;
     bool isProcExist;

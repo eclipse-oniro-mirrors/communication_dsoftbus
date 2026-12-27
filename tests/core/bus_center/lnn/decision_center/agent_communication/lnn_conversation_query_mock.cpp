@@ -79,6 +79,8 @@ void ResetConversationQueryMockFlags(void)
     g_flags.laneCheckLinkValidRet = SOFTBUS_OK;
     g_flags.regSyncInfoHandlerRet = SOFTBUS_OK;
     g_flags.dataSliceRet = SOFTBUS_OK;
+    g_flags.fragmentWriteRet = SOFTBUS_OK;
+    g_flags.fragmentParseRet = SOFTBUS_OK;
     g_flags.aggregateComplete = false;
     g_flags.aggregateMsgId = 1;
     (void)memset_s(&g_mockRemoteNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
@@ -486,6 +488,9 @@ static uint32_t ReadBe32(const uint8_t *buf)
 
 int32_t WriteFragmentHeader(uint8_t *buffer, uint32_t bufferLen, const DataFragmentInfo *header)
 {
+    if (g_flags.fragmentWriteRet != SOFTBUS_OK) {
+        return g_flags.fragmentWriteRet;
+    }
     if (buffer == nullptr || header == nullptr || bufferLen < FRAGMENT_HEADER_LEN) {
         return SOFTBUS_INVALID_PARAM;
     }
@@ -498,6 +503,9 @@ int32_t WriteFragmentHeader(uint8_t *buffer, uint32_t bufferLen, const DataFragm
 
 int32_t ParseFragmentHeader(const uint8_t *data, uint32_t dataLen, DataFragmentInfo *header)
 {
+    if (g_flags.fragmentParseRet != SOFTBUS_OK) {
+        return g_flags.fragmentParseRet;
+    }
     if (data == nullptr || header == nullptr || dataLen < FRAGMENT_HEADER_LEN) {
         return SOFTBUS_INVALID_PARAM;
     }
