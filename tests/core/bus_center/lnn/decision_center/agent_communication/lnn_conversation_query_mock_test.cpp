@@ -30,31 +30,14 @@ static constexpr int64_t TEST_DIFFERENT_ACCOUNT_ID = 999;
 static constexpr int32_t TEST_NON_PRIMARY_USER_ID = 1;
 static constexpr int32_t TEST_AUTH_ID = 100;
 static constexpr int32_t TEST_INVALID_AUTH_ID = -1;
-static constexpr uint32_t TEST_MSG_ID_500 = 500;
-static constexpr uint32_t TEST_MSG_ID_601 = 601;
-static constexpr uint32_t TEST_MSG_ID_602 = 602;
-static constexpr uint32_t TEST_MSG_ID_701 = 701;
-static constexpr uint32_t TEST_MSG_ID_702 = 702;
-static constexpr uint32_t TEST_MSG_ID_703 = 703;
-static constexpr uint32_t TEST_MSG_ID_801 = 801;
-static constexpr uint32_t TEST_MSG_ID_802 = 802;
-static constexpr uint32_t TEST_MSG_ID_803 = 803;
-static constexpr uint32_t TEST_MSG_ID_804 = 804;
-static constexpr uint32_t TEST_MSG_ID_910 = 910;
-static constexpr uint32_t TEST_MSG_ID_911 = 911;
-static constexpr uint32_t TEST_MSG_ID_999 = 999;
+static constexpr uint32_t TEST_MSG_ID = 500;
+static constexpr uint32_t TEST_MSG_ID_ALT = 501;
+static constexpr uint32_t TEST_MSG_ID_DUP = 900;
+static constexpr uint32_t TEST_MSG_ID_DUP2 = 901;
 static constexpr uint32_t TEST_ACK_ERR_CODE = 12345;
-static constexpr uint32_t TEST_LANE_HANDLE_55555 = 55555;
-static constexpr uint32_t TEST_LANE_HANDLE_77777 = 77777;
-static constexpr uint32_t TEST_LANE_HANDLE_77778 = 77778;
-static constexpr uint32_t TEST_LANE_HANDLE_77779 = 77779;
-static constexpr uint32_t TEST_LANE_HANDLE_88801 = 88801;
-static constexpr uint32_t TEST_LANE_HANDLE_88802 = 88802;
-static constexpr uint32_t TEST_LANE_HANDLE_88888 = 88888;
-static constexpr uint32_t TEST_LANE_HANDLE_99901 = 99901;
+static constexpr uint32_t TEST_LANE_HANDLE = 55555;
+static constexpr uint32_t TEST_LANE_HANDLE_ALT = 55556;
 static constexpr uint32_t TEST_DEVICE_TYPE_ID = 1;
-static constexpr uint32_t TEST_MSG_ID_900 = 900;
-static constexpr uint32_t TEST_MSG_ID_901 = 901;
 static constexpr uint32_t TEST_UDID_COUNT = 1;
 
 class LnnConversationQueryMockTest : public testing::Test {
@@ -301,11 +284,11 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_007,
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
-    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_900, "dup_udid", &info), SOFTBUS_OK);
+    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_DUP, "dup_udid", &info), SOFTBUS_OK);
     const char *data = "test_data";
     int32_t ret = LnnPostConversationData("mock_nid", &info, data, strlen(data));
     EXPECT_EQ(ret, SOFTBUS_AGENT_BUSY);
-    RemoveAckWaitItem(TEST_MSG_ID_900, true);
+    RemoveAckWaitItem(TEST_MSG_ID_DUP, true);
 }
 
 /*
@@ -319,11 +302,11 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_LNN_POST_CONVERSATION_DATA_TEST_008,
     flags.remoteNodeInfoRet = SOFTBUS_ERR;
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
-    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_901, "dup_dev", &info), SOFTBUS_OK);
+    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_DUP2, "dup_dev", &info), SOFTBUS_OK);
     const char *data = "test_data";
     int32_t ret = LnnPostConversationData("dup_dev", &info, data, strlen(data));
     EXPECT_EQ(ret, SOFTBUS_AGENT_BUSY);
-    RemoveAckWaitItem(TEST_MSG_ID_901, true);
+    RemoveAckWaitItem(TEST_MSG_ID_DUP2, true);
 }
 
 /*
@@ -638,7 +621,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_001, TestSiz
 {
     NearFieldChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
-    channelInfo.laneHandle = TEST_LANE_HANDLE_77777;
+    channelInfo.laneHandle = TEST_LANE_HANDLE;
     (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "alloc_fail_nid");
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
@@ -653,7 +636,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_001, TestSiz
     const char *data = "test_data";
     SendParam cacheParam = { "alloc_fail_nid", &info, data, strlen(data), 0 };
     EXPECT_EQ(AddSendMsgCache(cacheParam, "alloc_fail_nid"), SOFTBUS_OK);
-    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_77777, -1));
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE, -1));
 }
 
 /*
@@ -665,7 +648,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_002, TestSiz
 {
     NearFieldChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
-    channelInfo.laneHandle = TEST_LANE_HANDLE_77778;
+    channelInfo.laneHandle = TEST_LANE_HANDLE_ALT;
     (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "alloc_fail_nid2");
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
@@ -682,7 +665,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_002, TestSiz
     const char *data = "test_data";
     SendParam cacheParam2 = { "alloc_fail_udid", &info, data, strlen(data), 0 };
     EXPECT_EQ(AddSendMsgCache(cacheParam2, "alloc_fail_nid2"), SOFTBUS_OK);
-    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_77778, -1));
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_ALT, -1));
 }
 
 /*
@@ -694,7 +677,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_003, TestSiz
 {
     NearFieldChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
-    channelInfo.laneHandle = TEST_LANE_HANDLE_77779;
+    channelInfo.laneHandle = TEST_LANE_HANDLE;
     (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "alloc_fail_nid3");
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
@@ -707,7 +690,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_003, TestSiz
     const char *data = "test_data";
     SendParam cacheParam3 = { "alloc_fail_udid3", &info, data, strlen(data), 0 };
     EXPECT_EQ(AddSendMsgCache(cacheParam3, "alloc_fail_nid3"), SOFTBUS_OK);
-    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_77779, -1));
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE, -1));
 }
 
 /*
@@ -717,7 +700,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_003, TestSiz
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_TEST_004, TestSize.Level1)
 {
-    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_88801, -1));
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE, -1));
 }
 
 /*
@@ -872,7 +855,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_004, TestS
 {
     NearFieldChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
-    channelInfo.laneHandle = TEST_LANE_HANDLE_55555;
+    channelInfo.laneHandle = TEST_LANE_HANDLE;
     (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "near_ok_nid");
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
@@ -890,7 +873,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_004, TestS
     ConversationBusiness info = MakeBusiness();
     (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.bundle");
     (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "TestAbility");
-    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_500, "mock_udid", &info), SOFTBUS_OK);
+    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID, "mock_udid", &info), SOFTBUS_OK);
     NodeInfo nodeInfo = MakeOnlineNodeInfo("near_ok_nid", "near_ok_udid");
     SetMockRemoteNodeInfo(&nodeInfo);
     const char *data = "test_data";
@@ -898,7 +881,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_004, TestS
     LnnEventExtra extra = { 0 };
     int32_t ret = SendToDeviceFound(param, nodeInfo, extra);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    RemoveAckWaitItem(TEST_MSG_ID_500, true);
+    RemoveAckWaitItem(TEST_MSG_ID, true);
 }
 
 
@@ -982,7 +965,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_T
 {
     NearFieldChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
-    channelInfo.laneHandle = TEST_LANE_HANDLE_88801;
+    channelInfo.laneHandle = TEST_LANE_HANDLE;
     (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "wake_nid");
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
@@ -996,12 +979,12 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_NETWORK_ID_T
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_601, "wake_udid", &info), SOFTBUS_OK);
+    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID, "wake_udid", &info), SOFTBUS_OK);
     SendParam cacheParam = { "wake_nid", &info, data, strlen(data), 601 };
     EXPECT_EQ(AddSendMsgCache(cacheParam, "wake_nid"), SOFTBUS_OK);
 
-    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_88801, -1));
-    EXPECT_EQ(WaitForAck(TEST_MSG_ID_601), SOFTBUS_ERR);
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE, -1));
+    EXPECT_EQ(WaitForAck(TEST_MSG_ID), SOFTBUS_ERR);
 }
 
 /*
@@ -1013,7 +996,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FA
 {
     NearFieldChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
-    channelInfo.laneHandle = TEST_LANE_HANDLE_88802;
+    channelInfo.laneHandle = TEST_LANE_HANDLE_ALT;
     (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "wake_nid2");
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
@@ -1028,12 +1011,12 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FA
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_602, "wake_udid2", &info), SOFTBUS_OK);
+    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_ALT, "wake_udid2", &info), SOFTBUS_OK);
     SendParam cacheParam = { "wake_udid2", &info, data, strlen(data), 602 };
     EXPECT_EQ(AddSendMsgCache(cacheParam, "wake_nid2"), SOFTBUS_OK);
 
-    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_88802, -1));
-    EXPECT_EQ(WaitForAck(TEST_MSG_ID_602), SOFTBUS_SOURCE_IS_NOT_PRIMARY_USER);
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocFail(TEST_LANE_HANDLE_ALT, -1));
+    EXPECT_EQ(WaitForAck(TEST_MSG_ID_ALT), SOFTBUS_SOURCE_IS_NOT_PRIMARY_USER);
 }
 
 /*
@@ -1054,9 +1037,9 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_ACK_WAKE_TEST_001,
     uint8_t *payload = BuildSyncInfoPayload(&info, "", 0, &ackInfo, &payloadLen);
     ASSERT_NE(payload, nullptr);
 
-    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_701, "mock_udid", &info), SOFTBUS_OK);
+    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID, "mock_udid", &info), SOFTBUS_OK);
     EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION, "mock_nid", payload, payloadLen));
-    EXPECT_EQ(WaitForAck(TEST_MSG_ID_701), 12345);
+    EXPECT_EQ(WaitForAck(TEST_MSG_ID), 12345);
     SoftBusFree(payload);
 }
 
@@ -1110,7 +1093,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_001,
 {
     NearFieldChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
-    channelInfo.laneHandle = TEST_LANE_HANDLE_99901;
+    channelInfo.laneHandle = TEST_LANE_HANDLE;
     (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "mock_disconnect_nid");
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
@@ -1189,7 +1172,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_CREATE_NEAR_FIELD_CHANNEL_REMOVE_TIM
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_001, TestSize.Level1)
 {
-    EXPECT_NO_FATAL_FAILURE(OnLaneAllocSuccess(TEST_LANE_HANDLE_77777, nullptr));
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocSuccess(TEST_LANE_HANDLE, nullptr));
 }
 
 /*
@@ -1201,7 +1184,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002, Test
 {
     NearFieldChannelInfo channelInfo;
     (void)memset_s(&channelInfo, sizeof(channelInfo), 0, sizeof(channelInfo));
-    channelInfo.laneHandle = TEST_LANE_HANDLE_88888;
+    channelInfo.laneHandle = TEST_LANE_HANDLE_ALT;
     (void)strcpy_s(channelInfo.networkId, NETWORK_ID_BUF_LEN, "alloc_success_nid");
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
@@ -1217,12 +1200,12 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002, Test
 
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
-    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_703, "alloc_success_udid", &info), SOFTBUS_OK);
+    EXPECT_EQ(AddAckWaitItem(TEST_MSG_ID_ALT, "alloc_success_udid", &info), SOFTBUS_OK);
     SendParam cacheParam = { "alloc_success_udid", &info, data, strlen(data), 703 };
     EXPECT_EQ(AddSendMsgCache(cacheParam, "alloc_success_nid"), SOFTBUS_OK);
 
-    EXPECT_NO_FATAL_FAILURE(OnLaneAllocSuccess(TEST_LANE_HANDLE_88888, nullptr));
-    EXPECT_EQ(WaitForAck(TEST_MSG_ID_703), SOFTBUS_INVALID_PARAM); 
+    EXPECT_NO_FATAL_FAILURE(OnLaneAllocSuccess(TEST_LANE_HANDLE_ALT, nullptr));
+    EXPECT_EQ(WaitForAck(TEST_MSG_ID_ALT), SOFTBUS_INVALID_PARAM); 
 }
 
 /*
@@ -1258,7 +1241,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
 {
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
     flags.aggregateComplete = true;
-    flags.aggregateMsgId = TEST_MSG_ID_801;
+    flags.aggregateMsgId = TEST_MSG_ID;
     SetConversationQueryMockFlags(&flags);
 
     uint8_t badData[FRAGMENT_HEADER_LEN + 8] = {0};
@@ -1280,7 +1263,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     flags.aggregateComplete = true;
-    flags.aggregateMsgId = TEST_MSG_ID_802;
+    flags.aggregateMsgId = TEST_MSG_ID;
     flags.judgeUserRet = PRIMARY_USER_ID;
     SetConversationQueryMockFlags(&flags);
 
@@ -1317,7 +1300,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     flags.aggregateComplete = true;
-    flags.aggregateMsgId = TEST_MSG_ID_803;
+    flags.aggregateMsgId = TEST_MSG_ID_ALT;
     flags.judgeUserRet = PRIMARY_USER_ID;
     SetConversationQueryMockFlags(&flags);
     g_adapterLoader.handle = reinterpret_cast<void *>(1);
@@ -1356,7 +1339,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     flags.aggregateComplete = true;
-    flags.aggregateMsgId = TEST_MSG_ID_804;
+    flags.aggregateMsgId = TEST_MSG_ID;
     flags.judgeUserRet = TEST_NON_PRIMARY_USER_ID; 
     SetConversationQueryMockFlags(&flags);
     g_adapterLoader.handle = reinterpret_cast<void *>(1);
@@ -1475,7 +1458,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_LISTENER_PAT
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     flags.aggregateComplete = true;
-    flags.aggregateMsgId = TEST_MSG_ID_910;
+    flags.aggregateMsgId = TEST_MSG_ID;
     SetConversationQueryMockFlags(&flags);
 
     g_adapterLoader.handle = reinterpret_cast<void *>(1);
@@ -1513,7 +1496,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_NOTIFY_PATH_
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     flags.aggregateComplete = true;
-    flags.aggregateMsgId = TEST_MSG_ID_911;
+    flags.aggregateMsgId = TEST_MSG_ID_ALT;
     SetConversationQueryMockFlags(&flags);
     g_adapterLoader.handle = reinterpret_cast<void *>(1);
     g_adapterLoader.isRunningProcess = IsRunningProcessStub;
@@ -1551,7 +1534,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_IS_REPLAY_MSG_LOOKUP_FAIL_TEST_001, 
     flags.remoteNodeInfoRet = SOFTBUS_ERR;
     SetConversationQueryMockFlags(&flags);
 
-    EXPECT_FALSE(IsReplayMsg("replay_fail_nid", TEST_MSG_ID_999));
+    EXPECT_FALSE(IsReplayMsg("replay_fail_nid", TEST_MSG_ID));
 }
 
 /*
