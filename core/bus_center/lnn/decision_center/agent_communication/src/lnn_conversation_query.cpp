@@ -1990,8 +1990,12 @@ static void FreeUnpackedMsg(UnpackedMsg *result)
 }
 
 void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
-void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
 {
+    char *anonyUdid = nullptr;
+    Anonymize(udid, &anonyUdid);
+    LNN_LOGI(LNN_EVENT, "recv conversation msg, udid=%{public}s, len=%{public}u",
+        AnonymizeWrapper(anonyUdid), length);
+    AnonymizeFree(anonyUdid);
     if (udid == nullptr || data == nullptr || length == 0) {
         LNN_LOGE(LNN_EVENT, "param invalid");
         return;
@@ -2306,7 +2310,8 @@ static void ProcessNearFieldReceivedData(const char *networkId, const AuthTransD
 
 static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data)
 {
-    LNN_LOGI(LNN_EVENT, "Enter");
+    LNN_LOGI(LNN_EVENT, "recv conversation msg, authId=%{public}" PRId64 ", len=%{public}u",
+        authHandle.authId, data == nullptr ? 0 : data->len);
     if (!ValidateNearFieldDataRecvParams(data, authHandle)) {
         return;
     }
@@ -2357,6 +2362,11 @@ static void ProcessSyncInfoReceivedData(const char *networkId,
 
 static void OnRecvConversationSyncInfo(LnnSyncInfoType type, const char *networkId, const uint8_t *msg, uint32_t len)
 {
+    char *anonyNetworkId = nullptr;
+    Anonymize(networkId, &anonyNetworkId);
+    LNN_LOGI(LNN_EVENT, "recv conversation msg, networkId=%{public}s, type=%{public}d, len=%{public}u",
+        AnonymizeWrapper(anonyNetworkId), static_cast<int32_t>(type), len);
+    AnonymizeFree(anonyNetworkId);
     if (networkId == nullptr || msg == nullptr || len < FRAGMENT_HEADER_LEN) {
         LNN_LOGE(LNN_EVENT, "invalid sync info msg, len=%{public}u", len);
         return;
