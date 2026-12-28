@@ -48,10 +48,12 @@ ohos_fuzztest("LnnFragmentRecvFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
 
-  cflags += [
-    "-fsanitize=cfi-icall",
-    "-fsanitize-cfi-cross-dso",
-  ]
+  if (target_cpu == "arm64") {
+    cflags += [
+      "-fsanitize=cfi-icall",
+      "-fsanitize-cfi-cross-dso",
+    ]
+  }
 
   sources = [ "lnnfragmentrecv_fuzzer.cpp" ]
 
