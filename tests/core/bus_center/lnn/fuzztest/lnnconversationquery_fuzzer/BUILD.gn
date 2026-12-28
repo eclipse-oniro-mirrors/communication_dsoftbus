@@ -61,7 +61,7 @@ ohos_fuzztest("LnnConversationQueryFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
 
-  if (target_cpu == "arm64") {
+  if (use_cfi && !is_asan) {
     cflags += [
       "-fsanitize=cfi-icall",
       "-fsanitize-cfi-cross-dso",
