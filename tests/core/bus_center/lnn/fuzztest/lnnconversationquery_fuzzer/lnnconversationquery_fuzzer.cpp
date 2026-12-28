@@ -647,9 +647,9 @@ bool LnnMsgIdAndSendTest(FuzzedDataProvider &provider)
         provider.ConsumeIntegralInRange<uint32_t>(0, NETWORK_ID_BUF_LEN - 1));
     std::string msg = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_MSG_MAX_LEN));
-    uint32_t msgId = 0;
+    uint32_t msgId = provider.ConsumeIntegral<uint32_t>();
     SendParam farFieldParam = { udid.c_str(), &info, msg.c_str(),
-        static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
+        static_cast<uint32_t>(msg.size()), msgId };
     (void)LnnSendCtrlMsgByFarField(farFieldParam, udid.c_str(), nullptr, nullptr);
     AckMsgInfo ackInfo = { true, provider.ConsumeIntegral<uint32_t>(), provider.ConsumeIntegral<int32_t>() };
     (void)LnnSendCtrlMsgByFarField(farFieldParam, udid.c_str(), &ackInfo, nullptr);
@@ -687,6 +687,8 @@ bool LnnSendNearFieldMsgDeepTest(FuzzedDataProvider &provider)
     std::string msg = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(1, FUZZ_UNPACK_DATA_MAX_LEN));
     AckMsgInfo ackInfo = { true, provider.ConsumeIntegral<uint32_t>(), provider.ConsumeIntegral<int32_t>() };
+    SendParam nearFieldParam = { FUZZ_ONLINE_UDID3, &info, msg.c_str(),
+        static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
     (void)SendNearFieldMsg(nearFieldParam, FUZZ_ONLINE_NETWORK_ID3, &ackInfo);
     return true;
 }
