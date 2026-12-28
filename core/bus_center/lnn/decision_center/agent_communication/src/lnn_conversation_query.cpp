@@ -108,7 +108,7 @@ typedef struct {
     ConversationChannelType channel;
     ConversationBusiness info;
     char deviceId[UDID_BUF_LEN];
-    uint32_t msgId; 
+    uint32_t msgId;
 } CloudQueryMsgCache;
 
 typedef struct {
@@ -2545,7 +2545,7 @@ static uint64_t InitConverDataEventExtra(ConDataEventParam *param, LnnEventExtra
     if (param == nullptr || extra == nullptr || param->info == nullptr) {
         return SoftBusGetTimeMs();
     }
- 
+
     extra->statsTime = SoftBusFormatTimestamp(SoftBusGetSysTimeMs());
     extra->channelType = ConvChannelType::CONVERSATION_CHANNEL_NEARBY;
 
@@ -2553,21 +2553,21 @@ static uint64_t InitConverDataEventExtra(ConDataEventParam *param, LnnEventExtra
     extra->peerUdid = param->deviceId;
     extra->bundleName = param->info->bundleName;
     extra->abilityName = param->info->abilityName;
- 
+
     if (Int64ToString(param->peerDevType, param->peerDevTypeStr, INT64_TO_STR_MAX_LEN)) {
         extra->peerDeviceType = param->peerDevTypeStr;
     }
- 
+
     return SoftBusGetTimeMs();
 }
- 
+
 static void DfxRecordPostConversationData(uint64_t beginTime, int32_t ret,
     LnnEventExtra *extra = nullptr)
 {
     if (extra == nullptr) {
         return;
     }
- 
+
     uint64_t endTime = SoftBusGetTimeMs();
     extra->channelRtt = static_cast<int32_t>(endTime - beginTime);
     extra->result = ret;
@@ -2581,7 +2581,7 @@ static int32_t PrintAndGetDeviceNodeInfo(uint32_t len, const char *deviceId, Nod
     LNN_LOGI(LNN_EVENT, "post agent data, deviceId=%{public}s, datalen=%{public}u",
         AnonymizeWrapper(anonyDeviceId), len);
     AnonymizeFree(anonyDeviceId);
- 
+
     return GetDeviceNodeInfo(deviceId, nodeInfo);
 }
 

@@ -892,7 +892,6 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_SEND_TO_DEVICE_FOUND_TEST_004, TestS
     RemoveAckWaitItem(TEST_MSG_ID, true);
 }
 
-
 static uint8_t *BuildSyncInfoPayload(const ConversationBusiness *info, const char *data, uint32_t len,
     AckMsgInfo *ackInfo, uint32_t *payloadLen)
 {
@@ -1015,7 +1014,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_FAIL_WAKE_FAR_FIELD_FA
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     flags.syncInfoSendRet = SOFTBUS_ERR;
-    flags.judgeUserRet = TEST_NON_PRIMARY_USER_ID; 
+    flags.judgeUserRet = TEST_NON_PRIMARY_USER_ID;
     SetConversationQueryMockFlags(&flags);
     ConversationBusiness info = MakeBusiness();
     const char *data = "test_data";
@@ -1118,7 +1117,6 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_001,
     authHandle.type = AUTH_LINK_TYPE_ENHANCED_P2P;
     EXPECT_NO_FATAL_FAILURE(OnNearFieldDisconnected(authHandle));
 
-
     {
         std::unique_lock<std::mutex> lock(g_nearFieldChannelLock);
         EXPECT_EQ(g_nearFieldChannelVec.size(), static_cast<size_t>(0));
@@ -1161,8 +1159,8 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_TEST_003,
 HWTEST_F(LnnConversationQueryMockTest, MOCK_CREATE_NEAR_FIELD_CHANNEL_REMOVE_TIMEOUT_TEST_001, TestSize.Level1)
 {
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
-    flags.laneManagerNull = false; 
-    flags.laneCheckLinkValidRet = SOFTBUS_ERR; 
+    flags.laneManagerNull = false;
+    flags.laneCheckLinkValidRet = SOFTBUS_ERR;
     SetConversationQueryMockFlags(&flags);
 
     ConversationBusiness info = MakeBusiness();
@@ -1203,7 +1201,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002, Test
     SetMockRemoteNodeInfo(&remoteInfo);
     ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
     flags.remoteNodeInfoRet = SOFTBUS_OK;
-    flags.authId = TEST_INVALID_AUTH_ID; 
+    flags.authId = TEST_INVALID_AUTH_ID;
     SetConversationQueryMockFlags(&flags);
 
     ConversationBusiness info = MakeBusiness();
@@ -1213,7 +1211,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_LANE_ALLOC_SUCCESS_TEST_002, Test
     EXPECT_EQ(AddSendMsgCache(cacheParam, "alloc_success_nid"), SOFTBUS_OK);
 
     EXPECT_NO_FATAL_FAILURE(OnLaneAllocSuccess(TEST_LANE_HANDLE_ALT, nullptr));
-    EXPECT_EQ(WaitForAck(TEST_MSG_ID_ALT), SOFTBUS_INVALID_PARAM); 
+    EXPECT_EQ(WaitForAck(TEST_MSG_ID_ALT), SOFTBUS_INVALID_PARAM);
 }
 
 /*
@@ -1235,7 +1233,6 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_TEST_002, TestSize.Level1)
 {
-
     const char *data = "fragment_header_placeholder_data";
     EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", data, strlen(data)));
 }
@@ -1320,14 +1317,12 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
     uint8_t *payload = BuildSyncInfoPayload(&info, "ff_replay_data", strlen("ff_replay_data"), nullptr, &payloadLen);
     ASSERT_NE(payload, nullptr);
 
-
     EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", reinterpret_cast<const char *>(payload), payloadLen));
     EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(1));
     for (auto &item : g_recvMsgCacheVec) {
         SoftBusFree(item.data);
     }
     g_recvMsgCacheVec.clear();
-
 
     EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ff_udid", reinterpret_cast<const char *>(payload), payloadLen));
     EXPECT_EQ(g_recvMsgCacheVec.size(), static_cast<size_t>(0));
@@ -1348,7 +1343,7 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_FAR_FIELD_T
     flags.remoteNodeInfoRet = SOFTBUS_OK;
     flags.aggregateComplete = true;
     flags.aggregateMsgId = TEST_MSG_ID;
-    flags.judgeUserRet = TEST_NON_PRIMARY_USER_ID; 
+    flags.judgeUserRet = TEST_NON_PRIMARY_USER_ID;
     SetConversationQueryMockFlags(&flags);
     g_adapterLoader.handle = reinterpret_cast<void *>(1);
     g_adapterLoader.isRunningProcess = nullptr;
@@ -1427,7 +1422,6 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_INVALID_FRAGMENT_T
  */
 HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_NEAR_FIELD_DISCONNECTED_LOOKUP_FAIL_TEST_001, TestSize.Level1)
 {
-
     SetMockAuthManager(nullptr);
     AuthHandle authHandle = { 0 };
     authHandle.authId = TEST_AUTH_ID;
@@ -1472,7 +1466,6 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_DELIVER_MSG_TO_BUSINESS_LISTENER_PAT
     g_adapterLoader.handle = reinterpret_cast<void *>(1);
     g_adapterLoader.isRunningProcess = IsRunningProcessStub;
     g_adapterLoader.isExtensionAbility = IsExtensionAbilityStub;
-
 
     ConversationBusiness info = MakeBusiness();
     uint32_t payloadLen = 0;

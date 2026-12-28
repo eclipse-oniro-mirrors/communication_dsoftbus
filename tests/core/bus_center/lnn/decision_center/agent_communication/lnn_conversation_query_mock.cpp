@@ -486,6 +486,11 @@ static uint32_t ReadBe32(const uint8_t *buf)
         (static_cast<uint32_t>(buf[2]) << 8) | static_cast<uint32_t>(buf[3]);
 }
 
+static constexpr uint32_t FRAGMENT_MSG_ID_POS = 0;
+static constexpr uint32_t FRAGMENT_SIZE_POS = 1;
+static constexpr uint32_t FRAGMENT_OFFSET_POS = 2;
+static constexpr uint32_t FRAGMENT_TOTAL_POS = 3;
+
 int32_t WriteFragmentHeader(uint8_t *buffer, uint32_t bufferLen, const DataFragmentInfo *header)
 {
     if (g_flags.fragmentWriteRet != SOFTBUS_OK) {
@@ -494,10 +499,10 @@ int32_t WriteFragmentHeader(uint8_t *buffer, uint32_t bufferLen, const DataFragm
     if (buffer == nullptr || header == nullptr || bufferLen < FRAGMENT_HEADER_LEN) {
         return SOFTBUS_INVALID_PARAM;
     }
-    WriteBe32(buffer, header->msgId);
-    WriteBe32(buffer + sizeof(uint32_t), header->size);
-    WriteBe32(buffer + 2 * sizeof(uint32_t), header->offset);
-    WriteBe32(buffer + 3 * sizeof(uint32_t), header->total);
+    WriteBe32(buffer + FRAGMENT_MSG_ID_POS * sizeof(uint32_t), header->msgId);
+    WriteBe32(buffer + FRAGMENT_SIZE_POS * sizeof(uint32_t), header->size);
+    WriteBe32(buffer + FRAGMENT_OFFSET_POS * sizeof(uint32_t), header->offset);
+    WriteBe32(buffer + FRAGMENT_TOTAL_POS * sizeof(uint32_t), header->total);
     return SOFTBUS_OK;
 }
 
@@ -509,10 +514,10 @@ int32_t ParseFragmentHeader(const uint8_t *data, uint32_t dataLen, DataFragmentI
     if (data == nullptr || header == nullptr || dataLen < FRAGMENT_HEADER_LEN) {
         return SOFTBUS_INVALID_PARAM;
     }
-    header->msgId = ReadBe32(data);
-    header->size = ReadBe32(data + sizeof(uint32_t));
-    header->offset = ReadBe32(data + 2 * sizeof(uint32_t));
-    header->total = ReadBe32(data + 3 * sizeof(uint32_t));
+    header->msgId = ReadBe32(data + FRAGMENT_MSG_ID_POS * sizeof(uint32_t));
+    header->size = ReadBe32(data + FRAGMENT_SIZE_POS * sizeof(uint32_t));
+    header->offset = ReadBe32(data + FRAGMENT_OFFSET_POS * sizeof(uint32_t));
+    header->total = ReadBe32(data + FRAGMENT_TOTAL_POS * sizeof(uint32_t));
     return SOFTBUS_OK;
 }
 
