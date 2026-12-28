@@ -2690,9 +2690,9 @@ HWTEST_F(DiscBleTest, RecvMessageProcessTimeoutMulti001, TestSize.Level1)
     // build a second packet whose last payload byte differs, so its hash key differs
     // and a second recv message is added to the list
     uint8_t advData[sizeof(BleMock::activeDiscoveryAdvData)];
-    ASSERT_TRUE(CopyAdvPacket(advData, sizeof(advData), BleMock::activeDiscoveryAdvData,
-        sizeof(BleMock::activeDiscoveryAdvData)));
-    ASSERT_TRUE(SetAdvPacketByte(advData, sizeof(advData), sizeof(advData) - 1, 0x66));
+    ASSERT_EQ(memcpy_s(advData, sizeof(advData), BleMock::activeDiscoveryAdvData,
+        sizeof(BleMock::activeDiscoveryAdvData)), EOK);
+    advData[sizeof(advData) - 1] = 0x66;
     ASSERT_NE(BleMock::scanListener, nullptr);
     ASSERT_NE(BleMock::scanListener->OnReportScanDataCallback, nullptr);
     BroadcastReportInfo reportInfo = {};
