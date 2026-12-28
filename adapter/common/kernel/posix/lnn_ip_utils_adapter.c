@@ -60,6 +60,19 @@ static int32_t GetNetworkIfIp(int32_t fd, struct ifreq *req, char *ip, char *net
     return SOFTBUS_OK;
 }
 
+#ifndef __LITEOS__
+static inline void CloseFd(int32_t fd, uint64_t tag)
+{
+    fdsan_close_with_tag(fd, tag);
+}
+#else
+static inline void CloseFd(int32_t fd, uint64_t tag)
+{
+    (void)tag;
+    close(fd);
+}
+#endif
+
 SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetNetworkIpByIfName(const char *ifName,
     char *ip, char *netmask, uint32_t len)
 {
@@ -73,19 +86,21 @@ SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetNetworkIpByIfName(const char
             fd, errno, strerror(errno));
         return SOFTBUS_NETWORK_OPEN_SOCKET_FAIL;
     }
+#ifndef __LITEOS__
     fdsan_exchange_owner_tag(fd, 0, LNN_IP_UTILS_FD_OWNER_TAG);
+#endif
     struct ifreq ifr;
     if (strncpy_s(ifr.ifr_name, sizeof(ifr.ifr_name), ifName, strlen(ifName)) != EOK) {
         COMM_LOGE(COMM_ADAPTER, "copy netIfName fail. netIfName=%{public}s", ifName);
-        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
+        CloseFd(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return SOFTBUS_STRCPY_ERR;
     }
     int32_t ret = GetNetworkIfIp(fd, &ifr, ip, netmask, len);
     if (ret != SOFTBUS_OK) {
-        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
+        CloseFd(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return ret;
     }
-    fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
+    CloseFd(fd, LNN_IP_UTILS_FD_OWNER_TAG);
     return SOFTBUS_OK;
 }
 
@@ -135,23 +150,25 @@ SOFTBUS_SYMBOL_EXPORT bool GetLinkUpStateByIfName(const char *ifName)
             fd, errno, strerror(errno));
         return false;
     }
+#ifndef __LITEOS__
     fdsan_exchange_owner_tag(fd, 0, LNN_IP_UTILS_FD_OWNER_TAG);
+#endif
     struct ifreq ifr;
     if (strcpy_s(ifr.ifr_name, sizeof(ifr.ifr_name), ifName) != EOK) {
         COMM_LOGE(COMM_ADAPTER, "copy netIfName fail. netIfName=%{public}s", ifName);
-        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
+        CloseFd(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return false;
     }
     if (ioctl(fd, SIOCGIFFLAGS, (char *)&ifr) < 0) {
         COMM_LOGE(COMM_ADAPTER, "open socket failed");
-        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
+        CloseFd(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return false;
     }
     if (!((uint16_t)ifr.ifr_flags & IFF_UP)) {
         COMM_LOGE(COMM_ADAPTER, "ifname flag is not up");
-        fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
+        CloseFd(fd, LNN_IP_UTILS_FD_OWNER_TAG);
         return false;
     }
-    fdsan_close_with_tag(fd, LNN_IP_UTILS_FD_OWNER_TAG);
+    CloseFd(fd, LNN_IP_UTILS_FD_OWNER_TAG);
     return true;
 }

@@ -21,15 +21,26 @@
 
 int32_t LnnConvertDlId(const char *srcId, IdCategory srcType, IdCategory dstType, char *dstId, uint32_t len)
 {
-    (void)srcId; (void)srcType; (void)dstType;
+    (void)srcId;
+    (void)srcType;
+    (void)dstType;
     if (dstId && len > 0) { dstId[0] = '\0'; }
     return SOFTBUS_NOT_FIND;
 }
 
 int32_t LnnGetRemoteNumU32Info(const char *networkId, InfoKey key, uint32_t *info)
 {
-    (void)networkId; (void)key;
+    (void)networkId;
+    (void)key;
     if (info) { *info = 0; }
+    return SOFTBUS_NOT_IMPLEMENT;
+}
+
+int32_t LnnGetRemoteStrInfo(const char *networkId, InfoKey key, char *info, uint32_t len)
+{
+    (void)networkId;
+    (void)key;
+    if (info && len > 0) { info[0] = '\0'; }
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
