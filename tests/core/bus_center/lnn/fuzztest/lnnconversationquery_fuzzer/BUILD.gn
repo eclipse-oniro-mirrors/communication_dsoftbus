@@ -63,7 +63,7 @@ ohos_fuzztest("LnnConversationQueryFuzzTest") {
 
   cflags += [
     "-fsanitize=cfi-icall",
-    "fsanitize-cfi-cross-dso",
+    "-fsanitize-cfi-cross-dso",
   ]
 
   cflags_cc = [ "-Wno-header-hygiene" ]

@@ -50,7 +50,7 @@ ohos_fuzztest("LnnCloudQueryFragmentFuzzTest") {
 
   cflags += [
     "-fsanitize=cfi-icall",
-    "fsanitize-cfi-cross-dso",
+    "-fsanitize-cfi-cross-dso",
   ]
 
   sources = [ "lnncloudqueryfragment_fuzzer.cpp" ]
