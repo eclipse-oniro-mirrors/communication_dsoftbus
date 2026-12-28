@@ -537,7 +537,7 @@ bool JoinLNNFuzzTest(const uint8_t *data, size_t size)
 bool ProcessPushMsgFuzzTest(const uint8_t *data, size_t size)
 {
     sptr<IRemoteObject> object = GetRemoteObject();
-    if (object == nullptr || data == nullptr || size < sizeof(uint32_t) ||
+    if (object == nullptr || data == nullptr || size <= sizeof(uint32_t) ||
         size >= INT32_MAX - 1) {
         return false;
     }
@@ -547,16 +547,13 @@ bool ProcessPushMsgFuzzTest(const uint8_t *data, size_t size)
     if (msgLen == 0 || msgLen > PUSH_MSG_SIZE_MAX) {
         msgLen = (msgLen % PUSH_MSG_SIZE_MAX) + 1;
     }
-    uint32_t remainSize = static_cast<uint32_t>(size) - offset;
-    uint32_t copyLen = (msgLen < remainSize) ? msgLen : remainSize;
-
+    uint32_t srcLen = static_cast<uint32_t>(size) - offset;
     uint8_t *msg = static_cast<uint8_t *>(SoftBusCalloc(msgLen));
     if (msg == nullptr) {
         return false;
     }
-    if (memcpy_s(msg, msgLen, reinterpret_cast<const uint8_t *>(data + offset), copyLen) != EOK) {
-        SoftBusFree(msg);
-        return false;
+    for (uint32_t i = 0; i < msgLen; i++) {
+        msg[i] = data[offset + (i % srcLen)];
     }
 
     MessageParcel datas;
