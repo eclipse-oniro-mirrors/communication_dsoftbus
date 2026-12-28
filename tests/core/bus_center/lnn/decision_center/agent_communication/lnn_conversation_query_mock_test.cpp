@@ -1987,4 +1987,106 @@ HWTEST_F(LnnConversationQueryMockTest, MOCK_INIT_CONVERSATION_QUERY_TEST_001, Te
     DeinitConversationQuery();
 }
 
+/*
+ * @tc.name: MOCK_PROCESS_FAR_FIELD_NULL_MSG_TEST_001
+ * @tc.desc: ProcessFarFieldReceivedMsg: null msg -> empty message return
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_PROCESS_FAR_FIELD_NULL_MSG_TEST_001, TestSize.Level1)
+{
+    UnpackedMsg result;
+    (void)memset_s(&result, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
+    result.isAckMsg = false;
+    result.msg = nullptr;
+    result.msgLen = 0;
+    EXPECT_NO_FATAL_FAILURE(ProcessFarFieldReceivedMsg("null_msg_udid", 702, &result));
+}
+
+/*
+ * @tc.name: MOCK_EXTRACT_SEND_MSG_CACHE_CHANNEL_MISMATCH_TEST_001
+ * @tc.desc: ExtractSendMsgCache: channel mismatch -> skip cached entry
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_EXTRACT_SEND_MSG_CACHE_CHANNEL_MISMATCH_TEST_001, TestSize.Level1)
+{
+    ConversationBusiness info = MakeBusiness();
+    const char *data = "test_data";
+    SendParam param = { "chan_udid", &info, data, strlen(data), 701 };
+    EXPECT_EQ(AddSendMsgCache(param, "chan_nid"), SOFTBUS_OK);
+
+    std::vector<CloudQueryMsgCache> msgsToSend =
+        ExtractSendMsgCache("chan_nid", CONVERSATION_NEAR_FIELD_SYNC_INFO);
+    EXPECT_EQ(msgsToSend.size(), static_cast<size_t>(0));
+
+    {
+        std::unique_lock<std::mutex> lock(g_sendMsgCacheLock);
+        EXPECT_EQ(g_sendMsgCacheVec.size(), static_cast<size_t>(1));
+        for (auto &item : g_sendMsgCacheVec) {
+            SoftBusFree(item.data);
+        }
+        g_sendMsgCacheVec.clear();
+    }
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_CLOUD_QUERY_INFO_UNPACK_VERSION_FAIL_TEST_001
+ * @tc.desc: OnRecvCloudQueryInfo: unsupported version byte -> unpack fail, free assembled buffer
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_CLOUD_QUERY_INFO_UNPACK_VERSION_FAIL_TEST_001, TestSize.Level1)
+{
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.aggregateComplete = true;
+    flags.aggregateMsgId = TEST_MSG_ID;
+    SetConversationQueryMockFlags(&flags);
+
+    uint8_t badData[FRAGMENT_HEADER_LEN + 8] = {0};
+    DataFragmentInfo header = {801, 8, 0, 8};
+    WriteFragmentHeader(badData, sizeof(badData), &header);
+    badData[FRAGMENT_HEADER_LEN] = 0x01;
+    EXPECT_NO_FATAL_FAILURE(OnRecvCloudQueryInfo("ver_udid", reinterpret_cast<const char *>(badData),
+        sizeof(badData)));
+}
+
+/*
+ * @tc.name: MOCK_ON_RECV_SYNC_INFO_UNPACK_VERSION_FAIL_TEST_001
+ * @tc.desc: OnRecvConversationSyncInfo: unsupported version byte -> unpack fail, safe return
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_ON_RECV_SYNC_INFO_UNPACK_VERSION_FAIL_TEST_001, TestSize.Level1)
+{
+    NodeInfo remoteInfo = MakeOnlineNodeInfo("ver_sync_nid", "ver_sync_udid");
+    SetMockRemoteNodeInfo(&remoteInfo);
+    ConversationQueryMockFlags flags = GetConversationQueryMockFlags();
+    flags.remoteNodeInfoRet = SOFTBUS_OK;
+    SetConversationQueryMockFlags(&flags);
+
+    uint8_t data[FRAGMENT_HEADER_LEN + 8] = {0};
+    DataFragmentInfo header = {802, 8, 0, 8};
+    WriteFragmentHeader(data, sizeof(data), &header);
+    data[FRAGMENT_HEADER_LEN] = 0x01;
+    EXPECT_NO_FATAL_FAILURE(OnRecvConversationSyncInfo(LNN_INFO_TYPE_CONVERSATION,
+        "ver_sync_nid", data, sizeof(data)));
+}
+
+/*
+ * @tc.name: MOCK_PROCESS_NEAR_FIELD_RECEIVED_DATA_UNPACK_VERSION_FAIL_TEST_001
+ * @tc.desc: ProcessNearFieldReceivedData: unsupported version byte -> unpack fail, safe return
+ * @tc.type: FUNC
+ */
+HWTEST_F(LnnConversationQueryMockTest, MOCK_PROCESS_NEAR_FIELD_RECEIVED_DATA_UNPACK_VERSION_FAIL_TEST_001,
+    TestSize.Level1)
+{
+    uint8_t badData[FRAGMENT_HEADER_LEN + 8] = {0};
+    DataFragmentInfo header = {803, 8, 0, 8};
+    WriteFragmentHeader(badData, sizeof(badData), &header);
+    badData[FRAGMENT_HEADER_LEN] = 0x01;
+
+    AuthTransData data = { 0 };
+    data.module = MODULE_AGENT_COMMUNICATION;
+    data.len = sizeof(badData);
+    data.data = badData;
+    EXPECT_NO_FATAL_FAILURE(ProcessNearFieldReceivedData("ver_nf_nid", &data, &header));
+}
+
 } // namespace OHOS
