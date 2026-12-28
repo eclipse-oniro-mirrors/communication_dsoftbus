@@ -61,6 +61,11 @@ ohos_fuzztest("LnnConversationQueryFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
 
+  cflags += [
+    "-fsanitize=cfi-icall",
+    "fsanitize-cfi-cross-dso",
+  ]
+
   cflags_cc = [ "-Wno-header-hygiene" ]
 
   sources = [ "lnnconversationquery_fuzzer.cpp" ]
