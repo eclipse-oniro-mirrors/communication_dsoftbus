@@ -154,6 +154,8 @@ static void FillFileEventErrorCode(const DFileMsg *msgData, FileEvent *event)
         return;
     }
     event->errorCode = TransConvertNstackxErrCode(msgData->errorCode);
+    TRANS_LOGI(TRANS_SDK, "convert errCode, nstackx=%{public}d, softbus=%{public}d",
+        msgData->errorCode, event->errorCode);
 }
 
 static void ReportMcastDfxEvent(int32_t socket, const DFileMsg *msgData)
