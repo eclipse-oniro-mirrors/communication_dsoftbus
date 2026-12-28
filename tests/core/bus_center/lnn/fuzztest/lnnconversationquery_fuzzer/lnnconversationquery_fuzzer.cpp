@@ -534,7 +534,8 @@ bool LnnNearFieldChannelTest(FuzzedDataProvider &provider)
         provider.ConsumeIntegralInRange<uint32_t>(1, FUZZ_CACHE_MSG_MAX_LEN));
     std::string udid = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(0, MAX_FUZZ_STR_LEN));
-    SendParam cacheParam = { udid.c_str(), &info, msg.c_str(), static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
+    SendParam cacheParam = { udid.c_str(), &info, msg.c_str(),
+        static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
     (void)AddSendMsgCache(cacheParam, networkId.c_str());
     OnLaneAllocSuccess(laneHandle, nullptr);
     OnLaneAllocFail(laneHandle, provider.ConsumeIntegral<int32_t>());
@@ -647,11 +648,13 @@ bool LnnMsgIdAndSendTest(FuzzedDataProvider &provider)
     std::string msg = provider.ConsumeBytesAsString(
         provider.ConsumeIntegralInRange<uint32_t>(0, FUZZ_MSG_MAX_LEN));
     uint32_t msgId = 0;
-    SendParam farFieldParam = { udid.c_str(), &info, msg.c_str(), static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
+    SendParam farFieldParam = { udid.c_str(), &info, msg.c_str(),
+        static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
     (void)LnnSendCtrlMsgByFarField(farFieldParam, udid.c_str(), nullptr, nullptr);
     AckMsgInfo ackInfo = { true, provider.ConsumeIntegral<uint32_t>(), provider.ConsumeIntegral<int32_t>() };
     (void)LnnSendCtrlMsgByFarField(farFieldParam, udid.c_str(), &ackInfo, nullptr);
-    SendParam nearFieldParam = { udid.c_str(), &info, msg.c_str(), static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
+    SendParam nearFieldParam = { udid.c_str(), &info, msg.c_str(),
+        static_cast<uint32_t>(msg.size()), provider.ConsumeIntegral<uint32_t>() };
     (void)LnnSendCtrlMsgByNearField(nearFieldParam, networkId.c_str());
     (void)SendNearFieldMsg(nearFieldParam, networkId.c_str(), nullptr);
 
