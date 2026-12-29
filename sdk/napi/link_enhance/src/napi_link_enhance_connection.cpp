@@ -47,6 +47,17 @@ static void DisconnectAllHandles(NapiLinkEnhanceConnection *connection)
     connection->connectHandles_.clear();
 }
 
+static void EraseHandleFromLedger(NapiLinkEnhanceConnection *connection)
+{
+    for (auto handleIter = connection->connectHandles_.begin();
+        handleIter != connection->connectHandles_.end(); ++handleIter) {
+        if (*handleIter == connection->handle_) {
+            connection->connectHandles_.erase(handleIter);
+            break;
+        }
+    }
+}
+
 static napi_status CheckCreateConnectionParams(napi_env env, napi_callback_info info, napi_value &outResult)
 {
     size_t argc = ARGS_SIZE_THREE;
@@ -357,13 +368,7 @@ napi_value NapiLinkEnhanceConnection::Disconnect(napi_env env, napi_callback_inf
                 HandleSyncErr(env, errCode);
             }
             if (ret == SOFTBUS_OK) {
-                for (auto handleIter = connection->connectHandles_.begin();
-                    handleIter != connection->connectHandles_.end(); ++handleIter) {
-                    if (*handleIter == connection->handle_) {
-                        connection->connectHandles_.erase(handleIter);
-                        break;
-                    }
-                }
+                EraseHandleFromLedger(connection);
             }
             connectionList_.erase(iter);
             break;
