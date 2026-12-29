@@ -49,6 +49,8 @@ taihe_shared_library("softbusbase_taihe_native") {
       "common/include",
       "include",
       "${dsoftbus_root_path}/interfaces/kits/common",
+      "${dsoftbus_root_path}/interfaces/kits/transport",
+      "${dsoftbus_root_path}/sdk/napi/softbusBase/include",
     ]
     sources += [
       "src/ani_constructor.cpp",
