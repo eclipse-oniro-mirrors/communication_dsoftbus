@@ -96,9 +96,23 @@ static const char *SHARE_PACKAGE_NAME = "ohos.InterConnection.iShare";
 
 int32_t SoftBusServerStub::CheckOpenSessionPermission(const SessionParam *param)
 {
+    if (param == nullptr) {
+        COMM_LOGE(COMM_SVC, "OpenSession param is null");
+        return SOFTBUS_INVALID_PARAM;
+    }
+
+    /* same base rule as CheckSessionServerPermission and CheckRemoveSessionPermission: a system
+       app holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP may open a session directly, without
+       the permission-entry (softbus_trans_permission.json) and session ownership checks. Keeping
+       the three entry points consistent is required - CreateSessionServer succeeding while
+       OpenSession is rejected makes the socket unusable and is not a meaningful boundary. */
+    uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
+        return SOFTBUS_OK;
+    }
+
     char pkgName[PKG_NAME_SIZE_MAX] = { 0 };
-    if ((param == nullptr) ||
-        (TransGetPkgNameBySessionName(param->sessionName, pkgName, PKG_NAME_SIZE_MAX) != SOFTBUS_OK)) {
+    if (TransGetPkgNameBySessionName(param->sessionName, pkgName, PKG_NAME_SIZE_MAX) != SOFTBUS_OK) {
         COMM_LOGE(COMM_SVC, "OpenSession pararm error or lock mutex or copy pkgName failed");
         return SOFTBUS_INVALID_PARAM;
     }
@@ -120,6 +134,29 @@ int32_t SoftBusServerStub::CheckOpenSessionPermission(const SessionParam *param)
 
     if (CheckTransSecLevel(param->sessionName, param->peerSessionName) != SOFTBUS_OK) {
         COMM_LOGE(COMM_SVC, "OpenSession sec level invalid");
+        return SOFTBUS_PERMISSION_DENIED;
+    }
+    return SOFTBUS_OK;
+}
+
+/* Defined further down; CheckSessionServerPermission below needs it here. */
+static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t callingUid);
+
+static int32_t CheckRemoveSessionPermission(const char *pkgName, const char *sessionName,
+    pid_t callingUid, pid_t callingPid)
+{
+    uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
+        /* Holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is enough: skip the pkgName/sessionName
+           ownership and permission-entry checks entirely. */
+        return SOFTBUS_OK;
+    }
+
+    if (CheckNameContainServiceId(sessionName)) {
+        return SOFTBUS_OK;
+    }
+    if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
+        COMM_LOGE(COMM_SVC, "RemoveSessionServerInner check perm failed");
         return SOFTBUS_PERMISSION_DENIED;
     }
     return SOFTBUS_OK;
@@ -612,15 +649,34 @@ static bool CheckPkgPidUidServiceId(const char *pkgName, pid_t callingPid, pid_t
     return false;
 }
 
+/* A system app holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is allowed directly;
+   otherwise the legacy check (serviceId / trans permission) is applied. */
+static int32_t CheckSessionServerPermission(const char *pkgName, const char *sessionName, pid_t callingUid,
+    pid_t callingPid, uint64_t callingFullTokenId)
+{
+    if (SoftbusCheckBasePermission(callingFullTokenId)) {
+        /* Holding ohos.permission.ACCESS_SOFTBUS_SYS_HAP is enough: skip the pkgName/sessionName
+           ownership and permission-entry checks entirely. */
+        return SOFTBUS_OK;
+    }
+
+    if (CheckNameContainServiceId(sessionName)) {
+        return CheckPkgPidUidServiceId(pkgName, callingPid, callingUid) ? SOFTBUS_OK : SOFTBUS_PERMISSION_DENIED;
+    }
+    if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
+        COMM_LOGE(COMM_SVC, "CreateSessionServerInner check permission failed");
+        return SOFTBUS_PERMISSION_DENIED;
+    }
+    return SOFTBUS_OK;
+}
+
 int32_t SoftBusServerStub::CreateSessionServerInner(MessageParcel &data, MessageParcel &reply)
 {
     COMM_LOGD(COMM_SVC, "enter");
     int32_t retReply;
     pid_t callingUid = OHOS::IPCSkeleton::GetCallingAppUid();
     pid_t callingPid = OHOS::IPCSkeleton::GetCallingPid();
-#ifdef SUPPORT_BUNDLENAME
     uint64_t callingFullTokenId = IPCSkeleton::GetCallingFullTokenID();
-#endif
     const char *pkgName = data.ReadCString();
     if (!IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX)) {
         COMM_LOGE(COMM_SVC, "CreateSessionServerInner read pkgName failed!");
@@ -636,16 +692,9 @@ int32_t SoftBusServerStub::CreateSessionServerInner(MessageParcel &data, Message
         goto EXIT;
     }
     strName = sessionName;
-    if (CheckNameContainServiceId(sessionName)) {
-        if (!CheckPkgPidUidServiceId(pkgName, callingPid, callingUid)) {
-            retReply = SOFTBUS_PERMISSION_DENIED;
-            goto EXIT;
-        }
-    } else {
-        if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
-            retReply = SOFTBUS_PERMISSION_DENIED;
-            goto EXIT;
-        }
+    if (CheckSessionServerPermission(pkgName, sessionName, callingUid, callingPid, callingFullTokenId) != SOFTBUS_OK) {
+        retReply = SOFTBUS_PERMISSION_DENIED;
+        goto EXIT;
     }
 #ifdef SUPPORT_BUNDLENAME
     if (CheckNormalAppSessionName(sessionName, callingUid, strName, callingFullTokenId) != SOFTBUS_OK) {
@@ -686,12 +735,9 @@ int32_t SoftBusServerStub::RemoveSessionServerInner(MessageParcel &data, Message
     }
     callingUid = OHOS::IPCSkeleton::GetCallingAppUid();
     callingPid = OHOS::IPCSkeleton::GetCallingPid();
-    if (!CheckNameContainServiceId(sessionName)) {
-        if (CheckTransPermission(callingUid, callingPid, pkgName, sessionName, ACTION_CREATE) != SOFTBUS_OK) {
-            COMM_LOGE(COMM_SVC, "RemoveSessionServerInner check perm failed");
-            retReply = SOFTBUS_PERMISSION_DENIED;
-            goto EXIT;
-        }
+    retReply = CheckRemoveSessionPermission(pkgName, sessionName, callingUid, callingPid);
+    if (retReply != SOFTBUS_OK) {
+        goto EXIT;
     }
 
     if (!CheckUidAndPid(sessionName, callingUid, callingPid)) {

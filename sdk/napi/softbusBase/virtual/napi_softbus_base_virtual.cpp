@@ -12,8 +12,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "lnn_perception.h"
+#include "trans_type.h"
 #include "napi_softbus_base.h"
-
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"
 #include "napi_softbus_base_error_code.h"
@@ -49,6 +50,26 @@ static napi_value CreatePerceptionCycleEnum(napi_env env)
     return obj;
 }
 
+static napi_value CreateQosTypeEnum(napi_env env)
+{
+    napi_value obj = nullptr;
+    (void)napi_create_object(env, &obj);
+    SetEnumInt32(env, obj, "QOS_TYPE_MIN_BW", static_cast<int32_t>(QOS_TYPE_MIN_BW));
+    SetEnumInt32(env, obj, "QOS_TYPE_MAX_WAIT_TIMEOUT", static_cast<int32_t>(QOS_TYPE_MAX_WAIT_TIMEOUT));
+    SetEnumInt32(env, obj, "QOS_TYPE_MIN_LATENCY", static_cast<int32_t>(QOS_TYPE_MIN_LATENCY));
+    SetEnumInt32(env, obj, "QOS_TYPE_MAX_IDLE_TIMEOUT", static_cast<int32_t>(QOS_TYPE_MAX_IDLE_TIMEOUT));
+    SetEnumInt32(env, obj, "QOS_TYPE_REUSE_BE", static_cast<int32_t>(QOS_TYPE_REUSE_BE));
+    return obj;
+}
+
+static napi_value CreateTransDataTypeEnum(napi_env env)
+{
+    napi_value obj = nullptr;
+    (void)napi_create_object(env, &obj);
+    SetEnumInt32(env, obj, "DATA_TYPE_BYTES", static_cast<int32_t>(DATA_TYPE_BYTES));
+    return obj;
+}
+
 static napi_value ThrowNotSupport(napi_env env, napi_callback_info info)
 {
     (void)info;
@@ -68,10 +89,23 @@ static napi_value Init(napi_env env, napi_value exports)
         DECLARE_NAPI_FUNCTION("startPerceptionScan", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("stopPerceptionScan", ThrowNotSupport),
         DECLARE_NAPI_FUNCTION("getPerceptionDeviceList", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("createSocket", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("listen", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("sendBytes", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("connect", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("close", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("onConnect", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("onReceiveBytes", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("onClose", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("offConnect", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("offReceiveBytes", ThrowNotSupport),
+        DECLARE_NAPI_FUNCTION("offClose", ThrowNotSupport),
     };
     (void)napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
     (void)napi_set_named_property(env, exports, "PerceptionType", CreatePerceptionTypeEnum(env));
     (void)napi_set_named_property(env, exports, "PerceptionCycle", CreatePerceptionCycleEnum(env));
+    (void)napi_set_named_property(env, exports, "TransDataType", CreateTransDataTypeEnum(env));
+    (void)napi_set_named_property(env, exports, "QosType", CreateQosTypeEnum(env));
     return exports;
 }
 EXTERN_C_END

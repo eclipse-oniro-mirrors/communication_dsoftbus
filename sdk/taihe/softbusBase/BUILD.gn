@@ -1,0 +1,116 @@
+# Copyright (c) 2022 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import("//build/ohos.gni")
+import("//build/ohos/taihe_idl/taihe.gni")
+import("//build/config/components/ets_frontend/ets2abc_config.gni")
+import("//foundation/communication/dsoftbus/dsoftbus.gni")
+
+subsystem_name = "communication"
+part_name = "dsoftbus"
+taihe_generated_file_path = "$taihe_file_path/out/$subsystem_name/$part_name/softbus"
+
+copy_taihe_idl("softbus_taihe_idl") {
+  sources = [ "idl/ohos.distributed.softbusBase.taihe" ]
+}
+
+ohos_taihe("run_softbus_taihe") {
+  taihe_generated_file_path = "$taihe_generated_file_path"
+  deps = [ ":softbus_taihe_idl" ]
+  outputs = [
+    "$taihe_generated_file_path/src/ohos.distributed.softbusBase.ani.cpp",
+    "$taihe_generated_file_path/src/ohos.distributed.softbusBase.abi.c",
+  ]
+}
+
+taihe_shared_library("softbusbase_taihe_native") {
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  taihe_generated_file_path = "$taihe_generated_file_path"
+  part_name = "$part_name"
+  subsystem_name = "$subsystem_name"
+  sources = get_target_outputs(":run_softbus_taihe")
+
+  if (dsoftbus_feature_compile_guard) {
+    include_dirs = [
+      "common/include",
+      "include",
+      "${dsoftbus_root_path}/interfaces/kits/common",
+    ]
+    sources += [
+      "src/ani_constructor.cpp",
+      "src/ohos.distributed.softbusBase.impl_virtual.cpp",
+    ]
+    deps = [
+      ":run_softbus_taihe",
+    ]
+    external_deps = [
+      "bounds_checking_function:libsec_shared",
+    ]
+  } else {
+    include_dirs = [
+      "common/include",
+      "include",
+      "${dsoftbus_root_path}/interfaces/kits/common",
+      "${dsoftbus_root_path}/interfaces/kits/transport",
+      "${dsoftbus_root_path}/sdk/napi/softbusBase/include",
+    ]
+    sources += [
+      "src/ani_constructor.cpp",
+      "${dsoftbus_root_path}/sdk/napi/softbusBase/src/softbus_socket_channel.cpp",
+      "src/ohos.distributed.softbusBase.impl.cpp",
+    ]
+    deps = [
+      ":run_softbus_taihe",
+      "$dsoftbus_dfx_path:softbus_dfx",
+      "//foundation/communication/dsoftbus/sdk:softbus_client",
+    ]
+    external_deps = [
+      "c_utils:utils",
+      "bounds_checking_function:libsec_shared",
+      "hilog:libhilog",
+      "ipc:ipc_single",
+      "access_token:libaccesstoken_sdk",
+      "access_token:libtokenid_sdk",
+    ]
+  }
+}
+
+generate_static_abc("softbusbase_taihe_ani") {
+  base_url = "$taihe_generated_file_path"
+  files = [
+    "$taihe_generated_file_path/@ohos.distributed.softbusBase.ets",
+  ]
+  is_boot_abc = "True"
+  device_dst_file = "/system/framework/softbusbase_taihe_ani.abc"
+  dependencies = [ ":run_softbus_taihe" ]
+}
+
+ohos_prebuilt_etc("softbus_abc_etc") {
+  source = "$target_out_dir/softbusbase_taihe_ani.abc"
+  module_install_dir = "framework"
+  subsystem_name = "$subsystem_name"
+  part_name = "$part_name"
+  deps = [ ":softbusbase_taihe_ani" ]
+}
+
+group("softbus_taihe") {
+  deps = [
+    ":softbus_abc_etc",
+    ":softbusbase_taihe_native",
+  ]
+#  deps = [":run_softbus_taihe"]
+}

@@ -30,6 +30,8 @@
         JSON_CreateObject;
         JSON_Delete;
         JSON_Free;
+        JSON_GetArrayItem;
+        JSON_GetArraySize;
         JSON_GetBoolFromOject;
         JSON_GetBytesFromObject;
         JSON_GetInt16FromOject;
@@ -37,11 +39,9 @@
         JSON_GetInt64FromOject;
         JSON_GetStringArrayFromOject;
         JSON_GetStringFromObject;
-        JSON_ParseArray;
-        JSON_GetArraySize;
-        JSON_GetArrayItem;
         JSON_IsArrayExist;
         JSON_Parse;
+        JSON_ParseArray;
         JSON_PrintUnformatted;
         SetTimerFunc;
         SetTimeWaitSec;
@@ -57,6 +57,7 @@
         SoftBusCalcHKDF;
         SoftBusCalcPermType;
         SoftBusCalloc;
+        SoftbusCheckBasePermission;
         SoftBusCheckDmsServerPermission;
         SoftBusCheckDynamicPermission;
         SoftBusCheckIsAccess;
@@ -72,6 +73,8 @@
         SoftBusCondInit;
         SoftBusCondSignal;
         SoftBusCondWait;
+        SoftbusConfigAdapterInit;
+        SoftbusCreateEvtReportMsg;
         SoftBusCreateTimer;
         SoftBusCryptoRand;
         SoftBusDecryptData;
@@ -85,6 +88,7 @@
         SoftBusEncryptDataWithSeq;
         SoftBusFormatTimestamp;
         SoftBusFree;
+        SoftbusFreeEvtReportMsg;
         SoftBusGenerateHmacHash;
         SoftBusGenerateRandomArray;
         SoftBusGenerateSessionKey;
@@ -101,6 +105,8 @@
         SoftBusGetTokenNameByTokenType;
         SoftBusHitraceChainBegin;
         SoftBusHitraceChainEnd;
+        SoftbusHitraceStart;
+        SoftbusHitraceStop;
         SoftBusHtoLl;
         SoftBusHtoLll;
         SoftBusHtoLs;
@@ -140,16 +146,17 @@
         SoftBusRegisterPermissionChangeCb;
         SoftBusRemoveFile;
         SoftBusSaCanUseDeviceKey;
+        SoftBusSleepMs;
         SoftBusSocketAccept;
         SoftBusSocketBind;
         SoftBusSocketClose;
         SoftBusSocketConnect;
         SoftBusSocketCreate;
+        SoftBusSocketFcntl;
         SoftBusSocketFdClr;
         SoftBusSocketFdIsset;
         SoftBusSocketFdSet;
         SoftBusSocketFdZero;
-        SoftBusSocketFcntl;
         SoftBusSocketGetError;
         SoftBusSocketGetLocalName;
         SoftBusSocketGetOpt;
@@ -164,7 +171,6 @@
         SoftBusSocketSendTo;
         SoftBusSocketSetOpt;
         SoftBusSocketShutDown;
-        SoftBusSleepMs;
         SoftBusStartTimer;
         SoftBusStartTimerWithFfrt;
         SoftBusStopTimerWithFfrt;
@@ -177,11 +183,6 @@
         SoftBusUnRegisterPermissionScope;
         SoftBusWriteFile;
         SoftBusWriteFileFd;
-        SoftbusConfigAdapterInit;
-        SoftbusCreateEvtReportMsg;
-        SoftbusFreeEvtReportMsg;
-        SoftbusHitraceStart;
-        SoftbusHitraceStop;
         SoftbusWriteHisEvt;
     local:
         *;

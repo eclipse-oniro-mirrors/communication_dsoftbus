@@ -73,6 +73,11 @@ bool ParsePerceptionCycle(napi_env env, napi_value arg, PerceptionCycle &cycle);
 bool ParseCustomData(napi_env env, napi_value arg, PerceptionAdvParam &param);
 napi_value BuildDeviceListResult(napi_env env, PerceptionDeviceInfo *list, uint32_t count);
 
+/* Export all Perception-related napi functions onto the given exports object.
+   Called from Init() in napi_softbus_base.cpp so that only one napi_module
+   ("distributed.softbusbase") is registered for this library. */
+void ExportPerceptionFunctions(napi_env env, napi_value exports);
+
 } // namespace Softbus
 } // namespace Communication
 #endif /* NAPI_SOFTBUS_BASE_H_ */

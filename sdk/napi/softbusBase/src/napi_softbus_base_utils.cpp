@@ -130,6 +130,8 @@ bool IsSystemApp(void)
 
 bool CheckPermission(void)
 {
+    /* SDK runs inside the application process, not as an IPC server, so read the process
+       token instead of a (possibly absent) caller token. */
     uint32_t tokenId = static_cast<uint32_t>(::OHOS::IPCSkeleton::GetSelfTokenID());
     if (::OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
         tokenId, OHOS_PERMISSION_ACCESS_SOFTBUS_SYS_HAP) != ::OHOS::Security::AccessToken::PERMISSION_GRANTED) {
