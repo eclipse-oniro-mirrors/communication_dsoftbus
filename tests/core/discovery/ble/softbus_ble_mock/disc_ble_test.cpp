@@ -2486,6 +2486,8 @@ HWTEST_F(DiscBleTest, RemoveTimeoutExistKey001, TestSize.Level1)
     BusCenterMock busMock;
     busMock.SetupSuccessStub();
 
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
     BleMock::TurnOnBt();
 
     PublishOption option = GetPublishOptionForCastPlus();
@@ -2500,6 +2502,8 @@ HWTEST_F(DiscBleTest, RemoveTimeoutExistKey001, TestSize.Level1)
 
     EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
     BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
     BleMock::WaitForBleMockSafeDestruction();
     DISC_LOGI(DISC_TEST, "RemoveTimeoutExistKey001 end ----");
 }
@@ -2520,6 +2524,8 @@ HWTEST_F(DiscBleTest, RecvMessageProcessTimeout001, TestSize.Level1)
     BusCenterMock busMock;
     busMock.SetupSuccessStub();
 
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
     BleMock::TurnOnBt();
 
     PublishOption option = GetPublishOptionForCastPlus();
@@ -2534,6 +2540,8 @@ HWTEST_F(DiscBleTest, RecvMessageProcessTimeout001, TestSize.Level1)
 
     EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
     BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
     BleMock::WaitForBleMockSafeDestruction();
     DISC_LOGI(DISC_TEST, "RecvMessageProcessTimeout001 end ----");
 }
@@ -2574,11 +2582,8 @@ HWTEST_F(DiscBleTest, RecvMessageTimeoutWithoutAdv001, TestSize.Level1)
     BleMock::TurnOffBt();
     BleMock::WaitForBleMockSafeDestruction();
 
-    // deinit and re-init to restore the global interface for the following cases
     DiscSoftBusBleDeinit();
     BleMock::WaitForBleMockSafeDestruction();
-    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
-    EXPECT_NE(g_interface, nullptr);
     DISC_LOGI(DISC_TEST, "RecvMessageTimeoutWithoutAdv001 end ----");
 }
 
@@ -2599,6 +2604,8 @@ HWTEST_F(DiscBleTest, OnBrStateChanged001, TestSize.Level1)
     BusCenterMock busMock;
     busMock.SetupSuccessStub();
 
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
     BleMock::TurnOnBt();
 
     // the non advertiser is not advertising, only the counter is read
@@ -2627,6 +2634,8 @@ HWTEST_F(DiscBleTest, OnBrStateChanged001, TestSize.Level1)
     EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
     BleMock::TurnOffBt();
     BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
     DISC_LOGI(DISC_TEST, "OnBrStateChanged001 end ----");
 }
 
@@ -2646,6 +2655,8 @@ HWTEST_F(DiscBleTest, DiscSoftbusBleSetHandleId001, TestSize.Level1)
     BusCenterMock busMock;
     busMock.SetupSuccessStub();
 
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
     BleMock::TurnOnBt();
 
     DiscSoftbusBleSetHandleId(0x1234);
@@ -2660,6 +2671,8 @@ HWTEST_F(DiscBleTest, DiscSoftbusBleSetHandleId001, TestSize.Level1)
     // restore the shared state for the following cases
     (void)memset_s(&g_foundDeviceInfo, sizeof(g_foundDeviceInfo), 0, sizeof(DeviceInfo));
     DiscSoftbusBleSetHandleId(0);
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
     DISC_LOGI(DISC_TEST, "DiscSoftbusBleSetHandleId001 end ----");
 }
 
@@ -2679,6 +2692,8 @@ HWTEST_F(DiscBleTest, RecvMessageProcessTimeoutMulti001, TestSize.Level1)
     BusCenterMock busMock;
     busMock.SetupSuccessStub();
 
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
     BleMock::TurnOnBt();
 
     PublishOption option = GetPublishOptionForCastPlus();
@@ -2713,6 +2728,8 @@ HWTEST_F(DiscBleTest, RecvMessageProcessTimeoutMulti001, TestSize.Level1)
     EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
     BleMock::TurnOffBt();
     BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
     DISC_LOGI(DISC_TEST, "RecvMessageProcessTimeoutMulti001 end ----");
 }
 
@@ -2732,6 +2749,8 @@ HWTEST_F(DiscBleTest, RemoveTimeoutAfterStopScan001, TestSize.Level1)
     BusCenterMock busMock;
     busMock.SetupSuccessStub();
 
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
     BleMock::TurnOnBt();
 
     PublishOption option = GetPublishOptionForCastPlus();
@@ -2754,6 +2773,8 @@ HWTEST_F(DiscBleTest, RemoveTimeoutAfterStopScan001, TestSize.Level1)
     EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
     BleMock::TurnOffBt();
     BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
     DISC_LOGI(DISC_TEST, "RemoveTimeoutAfterStopScan001 end ----");
 }
 
@@ -2773,6 +2794,8 @@ HWTEST_F(DiscBleTest, DiscSoftbusBleSetHandleIdInvalid001, TestSize.Level1)
     BusCenterMock busMock;
     busMock.SetupSuccessStub();
 
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
     BleMock::TurnOnBt();
 
     (void)memset_s(&g_foundDeviceInfo, sizeof(g_foundDeviceInfo), 0, sizeof(DeviceInfo));
@@ -2785,6 +2808,8 @@ HWTEST_F(DiscBleTest, DiscSoftbusBleSetHandleIdInvalid001, TestSize.Level1)
     EXPECT_EQ(g_foundDeviceInfo.capabilityBitmap[0], 0);
 
     EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
     DISC_LOGI(DISC_TEST, "DiscSoftbusBleSetHandleIdInvalid001 end ----");
 }
 } // namespace OHOS
