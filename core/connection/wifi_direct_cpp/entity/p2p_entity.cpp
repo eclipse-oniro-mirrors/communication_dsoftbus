@@ -263,16 +263,26 @@ SOFTBUS_DEFAULT_USED_EXPORT P2pOperationResult P2pEntity::Disconnect(const P2pDe
     std::shared_ptr<P2pOperationWrapper<P2pDestroyGroupParam>> operation = nullptr;
     P2pOperationResult result;
     int reuseCount = 0;
+    auto role = LinkInfo::LinkMode::NONE;
+    bool isCreateGo = false;
     {
         std::lock_guard lock(operationLock_);
-        auto ret =
-            InterfaceManager::GetInstance().ReadInterface(InterfaceType::P2P, [&reuseCount](const InterfaceInfo &info) {
+        auto ret = InterfaceManager::GetInstance().ReadInterface(
+            InterfaceType::P2P, [&reuseCount, &role, &isCreateGo](const InterfaceInfo &info) {
                 reuseCount = info.GetReuseCount();
+                role = info.GetRole();
+                isCreateGo = info.GetIsCreateGo();
                 return SOFTBUS_OK;
             });
         if (ret != SOFTBUS_OK) {
             CONN_LOGI(CONN_WIFI_DIRECT, "get reuse cnt from interface info fail, error=%{public}d", ret);
             result.errorCode_ = ret;
+            return result;
+        }
+
+        if (role == LinkInfo::LinkMode::GO && !isCreateGo) {
+            CONN_LOGI(CONN_WIFI_DIRECT, "go is not created by softbus, only remove share link");
+            result.errorCode_ = P2pAdapter::P2pShareLinkRemoveGroup(param);
             return result;
         }
 

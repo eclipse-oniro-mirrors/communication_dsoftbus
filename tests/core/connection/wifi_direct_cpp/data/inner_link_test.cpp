@@ -15,9 +15,14 @@
 
 #include <csignal>
 #include <gtest/gtest.h>
+#include "channel/auth_negotiate_channel.h"
+#include "channel/dummy_negotiate_channel.h"
 #include "data/inner_link.h"
+#include "data/interface_manager.h"
 #include "data/link_manager.h"
+#include "wifi_direct_mock.h"
 
+using namespace testing;
 using namespace testing::ext;
 
 namespace OHOS::SoftBus {
@@ -629,6 +634,390 @@ HWTEST_F(InnerLinkTest, InterfaceNameTest, TestSize.Level1)
 
     info.SetRemoteInterface("p2p-p2p0-1");
     EXPECT_EQ(info.GetRemoteInterface(), "p2p-p2p0-1");
+}
+
+HWTEST_F(InnerLinkTest, DtorResetP2pListenInfoWhenNoAnotherUsedTest, TestSize.Level1)
+{
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetP2pListenPort(38899);
+        info.SetP2pListenModule(3);
+        return SOFTBUS_OK;
+    });
+    LinkManager::GetInstance().ProcessIfAbsent(
+        InnerLink::LinkType::P2P, "dev_self", [](InnerLink &link) {
+            link.SetLocalIpv4("192.168.49.1");
+        });
+    LinkManager::GetInstance().ProcessIfAbsent(
+        InnerLink::LinkType::P2P, "dev_other_ip", [](InnerLink &link) {
+            link.SetLocalIpv4("192.168.50.1");
+        });
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthStopListeningForWifiDirect(
+        AUTH_LINK_TYPE_P2P, ListenerModule::LISTENER_MODULE_DYNAMIC_START)).Times(1);
+    {
+        InnerLink link("");
+        link.SetLinkType(InnerLink::LinkType::P2P);
+        link.SetListenerModule(ListenerModule::LISTENER_MODULE_DYNAMIC_START);
+        link.SetLocalIpv4("192.168.49.1");
+        link.SetRemoteDeviceId("dev_self");
+    }
+
+    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::InterfaceType::P2P, [](const InterfaceInfo &info) {
+        EXPECT_EQ(info.GetP2pListenPort(), 0);
+        EXPECT_EQ(info.GetP2pListenModule(), -1);
+        return SOFTBUS_OK;
+    });
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+}
+
+HWTEST_F(InnerLinkTest, DtorKeepP2pListenInfoWhenAnotherUsedTest, TestSize.Level1)
+{
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetP2pListenPort(38899);
+        info.SetP2pListenModule(3);
+        return SOFTBUS_OK;
+    });
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::HML, [](InterfaceInfo &info) {
+        info.SetLocalCustomPort(0);
+        return SOFTBUS_OK;
+    });
+    LinkManager::GetInstance().ProcessIfAbsent(
+        InnerLink::LinkType::P2P, "dev_other", [](InnerLink &link) {
+            link.SetLocalIpv4("192.168.49.1");
+        });
+    LinkManager::GetInstance().ProcessIfAbsent(
+        InnerLink::LinkType::HML, "dev_hml", [](InnerLink &link) {
+            link.SetLocalIpv4("192.168.49.1");
+        });
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthStopListeningForWifiDirect(_, _)).Times(0);
+    {
+        InnerLink link("");
+        link.SetLinkType(InnerLink::LinkType::P2P);
+        link.SetListenerModule(ListenerModule::LISTENER_MODULE_DYNAMIC_START);
+        link.SetLocalIpv4("192.168.49.1");
+        link.SetRemoteDeviceId("dev_self");
+    }
+
+    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::InterfaceType::P2P, [](const InterfaceInfo &info) {
+        EXPECT_EQ(info.GetP2pListenPort(), 38899);
+        EXPECT_EQ(info.GetP2pListenModule(), 3);
+        return SOFTBUS_OK;
+    });
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+}
+
+HWTEST_F(InnerLinkTest, DtorSkipResetWhenListenerUnusedTest, TestSize.Level1)
+{
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetP2pListenPort(38899);
+        info.SetP2pListenModule(3);
+        return SOFTBUS_OK;
+    });
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthStopListeningForWifiDirect(_, _)).Times(0);
+    {
+        InnerLink link("");
+        link.SetLinkType(InnerLink::LinkType::P2P);
+        link.SetLocalIpv4("192.168.49.1");
+        link.SetRemoteDeviceId("dev_self");
+    }
+
+    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::InterfaceType::P2P, [](const InterfaceInfo &info) {
+        EXPECT_EQ(info.GetP2pListenPort(), 38899);
+        EXPECT_EQ(info.GetP2pListenModule(), 3);
+        return SOFTBUS_OK;
+    });
+}
+
+HWTEST_F(InnerLinkTest, DtorHmlStopEnhancedP2pKeepP2pListenInfoTest, TestSize.Level1)
+{
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetP2pListenPort(38899);
+        info.SetP2pListenModule(3);
+        return SOFTBUS_OK;
+    });
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::HML, [](InterfaceInfo &info) {
+        info.SetLocalCustomPort(0);
+        return SOFTBUS_OK;
+    });
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthStopListeningForWifiDirect(
+        AUTH_LINK_TYPE_ENHANCED_P2P, ListenerModule::LISTENER_MODULE_DYNAMIC_START)).Times(1);
+    {
+        InnerLink link("");
+        link.SetLinkType(InnerLink::LinkType::HML);
+        link.SetListenerModule(ListenerModule::LISTENER_MODULE_DYNAMIC_START);
+        link.SetLocalIpv4("192.168.49.1");
+        link.SetRemoteDeviceId("dev_self");
+    }
+
+    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::InterfaceType::P2P, [](const InterfaceInfo &info) {
+        EXPECT_EQ(info.GetP2pListenPort(), 38899);
+        EXPECT_EQ(info.GetP2pListenModule(), 3);
+        return SOFTBUS_OK;
+    });
+}
+
+static AuthHandle MakeAuthHandleForKeepaliveTest(int64_t authId)
+{
+    AuthHandle handle {};
+    handle.authId = authId;
+    handle.type = AUTH_LINK_TYPE_WIFI;
+    return handle;
+}
+
+static Matcher<AuthHandle> AuthHandleMatches(const AuthHandle &expected)
+{
+    return Truly([expected](const AuthHandle &actual) {
+        return actual.authId == expected.authId && actual.type == expected.type;
+    });
+}
+
+HWTEST_F(InnerLinkTest, SetKeepaliveStateWithDummyChannelTest, TestSize.Level1)
+{
+    InnerLink link("");
+    link.SetNegotiateChannel(std::make_shared<DummyNegotiateChannel>());
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetConnectionIdByHandle(_)).Times(0);
+    EXPECT_CALL(mock, ConnSetKeepaliveByConnectionId(_, _)).Times(0);
+    EXPECT_EQ(link.SetKeepaliveState(true), SOFTBUS_INVALID_PARAM);
+}
+
+HWTEST_F(InnerLinkTest, SetKeepaliveStateConnectionIdZeroTest, TestSize.Level1)
+{
+    AuthHandle handle = MakeAuthHandleForKeepaliveTest(1001);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthGetDeviceUuid(handle.authId, _, _)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, GetConnectionIdByHandle(AuthHandleMatches(handle))).Times(1).WillOnce(Return(0));
+    EXPECT_CALL(mock, ConnSetKeepaliveByConnectionId(_, _)).Times(0);
+
+    InnerLink link("");
+    link.SetNegotiateChannel(std::make_shared<AuthNegotiateChannel>(handle));
+    EXPECT_EQ(link.SetKeepaliveState(true), 0);
+}
+
+HWTEST_F(InnerLinkTest, SetKeepaliveStateConnectionIdNegativeTest, TestSize.Level1)
+{
+    AuthHandle handle = MakeAuthHandleForKeepaliveTest(1002);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthGetDeviceUuid(handle.authId, _, _)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, GetConnectionIdByHandle(AuthHandleMatches(handle))).Times(1).WillOnce(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(mock, ConnSetKeepaliveByConnectionId(_, _)).Times(0);
+
+    InnerLink link("");
+    link.SetNegotiateChannel(std::make_shared<AuthNegotiateChannel>(handle));
+    EXPECT_EQ(link.SetKeepaliveState(false), SOFTBUS_NOT_FIND);
+}
+
+HWTEST_F(InnerLinkTest, SetKeepaliveStateEnableSuccessTest, TestSize.Level1)
+{
+    AuthHandle handle = MakeAuthHandleForKeepaliveTest(1003);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthGetDeviceUuid(handle.authId, _, _)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, GetConnectionIdByHandle(AuthHandleMatches(handle))).Times(1).WillOnce(Return(42));
+    EXPECT_CALL(mock, ConnSetKeepaliveByConnectionId(42, true)).Times(1).WillOnce(Return(SOFTBUS_OK));
+
+    InnerLink link("");
+    link.SetNegotiateChannel(std::make_shared<AuthNegotiateChannel>(handle));
+    EXPECT_EQ(link.SetKeepaliveState(true), SOFTBUS_OK);
+}
+
+HWTEST_F(InnerLinkTest, SetKeepaliveStateDisableSuccessTest, TestSize.Level1)
+{
+    AuthHandle handle = MakeAuthHandleForKeepaliveTest(1004);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthGetDeviceUuid(handle.authId, _, _)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, GetConnectionIdByHandle(AuthHandleMatches(handle))).Times(1).WillOnce(Return(99));
+    EXPECT_CALL(mock, ConnSetKeepaliveByConnectionId(99, false)).Times(1).WillOnce(Return(SOFTBUS_OK));
+
+    InnerLink link("");
+    link.SetNegotiateChannel(std::make_shared<AuthNegotiateChannel>(handle));
+    EXPECT_EQ(link.SetKeepaliveState(false), SOFTBUS_OK);
+}
+
+HWTEST_F(InnerLinkTest, SetKeepaliveStateSetFailedTest, TestSize.Level1)
+{
+    AuthHandle handle = MakeAuthHandleForKeepaliveTest(1005);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthGetDeviceUuid(handle.authId, _, _)).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, GetConnectionIdByHandle(AuthHandleMatches(handle))).Times(1).WillOnce(Return(77));
+    EXPECT_CALL(mock, ConnSetKeepaliveByConnectionId(77, true)).Times(1)
+        .WillOnce(Return(SOFTBUS_CONN_NOT_SUPPORT_FAILED));
+
+    InnerLink link("");
+    link.SetNegotiateChannel(std::make_shared<AuthNegotiateChannel>(handle));
+    EXPECT_EQ(link.SetKeepaliveState(true), SOFTBUS_CONN_NOT_SUPPORT_FAILED);
+}
+
+HWTEST_F(InnerLinkTest, StopCustomListenWhenNoCustomPortTest, TestSize.Level1)
+{
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::HML, [](InterfaceInfo &info) {
+        info.SetLocalCustomPort(0);
+        return SOFTBUS_OK;
+    });
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthStopListening(AUTH_LINK_TYPE_RAW_ENHANCED_P2P)).Times(0);
+    InnerLink::StopCustomListen();
+
+    int32_t port = -1;
+    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::InterfaceType::HML,
+        [&port](const InterfaceInfo &info) {
+            port = info.GetLocalCustomPort();
+            return SOFTBUS_OK;
+        });
+    EXPECT_EQ(port, 0);
+}
+
+HWTEST_F(InnerLinkTest, StopCustomListenWhenHmlLinkExistsTest, TestSize.Level1)
+{
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::HML, [](InterfaceInfo &info) {
+        info.SetLocalCustomPort(4500);
+        return SOFTBUS_OK;
+    });
+    LinkManager::GetInstance().ProcessIfAbsent(InnerLink::LinkType::HML, "dev_hml_custom",
+        [](InnerLink &link) {
+            link.SetLocalIpv4("192.168.49.1");
+        });
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthStopListening(AUTH_LINK_TYPE_RAW_ENHANCED_P2P)).Times(0);
+    InnerLink::StopCustomListen();
+
+    int32_t port = -1;
+    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::InterfaceType::HML,
+        [&port](const InterfaceInfo &info) {
+            port = info.GetLocalCustomPort();
+            return SOFTBUS_OK;
+        });
+    EXPECT_EQ(port, 4500);
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+}
+
+HWTEST_F(InnerLinkTest, StopCustomListenResetCustomPortTest, TestSize.Level1)
+{
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::HML);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::HML, [](InterfaceInfo &info) {
+        info.SetLocalCustomPort(4500);
+        return SOFTBUS_OK;
+    });
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, AuthStopListening(AUTH_LINK_TYPE_RAW_ENHANCED_P2P)).Times(1);
+    InnerLink::StopCustomListen();
+
+    int32_t port = -1;
+    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::InterfaceType::HML,
+        [&port](const InterfaceInfo &info) {
+            port = info.GetLocalCustomPort();
+            return SOFTBUS_OK;
+        });
+    EXPECT_EQ(port, 0);
+}
+
+HWTEST_F(InnerLinkTest, GenerateLinkWithIpv6Test, TestSize.Level1)
+{
+    InnerLink link(InnerLink::LinkType::HML, "dev_ipv6");
+    link.SetLocalIpv4("192.168.49.1");
+    link.SetRemoteIpv4("192.168.49.2");
+    link.SetLocalIpv6("fe80::1");
+    link.SetRemoteIpv6("fe80::2");
+    link.SetRemoteCustomPort(38899);
+
+    WifiDirectLink result {};
+    link.GenerateLink(100, 200, result, false, true);
+    EXPECT_EQ(result.linkType, WIFI_DIRECT_LINK_TYPE_HML);
+    EXPECT_STREQ(result.localIp, "fe80::1");
+    EXPECT_STREQ(result.remoteIp, "fe80::2");
+    EXPECT_STREQ(result.localIpv6, "fe80::1");
+    EXPECT_STREQ(result.remoteIpv6, "fe80::2");
+    EXPECT_EQ(result.remotePort, 38899);
+    EXPECT_TRUE(link.CheckOnlyVirtualLinks());
+    EXPECT_TRUE(link.IsContainId(result.linkId));
+}
+
+HWTEST_F(InnerLinkTest, GenerateLinkWithInvalidLinkTypeTest, TestSize.Level1)
+{
+    InnerLink link("");
+    link.SetLocalIpv4("10.0.0.1");
+    link.SetRemoteIpv4("10.0.0.2");
+
+    WifiDirectLink result {};
+    link.GenerateLink(101, 201, result, true, false);
+    EXPECT_EQ(result.linkType, WIFI_DIRECT_LINK_TYPE_INVALID);
+    EXPECT_STREQ(result.localIp, "10.0.0.1");
+    EXPECT_STREQ(result.remoteIp, "10.0.0.2");
+    EXPECT_FALSE(link.CheckOnlyVirtualLinks());
+}
+
+HWTEST_F(InnerLinkTest, SetStateProtectDurationTest, TestSize.Level1)
+{
+    InnerLink link("");
+    EXPECT_EQ(link.GetState(), InnerLink::LinkState::INVALID_STATE);
+    EXPECT_FALSE(link.IsProtected());
+    link.SetState(InnerLink::LinkState::CONNECTING);
+    EXPECT_FALSE(link.IsProtected());
+    link.SetState(InnerLink::LinkState::CONNECTED);
+    EXPECT_EQ(link.GetState(), InnerLink::LinkState::CONNECTED);
+    EXPECT_TRUE(link.IsProtected());
+    link.SetState(InnerLink::LinkState::DISCONNECTING);
+    EXPECT_EQ(link.GetState(), InnerLink::LinkState::DISCONNECTING);
+    EXPECT_FALSE(link.IsProtected());
+}
+
+HWTEST_F(InnerLinkTest, ToStringUnknownValuesTest, TestSize.Level1)
+{
+    InnerLink link("");
+    EXPECT_EQ(link.ToString(static_cast<InnerLink::LinkType>(99)), "UNKNOWN_TYPE(99)");
+    EXPECT_EQ(link.ToString(static_cast<InnerLink::LinkState>(99)), "UNKNOWN_STATE(99)");
+    EXPECT_EQ(link.GetLinkPowerMode(), static_cast<int>(INVALID_POWER));
+    link.SetLinkPowerMode(1);
+    EXPECT_EQ(link.GetLinkPowerMode(), 1);
+}
+
+HWTEST_F(InnerLinkTest, DumpWithAllFieldsTest, TestSize.Level1)
+{
+    InnerLink link(InnerLink::LinkType::P2P, "dev_dump");
+    link.SetState(InnerLink::LinkState::CONNECTED);
+    link.SetLocalInterface(IF_NAME_P2P);
+    link.SetLocalBaseMac("AA:BB:CC:DD:EE:FF");
+    link.SetLocalDynamicMac("11:22:33:44:55:66");
+    link.SetLocalIpv4("192.168.49.1");
+    link.SetRemoteIpv4("192.168.49.2");
+    link.SetLocalIpv6("fe80::1");
+    link.SetRemoteIpv6("fe80::2");
+    link.SetFrequency(5180);
+    link.SetLocalPort(38899);
+    link.SetRemotePort(38900);
+    link.SetLocalCustomPort(4500);
+    link.SetRemoteCustomPort(4501);
+    link.SetBeingUsedByRemote(true);
+    link.SetPtk(true);
+    link.SetNewPtkFrame(true);
+    link.SetLegacyReused(true);
+    WifiDirectLink wifiLink {};
+    link.GenerateLink(300, 400, wifiLink, false, false);
+    link.Dump();
+    EXPECT_EQ(link.GetReference(), 1);
+    EXPECT_TRUE(link.IsBeingUsedByLocal());
+    EXPECT_TRUE(link.IsProtected());
 }
 
 } // namespace OHOS::SoftBus

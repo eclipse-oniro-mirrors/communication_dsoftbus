@@ -64,6 +64,11 @@ InnerLink::~InnerLink()
         } else {
             if (!hasAnotherUsed) {
                 AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_P2P, listenerModuleId);
+                InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
+                    interface.SetP2pListenPort(0);
+                    interface.SetP2pListenModule(-1);
+                    return SOFTBUS_OK;
+                });
             }
         }
     }

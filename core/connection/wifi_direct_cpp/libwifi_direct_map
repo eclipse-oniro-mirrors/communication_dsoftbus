@@ -178,6 +178,7 @@
             "OHOS::SoftBus::InterfaceInfo::SetIsEnable(bool)";
             "OHOS::SoftBus::InterfaceInfo::SetLocalCustomPort(int)";
             "OHOS::SoftBus::InterfaceInfo::SetName(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
+            "OHOS::SoftBus::InterfaceInfo::SetP2pGroupConfig(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
             "OHOS::SoftBus::InterfaceInfo::SetP2pListenModule(int const&)";
             "OHOS::SoftBus::InterfaceInfo::SetP2pListenPort(int const&)";
             "OHOS::SoftBus::InterfaceInfo::SetPsk(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";

@@ -159,6 +159,8 @@ public:
     MOCK_METHOD(bool, LnnGetOnlineStateById, (const char *, IdCategory), (override));
     MOCK_METHOD(void, AuthCloseConn, (AuthHandle), (override));
     MOCK_METHOD(void, AuthStopListeningForWifiDirect, (AuthLinkType, ListenerModule), (override));
+    MOCK_METHOD(int32_t, GetConnectionIdByHandle, (AuthHandle));
+    MOCK_METHOD(int32_t, ConnSetKeepaliveByConnectionId, (uint32_t, bool));
     MOCK_METHOD(int32_t, AuthStartListeningForWifiDirect,
         (AuthLinkType, const char *, int32_t, ListenerModule *), (override));
     MOCK_METHOD2(AuthGetMetaType, int32_t (int64_t, bool *));

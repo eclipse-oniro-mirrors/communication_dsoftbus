@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#define protected public
 #include <gtest/gtest.h>
 #include "data/info_container.h"
 #include "data/interface_info.h"
@@ -207,6 +208,65 @@ HWTEST_F(InterfaceInfoTest, SetP2pGroupConfig_04, TestSize.Level1)
     interfaceInfo.SetDynamicMac("");
     interfaceInfo.SetP2pGroupConfig(groupConfig);
     EXPECT_EQ(interfaceInfo.GetP2pGroupConfig(), groupConfig);
+}
+
+/*
+ * @tc.name: SetP2pGroupConfigInvalidFreqTest
+ * @tc.desc: Test SetP2pGroupConfig with invalid freq when dynamic mac is empty
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InterfaceInfoTest, SetP2pGroupConfigInvalidFreqTest, TestSize.Level1)
+{
+    InterfaceInfo interfaceInfo;
+    interfaceInfo.SetDynamicMac("");
+    interfaceInfo.SetCenter20M(5180);
+    std::string groupConfig = "testSsid\n11:22:33:44:55:66\nshareKey\ninvalidFreq\n1";
+    interfaceInfo.SetP2pGroupConfig(groupConfig);
+    EXPECT_EQ(interfaceInfo.GetP2pGroupConfig(), groupConfig);
+    EXPECT_EQ(interfaceInfo.GetSsid(), "testSsid");
+    EXPECT_EQ(interfaceInfo.GetPsk(), "shareKey");
+    EXPECT_EQ(interfaceInfo.GetDynamicMac(), "");
+    EXPECT_EQ(interfaceInfo.GetCenter20M(), 5180);
+}
+
+/*
+ * @tc.name: SetP2pGroupConfigInvalidFreqWithMacTest
+ * @tc.desc: Test SetP2pGroupConfig with invalid freq when dynamic mac is not empty
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InterfaceInfoTest, SetP2pGroupConfigInvalidFreqWithMacTest, TestSize.Level1)
+{
+    InterfaceInfo interfaceInfo;
+    interfaceInfo.SetDynamicMac("AA:BB:CC:DD:EE:FF");
+    interfaceInfo.SetCenter20M(2412);
+    std::string groupConfig = "testSsid\n11:22:33:44:55:66\nshareKey\nabc\n1";
+    interfaceInfo.SetP2pGroupConfig(groupConfig);
+    EXPECT_EQ(interfaceInfo.GetP2pGroupConfig(), groupConfig);
+    EXPECT_EQ(interfaceInfo.GetSsid(), "testSsid");
+    EXPECT_EQ(interfaceInfo.GetDynamicMac(), "11:22:33:44:55:66");
+    EXPECT_EQ(interfaceInfo.GetPsk(), "shareKey");
+    EXPECT_EQ(interfaceInfo.GetCenter20M(), 2412);
+}
+
+/*
+ * @tc.name: SetP2pGroupConfigValidFieldsTest
+ * @tc.desc: Test SetP2pGroupConfig updates all parsed fields with valid freq
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(InterfaceInfoTest, SetP2pGroupConfigValidFieldsTest, TestSize.Level1)
+{
+    InterfaceInfo interfaceInfo;
+    interfaceInfo.SetDynamicMac("AA:BB:CC:DD:EE:FF");
+    std::string groupConfig = "testSsid\n11:22:33:44:55:66\nshareKey\n5745\n1";
+    interfaceInfo.SetP2pGroupConfig(groupConfig);
+    EXPECT_EQ(interfaceInfo.GetP2pGroupConfig(), groupConfig);
+    EXPECT_EQ(interfaceInfo.GetSsid(), "testSsid");
+    EXPECT_EQ(interfaceInfo.GetDynamicMac(), "11:22:33:44:55:66");
+    EXPECT_EQ(interfaceInfo.GetPsk(), "shareKey");
+    EXPECT_EQ(interfaceInfo.GetCenter20M(), 5745);
 }
 
 /*
@@ -577,6 +637,179 @@ HWTEST_F(InterfaceInfoTest, P2pListenPortBoundaryTest, TestSize.Level1)
 
     info.SetP2pListenPort(-1);
     EXPECT_EQ(info.GetP2pListenPort(), -1);
+}
+
+HWTEST_F(InterfaceInfoTest, TlvRoundTripBoolAndIntTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetIsCreateGo(true);
+    info.SetNeedKeepP2pGroup(true);
+    info.SetIsEnable(true);
+    info.SetIsAvailable(false);
+    info.SetReuseCount(3);
+    info.SetConnectedDeviceCount(2);
+    info.SetLocalCustomPort(4500);
+    info.SetP2pListenPort(38899);
+    info.SetP2pListenModule(2);
+    info.SetCenter20M(5180);
+    info.SetBandWidth(80);
+    info.SetPhysicalRate(866);
+    info.SetCapability(7);
+    info.SetRole(LinkInfo::LinkMode::GO);
+
+    auto writer = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    writer->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    EXPECT_EQ(info.Marshalling(*writer, output), SOFTBUS_OK);
+    EXPECT_FALSE(output.empty());
+
+    auto reader = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    reader->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    InterfaceInfo decoded;
+    EXPECT_EQ(decoded.Unmarshalling(*reader, output), SOFTBUS_OK);
+    EXPECT_TRUE(decoded.GetIsCreateGo());
+    EXPECT_TRUE(decoded.GetNeedKeepP2pGroup());
+    EXPECT_TRUE(decoded.IsEnable());
+    EXPECT_FALSE(decoded.IsAvailable());
+    EXPECT_EQ(decoded.GetReuseCount(), 3);
+    EXPECT_EQ(decoded.GetConnectedDeviceCount(), 2);
+    EXPECT_EQ(decoded.GetLocalCustomPort(), 4500);
+    EXPECT_EQ(decoded.GetP2pListenPort(), 38899);
+    EXPECT_EQ(decoded.GetP2pListenModule(), 2);
+    EXPECT_EQ(decoded.GetCenter20M(), 5180);
+    EXPECT_EQ(decoded.GetBandWidth(), 80);
+    EXPECT_EQ(decoded.GetPhysicalRate(), 866);
+    EXPECT_EQ(decoded.GetCapability(), 7);
+    EXPECT_EQ(decoded.GetRole(), LinkInfo::LinkMode::GO);
+}
+
+HWTEST_F(InterfaceInfoTest, TlvRoundTripStringIpv4AndByteArrayTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetName(IF_NAME_P2P);
+    info.SetBaseMac("12:34:56:78:9a:bc");
+    info.SetDynamicMac("ab:cd:ef:01:23:45");
+    info.SetSsid("DIRECT-AB-Test");
+    info.SetPsk("12345678");
+    info.SetIpString(Ipv4Info("192.168.49.1"));
+    info.Set(InterfaceInfoKey::CHANNEL_AND_BANDWIDTH, std::vector<uint8_t> { 36, 80, 1, 2 });
+
+    auto writer = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    writer->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    std::vector<uint8_t> output;
+    EXPECT_EQ(info.Marshalling(*writer, output), SOFTBUS_OK);
+
+    auto reader = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    reader->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    InterfaceInfo decoded;
+    EXPECT_EQ(decoded.Unmarshalling(*reader, output), SOFTBUS_OK);
+    EXPECT_EQ(decoded.GetName(), IF_NAME_P2P);
+    EXPECT_EQ(decoded.GetBaseMac(), "12:34:56:78:9a:bc");
+    EXPECT_EQ(decoded.GetDynamicMac(), "ab:cd:ef:01:23:45");
+    EXPECT_EQ(decoded.GetSsid(), "DIRECT-AB-Test");
+    EXPECT_EQ(decoded.GetPsk(), "12345678");
+    EXPECT_EQ(decoded.GetIpString(), Ipv4Info("192.168.49.1"));
+    EXPECT_EQ(decoded.GetChannelAndBandWidth(), (std::vector<uint8_t> { 36, 80, 1, 2 }));
+}
+
+HWTEST_F(InterfaceInfoTest, JsonRoundTripSupportedFieldsTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetName(IF_NAME_P2P);
+    info.SetSsid("DIRECT-JSON-Test");
+    info.SetPsk("87654321");
+    info.SetIsCreateGo(false);
+    info.SetNeedKeepP2pGroup(true);
+    info.SetReuseCount(4);
+    info.SetLocalCustomPort(4600);
+
+    auto writer = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::JSON);
+    std::vector<uint8_t> output;
+    EXPECT_EQ(info.Marshalling(*writer, output), SOFTBUS_OK);
+    EXPECT_FALSE(output.empty());
+
+    auto reader = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::JSON);
+    InterfaceInfo decoded;
+    EXPECT_EQ(decoded.Unmarshalling(*reader, output), SOFTBUS_OK);
+    EXPECT_EQ(decoded.GetName(), IF_NAME_P2P);
+    EXPECT_EQ(decoded.GetSsid(), "DIRECT-JSON-Test");
+    EXPECT_EQ(decoded.GetPsk(), "87654321");
+    EXPECT_FALSE(decoded.GetIsCreateGo());
+    EXPECT_TRUE(decoded.GetNeedKeepP2pGroup());
+    EXPECT_EQ(decoded.GetReuseCount(), 4);
+    EXPECT_EQ(decoded.GetLocalCustomPort(), 4600);
+}
+
+HWTEST_F(InterfaceInfoTest, SetP2pGroupConfigNonNumericFreqTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetP2pGroupConfig("DIRECT-GROUP\n11:22:33:44:55:66\npassword123\nINVALID_FREQ\nenabled");
+    EXPECT_EQ(info.GetP2pGroupConfig(), "DIRECT-GROUP\n11:22:33:44:55:66\npassword123\nINVALID_FREQ\nenabled");
+    EXPECT_EQ(info.GetSsid(), "DIRECT-GROUP");
+    EXPECT_EQ(info.GetPsk(), "password123");
+    EXPECT_EQ(info.GetCenter20M(), 0);
+    EXPECT_EQ(info.GetDynamicMac(), "");
+}
+
+HWTEST_F(InterfaceInfoTest, SetP2pGroupConfigWithDynamicMacTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetDynamicMac("aa:bb:cc:dd:ee:ff");
+    info.SetP2pGroupConfig("DIRECT-DYNAMIC\n11:22:33:44:55:66\nsecretpass\n5745\nenabled");
+    EXPECT_EQ(info.GetSsid(), "DIRECT-DYNAMIC");
+    EXPECT_EQ(info.GetDynamicMac(), "11:22:33:44:55:66");
+    EXPECT_EQ(info.GetPsk(), "secretpass");
+    EXPECT_EQ(info.GetCenter20M(), 5745);
+}
+
+HWTEST_F(InterfaceInfoTest, RefreshIsAvailableGcAndDisabledTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetIsEnable(false);
+    info.SetRole(LinkInfo::LinkMode::GO);
+    info.RefreshIsAvailable();
+    EXPECT_FALSE(info.IsAvailable());
+
+    info.SetIsEnable(true);
+    info.SetRole(LinkInfo::LinkMode::GC);
+    info.RefreshIsAvailable();
+    EXPECT_FALSE(info.IsAvailable());
+
+    info.SetRole(LinkInfo::LinkMode::GO);
+    info.RefreshIsAvailable();
+    EXPECT_TRUE(info.IsAvailable());
+}
+
+HWTEST_F(InterfaceInfoTest, DefaultGettersTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    EXPECT_TRUE(info.GetChannelAndBandWidth().empty());
+    EXPECT_EQ(info.GetP2pListenModule(), -1);
+    EXPECT_EQ(info.GetCenter20M(), 0);
+    EXPECT_EQ(info.GetBandWidth(), 0);
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 0);
+    EXPECT_EQ(info.GetLocalCustomPort(), 0);
+    EXPECT_FALSE(info.GetIsCreateGo());
+    EXPECT_FALSE(info.GetNeedKeepP2pGroup());
+    EXPECT_TRUE(info.IsAvailable());
+}
+
+HWTEST_F(InterfaceInfoTest, UnknownTlvKeyIsIgnoredTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetReuseCount(9);
+    auto writer = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    writer->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    uint8_t value = 7;
+    writer->Write(9999, Serializable::ValueType::INT, &value, sizeof(value));
+    std::vector<uint8_t> output;
+    EXPECT_EQ(info.Marshalling(*writer, output), SOFTBUS_OK);
+
+    auto reader = WifiDirectProtocolFactory::CreateProtocol(ProtocolType::TLV);
+    reader->SetFormat({ TlvProtocol::TLV_TAG_SIZE, TlvProtocol::TLV_LENGTH_SIZE2 });
+    InterfaceInfo decoded;
+    EXPECT_EQ(decoded.Unmarshalling(*reader, output), SOFTBUS_OK);
+    EXPECT_EQ(decoded.GetReuseCount(), 9);
 }
 
 } // namespace OHOS::SoftBus
