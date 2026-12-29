@@ -1343,4 +1343,1225 @@ HWTEST_F(TransUdpStaticMockTest, ParseRequestAppInfoCbNullTest, TestSize.Level1)
     EXPECT_EQ(ret, SOFTBUS_TRANS_INIT_FAILED);
     SoftBusFree(appInfo);
 }
+
+/**
+ * @tc.name: HandleUdpGenUkResultTest003
+ * @tc.desc: HandleUdpGenUkResult with reason not SOFTBUS_OK, process abnormal channel state
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, HandleUdpGenUkResultTest003, TestSize.Level1)
+{
+    uint32_t requestId = 0;
+    int32_t ukId = 0;
+    int32_t reason = SOFTBUS_ERR;
+    (void)TransUdpChannelInit(&g_callbacks);
+
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+    channel.info.udpChannelOptType = TYPE_UDP_CHANNEL_OPEN;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransUkRequestGetRequestInfoByRequestId).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransGetDeviceState).WillRepeatedly(Return(DEVICE_STATE_BUTT));
+    EXPECT_CALL(TransUdpStaticMock, TransDelUdpChannel).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransUkRequestDeleteItem).WillOnce(Return(SOFTBUS_OK));
+    HandleUdpGenUkResult(requestId, ukId, reason);
+
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransProcessUdpCapabilityTest001
+ * @tc.desc: other os meta sdk without permission, disable cancel encryption bit
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransProcessUdpCapabilityTest001, TestSize.Level1)
+{
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    appInfo->osType = OTHER_OS_TYPE;
+    appInfo->metaType = META_SDK;
+    appInfo->myData.uid = 1;
+    appInfo->udpConnType = UDP_CONN_TYPE_WIFI;
+    appInfo->businessType = BUSINESS_TYPE_STREAM;
+    EnableCapabilityBit(&appInfo->udpChannelCapability, UDP_CHANNEL_CANCEL_ENCRYPTION);
+    EnableCapabilityBit(&appInfo->udpChannelCapability, UDP_CHANNEL_MULTIPATH_OFFSET);
+
+    TransProcessUdpCapability(appInfo);
+    EXPECT_EQ(GetCapabilityBit(appInfo->udpChannelCapability, UDP_CHANNEL_CANCEL_ENCRYPTION), false);
+    EXPECT_EQ(appInfo->enableMultipath, true);
+
+    SoftBusFree(appInfo);
+}
+
+/**
+ * @tc.name: TransProcessUdpCapabilityTest002
+ * @tc.desc: other os meta sdk with permission, keep cancel encryption bit
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransProcessUdpCapabilityTest002, TestSize.Level1)
+{
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    appInfo->osType = OTHER_OS_TYPE;
+    appInfo->metaType = META_SDK;
+    appInfo->myData.uid = COLLABORATION_FWK_UID;
+    appInfo->udpConnType = UDP_CONN_TYPE_P2P;
+    appInfo->businessType = BUSINESS_TYPE_FILE;
+    EnableCapabilityBit(&appInfo->udpChannelCapability, UDP_CHANNEL_CANCEL_ENCRYPTION);
+
+    TransProcessUdpCapability(appInfo);
+    EXPECT_EQ(GetCapabilityBit(appInfo->udpChannelCapability, UDP_CHANNEL_CANCEL_ENCRYPTION), true);
+
+    SoftBusFree(appInfo);
+}
+
+/**
+ * @tc.name: TransProcessUdpCapabilityTest003
+ * @tc.desc: not other os and businessType not file, disable cancel encryption bit
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransProcessUdpCapabilityTest003, TestSize.Level1)
+{
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    appInfo->osType = OH_OS_TYPE;
+    appInfo->businessType = BUSINESS_TYPE_STREAM;
+    EnableCapabilityBit(&appInfo->udpChannelCapability, UDP_CHANNEL_CANCEL_ENCRYPTION);
+
+    TransProcessUdpCapability(appInfo);
+    EXPECT_EQ(GetCapabilityBit(appInfo->udpChannelCapability, UDP_CHANNEL_CANCEL_ENCRYPTION), false);
+
+    SoftBusFree(appInfo);
+}
+
+/**
+ * @tc.name: TransProcessUdpCapabilityTest004
+ * @tc.desc: cancel encryption bit not set, keep capability and parse multipath bits
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransProcessUdpCapabilityTest004, TestSize.Level1)
+{
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    appInfo->osType = OH_OS_TYPE;
+    appInfo->businessType = BUSINESS_TYPE_STREAM;
+    EnableCapabilityBit(&appInfo->udpChannelCapability, UDP_CHANNEL_MULTIPATH_OFFSET);
+    EnableCapabilityBit(&appInfo->udpChannelCapability, CHANNEL_ISMULTINEG_OFFSET);
+
+    TransProcessUdpCapability(appInfo);
+    EXPECT_EQ(appInfo->enableMultipath, true);
+    EXPECT_EQ(appInfo->isMultiNeg, true);
+    EXPECT_EQ(GetCapabilityBit(appInfo->udpChannelCapability, UDP_CHANNEL_CANCEL_ENCRYPTION), false);
+
+    SoftBusFree(appInfo);
+}
+
+/**
+ * @tc.name: UdpOpenAuthConnTest002
+ * @tc.desc: peerUdid null and get all auth conn info failed, return fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, UdpOpenAuthConnTest002, TestSize.Level1)
+{
+    int32_t ret = 0;
+    uint32_t requestId = 0;
+    bool isMeta = true;
+    int32_t linkType = LANE_P2P;
+    bool isClient = true;
+
+    ret = UdpOpenAuthConn(nullptr, requestId, isMeta, linkType, isClient);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    const char *peerUdid = "1234";
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthGetP2pConnInfo).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetConnInfoBySide).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetPreferConnInfo).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelByRequestId).WillRepeatedly(Return(SOFTBUS_ERR));
+    ret = UdpOpenAuthConn(peerUdid, requestId, isMeta, linkType, isClient);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+}
+
+/**
+ * @tc.name: UdpOpenAuthConnTest003
+ * @tc.desc: retry get prefer auth conn info success but open auth conn failed, return fail
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, UdpOpenAuthConnTest003, TestSize.Level1)
+{
+    int32_t ret = 0;
+    const char *peerUdid = "1234";
+    uint32_t requestId = 0;
+    bool isMeta = false;
+    int32_t linkType = LANE_P2P;
+    bool isClient = true;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthGetP2pConnInfo).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetPreferConnInfo).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, AuthOpenConn).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelByRequestId).WillRepeatedly(Return(SOFTBUS_ERR));
+    ret = UdpOpenAuthConn(peerUdid, requestId, isMeta, linkType, isClient);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+}
+
+/**
+ * @tc.name: UdpOpenAuthConnTest004
+ * @tc.desc: get hml auth conn info and open auth conn success, return ok
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, UdpOpenAuthConnTest004, TestSize.Level1)
+{
+    int32_t ret = 0;
+    const char *peerUdid = "1234";
+    uint32_t requestId = 0;
+    bool isMeta = false;
+    int32_t linkType = LANE_HML;
+    bool isClient = true;
+
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthGetHmlConnInfo).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, AuthOpenConn).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelByRequestId)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    ret = UdpOpenAuthConn(peerUdid, requestId, isMeta, linkType, isClient);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: NotifyWifiByAddScenarioTest002
+ * @tc.desc: streamType not audio or video, AddScenario not called
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, NotifyWifiByAddScenarioTest002, TestSize.Level1)
+{
+    int32_t pid = 0;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AddScenario).Times(0);
+    NotifyWifiByAddScenario(RAW_STREAM, pid);
+    NotifyWifiByAddScenario(VIDEO_SLICE_STREAM, pid);
+}
+
+/**
+ * @tc.name: NotifyWifiByDelScenarioTest002
+ * @tc.desc: cover audio stream branch and non av stream not call DelScenario
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, NotifyWifiByDelScenarioTest002, TestSize.Level1)
+{
+    int32_t pid = 0;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, DelScenario).WillOnce(Return(SOFTBUS_OK));
+    NotifyWifiByDelScenario(COMMON_AUDIO_STREAM, pid);
+
+    EXPECT_CALL(TransUdpStaticMock, DelScenario).Times(0);
+    NotifyWifiByDelScenario(RAW_STREAM, pid);
+}
+
+/**
+ * @tc.name: TransDealUdpChannelOpenResultTest003
+ * @tc.desc: callingPid not match channel pid, return check pid error
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpChannelOpenResultTest003, TestSize.Level1)
+{
+    int32_t ret = 0;
+    int32_t channelId = 0;
+    int32_t openResult = SOFTBUS_OK;
+    int32_t udpPort = 0;
+    AccessInfo *accessInfo = reinterpret_cast<AccessInfo*>(SoftBusCalloc(sizeof(AccessInfo)));
+    ASSERT_TRUE(accessInfo != nullptr);
+    pid_t callingPid = 1;
+    (void)TransUdpChannelInit(&g_callbacks);
+
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+    channel.info.myData.pid = callingPid + 1;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    ret = TransDealUdpChannelOpenResult(channelId, openResult, udpPort, accessInfo, callingPid);
+    EXPECT_EQ(SOFTBUS_TRANS_CHECK_PID_ERROR, ret);
+
+    SoftBusFree(accessInfo);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransDealUdpChannelOpenResultTest004
+ * @tc.desc: sink generate key with invalid userId, disable encrypt bit and process success
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpChannelOpenResultTest004, TestSize.Level1)
+{
+    int32_t ret = 0;
+    int32_t channelId = 0;
+    int32_t openResult = SOFTBUS_OK;
+    int32_t udpPort = 0;
+    AccessInfo *accessInfo = reinterpret_cast<AccessInfo*>(SoftBusCalloc(sizeof(AccessInfo)));
+    ASSERT_TRUE(accessInfo != nullptr);
+    accessInfo->userId = INVALID_USER_ID;
+    pid_t callingPid = 0;
+    (void)TransUdpChannelInit(&g_callbacks);
+
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+    channel.info.myData.tokenType = ACCESS_TOKEN_TYPE_SHELL;
+    EnableCapabilityBit(&channel.info.channelCapability, TRANS_CHANNEL_SINK_GENERATE_KEY_OFFSET);
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillRepeatedly(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateUdpPort).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateReplyCnt).WillOnce(Return(SOFTBUS_OK));
+    ret = TransDealUdpChannelOpenResult(channelId, openResult, udpPort, accessInfo, callingPid);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_TYPE, ret);
+
+    SoftBusFree(accessInfo);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransGetUdpChannelLocalIp003
+ * @tc.desc: get udp channel local ip when osType is OTHER_OS_TYPE and metaType is not META_HA,
+ *           covers the non-meta branch (udpConnType switch) for other os type
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransGetUdpChannelLocalIp003, TestSize.Level1)
+{
+    AuthHandle authHandle = { .authId = 100, .type = AUTH_LINK_TYPE_WIFI };
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.osType = OTHER_OS_TYPE;
+    appInfo.metaType = META_SDK;
+    appInfo.udpConnType = UDP_CONN_TYPE_WIFI;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfoByIfnameIdx).WillOnce(Return(SOFTBUS_ERR));
+    int32_t ret = TransGetUdpChannelLocalIp(authHandle, &appInfo);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+    EXPECT_EQ(WIFI_STA, appInfo.routeType);
+
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfoByIfnameIdx).WillOnce(Return(SOFTBUS_OK));
+    ret = TransGetUdpChannelLocalIp(authHandle, &appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(WIFI_STA, appInfo.routeType);
+
+    appInfo.udpConnType = UDP_CONN_TYPE_P2P;
+    EXPECT_CALL(TransUdpStaticMock, GetWifiDirectManager).WillOnce(Return(&g_manager3));
+    ret = TransGetUdpChannelLocalIp(authHandle, &appInfo);
+    EXPECT_EQ(SOFTBUS_WIFI_DIRECT_INIT_FAILED, ret);
+    EXPECT_EQ(WIFI_P2P, appInfo.routeType);
+
+    EXPECT_CALL(TransUdpStaticMock, GetWifiDirectManager).WillOnce(Return(&g_manager2));
+    ret = TransGetUdpChannelLocalIp(authHandle, &appInfo);
+    EXPECT_EQ(SOFTBUS_CONN_GET_LOCAL_IP_BY_REMOTE_IP_FAILED, ret);
+
+    EXPECT_CALL(TransUdpStaticMock, GetWifiDirectManager).WillOnce(Return(&g_manager1));
+    ret = TransGetUdpChannelLocalIp(authHandle, &appInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(WIFI_P2P, appInfo.routeType);
+}
+
+/**
+ * @tc.name: TransOnExchangeUdpInfoRequestTest001
+ * @tc.desc: linkedChannelId >= 0 but linked channel not found, then GetTokenTypeBySessionName
+ *           failed and SendReplyErrInfo failed, covers error exit branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransOnExchangeUdpInfoRequestTest001, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    int64_t authId = 100;
+    int64_t seq = 1;
+    AuthHandle authHandle = { .authId = authId, .type = 100 };
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthMetaGetPeerMetaNodeIdByPeerAuthIdPacked)
+        .WillOnce(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetDeviceUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransUnpackRequestUdpInfo)
+        .WillOnce(Invoke([](const cJSON *json, AppInfo *appInfo) {
+            (void)json;
+            (void)strcpy_s(appInfo->myData.sessionName, sizeof(appInfo->myData.sessionName),
+                "com.test.session");
+            appInfo->udpChannelOptType = TYPE_UDP_CHANNEL_CLOSE;
+            appInfo->linkedChannelId = 1000;
+            appInfo->callingTokenId = TOKENID_NOT_SET;
+            return SOFTBUS_OK;
+        }));
+    EXPECT_CALL(TransUdpStaticMock, AuthMetaGetPidByAuthIdPacked).WillOnce(Return(SOFTBUS_NOT_IMPLEMENT));
+    TransOnExchangeUdpInfoRequest(authHandle, seq, msg);
+
+    TransUdpChannelDeinit();
+    cJSON_Delete(msg);
+}
+
+/**
+ * @tc.name: TransOnExchangeUdpInfoRequestTest002
+ * @tc.desc: linkedChannelId < 0, covers skip of TransGetUdpChannelByPeerId branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransOnExchangeUdpInfoRequestTest002, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    int64_t authId = 100;
+    int64_t seq = 1;
+    AuthHandle authHandle = { .authId = authId, .type = 100 };
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthMetaGetPeerMetaNodeIdByPeerAuthIdPacked)
+        .WillOnce(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetDeviceUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransUnpackRequestUdpInfo)
+        .WillOnce(Invoke([](const cJSON *json, AppInfo *appInfo) {
+            (void)json;
+            (void)strcpy_s(appInfo->myData.sessionName, sizeof(appInfo->myData.sessionName),
+                "com.test.session");
+            appInfo->udpChannelOptType = TYPE_UDP_CHANNEL_CLOSE;
+            appInfo->linkedChannelId = -1;
+            appInfo->callingTokenId = TOKENID_NOT_SET;
+            return SOFTBUS_OK;
+        }));
+    EXPECT_CALL(TransUdpStaticMock, AuthMetaGetPidByAuthIdPacked).WillOnce(Return(SOFTBUS_NOT_IMPLEMENT));
+    TransOnExchangeUdpInfoRequest(authHandle, seq, msg);
+
+    TransUdpChannelDeinit();
+    cJSON_Delete(msg);
+}
+
+/**
+ * @tc.name: TransOnExchangeUdpInfoRequestTest003
+ * @tc.desc: linkedChannelId >= 0 and linked channel found in channel manager,
+ *           covers TransGetUdpChannelByPeerId success branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransOnExchangeUdpInfoRequestTest003, TestSize.Level1)
+{
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_TRUE(msg != nullptr);
+    int64_t authId = 100;
+    int64_t seq = 1;
+    AuthHandle authHandle = { .authId = authId, .type = 100 };
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    UdpChannelInfo *linkedChannel = reinterpret_cast<UdpChannelInfo*>(SoftBusCalloc(sizeof(UdpChannelInfo)));
+    ASSERT_TRUE(linkedChannel != nullptr);
+    linkedChannel->info.myData.channelId = 1001;
+    linkedChannel->info.peerData.channelId = 1000;
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    ListAdd(&(GetUdpChannelMgrHead()->list), &linkedChannel->node);
+    (void)ReleaseUdpChannelLock();
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthMetaGetPeerMetaNodeIdByPeerAuthIdPacked)
+        .WillOnce(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetDeviceUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransUnpackRequestUdpInfo)
+        .WillOnce(Invoke([](const cJSON *json, AppInfo *appInfo) {
+            (void)json;
+            (void)strcpy_s(appInfo->myData.sessionName, sizeof(appInfo->myData.sessionName),
+                "com.test.session");
+            appInfo->udpChannelOptType = TYPE_UDP_CHANNEL_CLOSE;
+            appInfo->linkedChannelId = 1000;
+            appInfo->callingTokenId = TOKENID_NOT_SET;
+            return SOFTBUS_OK;
+        }));
+    EXPECT_CALL(TransUdpStaticMock, AuthMetaGetPidByAuthIdPacked).WillOnce(Return(SOFTBUS_NOT_IMPLEMENT));
+    TransOnExchangeUdpInfoRequest(authHandle, seq, msg);
+
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    ListDelete(&linkedChannel->node);
+    (void)ReleaseUdpChannelLock();
+    SoftBusFree(linkedChannel);
+    TransUdpChannelDeinit();
+    cJSON_Delete(msg);
+}
+
+/**
+ * @tc.name: PrepareAppInfoForUdpOpenTest001
+ * @tc.desc: CONNECT_TCP with LNN_PROTOCOL_USB, covers SoftBusGenerateSessionKey failed branch
+ *           and get local ip by USB_IF failed/success branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, PrepareAppInfoForUdpOpenTest001, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    ConnectOption connOpt;
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    connOpt.type = CONNECT_TCP;
+    connOpt.socketOption.protocol = LNN_PROTOCOL_USB;
+    int32_t channelId = 0;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, SoftBusGenerateSessionKey).WillOnce(Return(SOFTBUS_ERR));
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    EXPECT_CALL(TransUdpStaticMock, SoftBusGenerateSessionKey).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfoByIfnameIdx).WillOnce(Return(SOFTBUS_ERR));
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+    EXPECT_EQ(UDP_CONN_TYPE_USB, appInfo->udpConnType);
+    EXPECT_EQ(WIFI_USB, appInfo->routeType);
+
+    EXPECT_CALL(TransUdpStaticMock, SoftBusGenerateSessionKey).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfoByIfnameIdx).WillOnce(Return(SOFTBUS_OK));
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_GE(channelId, 0);
+    ReleaseUdpChannelId(channelId);
+
+    SoftBusFree(appInfo);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: PrepareAppInfoForUdpOpenTest002
+ * @tc.desc: CONNECT_TCP with LNN_PROTOCOL_IP, covers get local ip by WLAN_IF
+ *           failed/success branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, PrepareAppInfoForUdpOpenTest002, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    ConnectOption connOpt;
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    connOpt.type = CONNECT_TCP;
+    connOpt.socketOption.protocol = LNN_PROTOCOL_IP;
+    int32_t channelId = 0;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, SoftBusGenerateSessionKey).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfoByIfnameIdx).WillOnce(Return(SOFTBUS_ERR));
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+    EXPECT_EQ(UDP_CONN_TYPE_WIFI, appInfo->udpConnType);
+    EXPECT_EQ(WIFI_STA, appInfo->routeType);
+
+    EXPECT_CALL(TransUdpStaticMock, SoftBusGenerateSessionKey).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfoByIfnameIdx).WillOnce(Return(SOFTBUS_OK));
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_GE(channelId, 0);
+    ReleaseUdpChannelId(channelId);
+
+    SoftBusFree(appInfo);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: PrepareAppInfoForUdpOpenTest003
+ * @tc.desc: CONNECT_P2P, CONNECT_P2P_REUSE and CONNECT_HML, covers p2p branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, PrepareAppInfoForUdpOpenTest003, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    ConnectOption connOpt;
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    int32_t channelId = 0;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, SoftBusGenerateSessionKey).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfoByIfnameIdx).Times(0);
+
+    connOpt.type = CONNECT_P2P;
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(UDP_CONN_TYPE_P2P, appInfo->udpConnType);
+    EXPECT_EQ(WIFI_P2P, appInfo->routeType);
+    EXPECT_GE(channelId, 0);
+    ReleaseUdpChannelId(channelId);
+
+    connOpt.type = CONNECT_P2P_REUSE;
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(UDP_CONN_TYPE_P2P, appInfo->udpConnType);
+    EXPECT_EQ(WIFI_P2P, appInfo->routeType);
+    EXPECT_GE(channelId, 0);
+    ReleaseUdpChannelId(channelId);
+
+    connOpt.type = CONNECT_HML;
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(UDP_CONN_TYPE_P2P, appInfo->udpConnType);
+    EXPECT_EQ(WIFI_P2P, appInfo->routeType);
+    EXPECT_GE(channelId, 0);
+    ReleaseUdpChannelId(channelId);
+
+    SoftBusFree(appInfo);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: PrepareAppInfoForUdpOpenTest004
+ * @tc.desc: invalid connect type and udp channel id exhausted, covers default branch
+ *           and GenerateUdpChannelId failed branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, PrepareAppInfoForUdpOpenTest004, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    ConnectOption connOpt;
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    int32_t channelId = 0;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, SoftBusGenerateSessionKey).WillRepeatedly(Return(SOFTBUS_OK));
+
+    connOpt.type = CONNECT_TYPE_MAX;
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_CONN_INVALID_CONN_TYPE, ret);
+
+    uint64_t oldFlagBitsMap = g_channelIdFlagBitsMap;
+    g_channelIdFlagBitsMap = 0xFFFFFFFFFFFFFFFF;
+    connOpt.type = CONNECT_P2P;
+    ret = PrepareAppInfoForUdpOpen(&connOpt, appInfo, &channelId);
+    EXPECT_EQ(SOFTBUS_TRANS_UDP_INVALID_CHANNEL_ID, ret);
+    g_channelIdFlagBitsMap = oldFlagBitsMap;
+
+    SoftBusFree(appInfo);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: UdpOpenAuthConnTest005
+ * @tc.desc: OTHER_OS_TYPE branch, AuthGetConnInfoBySide and AuthGetPreferConnInfo all failed,
+ *           covers other os type fallback branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, UdpOpenAuthConnTest005, TestSize.Level1)
+{
+    const char *peerUdid = "1234";
+    uint32_t requestId = 0;
+    bool isMeta = true;
+    int32_t linkType = LANE_P2P;
+    bool isClient = true;
+    int32_t osType = OTHER_OS_TYPE;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthGetP2pConnInfo).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId)
+        .WillOnce(DoAll(SetArgPointee<1>(osType), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetConnInfoBySide).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetPreferConnInfo).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelByRequestId).WillRepeatedly(Return(SOFTBUS_ERR));
+    int32_t ret = UdpOpenAuthConn(peerUdid, requestId, isMeta, linkType, isClient);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+}
+
+/**
+ * @tc.name: UdpOpenAuthConnTest006
+ * @tc.desc: not OTHER_OS_TYPE and isMeta is true, AuthGetConnInfoBySide success and open auth
+ *           success, covers isMeta fallback branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, UdpOpenAuthConnTest006, TestSize.Level1)
+{
+    const char *peerUdid = "1234";
+    uint32_t requestId = 0;
+    bool isMeta = true;
+    int32_t linkType = LANE_P2P;
+    bool isClient = true;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthGetP2pConnInfo).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetConnInfoBySide).WillOnce(Return(SOFTBUS_OK));
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+    EXPECT_CALL(TransUdpStaticMock, AuthOpenConn).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelByRequestId)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    int32_t ret = UdpOpenAuthConn(peerUdid, requestId, isMeta, linkType, isClient);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: OpenAuthConnForUdpNegotiationTest001
+ * @tc.desc: invalid param, channel not found and KEY_TYPE_META success path
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, OpenAuthConnForUdpNegotiationTest001, TestSize.Level1)
+{
+    int32_t ret = OpenAuthConnForUdpNegotiation(nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+
+    UdpChannelInfo *channel = reinterpret_cast<UdpChannelInfo*>(SoftBusCalloc(sizeof(UdpChannelInfo)));
+    ASSERT_TRUE(channel != nullptr);
+    channel->info.myData.channelId = 500;
+    ret = OpenAuthConnForUdpNegotiation(channel);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+
+    channel->info.keyType = KEY_TYPE_META;
+    channel->info.linkType = LANE_P2P;
+    channel->info.isClient = true;
+    (void)strcpy_s(channel->info.peerNetWorkId, sizeof(channel->info.peerNetWorkId), "peerNet");
+    (void)strcpy_s(channel->info.peerData.deviceId, sizeof(channel->info.peerData.deviceId), "udid123");
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    ListAdd(&(GetUdpChannelMgrHead()->list), &channel->node);
+    (void)ReleaseUdpChannelLock();
+
+    UdpChannelInfo getChannel;
+    (void)memset_s(&getChannel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetP2pConnInfo).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetConnInfoBySide).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, AuthOpenConn).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelByRequestId)
+        .WillOnce(DoAll(SetArgPointee<1>(getChannel), Return(SOFTBUS_OK)));
+    ret = OpenAuthConnForUdpNegotiation(channel);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    UdpChannelInfo *obj = TransGetChannelObj(500);
+    ASSERT_TRUE(obj != nullptr);
+    EXPECT_EQ(UDP_CHANNEL_STATUS_OPEN_AUTH, obj->status);
+    EXPECT_NE(0u, obj->requestId);
+    ListDelete(&channel->node);
+    (void)ReleaseUdpChannelLock();
+    SoftBusFree(channel);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: OpenAuthConnForUdpNegotiationTest002
+ * @tc.desc: KEY_TYPE_DEFAULT goes through TransUdpGetAuthType and UdpOpenAuthConn failed,
+ *           covers key type write back and open auth failed branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, OpenAuthConnForUdpNegotiationTest002, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+
+    UdpChannelInfo *channel = reinterpret_cast<UdpChannelInfo*>(SoftBusCalloc(sizeof(UdpChannelInfo)));
+    ASSERT_TRUE(channel != nullptr);
+    channel->info.myData.channelId = 501;
+    channel->info.keyType = KEY_TYPE_DEFAULT;
+    channel->info.linkType = LANE_P2P;
+    channel->info.isClient = true;
+    (void)strcpy_s(channel->info.peerNetWorkId, sizeof(channel->info.peerNetWorkId), "peerNet");
+    (void)strcpy_s(channel->info.peerData.deviceId, sizeof(channel->info.peerData.deviceId), "udid123");
+    (void)strcpy_s(channel->info.myData.sessionName, sizeof(channel->info.myData.sessionName),
+        "com.test.session");
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    ListAdd(&(GetUdpChannelMgrHead()->list), &channel->node);
+    (void)ReleaseUdpChannelLock();
+
+    EXPECT_CALL(TransUdpStaticMock, TransGetAuthTypeByNetWorkId).WillOnce(Return(false));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetP2pConnInfo).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetPreferConnInfo).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelByRequestId).WillRepeatedly(Return(SOFTBUS_ERR));
+    ret = OpenAuthConnForUdpNegotiation(channel);
+    EXPECT_EQ(SOFTBUS_TRANS_OPEN_AUTH_CHANNEL_FAILED, ret);
+
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    UdpChannelInfo *obj = TransGetChannelObj(501);
+    ASSERT_TRUE(obj != nullptr);
+    EXPECT_EQ(KEY_TYPE_NORMAL, obj->info.keyType);
+    ListDelete(&channel->node);
+    (void)ReleaseUdpChannelLock();
+    SoftBusFree(channel);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: AcceptUdpChannelAsServerTest002
+ * @tc.desc: sink session key generate failed, covers CheckAndGenerateSinkSessionKey failed branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, AcceptUdpChannelAsServerTest002, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    AuthHandle *authHandle = reinterpret_cast<AuthHandle*>(SoftBusCalloc(sizeof(AuthHandle)));
+    ASSERT_TRUE(authHandle != nullptr);
+    int64_t seq = 0;
+    appInfo->osType = OH_OS_TYPE;
+    EnableCapabilityBit(&appInfo->channelCapability, TRANS_CHANNEL_SINK_GENERATE_KEY_OFFSET);
+    int32_t osType = OH_OS_TYPE;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId)
+        .WillOnce(DoAll(SetArgPointee<1>(osType), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, SoftBusGenerateSessionKey).WillOnce(Return(SOFTBUS_ERR));
+    ret = AcceptUdpChannelAsServer(appInfo, authHandle, seq);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    SoftBusFree(appInfo);
+    SoftBusFree(authHandle);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: NotifyUdpChannelOpenedTest003
+ * @tc.desc: osType is OTHER_OS_TYPE with multipath enabled and OnChannelOpened failed,
+ *           then LnnGetNetworkIdByUuid failed, covers these branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, NotifyUdpChannelOpenedTest003, TestSize.Level1)
+{
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+    bool isServerSide = false;
+    IServerChannelCallBack temCallbacks = g_callbacks;
+    temCallbacks.OnChannelOpened = [](const char *pkgName, int32_t pid, const char *sessionName,
+        const ChannelInfo *channel) -> int32_t {
+        (void)pkgName;
+        (void)pid;
+        (void)sessionName;
+        (void)channel;
+        return SOFTBUS_ERR;
+    };
+    int32_t ret = TransUdpChannelInit(&temCallbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    appInfo->osType = OTHER_OS_TYPE;
+    (void)strcpy_s(appInfo->peerData.deviceId, sizeof(appInfo->peerData.deviceId), "peerDeviceId");
+    EnableCapabilityBit(&appInfo->udpChannelCapability, UDP_CHANNEL_MULTIPATH_OFFSET);
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    ret = NotifyUdpChannelOpened(appInfo, isServerSide);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    appInfo->osType = OH_OS_TYPE;
+    EXPECT_CALL(TransUdpStaticMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_ERR));
+    ret = NotifyUdpChannelOpened(appInfo, isServerSide);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    SoftBusFree(appInfo);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: NotifyUdpChannelClosedTest001
+ * @tc.desc: OnChannelClosed callback failed, covers return error branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, NotifyUdpChannelClosedTest001, TestSize.Level1)
+{
+    AppInfo *info = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(info != nullptr);
+    IServerChannelCallBack temCallbacks = g_callbacks;
+    temCallbacks.OnChannelClosed = [](const char *pkgName, int32_t pid, int32_t channelId,
+        int32_t channelType, int32_t messageType) -> int32_t {
+        (void)pkgName;
+        (void)pid;
+        (void)channelId;
+        (void)channelType;
+        (void)messageType;
+        return SOFTBUS_ERR;
+    };
+    int32_t ret = TransUdpChannelInit(&temCallbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    (void)strcpy_s(info->myData.pkgName, sizeof(info->myData.pkgName), "com.test.pkg");
+    ret = NotifyUdpChannelClosed(info, MESSAGE_TYPE_NOMAL);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    SoftBusFree(info);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransUdpDeathCallbackTest001
+ * @tc.desc: pkgName and pid matched, covers destroy list process and inner
+ *           OpenAuthConnForUdpNegotiation failed branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransUdpDeathCallbackTest001, TestSize.Level1)
+{
+    const char *pkgName = "com.test.udpdeath";
+    int32_t pid = 10086;
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    UdpChannelInfo *channel = reinterpret_cast<UdpChannelInfo*>(SoftBusCalloc(sizeof(UdpChannelInfo)));
+    ASSERT_TRUE(channel != nullptr);
+    channel->info.myData.channelId = 300;
+    channel->info.myData.pid = pid;
+    (void)strcpy_s(channel->info.myData.pkgName, sizeof(channel->info.myData.pkgName), pkgName);
+    (void)strcpy_s(channel->info.peerNetWorkId, sizeof(channel->info.peerNetWorkId), "peerNet");
+    channel->info.keyType = KEY_TYPE_NORMAL;
+    channel->info.linkType = LANE_P2P;
+    channel->info.streamType = RAW_STREAM;
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    ListAdd(&(GetUdpChannelMgrHead()->list), &channel->node);
+    (void)ReleaseUdpChannelLock();
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, AuthGetP2pConnInfo).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetOsTypeByNetworkId).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetNetworkIdByUuid).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, AuthGetPreferConnInfo).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelByRequestId).WillRepeatedly(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, DelScenario).Times(0);
+    TransUdpDeathCallback(pkgName, pid);
+
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    UdpChannelInfo *obj = TransGetChannelObj(300);
+    ASSERT_TRUE(obj != nullptr);
+    EXPECT_EQ(TYPE_UDP_CHANNEL_CLOSE, obj->info.udpChannelOptType);
+    ListDelete(&channel->node);
+    (void)ReleaseUdpChannelLock();
+    SoftBusFree(channel);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransDealUdpCheckCollabResultTest002
+ * @tc.desc: TransUdpUpdateReplyCnt failed, covers error exit branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpCheckCollabResultTest002, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    int32_t channelId = 400;
+    int32_t checkResult = SOFTBUS_OK;
+    pid_t callingPid = 0;
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateReplyCnt).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransDelUdpChannel).WillOnce(Return(SOFTBUS_OK));
+    ret = TransDealUdpCheckCollabResult(channelId, checkResult, callingPid);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransDealUdpCheckCollabResultTest003
+ * @tc.desc: checkResult is not SOFTBUS_OK, covers error exit branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpCheckCollabResultTest003, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    int32_t channelId = 400;
+    int32_t checkResult = SOFTBUS_ERR;
+    pid_t callingPid = 0;
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateReplyCnt).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransDelUdpChannel).WillOnce(Return(SOFTBUS_OK));
+    ret = TransDealUdpCheckCollabResult(channelId, checkResult, callingPid);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransDealUdpCheckCollabResultTest004
+ * @tc.desc: TransUdpResetReplyCnt failed when channel not in channel manager,
+ *           covers error exit branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpCheckCollabResultTest004, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    int32_t channelId = 400;
+    int32_t checkResult = SOFTBUS_OK;
+    pid_t callingPid = 0;
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+    channel.info.myData.channelId = channelId;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateReplyCnt).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransDelUdpChannel).WillOnce(Return(SOFTBUS_OK));
+    ret = TransDealUdpCheckCollabResult(channelId, checkResult, callingPid);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransDealUdpCheckCollabResultTest005
+ * @tc.desc: all success path, covers TransUdpResetReplyCnt and NotifyUdpChannelOpened
+ *           success branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpCheckCollabResultTest005, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    int32_t channelId = 400;
+    int32_t checkResult = SOFTBUS_OK;
+    pid_t callingPid = 0;
+
+    UdpChannelInfo *realChannel = reinterpret_cast<UdpChannelInfo*>(SoftBusCalloc(sizeof(UdpChannelInfo)));
+    ASSERT_TRUE(realChannel != nullptr);
+    realChannel->info.myData.channelId = channelId;
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    ListAdd(&(GetUdpChannelMgrHead()->list), &realChannel->node);
+    (void)ReleaseUdpChannelLock();
+
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+    channel.info.myData.channelId = channelId;
+    channel.info.osType = OTHER_OS_TYPE;
+    (void)strcpy_s(channel.info.peerData.deviceId, sizeof(channel.info.peerData.deviceId), "peerDevice");
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateReplyCnt).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransDelUdpChannel).Times(0);
+    ret = TransDealUdpCheckCollabResult(channelId, checkResult, callingPid);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    EXPECT_EQ(SOFTBUS_OK, GetUdpChannelLock());
+    ListDelete(&realChannel->node);
+    (void)ReleaseUdpChannelLock();
+    SoftBusFree(realChannel);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransDealUdpChannelOpenResultTest005
+ * @tc.desc: TransUdpUpdateUdpPort failed, covers return error branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpChannelOpenResultTest005, TestSize.Level1)
+{
+    int32_t ret = 0;
+    int32_t channelId = 0;
+    int32_t openResult = SOFTBUS_OK;
+    int32_t udpPort = 0;
+    pid_t callingPid = 0;
+    (void)TransUdpChannelInit(&g_callbacks);
+
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateUdpPort).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateReplyCnt).Times(0);
+    ret = TransDealUdpChannelOpenResult(channelId, openResult, udpPort, nullptr, callingPid);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransDealUdpChannelOpenResultTest006
+ * @tc.desc: TransUdpUpdateReplyCnt failed, covers return error branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpChannelOpenResultTest006, TestSize.Level1)
+{
+    int32_t ret = 0;
+    int32_t channelId = 0;
+    int32_t openResult = SOFTBUS_OK;
+    int32_t udpPort = 0;
+    pid_t callingPid = 0;
+    (void)TransUdpChannelInit(&g_callbacks);
+
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateUdpPort).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateReplyCnt).WillOnce(Return(SOFTBUS_ERR));
+    ret = TransDealUdpChannelOpenResult(channelId, openResult, udpPort, nullptr, callingPid);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: TransDealUdpChannelOpenResultTest007
+ * @tc.desc: second TransGetUdpChannelById failed, covers return error branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, TransDealUdpChannelOpenResultTest007, TestSize.Level1)
+{
+    int32_t ret = 0;
+    int32_t channelId = 0;
+    int32_t openResult = SOFTBUS_OK;
+    int32_t udpPort = 0;
+    pid_t callingPid = 0;
+    (void)TransUdpChannelInit(&g_callbacks);
+
+    UdpChannelInfo channel;
+    (void)memset_s(&channel, sizeof(UdpChannelInfo), 0, sizeof(UdpChannelInfo));
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransGetUdpChannelById)
+        .WillOnce(DoAll(SetArgPointee<1>(channel), Return(SOFTBUS_OK)))
+        .WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateUdpPort).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUdpStaticMock, TransUdpUpdateReplyCnt).WillOnce(Return(SOFTBUS_OK));
+    ret = TransDealUdpChannelOpenResult(channelId, openResult, udpPort, nullptr, callingPid);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: ProcessAbnormalUdpChannelStateTest001
+ * @tc.desc: errCode is SOFTBUS_TRANS_PEER_SESSION_NOT_CREATED with needClose and
+ *           udpChannelOptType is TYPE_UDP_CHANNEL_OPEN, covers these branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, ProcessAbnormalUdpChannelStateTest001, TestSize.Level1)
+{
+    int32_t ret = TransUdpChannelInit(&g_callbacks);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo *appInfo = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(appInfo != nullptr);
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    EXPECT_CALL(TransUdpStaticMock, TransDelUdpChannel).Times(2).WillRepeatedly(Return(SOFTBUS_OK));
+
+    appInfo->udpChannelOptType = TYPE_UDP_CHANNEL_CLOSE;
+    ProcessAbnormalUdpChannelState(appInfo, SOFTBUS_TRANS_PEER_SESSION_NOT_CREATED, true);
+
+    appInfo->udpChannelOptType = TYPE_UDP_CHANNEL_OPEN;
+    appInfo->isClient = false;
+    ProcessAbnormalUdpChannelState(appInfo, SOFTBUS_ERR, false);
+
+    appInfo->udpChannelOptType = TYPE_UDP_CHANNEL_CLOSE;
+    ProcessAbnormalUdpChannelState(appInfo, SOFTBUS_ERR, false);
+
+    SoftBusFree(appInfo);
+    TransUdpChannelDeinit();
+}
+
+/**
+ * @tc.name: ReportUdpRequestHandShakeStartEventTest002
+ * @tc.desc: udpChannelOptType is not TYPE_UDP_CHANNEL_OPEN covers early return branch,
+ *           then LnnGetRemoteNodeInfoById and LnnGetLocalStrInfo failed branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUdpStaticMockTest, ReportUdpRequestHandShakeStartEventTest002, TestSize.Level1)
+{
+    AppInfo *info = reinterpret_cast<AppInfo*>(SoftBusCalloc(sizeof(AppInfo)));
+    ASSERT_TRUE(info != nullptr);
+    NodeInfo *nodeInfo = reinterpret_cast<NodeInfo*>(SoftBusCalloc(sizeof(NodeInfo)));
+    ASSERT_TRUE(nodeInfo != nullptr);
+    TransEventExtra *extra = reinterpret_cast<TransEventExtra*>(SoftBusCalloc(sizeof(TransEventExtra)));
+    ASSERT_TRUE(extra != nullptr);
+    int64_t authId = 0;
+
+    NiceMock<TransUdpNegoStaticInterfaceMock> TransUdpStaticMock;
+    info->udpChannelOptType = TYPE_UDP_CHANNEL_CLOSE;
+    EXPECT_CALL(TransUdpStaticMock, LnnGetRemoteNodeInfoById).Times(0);
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfo).Times(0);
+    ReportUdpRequestHandShakeStartEvent(info, nodeInfo, extra, authId);
+
+    info->udpChannelOptType = TYPE_UDP_CHANNEL_OPEN;
+    EXPECT_CALL(TransUdpStaticMock, LnnGetRemoteNodeInfoById).WillOnce(Return(SOFTBUS_ERR));
+    EXPECT_CALL(TransUdpStaticMock, LnnGetLocalStrInfo).WillOnce(Return(SOFTBUS_ERR));
+    ReportUdpRequestHandShakeStartEvent(info, nodeInfo, extra, authId);
+
+    SoftBusFree(info);
+    SoftBusFree(nodeInfo);
+    SoftBusFree(extra);
+}
 }

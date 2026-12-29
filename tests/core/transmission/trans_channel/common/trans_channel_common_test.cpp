@@ -20,6 +20,8 @@
 #include "softbus_error_code.h"
 #include "trans_channel_common.h"
 #include "trans_channel_common_mock.h"
+#include "trans_session_manager.h"
+#include "trans_session_service.h"
 #include "wifi_direct_manager.h"
 
 using namespace testing;
@@ -1298,6 +1300,28 @@ HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest004, TestSize.Level1)
     appInfo.peerData.userId = 100;
     int32_t ret = CheckCollabRelation(&appInfo, 1, CHANNEL_TYPE_TCP_DIRECT);
     EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+}
+
+/*
+ * @tc.name: CheckCollabRelationTest005
+ * @tc.desc: CheckCollabRelation returns error when session name has no userId suffix,
+ *           GetSinkRelation TransGetUserIdFromSessionName failed branch.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransChannelCommonTest, CheckCollabRelationTest005, TestSize.Level1)
+{
+    const char *pkgName = "ohos.trans.test";
+    const char *sessionName = "ohos.trans.test.collab.session";
+    ASSERT_EQ(SOFTBUS_OK, TransSessionMgrInit());
+    ASSERT_EQ(SOFTBUS_OK, TransCreateSessionServer(pkgName, sessionName, -1, -1));
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.peerData.userId = 100;
+    ASSERT_EQ(EOK, strcpy_s(appInfo.myData.sessionName, SESSION_NAME_SIZE_MAX, sessionName));
+    int32_t ret = CheckCollabRelation(&appInfo, 1, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_LOCAL_UID_FAIL, ret);
+    TransSessionMgrDeinit();
 }
 
 } // namespace OHOS

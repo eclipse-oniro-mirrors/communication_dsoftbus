@@ -481,4 +481,592 @@ HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPackHandshakeMsgTest001, Tes
     char *ret = TransProxyPackHandshakeErrMsg(SOFTBUS_OK);
     EXPECT_EQ(ret, nullptr);
 }
+
+static bool g_pipelineDataFlag = false;
+static int32_t g_pipelineOpenFailedReason = SOFTBUS_OK;
+
+static void OnPipelineTestDataReceived(int32_t channelId, const char *data, uint32_t len)
+{
+    (void)channelId;
+    (void)data;
+    (void)len;
+    g_pipelineDataFlag = true;
+}
+
+static void OnPipelineTestDisconnected(int32_t channelId)
+{
+    (void)channelId;
+}
+
+static void OnPipelineTestChannelOpened(int32_t channelRequestId, int32_t channelId)
+{
+    (void)channelRequestId;
+    (void)channelId;
+}
+
+static void OnPipelineTestChannelOpenFailed(int32_t channelRequestId, int32_t reason)
+{
+    (void)channelRequestId;
+    g_pipelineOpenFailedReason = reason;
+}
+
+/**
+ * @tc.name: TransProxyPipelineRegisterListenerInvalidTest001
+ * @tc.desc: Verify TransProxyPipelineRegisterListener rejects invalid type, null listener and null members.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineRegisterListenerInvalidTest001, TestSize.Level1)
+{
+    ITransProxyPipelineListener listener = {
+        .onDataReceived = OnPipelineTestDataReceived,
+        .onDisconnected = OnPipelineTestDisconnected,
+    };
+    int32_t ret = TransProxyPipelineRegisterListener(MSG_TYPE_INVALID, &listener);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransProxyPipelineRegisterListener(MSG_TYPE_CNT, &listener);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransProxyPipelineRegisterListener(MSG_TYPE_IP_PORT_EXCHANGE, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ITransProxyPipelineListener nullDataListener = {
+        .onDataReceived = nullptr,
+        .onDisconnected = OnPipelineTestDisconnected,
+    };
+    ret = TransProxyPipelineRegisterListener(MSG_TYPE_IP_PORT_EXCHANGE, &nullDataListener);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ITransProxyPipelineListener nullDisListener = {
+        .onDataReceived = OnPipelineTestDataReceived,
+        .onDisconnected = nullptr,
+    };
+    ret = TransProxyPipelineRegisterListener(MSG_TYPE_IP_PORT_EXCHANGE, &nullDisListener);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/**
+ * @tc.name: TransProxyPipelineRegisterListenerRepeatTest001
+ * @tc.desc: Verify TransProxyPipelineRegisterListener covers repeat-overwrite and second free slot branches.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineRegisterListenerRepeatTest001, TestSize.Level1)
+{
+    ITransProxyPipelineListener listener = {
+        .onDataReceived = OnPipelineTestDataReceived,
+        .onDisconnected = OnPipelineTestDisconnected,
+    };
+    int32_t ret = TransProxyPipelineRegisterListener(MSG_TYPE_IP_PORT_EXCHANGE, &listener);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransProxyPipelineRegisterListener(MSG_TYPE_IP_PORT_EXCHANGE, &listener);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    ITransProxyPipelineListener originListener = {
+        .onDataReceived = OnDataReceived,
+        .onDisconnected = OnDisconnected,
+    };
+    ret = TransProxyPipelineRegisterListener(MSG_TYPE_P2P_NEGO, &originListener);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransProxyPipelineOnMessageReceivedInvalidTest001
+ * @tc.desc: Verify TransProxyPipelineOnMessageReceived returns early for null data, short len and unknown type.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineOnMessageReceivedInvalidTest001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(TransProxyPipelineOnMessageReceived(TEST_CHANNEL_ID, nullptr, TEST_PKG_NAME_LEN));
+
+    uint32_t shortData = 0;
+    EXPECT_NO_FATAL_FAILURE(TransProxyPipelineOnMessageReceived(
+        TEST_CHANNEL_ID, reinterpret_cast<const char *>(&shortData), sizeof(uint32_t)));
+
+    uint32_t unknownData[TEST_NUMBER_TWO] = { SoftBusHtoLl(MSG_TYPE_CNT), 0 };
+    EXPECT_NO_FATAL_FAILURE(TransProxyPipelineOnMessageReceived(
+        TEST_CHANNEL_ID, reinterpret_cast<const char *>(unknownData), sizeof(unknownData)));
+}
+
+/**
+ * @tc.name: TransProxyPipelineOnMessageReceivedHitTest001
+ * @tc.desc: Verify TransProxyPipelineOnMessageReceived dispatches data to matched listener.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineOnMessageReceivedHitTest001, TestSize.Level1)
+{
+    uint32_t data[TEST_NUMBER_TWO] = { SoftBusHtoLl(MSG_TYPE_IP_PORT_EXCHANGE), 0 };
+    g_pipelineDataFlag = false;
+    EXPECT_NO_FATAL_FAILURE(TransProxyPipelineOnMessageReceived(
+        TEST_CHANNEL_ID, reinterpret_cast<const char *>(data), sizeof(data)));
+    EXPECT_TRUE(g_pipelineDataFlag);
+}
+
+/**
+ * @tc.name: TransProxyPipelineOpenChannelBleDirectTest001
+ * @tc.desc: Verify TransProxyPipelineOpenChannel bleDirect branch depends on ConnBleDirectIsEnablePacked.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineOpenChannelBleDirectTest001, TestSize.Level1)
+{
+    char networkId[SESSIONKEYSIZE] = {0};
+    (void)strcpy_s(networkId, SESSIONKEYSIZE, TEST_CHANNEL_INDENTITY);
+    TransProxyPipelineChannelOption option = {
+        .bleDirect = true,
+    };
+    ITransProxyPipelineCallback channelCallback = {
+        .onChannelOpened = OnProxyChannelOpened,
+        .onChannelOpenFailed = OnProxyChannelOpenFailed,
+    };
+    int32_t ret = TransProxyPipelineOpenChannel(TEST_NUMBER_26, networkId, &option, &channelCallback);
+    if (ConnBleDirectIsEnablePacked(BLE_COC)) {
+        EXPECT_EQ(SOFTBUS_OK, ret);
+    } else {
+        EXPECT_EQ(SOFTBUS_FUNC_NOT_SUPPORT, ret);
+    }
+}
+
+/**
+ * @tc.name: TransProxyPipelineOpenChannelInvalidCbTest001
+ * @tc.desc: Verify TransProxyPipelineOpenChannel rejects null callback members.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineOpenChannelInvalidCbTest001, TestSize.Level1)
+{
+    char networkId[SESSIONKEYSIZE] = {0};
+    (void)strcpy_s(networkId, SESSIONKEYSIZE, TEST_CHANNEL_INDENTITY);
+    TransProxyPipelineChannelOption option = {
+        .bleDirect = false,
+    };
+    ITransProxyPipelineCallback nullOpenedCallback = {
+        .onChannelOpened = nullptr,
+        .onChannelOpenFailed = OnProxyChannelOpenFailed,
+    };
+    int32_t ret = TransProxyPipelineOpenChannel(TEST_NUMBER_26, networkId, &option, &nullOpenedCallback);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ITransProxyPipelineCallback nullFailedCallback = {
+        .onChannelOpened = OnProxyChannelOpened,
+        .onChannelOpenFailed = nullptr,
+    };
+    ret = TransProxyPipelineOpenChannel(TEST_NUMBER_26, networkId, &option, &nullFailedCallback);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/**
+ * @tc.name: TransProxyPipelineOpenChannelNoInitTest001
+ * @tc.desc: Verify TransProxyPipelineOpenChannel returns SOFTBUS_NO_INIT when manager is not inited.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineOpenChannelNoInitTest001, TestSize.Level1)
+{
+    char networkId[SESSIONKEYSIZE] = {0};
+    (void)strcpy_s(networkId, SESSIONKEYSIZE, TEST_CHANNEL_INDENTITY);
+    TransProxyPipelineChannelOption option = {
+        .bleDirect = false,
+    };
+    ITransProxyPipelineCallback channelCallback = {
+        .onChannelOpened = OnProxyChannelOpened,
+        .onChannelOpenFailed = OnProxyChannelOpenFailed,
+    };
+    atomic_store_explicit(&(g_manager.inited), false, std::memory_order_release);
+    int32_t ret = TransProxyPipelineOpenChannel(TEST_NUMBER_26, networkId, &option, &channelCallback);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+    atomic_store_explicit(&(g_manager.inited), true, std::memory_order_release);
+}
+
+/**
+ * @tc.name: CreatePipeLineChannelItemTest001
+ * @tc.desc: Verify CreatePipeLineChannelItem rejects null params and fills fields on success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, CreatePipeLineChannelItemTest001, TestSize.Level1)
+{
+    char networkId[SESSIONKEYSIZE] = {0};
+    (void)strcpy_s(networkId, SESSIONKEYSIZE, TEST_CHANNEL_INDENTITY);
+    TransProxyPipelineChannelOption option = {
+        .bleDirect = false,
+    };
+    ITransProxyPipelineCallback channelCallback = {
+        .onChannelOpened = OnProxyChannelOpened,
+        .onChannelOpenFailed = OnProxyChannelOpenFailed,
+    };
+    struct PipelineChannelItem *item = CreatePipeLineChannelItem(TEST_NUMBER_26, nullptr, &option, &channelCallback);
+    EXPECT_EQ(nullptr, item);
+    item = CreatePipeLineChannelItem(TEST_NUMBER_26, networkId, nullptr, &channelCallback);
+    EXPECT_EQ(nullptr, item);
+    item = CreatePipeLineChannelItem(TEST_NUMBER_26, networkId, &option, nullptr);
+    EXPECT_EQ(nullptr, item);
+
+    item = CreatePipeLineChannelItem(TEST_NUMBER_26, networkId, &option, &channelCallback);
+    ASSERT_NE(nullptr, item);
+    EXPECT_EQ(TEST_NUMBER_26, item->requestId);
+    EXPECT_EQ(INVALID_CHANNEL_ID, item->channelId);
+    EXPECT_STREQ(networkId, item->networkId);
+    SoftBusFree(item);
+}
+
+/**
+ * @tc.name: CreateOpenChannelMessageTest001
+ * @tc.desc: Verify CreateOpenChannelMessage fills message fields correctly.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, CreateOpenChannelMessageTest001, TestSize.Level1)
+{
+    SoftBusMessage *msg = CreateOpenChannelMessage(TEST_NUMBER_26);
+    ASSERT_NE(nullptr, msg);
+    EXPECT_EQ(LOOPER_MSG_TYPE_OPEN_CHANNEL, msg->what);
+    EXPECT_EQ((uint64_t)TEST_NUMBER_26, msg->arg1);
+    EXPECT_EQ(&g_manager.handler, msg->handler);
+    EXPECT_TRUE(msg->FreeMessage == TransProxyPipelineFreeMessage);
+    TransProxyPipelineFreeMessage(msg);
+}
+
+/**
+ * @tc.name: TransProxyPipelineFreeMessageTest001
+ * @tc.desc: Verify TransProxyPipelineFreeMessage covers null msg, null obj and non-null obj branches.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineFreeMessageTest001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(TransProxyPipelineFreeMessage(nullptr));
+
+    SoftBusMessage *msg = (SoftBusMessage *)SoftBusCalloc(sizeof(SoftBusMessage));
+    ASSERT_NE(nullptr, msg);
+    EXPECT_NO_FATAL_FAILURE(TransProxyPipelineFreeMessage(msg));
+
+    msg = (SoftBusMessage *)SoftBusCalloc(sizeof(SoftBusMessage));
+    ASSERT_NE(nullptr, msg);
+    msg->obj = SoftBusCalloc(UUID_BUF_LEN);
+    ASSERT_NE(nullptr, msg->obj);
+    EXPECT_NO_FATAL_FAILURE(TransProxyPipelineFreeMessage(msg));
+}
+
+/**
+ * @tc.name: TransProxyPipelineReuseAndCloseChannelTest001
+ * @tc.desc: Verify TransProxyReuseByChannelId and TransProxyPipelineCloseChannel ref count branches.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineReuseAndCloseChannelTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_NUMBER_5000;
+    char uuid[SESSIONKEYSIZE] = {0};
+    (void)strcpy_s(uuid, SESSIONKEYSIZE, TEST_CHANNEL_INDENTITY);
+    int32_t ret = InnerSaveChannel(channelId, uuid);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    struct PipelineChannelItem item;
+    (void)memset_s(&item, sizeof(struct PipelineChannelItem), 0, sizeof(struct PipelineChannelItem));
+    item.channelId = channelId;
+    EXPECT_TRUE(CompareByChannelId(&item, &channelId));
+    int32_t otherId = channelId + 1;
+    EXPECT_FALSE(CompareByChannelId(&item, &otherId));
+
+    ret = TransProxyReuseByChannelId(channelId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransProxyReuseByChannelId(channelId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    char getUuid[SESSIONKEYSIZE] = {0};
+    ret = TransProxyPipelineGetUuidByChannelId(channelId, getUuid, SESSIONKEYSIZE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_STREQ(uuid, getUuid);
+
+    ret = TransProxyPipelineCloseChannel(channelId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)memset_s(getUuid, SESSIONKEYSIZE, 0, SESSIONKEYSIZE);
+    ret = TransProxyPipelineGetUuidByChannelId(channelId, getUuid, SESSIONKEYSIZE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    ret = TransProxyPipelineCloseChannel(channelId);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    ret = TransProxyPipelineGetUuidByChannelId(channelId, getUuid, SESSIONKEYSIZE);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+}
+
+/**
+ * @tc.name: TransProxyInnerOpenProxyChannelBleDirectTest001
+ * @tc.desc: Verify InnerOpenProxyChannel bleDirect branch deletes item and reports failure when open failed.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyInnerOpenProxyChannelBleDirectTest001, TestSize.Level1)
+{
+    struct PipelineChannelItem *item =
+        (struct PipelineChannelItem *)SoftBusCalloc(sizeof(struct PipelineChannelItem));
+    ASSERT_NE(nullptr, item);
+    item->requestId = TEST_NUMBER_5000;
+    (void)strcpy_s(item->networkId, NETWORK_ID_BUF_LEN, TEST_CHANNEL_INDENTITY);
+    item->option.bleDirect = true;
+    item->callback.onChannelOpened = OnPipelineTestChannelOpened;
+    item->callback.onChannelOpenFailed = OnPipelineTestChannelOpenFailed;
+    item->channelId = INVALID_CHANNEL_ID;
+    ListInit(&item->node);
+    ASSERT_EQ(SOFTBUS_OK, SoftBusMutexLock(&g_manager.channels->lock));
+    ListAdd(&g_manager.channels->list, &item->node);
+    g_manager.channels->cnt++;
+    (void)SoftBusMutexUnlock(&g_manager.channels->lock);
+
+    g_pipelineOpenFailedReason = SOFTBUS_OK;
+    EXPECT_NO_FATAL_FAILURE(InnerOpenProxyChannel(TEST_NUMBER_5000));
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_ID, g_pipelineOpenFailedReason);
+}
+
+static int32_t g_pipelineOpenedChannelId = INVALID_CHANNEL_ID;
+static int32_t g_pipelineOpenedRequestId = INVALID_CHANNEL_ID;
+
+static void OnPipelineTestChannelOpenedRecord(int32_t channelRequestId, int32_t channelId)
+{
+    g_pipelineOpenedRequestId = channelRequestId;
+    g_pipelineOpenedChannelId = channelId;
+}
+
+/**
+ * @tc.name: TransProxyInnerOnChannelOpenedServerTest001
+ * @tc.desc: test InnerOnChannelOpened server side branch, save success and save fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyInnerOnChannelOpenedServerTest001, TestSize.Level1)
+{
+    int32_t channelId = 60101;
+    char uuid[SESSIONKEYSIZE] = {0};
+    (void)strcpy_s(uuid, SESSIONKEYSIZE, TEST_CHANNEL_INDENTITY);
+    EXPECT_NO_FATAL_FAILURE(InnerOnChannelOpened(channelId, uuid, 1));
+
+    char getUuid[SESSIONKEYSIZE] = {0};
+    int32_t ret = TransProxyPipelineGetUuidByChannelId(channelId, getUuid, SESSIONKEYSIZE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_STREQ(uuid, getUuid);
+    (void)TransProxyPipelineCloseChannel(channelId);
+
+    char longUuid[UUID_BUF_LEN * TEST_NUMBER_TWO] = {0};
+    (void)memset_s(longUuid, sizeof(longUuid), 'a', sizeof(longUuid) - 1);
+    int32_t failChannelId = 60102;
+    EXPECT_NO_FATAL_FAILURE(InnerOnChannelOpened(failChannelId, longUuid, 1));
+    ret = TransProxyPipelineGetUuidByChannelId(failChannelId, getUuid, SESSIONKEYSIZE);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+}
+
+/**
+ * @tc.name: TransProxyInnerOnChannelOpenedClientTest001
+ * @tc.desc: test InnerOnChannelOpened client side branch, target found and not found.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyInnerOnChannelOpenedClientTest001, TestSize.Level1)
+{
+    int32_t channelId = 60103;
+    struct PipelineChannelItem *item =
+        (struct PipelineChannelItem *)SoftBusCalloc(sizeof(struct PipelineChannelItem));
+    ASSERT_NE(nullptr, item);
+    item->requestId = channelId;
+    item->callback.onChannelOpened = OnPipelineTestChannelOpenedRecord;
+    item->callback.onChannelOpenFailed = OnPipelineTestChannelOpenFailed;
+    item->channelId = channelId;
+    ListInit(&item->node);
+    ASSERT_EQ(SOFTBUS_OK, SoftBusMutexLock(&g_manager.channels->lock));
+    ListAdd(&g_manager.channels->list, &item->node);
+    g_manager.channels->cnt++;
+    (void)SoftBusMutexUnlock(&g_manager.channels->lock);
+
+    char uuid[SESSIONKEYSIZE] = {0};
+    (void)strcpy_s(uuid, SESSIONKEYSIZE, TEST_CHANNEL_INDENTITY);
+    g_pipelineOpenedRequestId = INVALID_CHANNEL_ID;
+    g_pipelineOpenedChannelId = INVALID_CHANNEL_ID;
+    EXPECT_NO_FATAL_FAILURE(InnerOnChannelOpened(channelId, uuid, 0));
+    EXPECT_EQ(channelId, g_pipelineOpenedRequestId);
+    EXPECT_EQ(channelId, g_pipelineOpenedChannelId);
+    (void)TransProxyPipelineCloseChannel(channelId);
+
+    int32_t unknownChannelId = 60104;
+    EXPECT_NO_FATAL_FAILURE(InnerOnChannelOpened(unknownChannelId, uuid, 0));
+}
+
+/**
+ * @tc.name: TransProxyInnerOnChannelOpenedStrcpyErrTest001
+ * @tc.desc: test InnerOnChannelOpened client side branch, strcpy uuid failed.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyInnerOnChannelOpenedStrcpyErrTest001, TestSize.Level1)
+{
+    int32_t channelId = 60105;
+    struct PipelineChannelItem *item =
+        (struct PipelineChannelItem *)SoftBusCalloc(sizeof(struct PipelineChannelItem));
+    ASSERT_NE(nullptr, item);
+    item->requestId = channelId;
+    item->callback.onChannelOpened = OnPipelineTestChannelOpened;
+    item->callback.onChannelOpenFailed = OnPipelineTestChannelOpenFailed;
+    item->channelId = channelId;
+    ListInit(&item->node);
+    ASSERT_EQ(SOFTBUS_OK, SoftBusMutexLock(&g_manager.channels->lock));
+    ListAdd(&g_manager.channels->list, &item->node);
+    g_manager.channels->cnt++;
+    (void)SoftBusMutexUnlock(&g_manager.channels->lock);
+
+    char longUuid[UUID_BUF_LEN * TEST_NUMBER_TWO] = {0};
+    (void)memset_s(longUuid, sizeof(longUuid), 'b', sizeof(longUuid) - 1);
+    g_pipelineOpenFailedReason = SOFTBUS_OK;
+    EXPECT_NO_FATAL_FAILURE(InnerOnChannelOpened(channelId, longUuid, 0));
+    EXPECT_EQ(SOFTBUS_STRCPY_ERR, g_pipelineOpenFailedReason);
+
+    char getUuid[SESSIONKEYSIZE] = {0};
+    int32_t ret = TransProxyPipelineGetUuidByChannelId(channelId, getUuid, SESSIONKEYSIZE);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+}
+
+/**
+ * @tc.name: TransProxyInnerOnChannelOpenFailedTest001
+ * @tc.desc: test InnerOnChannelOpenFailed branch, target found and not found.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyInnerOnChannelOpenFailedTest001, TestSize.Level1)
+{
+    int32_t channelId = 60106;
+    struct PipelineChannelItem *item =
+        (struct PipelineChannelItem *)SoftBusCalloc(sizeof(struct PipelineChannelItem));
+    ASSERT_NE(nullptr, item);
+    item->requestId = channelId;
+    item->callback.onChannelOpened = OnPipelineTestChannelOpened;
+    item->callback.onChannelOpenFailed = OnPipelineTestChannelOpenFailed;
+    item->channelId = channelId;
+    ListInit(&item->node);
+    ASSERT_EQ(SOFTBUS_OK, SoftBusMutexLock(&g_manager.channels->lock));
+    ListAdd(&g_manager.channels->list, &item->node);
+    g_manager.channels->cnt++;
+    (void)SoftBusMutexUnlock(&g_manager.channels->lock);
+
+    g_pipelineOpenFailedReason = SOFTBUS_OK;
+    EXPECT_NO_FATAL_FAILURE(InnerOnChannelOpenFailed(channelId));
+    EXPECT_EQ(SOFTBUS_TRANS_CHANNEL_OPEN_FAILED, g_pipelineOpenFailedReason);
+
+    g_pipelineOpenFailedReason = SOFTBUS_OK;
+    EXPECT_NO_FATAL_FAILURE(InnerOnChannelOpenFailed(channelId));
+    EXPECT_EQ(SOFTBUS_OK, g_pipelineOpenFailedReason);
+}
+
+/**
+ * @tc.name: TransProxyOpenNetWorkingChannelTest001
+ * @tc.desc: test OpenNetWorkingChannel branch, target not found and invalid channelId.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyOpenNetWorkingChannelTest001, TestSize.Level1)
+{
+    int32_t requestId = 60107;
+    char networkId[SESSIONKEYSIZE] = {0};
+    (void)strcpy_s(networkId, SESSIONKEYSIZE, TEST_CHANNEL_INDENTITY);
+    LanePreferredLinkList preferred;
+    (void)memset_s(&preferred, sizeof(LanePreferredLinkList), 0, sizeof(LanePreferredLinkList));
+    ITransProxyPipelineCallback callback = {
+        .onChannelOpened = OnPipelineTestChannelOpened,
+        .onChannelOpenFailed = OnPipelineTestChannelOpenFailed,
+    };
+    g_pipelineOpenFailedReason = SOFTBUS_OK;
+    EXPECT_NO_FATAL_FAILURE(OpenNetWorkingChannel(requestId, &callback, &preferred, networkId, NULL));
+    EXPECT_EQ(SOFTBUS_OK, g_pipelineOpenFailedReason);
+
+    struct PipelineChannelItem *item =
+        (struct PipelineChannelItem *)SoftBusCalloc(sizeof(struct PipelineChannelItem));
+    ASSERT_NE(nullptr, item);
+    item->requestId = requestId;
+    item->callback.onChannelOpened = OnPipelineTestChannelOpened;
+    item->callback.onChannelOpenFailed = OnPipelineTestChannelOpenFailed;
+    item->channelId = INVALID_CHANNEL_ID;
+    ListInit(&item->node);
+    ASSERT_EQ(SOFTBUS_OK, SoftBusMutexLock(&g_manager.channels->lock));
+    ListAdd(&g_manager.channels->list, &item->node);
+    g_manager.channels->cnt++;
+    (void)SoftBusMutexUnlock(&g_manager.channels->lock);
+
+    g_pipelineOpenFailedReason = SOFTBUS_OK;
+    EXPECT_NO_FATAL_FAILURE(OpenNetWorkingChannel(requestId, &callback, &preferred, networkId, NULL));
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_CHANNEL_ID, g_pipelineOpenFailedReason);
+}
+
+/**
+ * @tc.name: TransProxyPipelineInitRepeatTest001
+ * @tc.desc: test TransProxyPipelineInit repeat init branch.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineInitRepeatTest001, TestSize.Level1)
+{
+    int32_t ret = TransProxyPipelineInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/**
+ * @tc.name: TransProxyPipelineOnChannelClosedTest002
+ * @tc.desc: test TransProxyPipelineOnChannelClosed branch, target channel not found.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineOnChannelClosedTest002, TestSize.Level1)
+{
+    int32_t unknownChannelId = 60200; // test value
+    EXPECT_NO_FATAL_FAILURE(TransProxyPipelineOnChannelClosed(unknownChannelId));
+}
+
+/**
+ * @tc.name: CompareByUuidTest001
+ * @tc.desc: CompareByUuid true and false branch, CompareByRequestId false branch.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, CompareByUuidTest001, TestSize.Level1)
+{
+    struct PipelineChannelItem *item =
+        static_cast<struct PipelineChannelItem *>(SoftBusCalloc(sizeof(struct PipelineChannelItem)));
+    ASSERT_NE(item, nullptr);
+    const char *uuid = "testCompareUuid";
+    (void)strcpy_s(item->uuid, UUID_BUF_LEN, uuid);
+    EXPECT_TRUE(CompareByUuid(item, uuid));
+    const char *otherUuid = "testCompareUuidOther";
+    EXPECT_FALSE(CompareByUuid(item, otherUuid));
+    (void)memset_s(item->uuid, UUID_BUF_LEN, 0, UUID_BUF_LEN);
+    EXPECT_FALSE(CompareByUuid(item, uuid));
+
+    int32_t param = 1;
+    item->requestId = TEST_NUMBER_TWO;
+    EXPECT_FALSE(CompareByRequestId(item, &param));
+    SoftBusFree(item);
+}
+
+/**
+ * @tc.name: TransProxyPipelineOnChannelOpenedTest003
+ * @tc.desc: test TransProxyPipelineOnChannelOpened branch, copy uuid failed with overlong uuid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyPipelineOnChannelOpenedTest003, TestSize.Level1)
+{
+    int32_t channelId = 60201; // test value
+    char longUuid[UUID_BUF_LEN * TEST_NUMBER_TWO] = {0};
+    (void)memset_s(longUuid, sizeof(longUuid), 'c', sizeof(longUuid) - 1);
+    int32_t ret = TransProxyPipelineOnChannelOpened(channelId, longUuid, 0);
+    EXPECT_EQ(SOFTBUS_MEM_ERR, ret);
+}
+
+/**
+ * @tc.name: TransProxyInnerOpenProxyChannelNotFoundTest001
+ * @tc.desc: test InnerOpenProxyChannel branch, requestId not found early return.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyChannelPipelineTest, TransProxyInnerOpenProxyChannelNotFoundTest001, TestSize.Level1)
+{
+    int32_t unknownRequestId = 60202; // test value
+    EXPECT_NO_FATAL_FAILURE(InnerOpenProxyChannel(unknownRequestId));
+}
 } // namespace OHOS

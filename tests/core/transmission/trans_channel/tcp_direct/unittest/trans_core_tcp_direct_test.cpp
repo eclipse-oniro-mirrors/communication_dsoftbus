@@ -29,6 +29,16 @@
 #include "trans_tcp_direct_manager.h"
 #include "trans_tcp_direct_test.h"
 
+/* 设备系统库 libsoftbus_adapter.z.so 为旧版本，未导出上游新符号
+ * SoftBusUnRegisterPermissionScope（frame 层 SoftbusRemoveService 路径引用），
+ * 这里定义同名空实现，使符号在二进制内部解析，避免真机动态重定位失败 */
+extern "C" void SoftBusUnRegisterPermissionScope(int32_t pid, const char *pkgName, const char *permissionName)
+{
+    (void)pid;
+    (void)pkgName;
+    (void)permissionName;
+}
+
 using namespace testing;
 using namespace testing::ext;
 
@@ -990,5 +1000,328 @@ HWTEST_F(TransCoreTcpDirectTest, TransUpdateAppInfo003, TestSize.Level1)
     EXPECT_EQ(SOFTBUS_OK, ret);
     SoftBusFree(appInfo);
     SoftBusFree(connInfo);
+}
+
+/*
+ * @tc.name: TransUpdateAppInfo004
+ * @tc.desc: test TransUpdateAppInfo
+ *           CONNECT_TCP with WIFI module hits WLAN_IF branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, TransUpdateAppInfo004, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    (void)memcpy_s(appInfo->myData.addr, IP_LEN, g_ip, strlen(g_ip));
+    ConnectOption *connInfo = (ConnectOption *)SoftBusCalloc(sizeof(ConnectOption));
+    ASSERT_TRUE(connInfo != nullptr);
+    connInfo->socketOption.port = 35586;
+    connInfo->socketOption.moduleId = DIRECT_CHANNEL_SERVER_WIFI;
+    connInfo->socketOption.protocol = LNN_PROTOCOL_IP;
+    connInfo->type = CONNECT_TCP;
+    int32_t ret = TransUpdateAppInfo(appInfo, connInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(appInfo->routeType, WIFI_STA);
+    SoftBusFree(appInfo);
+    SoftBusFree(connInfo);
+}
+
+/*
+ * @tc.name: TransOpenDirectChannelTest004
+ * @tc.desc: test TransOpenDirectChannel
+ *           null connInfo, null channelId and CONNECT_TCP type branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, TransOpenDirectChannelTest004, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    appInfo->businessType = BUSINESS_TYPE_BYTE;
+    appInfo->appType = APP_TYPE_NORMAL;
+    appInfo->myData.apiVersion = API_V2;
+    appInfo->peerData.apiVersion = API_V2;
+    (void)memcpy_s(appInfo->myData.addr, IP_LEN, g_ip, strlen(g_ip));
+
+    ConnectOption connOpt;
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    connOpt.type = CONNECT_TCP;
+    connOpt.socketOption.protocol = LNN_PROTOCOL_IP;
+    connOpt.socketOption.moduleId = DIRECT_CHANNEL_SERVER_WIFI;
+    int32_t channelId = 0;
+
+    int32_t ret = TransOpenDirectChannel(appInfo, nullptr, &channelId);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = TransOpenDirectChannel(appInfo, &connOpt, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    /* CONNECT_TCP goes to OpenTcpDirectChannel, no listener started in test env */
+    ret = TransOpenDirectChannel(appInfo, &connOpt, &channelId);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    EXPECT_EQ(appInfo->routeType, WIFI_STA);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: TransTdcTimerProc002
+ * @tc.desc: test TransTdcTimerProc
+ *           connected conn is skipped, connecting conn with valid fd is cleaned
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, TransTdcTimerProc002, TestSize.Level1)
+{
+    int32_t ret = CreatSessionConnList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* connected conn is not cleaned even if timeout */
+    SessionConn *connConnected = TestSetSessionConn();
+    ASSERT_TRUE(connConnected != nullptr);
+    connConnected->channelId = 300;
+    connConnected->status = TCP_DIRECT_CHANNEL_STATUS_CONNECTED;
+    connConnected->timeout = HANDSHAKE_TIMEOUT;
+    connConnected->appInfo.fd = -1;
+    ret = TransTdcAddSessionConn(connConnected);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* connecting conn with valid fd: DelTrigger and release fd branch */
+    SessionConn *connTimeout = TestSetSessionConn();
+    ASSERT_TRUE(connTimeout != nullptr);
+    connTimeout->channelId = 301;
+    connTimeout->status = TCP_DIRECT_CHANNEL_STATUS_CONNECTING;
+    connTimeout->timeout = HANDSHAKE_TIMEOUT;
+    connTimeout->appInfo.fd = 0;
+    ret = TransTdcAddSessionConn(connTimeout);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    TransTdcTimerProc();
+
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(300, &check), SOFTBUS_OK);
+    EXPECT_NE(GetSessionConnById(301, &check), SOFTBUS_OK);
+
+    TransDelSessionConnById(300);
+}
+
+/*
+ * @tc.name: TransTdcStopSessionProc005
+ * @tc.desc: test TransTdcStopSessionProc
+ *           matched listenMod with valid fd releases trigger and fd
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, TransTdcStopSessionProc005, TestSize.Level1)
+{
+    int32_t ret = CreatSessionConnList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_TRUE(conn != nullptr);
+    conn->channelId = 302;
+    conn->status = TCP_DIRECT_CHANNEL_STATUS_CONNECTING;
+    conn->timeout = 0;
+    conn->appInfo.fd = 0;
+    conn->listenMod = DIRECT_CHANNEL_SERVER_WIFI;
+    ret = TransTdcAddSessionConn(conn);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    TransTdcStopSessionProc(DIRECT_CHANNEL_SERVER_WIFI);
+
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(GetSessionConnById(302, &check), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransUpdateAppInfo005
+ * @tc.desc: test TransUpdateAppInfo with LNN_PROTOCOL_NIP and OTHER_OS_TYPE falls into
+ *           the else branch and queries local ip by WLAN_IF
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, TransUpdateAppInfo005, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    (void)memcpy_s(appInfo->myData.addr, IP_LEN, g_ip, strlen(g_ip));
+    appInfo->osType = OTHER_OS_TYPE;
+    ConnectOption *connInfo = (ConnectOption *)SoftBusCalloc(sizeof(ConnectOption));
+    ASSERT_TRUE(connInfo != nullptr);
+    connInfo->socketOption.port = 35586;
+    connInfo->type = CONNECT_TCP;
+    connInfo->socketOption.protocol = LNN_PROTOCOL_NIP;
+    connInfo->socketOption.moduleId = DIRECT_CHANNEL_SERVER_WIFI;
+    int32_t ret = TransUpdateAppInfo(appInfo, connInfo);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(appInfo->routeType, WIFI_STA);
+    SoftBusFree(appInfo);
+    SoftBusFree(connInfo);
+}
+
+/*
+ * @tc.name: TransOpenDirectChannelTest005
+ * @tc.desc: test TransOpenDirectChannel else branch with USB module sets routeType to WIFI_USB
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, TransOpenDirectChannelTest005, TestSize.Level1)
+{
+    AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
+    ASSERT_TRUE(appInfo != nullptr);
+    appInfo->businessType = BUSINESS_TYPE_BYTE;
+    appInfo->appType = APP_TYPE_NORMAL;
+    appInfo->myData.apiVersion = API_V2;
+    appInfo->peerData.apiVersion = API_V2;
+    (void)memcpy_s(appInfo->myData.addr, IP_LEN, g_ip, strlen(g_ip));
+
+    ConnectOption connOpt;
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    connOpt.type = CONNECT_TCP;
+    connOpt.socketOption.protocol = LNN_PROTOCOL_IP;
+    connOpt.socketOption.moduleId = DIRECT_CHANNEL_SERVER_USB;
+    int32_t channelId = 0;
+
+    /* CONNECT_TCP with USB module goes to OpenTcpDirectChannel and fails without listener */
+    int32_t ret = TransOpenDirectChannel(appInfo, &connOpt, &channelId);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    EXPECT_EQ(appInfo->routeType, WIFI_USB);
+    SoftBusFree(appInfo);
+}
+
+/*
+ * @tc.name: TransTdcDeathCallbackTest003
+ * @tc.desc: test TransTdcDeathCallback keeps conns when pkgName or pid does not match
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, TransTdcDeathCallbackTest003, TestSize.Level1)
+{
+    const IServerChannelCallBack *cb = TransServerGetChannelCb();
+    int32_t ret = TransTcpDirectInit(cb);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ret = CreatSessionConnList();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    SessionConn *connFirst = TestSetSessionConn();
+    ASSERT_TRUE(connFirst != nullptr);
+    connFirst->channelId = 310;
+    connFirst->appInfo.myData.pid = 1;
+    ret = TransTdcAddSessionConn(connFirst);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SessionConn *connSecond = TestSetSessionConn();
+    ASSERT_TRUE(connSecond != nullptr);
+    connSecond->channelId = 311;
+    connSecond->appInfo.myData.pid = 2;
+    ret = TransTdcAddSessionConn(connSecond);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* pid does not match, both conns are kept */
+    TransTdcDeathCallback(g_pkgName, 999);
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(310, &check), SOFTBUS_OK);
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(311, &check), SOFTBUS_OK);
+
+    /* pkgName does not match, both conns are kept */
+    TransTdcDeathCallback("other", 1);
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(310, &check), SOFTBUS_OK);
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(311, &check), SOFTBUS_OK);
+
+    TransDelSessionConnById(310);
+    TransDelSessionConnById(311);
+    TransTcpDirectDeinit();
+}
+
+/*
+ * @tc.name: TransTdcTimerProc003
+ * @tc.desc: test TransTdcTimerProc keeps connecting conn below timeout and cleans
+ *           conn reaching HANDSHAKE_TIMEOUT exactly
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, TransTdcTimerProc003, TestSize.Level1)
+{
+    int32_t ret = CreatSessionConnList();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* connecting conn with timeout below the threshold is kept after timeout++ */
+    SessionConn *connKeep = TestSetSessionConn();
+    ASSERT_TRUE(connKeep != nullptr);
+    connKeep->channelId = 312;
+    connKeep->status = TCP_DIRECT_CHANNEL_STATUS_CONNECTING;
+    connKeep->timeout = 0;
+    connKeep->appInfo.fd = -1;
+    ret = TransTdcAddSessionConn(connKeep);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* connecting conn reaches HANDSHAKE_TIMEOUT after timeout++ and is cleaned */
+    SessionConn *connClean = TestSetSessionConn();
+    ASSERT_TRUE(connClean != nullptr);
+    connClean->channelId = 313;
+    connClean->status = TCP_DIRECT_CHANNEL_STATUS_CONNECTING;
+    connClean->timeout = HANDSHAKE_TIMEOUT - 1;
+    connClean->appInfo.fd = -1;
+    ret = TransTdcAddSessionConn(connClean);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    TransTdcTimerProc();
+
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(312, &check), SOFTBUS_OK);
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_NE(GetSessionConnById(313, &check), SOFTBUS_OK);
+
+    TransDelSessionConnById(312);
+}
+
+/*
+ * @tc.name: OnSessionOpenFailProc003
+ * @tc.desc: test OnSessionOpenFailProc with negative osType hits UNKNOW_OS_TYPE branch
+ *           and client side notify path
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, OnSessionOpenFailProc003, TestSize.Level1)
+{
+    SessionConn *conn = (SessionConn*)SoftBusCalloc(sizeof(SessionConn));
+    EXPECT_NE(nullptr, conn);
+    conn->serverSide = false;
+    conn->channelId = 320;
+    conn->status = TCP_DIRECT_CHANNEL_STATUS_TIMEOUT;
+    conn->timeout = 0;
+    conn->req = INVALID_VALUE;
+    conn->authHandle.authId = 1;
+    conn->requestId = 0;
+    conn->appInfo.timeStart = 12345;
+    conn->appInfo.myData.pid = 1;
+    conn->appInfo.osType = -1;
+    (void)memcpy_s(conn->appInfo.myData.pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName, (strlen(g_pkgName)+1));
+    (void)memcpy_s(conn->appInfo.peerNetWorkId, DEVICE_ID_SIZE_MAX, "1234567789", (strlen("1234567789")+1));
+    OnSessionOpenFailProc(conn, SOFTBUS_TRANS_HANDSHAKE_TIMEOUT);
+    SoftBusFree(conn);
+}
+
+/*
+ * @tc.name: NotifyTdcChannelStopProcTest001
+ * @tc.desc: test NotifyTdcChannelStopProc with null list and empty list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransCoreTcpDirectTest, NotifyTdcChannelStopProcTest001, TestSize.Level1)
+{
+    NotifyTdcChannelStopProc(nullptr);
+    ListNode emptyList;
+    ListInit(&emptyList);
+    NotifyTdcChannelStopProc(&emptyList);
+    EXPECT_TRUE(IsListEmpty(&emptyList));
 }
 }

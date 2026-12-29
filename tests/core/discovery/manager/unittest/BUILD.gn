@@ -176,11 +176,45 @@ ohos_unittest("DiscManagerScreenTest") {
   ]
 }
 
+ohos_unittest("DiscServerMockTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "$dsoftbus_core_path/discovery/manager/src/softbus_disc_init.c",
+    "$dsoftbus_core_path/discovery/manager/src/softbus_disc_server.c",
+    "disc_server_mock.cpp",
+    "disc_server_mock_test.cpp",
+  ]
+
+  include_dirs = [
+    "$softbus_adapter_common/include",
+    "$dsoftbus_core_path/common/include",
+    "$dsoftbus_core_path/frame/common/include",
+    "$dsoftbus_dfx_path/interface/include",
+    "$dsoftbus_core_path/discovery/interface",
+    "$dsoftbus_core_path/discovery/manager/include",
+    "$dsoftbus_root_path/interfaces/kits/common",
+    "$dsoftbus_root_path/interfaces/kits/disc",
+  ]
+
+  deps = [ "$dsoftbus_dfx_path:softbus_dfx" ]
+  external_deps = [
+    "googletest:gmock",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+  ]
+}
+
 group("unittest") {
   testonly = true
   deps = [
     ":DiscManagerMockTest",
     ":DiscManagerTest",
+    ":DiscServerMockTest",
   ]
   if (dsoftbus_feature_multi_foreground_user) {
     deps += [ ":DiscManagerScreenTest" ]

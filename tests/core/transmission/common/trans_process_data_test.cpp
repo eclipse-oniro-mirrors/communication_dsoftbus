@@ -1569,4 +1569,303 @@ HWTEST_F(TransProcessDataTest, D2DBytesUtilityNullParamTest001, TestSize.Level1)
     ret = TransGenerateToBytesRandIv(&iv, nullptr);
     EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
 }
+
+/*
+ * @tc.name: TransTdcRecvFirstDataTest003
+ * @tc.desc: test TransTdcRecvFirstData returns SOFTBUS_TRANS_INVALID_DATA_LENGTH when len is zero
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcRecvFirstDataTest003, TestSize.Level1)
+{
+    size_t len = 0;
+    char recvBuf[TEST_BUF_LEN_10] = {0};
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t fd = 0;
+    int32_t recvLen = 0;
+    int32_t ret = TransTdcRecvFirstData(channelId, recvBuf, &recvLen, fd, len);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+}
+
+/*
+ * @tc.name: TransTdcRecvMtpMsgTest001
+ * @tc.desc: test TransTdcRecvMtpMsg returns SOFTBUS_INVALID_PARAM when any param is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcRecvMtpMsgTest001, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t fd = 0;
+    int32_t recvLen = 0;
+    char buf[TEST_BUF_LEN_10] = {0};
+    SoftBusIovec iov = {};
+    iov.iov_base = buf;
+    iov.iov_len = sizeof(buf);
+
+    int32_t ret = TransTdcRecvMtpMsg(channelId, fd, nullptr, &recvLen);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    SoftBusMsgHdr msg = {};
+    ret = TransTdcRecvMtpMsg(channelId, fd, &msg, &recvLen);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    ret = TransTdcRecvMtpMsg(channelId, fd, &msg, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    msg.msg_iov = nullptr;
+    ret = TransTdcRecvMtpMsg(channelId, fd, &msg, &recvLen);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/*
+ * @tc.name: TransTdcRecvMtpMsgTest002
+ * @tc.desc: test TransTdcRecvMtpMsg returns SOFTBUS_TRANS_INVALID_DATA_LENGTH with invalid iov_len
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcRecvMtpMsgTest002, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t fd = 0;
+    int32_t recvLen = 0;
+    char buf[TEST_BUF_LEN_10] = {0};
+    SoftBusIovec iov = {};
+    iov.iov_base = buf;
+    iov.iov_len = 0;
+    SoftBusMsgHdr msg = {};
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+
+    int32_t ret = TransTdcRecvMtpMsg(channelId, fd, &msg, &recvLen);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+
+    iov.iov_len = g_dataBufferMaxLen + TEST_BUF_LEN_10;
+    ret = TransTdcRecvMtpMsg(channelId, fd, &msg, &recvLen);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+}
+
+/*
+ * @tc.name: TransTdcRecvMtpMsgTest003
+ * @tc.desc: test TransTdcRecvMtpMsg returns recv failure error when fd is invalid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcRecvMtpMsgTest003, TestSize.Level1)
+{
+    int32_t channelId = TEST_CHANNEL_ID;
+    int32_t fd = -1;
+    int32_t recvLen = 0;
+    char buf[TEST_BUF_LEN_10] = {0};
+    SoftBusIovec iov = {};
+    iov.iov_base = buf;
+    iov.iov_len = sizeof(buf);
+    SoftBusMsgHdr msg = {};
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+
+    uint32_t oldMaxLen = g_dataBufferMaxLen;
+    g_dataBufferMaxLen = MIN_BUF_LEN;
+    int32_t ret = TransTdcRecvMtpMsg(channelId, fd, &msg, &recvLen);
+    g_dataBufferMaxLen = oldMaxLen;
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: TransTdcParseTlvTest002
+ * @tc.desc: test TransTdcParseTlv skips unknown tlv type and returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcParseTlvTest002, TestSize.Level1)
+{
+    char data[] = {
+        0, 0, 0, 0,
+        static_cast<char>(1),
+        static_cast<char>(0xFF),
+        static_cast<char>(2),
+        static_cast<char>(0xAA),
+        static_cast<char>(0xBB),
+    };
+    uint32_t bufLen = sizeof(data);
+    TcpDataTlvPacketHead head = {};
+    uint32_t headSize = 0;
+
+    int32_t ret = TransTdcParseTlv(bufLen, data, &head, &headSize);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(bufLen, headSize);
+}
+
+/*
+ * @tc.name: TransTdcParseTlvTest003
+ * @tc.desc: test TransTdcParseTlv parses multi tlv elements and returns SOFTBUS_OK
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcParseTlvTest003, TestSize.Level1)
+{
+    char data[] = {
+        0, 0, 0, 0,
+        static_cast<char>(3),
+        static_cast<char>(TLV_TYPE_INNER_SEQ),
+        static_cast<char>(4),
+        static_cast<char>(0x01), static_cast<char>(0x02), static_cast<char>(0x03), static_cast<char>(0x04),
+        static_cast<char>(TLV_TYPE_FLAG),
+        static_cast<char>(4),
+        static_cast<char>(0x05), static_cast<char>(0x06), static_cast<char>(0x07), static_cast<char>(0x08),
+        static_cast<char>(TLV_TYPE_NEED_ACK),
+        static_cast<char>(1),
+        static_cast<char>(0x01),
+    };
+    uint32_t bufLen = sizeof(data);
+    TcpDataTlvPacketHead head = {};
+    uint32_t headSize = 0;
+
+    int32_t ret = TransTdcParseTlv(bufLen, data, &head, &headSize);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(bufLen, headSize);
+    EXPECT_EQ(0x04030201, head.seq);
+    EXPECT_EQ(0x08070605u, head.flags);
+    EXPECT_EQ(true, head.needAck);
+}
+
+/*
+ * @tc.name: TransTdcParseTlvTest004
+ * @tc.desc: test TransTdcParseTlv returns SOFTBUS_DATA_NOT_ENOUGH when tlv value is incomplete
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcParseTlvTest004, TestSize.Level1)
+{
+    char data[] = {
+        0, 0, 0, 0,
+        static_cast<char>(1),
+        static_cast<char>(TLV_TYPE_DATA_SEQ),
+        static_cast<char>(4),
+        static_cast<char>(0x01),
+        static_cast<char>(0x02),
+    };
+    uint32_t bufLen = sizeof(data);
+    TcpDataTlvPacketHead head = {};
+    uint32_t headSize = 0;
+
+    int32_t ret = TransTdcParseTlv(bufLen, data, &head, &headSize);
+    EXPECT_EQ(SOFTBUS_DATA_NOT_ENOUGH, ret);
+}
+
+/*
+ * @tc.name: TransTdcUnPackAllDataTest003
+ * @tc.desc: test TransTdcUnPackAllData returns SOFTBUS_TRANS_INVALID_DATA_LENGTH with illegal dataLen
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcUnPackAllDataTest003, TestSize.Level1)
+{
+    char data[DC_DATA_HEAD_SIZE + TEST_BUF_LEN_10] = {0};
+    DataBuf node = {};
+    node.data = data;
+    node.w = data + sizeof(data);
+    node.size = sizeof(data);
+    node.channelId = TEST_CHANNEL_ID;
+    bool flag = false;
+    uint32_t oldMaxLen = g_dataBufferMaxLen;
+
+    TcpDataPacketHead head = {};
+    head.magicNumber = SoftBusHtoLl(MAGIC_NUMBER);
+    head.seq = static_cast<int32_t>(SoftBusHtoLl(TEST_SEQ));
+    head.flags = SoftBusHtoLl(TEST_SEQ);
+    head.dataLen = SoftBusHtoLl(TEST_BUF_LEN_10);
+    ASSERT_EQ(EOK, memcpy_s(data, sizeof(data), &head, sizeof(TcpDataPacketHead)));
+    g_dataBufferMaxLen = 0;
+    int32_t ret = TransTdcUnPackAllData(TEST_CHANNEL_ID, &node, &flag);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+
+    head.dataLen = SoftBusHtoLl(static_cast<uint32_t>(MIN_BUF_LEN));
+    ASSERT_EQ(EOK, memcpy_s(data, sizeof(data), &head, sizeof(TcpDataPacketHead)));
+    g_dataBufferMaxLen = MIN_BUF_LEN;
+    ret = TransTdcUnPackAllData(TEST_CHANNEL_ID, &node, &flag);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+
+    head.dataLen = SoftBusHtoLl(OVERHEAD_LEN);
+    ASSERT_EQ(EOK, memcpy_s(data, sizeof(data), &head, sizeof(TcpDataPacketHead)));
+    ret = TransTdcUnPackAllData(TEST_CHANNEL_ID, &node, &flag);
+    EXPECT_EQ(SOFTBUS_TRANS_INVALID_DATA_LENGTH, ret);
+
+    g_dataBufferMaxLen = oldMaxLen;
+}
+
+/*
+ * @tc.name: TransTdcUnPackAllDataTest004
+ * @tc.desc: test TransTdcUnPackAllData resizes data buffer when pkgLen exceeds node size
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcUnPackAllDataTest004, TestSize.Level1)
+{
+    uint32_t nodeSize = DC_DATA_HEAD_SIZE + TEST_BUF_LEN_10;
+    DataBuf *node = static_cast<DataBuf *>(SoftBusCalloc(sizeof(DataBuf)));
+    ASSERT_NE(nullptr, node);
+    node->data = static_cast<char *>(SoftBusCalloc(nodeSize));
+    ASSERT_NE(nullptr, node->data);
+    uint32_t bufLen = DC_DATA_HEAD_SIZE + TEST_HEAD_SIZE_4;
+    node->w = node->data + bufLen;
+    node->size = nodeSize;
+    node->channelId = TEST_CHANNEL_ID;
+
+    TcpDataPacketHead head = {};
+    head.magicNumber = SoftBusHtoLl(MAGIC_NUMBER);
+    head.seq = static_cast<int32_t>(SoftBusHtoLl(TEST_SEQ));
+    head.flags = SoftBusHtoLl(TEST_SEQ);
+    head.dataLen = SoftBusHtoLl(OVERHEAD_LEN + TEST_BUF_LEN_10);
+    ASSERT_EQ(EOK, memcpy_s(node->data, nodeSize, &head, sizeof(TcpDataPacketHead)));
+
+    uint32_t oldMaxLen = g_dataBufferMaxLen;
+    g_dataBufferMaxLen = MIN_BUF_LEN;
+    bool flag = false;
+    int32_t ret = TransTdcUnPackAllData(TEST_CHANNEL_ID, node, &flag);
+    g_dataBufferMaxLen = oldMaxLen;
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(true, flag);
+    EXPECT_EQ(OVERHEAD_LEN + TEST_BUF_LEN_10 + DC_DATA_HEAD_SIZE, node->size);
+    EXPECT_EQ(bufLen, static_cast<uint32_t>(node->w - node->data));
+    SoftBusFree(node->data);
+    SoftBusFree(node);
+}
+
+/*
+ * @tc.name: TransTdcUnPackAllDataTest005
+ * @tc.desc: test TransTdcUnPackAllData returns SOFTBUS_DATA_NOT_ENOUGH when bufLen less than pkgLen
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransProcessDataTest, TransTdcUnPackAllDataTest005, TestSize.Level1)
+{
+    uint32_t nodeSize = MIN_BUF_LEN;
+    DataBuf *node = static_cast<DataBuf *>(SoftBusCalloc(sizeof(DataBuf)));
+    ASSERT_NE(nullptr, node);
+    node->data = static_cast<char *>(SoftBusCalloc(nodeSize));
+    ASSERT_NE(nullptr, node->data);
+    uint32_t bufLen = DC_DATA_HEAD_SIZE + TEST_HEAD_SIZE_4;
+    node->w = node->data + bufLen;
+    node->size = nodeSize;
+    node->channelId = TEST_CHANNEL_ID;
+
+    TcpDataPacketHead head = {};
+    head.magicNumber = SoftBusHtoLl(MAGIC_NUMBER);
+    head.seq = static_cast<int32_t>(SoftBusHtoLl(TEST_SEQ));
+    head.flags = SoftBusHtoLl(TEST_SEQ);
+    head.dataLen = SoftBusHtoLl(OVERHEAD_LEN + TEST_BUF_LEN_10);
+    ASSERT_EQ(EOK, memcpy_s(node->data, nodeSize, &head, sizeof(TcpDataPacketHead)));
+
+    uint32_t oldMaxLen = g_dataBufferMaxLen;
+    g_dataBufferMaxLen = MIN_BUF_LEN;
+    bool flag = false;
+    int32_t ret = TransTdcUnPackAllData(TEST_CHANNEL_ID, node, &flag);
+    g_dataBufferMaxLen = oldMaxLen;
+    EXPECT_EQ(SOFTBUS_DATA_NOT_ENOUGH, ret);
+    SoftBusFree(node->data);
+    SoftBusFree(node);
+}
 } // namespace OHOS

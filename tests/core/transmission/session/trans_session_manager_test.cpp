@@ -28,6 +28,16 @@
 #include "trans_session_manager.h"
 #include "trans_session_service.h"
 
+/* 设备系统库 libsoftbus_adapter.z.so 为旧版本，未导出上游新符号
+ * SoftBusUnRegisterPermissionScope（frame 层 SoftbusRemoveService 路径引用），
+ * 这里定义同名空实现，使符号在二进制内部解析，避免真机动态重定位失败 */
+extern "C" void SoftBusUnRegisterPermissionScope(int32_t pid, const char *pkgName, const char *permissionName)
+{
+    (void)pid;
+    (void)pkgName;
+    (void)permissionName;
+}
+
 #define TRANS_TEST_INVALID_PID (-1)
 #define TRANS_TEST_INVALID_UID (-1)
 
@@ -1045,6 +1055,60 @@ HWTEST_F(TransSessionManagerTest, TransOnProfileDeletedTest003, TestSize.Level1)
 
     ret = TransSessionServerDelItem("serviceId_1001", 0);
     EXPECT_EQ(ret, SOFTBUS_OK);
+    TransSessionMgrDeinit();
+}
+
+/*
+ * @tc.name: TransSessionManagerTest31
+ * @tc.desc: TransGetUserIdFromUid failure branch with invalid uid and success branch with valid uid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionManagerTest, TransSessionManagerTest31, TestSize.Level1)
+{
+    int32_t ret = TransGetUserIdFromUid(TRANS_TEST_INVALID_UID);
+    EXPECT_EQ(INVALID_USER_ID, ret);
+
+    ret = TransGetUserIdFromUid(0);
+    EXPECT_NE(INVALID_USER_ID, ret);
+}
+
+/*
+ * @tc.name: TransSessionManagerTest32
+ * @tc.desc: TransGetUserIdFromSessionName returns INVALID_USER_ID when session name not exist
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionManagerTest, TransSessionManagerTest32, TestSize.Level1)
+{
+    const char *notExistName = "ohos.distributedschedule.dms.not.exist.name";
+    int32_t ret = TransGetUserIdFromSessionName(notExistName);
+    EXPECT_EQ(INVALID_USER_ID, ret);
+}
+
+/*
+ * @tc.name: TransSessionManagerTest33
+ * @tc.desc: TransGetUserIdFromSessionName returns INVALID_USER_ID when account query failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionManagerTest, TransSessionManagerTest33, TestSize.Level1)
+{
+    int32_t ret = TransSessionMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    SessionServer *sessionServer = GenerateSessionServer();
+    EXPECT_NE(nullptr, sessionServer);
+    sessionServer->pid = TRANS_TEST_INVALID_PID;
+    sessionServer->uid = TRANS_TEST_INVALID_UID;
+    ret = TransSessionServerAddItem(sessionServer);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+
+    ret = TransGetUserIdFromSessionName(g_sessionName);
+    EXPECT_EQ(INVALID_USER_ID, ret);
+
+    ret = TransSessionServerDelItem(g_sessionName, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
     TransSessionMgrDeinit();
 }
 }

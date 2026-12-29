@@ -24,6 +24,16 @@
 #include "trans_session_manager.h"
 #include "trans_session_service.h"
 
+/* 设备系统库 libsoftbus_adapter.z.so 为旧版本，未导出上游新符号
+ * SoftBusUnRegisterPermissionScope（frame 层 SoftbusRemoveService 路径引用），
+ * 这里定义同名空实现，使符号在二进制内部解析，避免真机动态重定位失败 */
+extern "C" void SoftBusUnRegisterPermissionScope(int32_t pid, const char *pkgName, const char *permissionName)
+{
+    (void)pid;
+    (void)pkgName;
+    (void)permissionName;
+}
+
 using namespace testing::ext;
 
 #define TRANS_TEST_INVALID_PID (-1)
@@ -231,5 +241,133 @@ HWTEST_F(TransSessionServiceTest, TransSessionServiceTest07, TestSize.Level1)
     int32_t ret = TransOpenSession(&sessionPara, transInfo);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     SoftBusFree(transInfo);
+}
+
+/*
+ * @tc.name: TransSessionServiceTest08
+ * @tc.desc: TransServerInit retries and hits rollback chain when channel init fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionServiceTest, TransSessionServiceTest08, TestSize.Level1)
+{
+    TransServerDeinit();
+    int32_t ret = TransServerInit();
+    EXPECT_EQ(ret, SOFTBUS_CONN_INTERNAL_ERR);
+    ret = TransServerInit();
+    EXPECT_EQ(ret, SOFTBUS_CONN_INTERNAL_ERR);
+    TransServerDeinit();
+}
+
+/*
+ * @tc.name: TransSessionServiceTest09
+ * @tc.desc: TransCreateSessionServer returns SOFTBUS_SERVER_NAME_REPEATED when create same server twice
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionServiceTest, TransSessionServiceTest09, TestSize.Level1)
+{
+    int32_t ret = TransSessionMgrInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = TransCreateSessionServer(g_pkgName, g_sessionName, TRANS_TEST_INVALID_UID,
+        TRANS_TEST_INVALID_PID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = TransCreateSessionServer(g_pkgName, g_sessionName, TRANS_TEST_INVALID_UID, TRANS_TEST_INVALID_PID);
+    EXPECT_EQ(ret, SOFTBUS_SERVER_NAME_REPEATED);
+    ret = TransRemoveSessionServer(g_pkgName, g_sessionName, 1);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransSessionServiceTest10
+ * @tc.desc: TransCreateSessionServer with empty pkgName or sessionName returns invalid param
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionServiceTest, TransSessionServiceTest10, TestSize.Level1)
+{
+    const char *emptyName = "";
+    int32_t ret = TransCreateSessionServer(emptyName, g_sessionName, TRANS_TEST_INVALID_UID,
+        TRANS_TEST_INVALID_PID);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = TransCreateSessionServer(g_pkgName, emptyName, TRANS_TEST_INVALID_UID, TRANS_TEST_INVALID_PID);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: TransSessionServiceTest11
+ * @tc.desc: TransOpenSession with null groupId returns SOFTBUS_TRANS_SESSION_GROUP_INVALID
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionServiceTest, TransSessionServiceTest11, TestSize.Level1)
+{
+    SessionParam sessionPara;
+    memset_s(&sessionPara, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo *transInfo = (TransInfo *)SoftBusCalloc(sizeof(TransInfo));
+    ASSERT_TRUE(transInfo != nullptr);
+    memset_s(transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    sessionPara.sessionName = g_sessionName;
+    sessionPara.peerSessionName = g_sessionName;
+    sessionPara.peerDeviceId = g_deviceId;
+    sessionPara.groupId = nullptr;
+    int32_t ret = TransOpenSession(&sessionPara, transInfo);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_GROUP_INVALID);
+    SoftBusFree(transInfo);
+}
+
+/*
+ * @tc.name: TransSessionServiceTest12
+ * @tc.desc: TransOpenSession with isQosLane true and boundary qosCount passes param check
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionServiceTest, TransSessionServiceTest12, TestSize.Level1)
+{
+    SessionParam sessionPara;
+    memset_s(&sessionPara, sizeof(SessionParam), 0, sizeof(SessionParam));
+    TransInfo *transInfo = (TransInfo *)SoftBusCalloc(sizeof(TransInfo));
+    ASSERT_TRUE(transInfo != nullptr);
+    memset_s(transInfo, sizeof(TransInfo), 0, sizeof(TransInfo));
+    sessionPara.sessionName = g_sessionName;
+    sessionPara.peerSessionName = g_sessionName;
+    sessionPara.peerDeviceId = g_deviceId;
+    sessionPara.groupId = g_groupid;
+    sessionPara.isQosLane = true;
+    sessionPara.qosCount = QOS_TYPE_BUTT;
+    int32_t ret = TransOpenSession(&sessionPara, transInfo);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_NAME_NO_EXIST);
+    SoftBusFree(transInfo);
+}
+
+/*
+ * @tc.name: TransSessionServiceTest13
+ * @tc.desc: TransRemoveSessionServer with overlength sessionName returns invalid param
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionServiceTest, TransSessionServiceTest13, TestSize.Level1)
+{
+    char longSessionName[SESSION_NAME_SIZE_MAX + 1];
+    (void)memset_s(longSessionName, sizeof(longSessionName), 'a', SESSION_NAME_SIZE_MAX);
+    longSessionName[SESSION_NAME_SIZE_MAX] = '\0';
+    int32_t ret = TransRemoveSessionServer(g_pkgName, longSessionName, 1);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: TransSessionServiceTest14
+ * @tc.desc: TransCreateSessionServer with overlength sessionName returns invalid param
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSessionServiceTest, TransSessionServiceTest14, TestSize.Level1)
+{
+    char longSessionName[SESSION_NAME_SIZE_MAX + 1];
+    (void)memset_s(longSessionName, sizeof(longSessionName), 'a', SESSION_NAME_SIZE_MAX);
+    longSessionName[SESSION_NAME_SIZE_MAX] = '\0';
+    int32_t ret = TransCreateSessionServer(g_pkgName, longSessionName, TRANS_TEST_INVALID_UID,
+        TRANS_TEST_INVALID_PID);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
 }

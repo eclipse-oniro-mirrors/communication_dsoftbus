@@ -21,9 +21,11 @@
 
 #include "auth_interface_struct.h"
 #include "lnn_lane_interface_struct.h"
+#include "softbus_access_token_adapter.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_def.h"
 #include "softbus_error_code.h"
+#include "trans_channel_manager.h"
 #include "trans_session_service.h"
 #include "trans_tcp_direct_manager.h"
 #include "trans_tcp_direct_sessionconn_mock.h"
@@ -1176,5 +1178,911 @@ HWTEST_F(TransTcpDirectSessionConnTest, TransSetTcpChannelPeerIdNotFoundTest001,
 {
     ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
     EXPECT_EQ(TransSetTcpChannelPeerId(999, 555), SOFTBUS_NOT_FIND);
+}
+
+/*
+ * @tc.name: TransTdcChannelInfoDeathCallbackTest001
+ * @tc.desc: test TransTdcChannelInfoDeathCallback with null pkgName and non-matching pid or pkgName
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransTdcChannelInfoDeathCallbackTest001, TestSize.Level1)
+{
+    // pkgName == NULL, early return
+    TransTdcChannelInfoDeathCallback(nullptr, PID);
+
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    (void)memset_s(info, sizeof(TcpChannelInfo), 0, sizeof(TcpChannelInfo));
+    info->channelId = TEST_CHANNEL_ID;
+    info->pid = PID;
+    (void)strcpy_s(info->pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName);
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    // pid not matched, item is not deleted
+    TransTdcChannelInfoDeathCallback(g_pkgName, PID + 1);
+    char pkgName[PKG_NAME_SIZE_MAX_LEN] = { 0 };
+    EXPECT_EQ(TransGetPkgNameByChanId(TEST_CHANNEL_ID, pkgName), SOFTBUS_OK);
+
+    // pkgName not matched, item is not deleted
+    (void)memset_s(pkgName, PKG_NAME_SIZE_MAX_LEN, 0, PKG_NAME_SIZE_MAX_LEN);
+    TransTdcChannelInfoDeathCallback("invalid_pkg_name", PID);
+    EXPECT_EQ(TransGetPkgNameByChanId(TEST_CHANNEL_ID, pkgName), SOFTBUS_OK);
+    EXPECT_STREQ(pkgName, g_pkgName);
+
+    EXPECT_EQ(TransDelTcpChannelInfoByChannelId(TEST_CHANNEL_ID), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransTdcChannelInfoDeathCallbackTest002
+ * @tc.desc: test TransTdcChannelInfoDeathCallback deletes channel info when pkgName and pid match
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransTdcChannelInfoDeathCallbackTest002, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    (void)memset_s(info, sizeof(TcpChannelInfo), 0, sizeof(TcpChannelInfo));
+    info->channelId = TEST_CHANNEL_ID;
+    info->pid = PID;
+    info->fdProtocol = LNN_PROTOCOL_DETTP;
+    info->isServer = false;
+    (void)strcpy_s(info->pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName);
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    // pkgName and pid matched, item is deleted
+    TransTdcChannelInfoDeathCallback(g_pkgName, PID);
+    char pkgName[PKG_NAME_SIZE_MAX_LEN] = { 0 };
+    EXPECT_EQ(TransGetPkgNameByChanId(TEST_CHANNEL_ID, pkgName), SOFTBUS_NOT_FIND);
+}
+
+/*
+ * @tc.name: TransCheckTdcChannelOpenStatusTest001
+ * @tc.desc: test TransCheckTdcChannelOpenStatus returns SOFTBUS_NOT_FIND when channel not exists
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransCheckTdcChannelOpenStatusTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    int32_t curCount = 0;
+    EXPECT_EQ(TransCheckTdcChannelOpenStatus(TEST_CHANNEL_ID, &curCount), SOFTBUS_NOT_FIND);
+    EXPECT_EQ(curCount, 0);
+}
+
+/*
+ * @tc.name: TransCheckTdcChannelOpenStatusTest002
+ * @tc.desc: test TransCheckTdcChannelOpenStatus increases waitOpenReplyCnt when channel not opened
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransCheckTdcChannelOpenStatusTest002, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->appInfo.waitOpenReplyCnt = 0;
+    int32_t channelId = conn->channelId;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    int32_t curCount = 0;
+    EXPECT_EQ(TransCheckTdcChannelOpenStatus(channelId, &curCount), SOFTBUS_OK);
+    EXPECT_EQ(curCount, 1);
+    EXPECT_EQ(conn->appInfo.waitOpenReplyCnt, 1);
+
+    // count is increased again on the next check
+    EXPECT_EQ(TransCheckTdcChannelOpenStatus(channelId, &curCount), SOFTBUS_OK);
+    EXPECT_EQ(curCount, 2);
+
+    TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransCheckTdcChannelOpenStatusTest003
+ * @tc.desc: test TransCheckTdcChannelOpenStatus does not increase cnt when channel open success
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransCheckTdcChannelOpenStatusTest003, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->appInfo.waitOpenReplyCnt = CHANNEL_OPEN_SUCCESS;
+    int32_t channelId = conn->channelId;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    int32_t curCount = 0;
+    EXPECT_EQ(TransCheckTdcChannelOpenStatus(channelId, &curCount), SOFTBUS_OK);
+    EXPECT_EQ(curCount, CHANNEL_OPEN_SUCCESS);
+    EXPECT_EQ(conn->appInfo.waitOpenReplyCnt, CHANNEL_OPEN_SUCCESS);
+
+    TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: TransDelTcpChannelInfoByChannelIdTest001
+ * @tc.desc: test TransDelTcpChannelInfoByChannelId returns SOFTBUS_TRANS_TDC_CHANNEL_NOT_FOUND
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransDelTcpChannelInfoByChannelIdTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    EXPECT_EQ(TransDelTcpChannelInfoByChannelId(TEST_CHANNEL_ID), SOFTBUS_TRANS_TDC_CHANNEL_NOT_FOUND);
+}
+
+/*
+ * @tc.name: TcpTranGetAppInfobyChannelIdTest001
+ * @tc.desc: test TcpTranGetAppInfobyChannelId returns SOFTBUS_NOT_FIND when channel not exists
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TcpTranGetAppInfobyChannelIdTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    EXPECT_EQ(TcpTranGetAppInfobyChannelId(TEST_CHANNEL_ID, &appInfo), SOFTBUS_NOT_FIND);
+}
+
+/*
+ * @tc.name: TcpTranGetAppInfobyChannelIdTest002
+ * @tc.desc: test TcpTranGetAppInfobyChannelId copies appInfo when channel exists
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TcpTranGetAppInfobyChannelIdTest002, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    int32_t channelId = conn->channelId;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    EXPECT_EQ(TcpTranGetAppInfobyChannelId(channelId, &appInfo), SOFTBUS_OK);
+    EXPECT_EQ(appInfo.myData.channelId, conn->appInfo.myData.channelId);
+    EXPECT_STREQ(appInfo.myData.pkgName, conn->appInfo.myData.pkgName);
+
+    TransDelSessionConnById(channelId);
+}
+
+/*
+ * @tc.name: GetSessionConnByRequestId002
+ * @tc.desc: test GetSessionConnByRequestId hit path returns the matched session conn
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, GetSessionConnByRequestId002, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 90;
+    conn->requestId = 90;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    SessionConn *found = GetSessionConnByRequestId(90);
+    ASSERT_NE(found, nullptr);
+    EXPECT_EQ(found->channelId, 90);
+    EXPECT_EQ(GetSessionConnByRequestId(91), nullptr);
+
+    TransDelSessionConnById(90);
+}
+
+/*
+ * @tc.name: GetSessionConnByReq002
+ * @tc.desc: test GetSessionConnByReq hit path returns the matched session conn
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, GetSessionConnByReq002, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 92;
+    conn->req = 92;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    SessionConn *found = GetSessionConnByReq(92);
+    ASSERT_NE(found, nullptr);
+    EXPECT_EQ(found->channelId, 92);
+    EXPECT_EQ(GetSessionConnByReq(93), nullptr);
+
+    TransDelSessionConnById(92);
+}
+
+/*
+ * @tc.name: GetSessionConnByFd001
+ * @tc.desc: test GetSessionConnByFd miss and hit paths
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, GetSessionConnByFd001, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn conn;
+    (void)memset_s(&conn, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnByFd(g_netWorkId + 94, &conn), SOFTBUS_TRANS_GET_SESSION_CONN_FAILED);
+
+    SessionConn *newConn = TestSetSessionConn();
+    ASSERT_NE(newConn, nullptr);
+    newConn->channelId = 94;
+    newConn->appInfo.fd = g_netWorkId + 94;
+    ASSERT_EQ(TransTdcAddSessionConn(newConn), SOFTBUS_OK);
+
+    EXPECT_EQ(GetSessionConnByFd(g_netWorkId + 94, &conn), SOFTBUS_OK);
+    EXPECT_EQ(conn.channelId, 94);
+    EXPECT_EQ(GetSessionConnByFd(g_netWorkId + 94, nullptr), SOFTBUS_OK);
+
+    TransDelSessionConnById(94);
+}
+
+/*
+ * @tc.name: SetSessionKeyByChanId001
+ * @tc.desc: test SetSessionKeyByChanId invalid param, not found and found paths
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, SetSessionKeyByChanId001, TestSize.Level1)
+{
+    char sessionKey[SESSION_KEY_LENGTH + 1] = "0123456789abcdef0123456789abcdef";
+    SetSessionKeyByChanId(95, nullptr, SESSION_KEY_LENGTH);
+    SetSessionKeyByChanId(95, sessionKey, 0);
+
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 95;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    SetSessionKeyByChanId(96, sessionKey, SESSION_KEY_LENGTH);
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    ASSERT_EQ(TcpTranGetAppInfobyChannelId(95, &appInfo), SOFTBUS_OK);
+    EXPECT_NE(memcmp(appInfo.sessionKey, sessionKey, SESSION_KEY_LENGTH), 0);
+
+    SetSessionKeyByChanId(95, sessionKey, SESSION_KEY_LENGTH);
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    ASSERT_EQ(TcpTranGetAppInfobyChannelId(95, &appInfo), SOFTBUS_OK);
+    EXPECT_EQ(memcmp(appInfo.sessionKey, sessionKey, SESSION_KEY_LENGTH), 0);
+
+    TransDelSessionConnById(95);
+}
+
+/*
+ * @tc.name: TransDelSessionConnByIdTest001
+ * @tc.desc: test TransDelSessionConnById not found and AuthCloseConn hit branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransDelSessionConnByIdTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    EXPECT_EQ(TransDelSessionConnById(97), SOFTBUS_TRANS_TDC_CHANNEL_NOT_FOUND);
+
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 97;
+    conn->serverSide = false;
+    conn->listenMod = DIRECT_CHANNEL_SERVER_P2P;
+    conn->authHandle.authId = 1;
+    conn->requestId = 1;
+    conn->appInfo.routeType = WIFI_P2P;
+    conn->appInfo.fastTransData = (uint8_t *)SoftBusCalloc(sizeof(uint8_t) * SESSION_KEY_LENGTH);
+    ASSERT_NE(conn->appInfo.fastTransData, nullptr);
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    EXPECT_EQ(TransDelSessionConnById(97), SOFTBUS_OK);
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(97, &check), SOFTBUS_TRANS_GET_SESSION_CONN_FAILED);
+}
+
+/*
+ * @tc.name: TransTdcChannelInfoDeathCallbackTest003
+ * @tc.desc: test TransTdcChannelInfoDeathCallback deletes all matched nodes in traversal
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransTdcChannelInfoDeathCallbackTest003, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+
+    TcpChannelInfo *info1 = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info1, nullptr);
+    info1->channelId = 98;
+    info1->pid = PID;
+    (void)memcpy_s(info1->pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName, (strlen(g_pkgName) + 1));
+    ASSERT_EQ(TransAddTcpChannelInfo(info1), SOFTBUS_OK);
+
+    TcpChannelInfo *info2 = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info2, nullptr);
+    info2->channelId = 99;
+    info2->pid = PID;
+    (void)memcpy_s(info2->pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName, (strlen(g_pkgName) + 1));
+    ASSERT_EQ(TransAddTcpChannelInfo(info2), SOFTBUS_OK);
+
+    TcpChannelInfo *info3 = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info3, nullptr);
+    info3->channelId = 100;
+    info3->pid = PID;
+    (void)memcpy_s(info3->pkgName, PKG_NAME_SIZE_MAX_LEN, "other", (strlen("other") + 1));
+    ASSERT_EQ(TransAddTcpChannelInfo(info3), SOFTBUS_OK);
+
+    char pkgName[PKG_NAME_SIZE_MAX_LEN] = { 0 };
+    TransTdcChannelInfoDeathCallback(g_pkgName, PID);
+    EXPECT_EQ(TransGetPkgNameByChanId(98, pkgName), SOFTBUS_NOT_FIND);
+    EXPECT_EQ(TransGetPkgNameByChanId(99, pkgName), SOFTBUS_NOT_FIND);
+    EXPECT_EQ(TransGetPkgNameByChanId(100, pkgName), SOFTBUS_OK);
+
+    TransDelTcpChannelInfoByChannelId(100);
+}
+
+/*
+ * @tc.name: TransTdcGetNewSeqIdTest001
+ * @tc.desc: test TransTdcGetNewSeqId increases by TRANS_SEQ_STEP after list inited
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransTdcGetNewSeqIdTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    uint64_t seqFirst = TransTdcGetNewSeqId();
+    EXPECT_NE(seqFirst, (uint64_t)INVALID_SEQ_ID);
+    uint64_t seqSecond = TransTdcGetNewSeqId();
+    EXPECT_NE(seqSecond, (uint64_t)INVALID_SEQ_ID);
+    EXPECT_EQ(seqSecond - seqFirst, (uint64_t)2); // TRANS_SEQ_STEP in sessionconn.c
+}
+
+/*
+ * @tc.name: GetSessionConnListTest001
+ * @tc.desc: test GetSessionConnList and GetTcpChannelInfoList return inited lists
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, GetSessionConnListTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    EXPECT_NE(GetSessionConnList(), nullptr);
+    /* create again hits the already-inited branch */
+    EXPECT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    EXPECT_NE(GetTcpChannelInfoList(), nullptr);
+    EXPECT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: GetSessionConnByIdTest001
+ * @tc.desc: test GetSessionConnById hit path with null out param and miss path
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, GetSessionConnByIdTest001, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 110;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(110, &check), SOFTBUS_OK);
+    EXPECT_EQ(check.channelId, 110);
+    /* null out param only searches */
+    EXPECT_EQ(GetSessionConnById(110, nullptr), SOFTBUS_OK);
+    EXPECT_EQ(GetSessionConnById(111, &check), SOFTBUS_TRANS_GET_SESSION_CONN_FAILED);
+
+    TransDelSessionConnById(110);
+}
+
+/*
+ * @tc.name: SetAppInfoById003
+ * @tc.desc: test SetAppInfoById found path with fastTransData malloc, memcpy and old-data free branches
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, SetAppInfoById003, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 112;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    AppInfo *appInfo = TestSetAppInfo();
+    ASSERT_NE(appInfo, nullptr);
+    uint8_t fastData[4] = { 1, 2, 3, 4 };
+    appInfo->fastTransData = fastData;
+    appInfo->fastTransDataSize = sizeof(fastData);
+    ASSERT_EQ(SetAppInfoById(112, appInfo), SOFTBUS_OK);
+
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(GetSessionConnById(112, &check), SOFTBUS_OK);
+    ASSERT_NE(check.appInfo.fastTransData, nullptr);
+    EXPECT_EQ(check.appInfo.fastTransDataSize, sizeof(fastData));
+    EXPECT_EQ(memcmp(check.appInfo.fastTransData, fastData, sizeof(fastData)), 0);
+
+    /* set again without fastTransData, the old buffer is freed */
+    appInfo->fastTransData = NULL;
+    appInfo->fastTransDataSize = 0;
+    ASSERT_EQ(SetAppInfoById(112, appInfo), SOFTBUS_OK);
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(GetSessionConnById(112, &check), SOFTBUS_OK);
+    EXPECT_EQ(check.appInfo.fastTransData, nullptr);
+    EXPECT_EQ(check.appInfo.fastTransDataSize, 0);
+
+    SoftBusFree(appInfo);
+    TransDelSessionConnById(112);
+}
+
+/*
+ * @tc.name: UpdateAccessInfoById002
+ * @tc.desc: test UpdateAccessInfoById hit path with tokenType above HAP and miss path
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, UpdateAccessInfoById002, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 113;
+    conn->appInfo.myData.tokenType = ACCESS_TOKEN_TYPE_NATIVE;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    AccessInfo accessInfo;
+    (void)memset_s(&accessInfo, sizeof(AccessInfo), 0, sizeof(AccessInfo));
+    accessInfo.localTokenId = 100;
+    accessInfo.userId = 10;
+    EXPECT_EQ(UpdateAccessInfoById(113, &accessInfo), SOFTBUS_OK);
+
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(GetSessionConnById(113, &check), SOFTBUS_OK);
+    EXPECT_EQ(check.appInfo.myData.userId, 10);
+    EXPECT_EQ(check.appInfo.myData.tokenId, (uint64_t)100);
+
+    /* channel not found */
+    EXPECT_EQ(UpdateAccessInfoById(114, &accessInfo), SOFTBUS_TRANS_SET_APP_INFO_FAILED);
+
+    TransDelSessionConnById(113);
+}
+
+/*
+ * @tc.name: SetAuthHandleByChanId002
+ * @tc.desc: test SetAuthHandleByChanId found and not-found paths
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, SetAuthHandleByChanId002, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 115;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    AuthHandle authHandle = { .authId = 55, .type = 1 };
+    EXPECT_EQ(SetAuthHandleByChanId(115, &authHandle), SOFTBUS_OK);
+    AuthHandle outHandle = { .authId = AUTH_INVALID_ID, .type = 0 };
+    ASSERT_EQ(GetAuthHandleByChanId(115, &outHandle), SOFTBUS_OK);
+    EXPECT_EQ(outHandle.authId, (int64_t)55);
+
+    EXPECT_EQ(SetAuthHandleByChanId(116, &authHandle), SOFTBUS_TRANS_SET_AUTH_HANDLE_FAILED);
+
+    TransDelSessionConnById(115);
+}
+
+/*
+ * @tc.name: GetAuthIdByChanId002
+ * @tc.desc: test GetAuthIdByChanId returns the stored authId when channel found
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, GetAuthIdByChanId002, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 117;
+    conn->authHandle.authId = 66;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    EXPECT_EQ(GetAuthIdByChanId(117), (int64_t)66);
+    EXPECT_EQ(GetAuthIdByChanId(118), AUTH_INVALID_ID);
+
+    TransDelSessionConnById(117);
+}
+
+/*
+ * @tc.name: TransDelSessionConnByIdTest002
+ * @tc.desc: test TransDelSessionConnById skips AuthCloseConn when serverSide, reuse route,
+ *           invalid authId or invalid requestId
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransDelSessionConnByIdTest002, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+
+    /* serverSide conn skips AuthCloseConn */
+    SessionConn *connServer = TestSetSessionConn();
+    ASSERT_NE(connServer, nullptr);
+    connServer->channelId = 119;
+    connServer->serverSide = true;
+    connServer->listenMod = DIRECT_CHANNEL_SERVER_P2P;
+    connServer->authHandle.authId = 1;
+    connServer->requestId = 1;
+    connServer->appInfo.routeType = WIFI_P2P;
+    ASSERT_EQ(TransTdcAddSessionConn(connServer), SOFTBUS_OK);
+    EXPECT_EQ(TransDelSessionConnById(119), SOFTBUS_OK);
+
+    /* WIFI_P2P_REUSE routeType skips AuthCloseConn */
+    SessionConn *connReuse = TestSetSessionConn();
+    ASSERT_NE(connReuse, nullptr);
+    connReuse->channelId = 120;
+    connReuse->serverSide = false;
+    connReuse->listenMod = DIRECT_CHANNEL_SERVER_P2P;
+    connReuse->authHandle.authId = 1;
+    connReuse->requestId = 1;
+    connReuse->appInfo.routeType = WIFI_P2P_REUSE;
+    ASSERT_EQ(TransTdcAddSessionConn(connReuse), SOFTBUS_OK);
+    EXPECT_EQ(TransDelSessionConnById(120), SOFTBUS_OK);
+
+    /* invalid authId skips AuthCloseConn */
+    SessionConn *connNoAuth = TestSetSessionConn();
+    ASSERT_NE(connNoAuth, nullptr);
+    connNoAuth->channelId = 121;
+    connNoAuth->serverSide = false;
+    connNoAuth->listenMod = DIRECT_CHANNEL_SERVER_HML_START;
+    connNoAuth->authHandle.authId = AUTH_INVALID_ID;
+    connNoAuth->requestId = 1;
+    connNoAuth->appInfo.routeType = WIFI_P2P;
+    ASSERT_EQ(TransTdcAddSessionConn(connNoAuth), SOFTBUS_OK);
+    EXPECT_EQ(TransDelSessionConnById(121), SOFTBUS_OK);
+
+    /* invalid requestId skips AuthCloseConn */
+    SessionConn *connNoReq = TestSetSessionConn();
+    ASSERT_NE(connNoReq, nullptr);
+    connNoReq->channelId = 122;
+    connNoReq->serverSide = false;
+    connNoReq->listenMod = DIRECT_CHANNEL_SERVER_HML_END;
+    connNoReq->authHandle.authId = 1;
+    connNoReq->requestId = REQUEST_INVALID;
+    connNoReq->appInfo.routeType = WIFI_P2P;
+    ASSERT_EQ(TransTdcAddSessionConn(connNoReq), SOFTBUS_OK);
+    EXPECT_EQ(TransDelSessionConnById(122), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransTdcAddSessionConnTest001
+ * @tc.desc: test TransTdcAddSessionConn with null conn returns SOFTBUS_INVALID_PARAM
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransTdcAddSessionConnTest001, TestSize.Level1)
+{
+    EXPECT_EQ(TransTdcAddSessionConn(nullptr), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: TransAddTcpChannelInfoTest001
+ * @tc.desc: test TransAddTcpChannelInfo with null info returns SOFTBUS_INVALID_PARAM
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransAddTcpChannelInfoTest001, TestSize.Level1)
+{
+    EXPECT_EQ(TransAddTcpChannelInfo(nullptr), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: TransDelTcpChannelInfoByChannelIdTest002
+ * @tc.desc: test TransDelTcpChannelInfoByChannelId hits DETTP stop-time-sync and
+ *           OTHER_OS_TYPE stop-p2p-listener branches
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransDelTcpChannelInfoByChannelIdTest002, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    info->channelId = 123;
+    info->pid = PID;
+    info->fdProtocol = LNN_PROTOCOL_DETTP;
+    info->isServer = false;
+    info->osType = OTHER_OS_TYPE;
+    (void)memcpy_s(info->pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName, (strlen(g_pkgName) + 1));
+    (void)memcpy_s(info->peerDeviceId, DEVICE_ID_SIZE_MAX, "peerDeviceId001", (strlen("peerDeviceId001") + 1));
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    EXPECT_EQ(TransDelTcpChannelInfoByChannelId(123), SOFTBUS_OK);
+    EXPECT_EQ(TransDelTcpChannelInfoByChannelId(123), SOFTBUS_TRANS_TDC_CHANNEL_NOT_FOUND);
+}
+
+/*
+ * @tc.name: TransTdcChannelInfoDeathCallbackTest004
+ * @tc.desc: test TransTdcChannelInfoDeathCallback null pkgName and DETTP stop-time-sync branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransTdcChannelInfoDeathCallbackTest004, TestSize.Level1)
+{
+    TransTdcChannelInfoDeathCallback(nullptr, PID);
+
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    info->channelId = 124;
+    info->pid = PID;
+    info->fdProtocol = LNN_PROTOCOL_DETTP;
+    info->isServer = false;
+    (void)memcpy_s(info->pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName, (strlen(g_pkgName) + 1));
+    (void)memcpy_s(info->peerDeviceId, DEVICE_ID_SIZE_MAX, "peerDeviceId002", (strlen("peerDeviceId002") + 1));
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    TransTdcChannelInfoDeathCallback(g_pkgName, PID);
+    char pkgName[PKG_NAME_SIZE_MAX_LEN] = { 0 };
+    EXPECT_EQ(TransGetPkgNameByChanId(124, pkgName), SOFTBUS_NOT_FIND);
+}
+
+/*
+ * @tc.name: SetSessionKeyByChanId002
+ * @tc.desc: test SetSessionKeyByChanId with non-positive keyLen and over-length key
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, SetSessionKeyByChanId002, TestSize.Level1)
+{
+    char sessionKey[SESSION_KEY_LENGTH] = "0123456789abcdef0123456789abcde";
+    SetSessionKeyByChanId(125, sessionKey, 0);
+    SetSessionKeyByChanId(125, sessionKey, -1);
+
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 125;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    /* keyLen larger than sessionKey buffer makes memcpy_s fail */
+    SetSessionKeyByChanId(125, sessionKey, SESSION_KEY_LENGTH + 1);
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    ASSERT_EQ(TcpTranGetAppInfobyChannelId(125, &appInfo), SOFTBUS_OK);
+    EXPECT_NE(memcmp(appInfo.sessionKey, sessionKey, SESSION_KEY_LENGTH), 0);
+
+    TransDelSessionConnById(125);
+}
+
+/*
+ * @tc.name: TransGetPidByChanId004
+ * @tc.desc: test TransGetPidByChanId null pid and found paths
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransGetPidByChanId004, TestSize.Level1)
+{
+    EXPECT_EQ(TransGetPidByChanId(126, 0, nullptr), SOFTBUS_INVALID_PARAM);
+
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    info->channelId = 126;
+    info->channelType = 1;
+    info->pid = PID;
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    int32_t pid = 0;
+    EXPECT_EQ(TransGetPidByChanId(126, 1, &pid), SOFTBUS_OK);
+    EXPECT_EQ(pid, PID);
+
+    TransDelTcpChannelInfoByChannelId(126);
+}
+
+/*
+ * @tc.name: TransGetPkgNameByChanId002
+ * @tc.desc: test TransGetPkgNameByChanId null pkgName and found paths
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransGetPkgNameByChanId002, TestSize.Level1)
+{
+    EXPECT_EQ(TransGetPkgNameByChanId(127, nullptr), SOFTBUS_INVALID_PARAM);
+
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    info->channelId = 127;
+    (void)memcpy_s(info->pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName, (strlen(g_pkgName) + 1));
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    char pkgName[PKG_NAME_SIZE_MAX_LEN] = { 0 };
+    EXPECT_EQ(TransGetPkgNameByChanId(127, pkgName), SOFTBUS_OK);
+    EXPECT_STREQ(pkgName, g_pkgName);
+
+    TransDelTcpChannelInfoByChannelId(127);
+}
+
+/*
+ * @tc.name: TransTcpGetPrivilegeCloseList003
+ * @tc.desc: test TransTcpGetPrivilegeCloseList null list and tokenId matched item added
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransTcpGetPrivilegeCloseList003, TestSize.Level1)
+{
+    EXPECT_EQ(TransTcpGetPrivilegeCloseList(nullptr, 1, PID), SOFTBUS_INVALID_PARAM);
+
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    info->channelId = 128;
+    info->callingTokenId = 999;
+    info->pid = PID;
+    (void)memcpy_s(info->pkgName, PKG_NAME_SIZE_MAX_LEN, g_pkgName, (strlen(g_pkgName) + 1));
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    ListNode privilegeCloseList;
+    ListInit(&privilegeCloseList);
+    EXPECT_EQ(TransTcpGetPrivilegeCloseList(&privilegeCloseList, 999, PID), SOFTBUS_OK);
+    EXPECT_FALSE(IsListEmpty(&privilegeCloseList));
+
+    TransDelTcpChannelInfoByChannelId(128);
+}
+
+/*
+ * @tc.name: TransTdcGetWakeUpInfoTest005
+ * @tc.desc: test TransTdcGetWakeUpInfo returns fail when connectType is not CONNECT_HML
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransTdcGetWakeUpInfoTest005, TestSize.Level1)
+{
+    ASSERT_EQ(CreateTcpChannelInfoList(), SOFTBUS_OK);
+    TcpChannelInfo *info = (TcpChannelInfo *)SoftBusCalloc(sizeof(TcpChannelInfo));
+    ASSERT_NE(info, nullptr);
+    info->channelId = 129;
+    info->connectType = CONNECT_TCP;
+    ASSERT_EQ(TransAddTcpChannelInfo(info), SOFTBUS_OK);
+
+    char uuid[UUID_BUF_LEN] = { 0 };
+    bool needFastWakeUp = false;
+    EXPECT_EQ(TransTdcGetWakeUpInfo(129, uuid, UUID_BUF_LEN, &needFastWakeUp),
+        SOFTBUS_TRANS_FAST_WAKE_UP_FAIL);
+
+    TransDelTcpChannelInfoByChannelId(129);
+}
+
+/*
+ * @tc.name: TransDelSessionConnByIdTest003
+ * @tc.desc: test TransDelSessionConnById AuthCloseConn branch with listenMod in HML range and
+ *           skipped when listenMod is neither P2P nor HML
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, TransDelSessionConnByIdTest003, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+
+    /* listenMod in HML range with all other conditions true hits AuthCloseConn */
+    SessionConn *connHml = TestSetSessionConn();
+    ASSERT_NE(connHml, nullptr);
+    connHml->channelId = 130;
+    connHml->serverSide = false;
+    connHml->listenMod = DIRECT_CHANNEL_SERVER_HML_START;
+    connHml->authHandle.authId = 1;
+    connHml->requestId = 1;
+    connHml->appInfo.routeType = WIFI_P2P;
+    ASSERT_EQ(TransTdcAddSessionConn(connHml), SOFTBUS_OK);
+    EXPECT_EQ(TransDelSessionConnById(130), SOFTBUS_OK);
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(130, &check), SOFTBUS_TRANS_GET_SESSION_CONN_FAILED);
+
+    /* listenMod is neither P2P nor HML, AuthCloseConn is skipped */
+    SessionConn *connWifi = TestSetSessionConn();
+    ASSERT_NE(connWifi, nullptr);
+    connWifi->channelId = 131;
+    connWifi->serverSide = false;
+    connWifi->listenMod = DIRECT_CHANNEL_SERVER_WIFI;
+    connWifi->authHandle.authId = 1;
+    connWifi->requestId = 1;
+    connWifi->appInfo.routeType = WIFI_P2P;
+    ASSERT_EQ(TransTdcAddSessionConn(connWifi), SOFTBUS_OK);
+    EXPECT_EQ(TransDelSessionConnById(131), SOFTBUS_OK);
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    EXPECT_EQ(GetSessionConnById(131, &check), SOFTBUS_TRANS_GET_SESSION_CONN_FAILED);
+}
+
+/*
+ * @tc.name: SetAppInfoById004
+ * @tc.desc: test SetAppInfoById replaces non-empty fastTransData with a new non-empty buffer and
+ *           frees the old buffer when new fastTransDataSize is zero
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectSessionConnTest, SetAppInfoById004, TestSize.Level1)
+{
+    ASSERT_EQ(CreatSessionConnList(), SOFTBUS_OK);
+    SessionConn *conn = TestSetSessionConn();
+    ASSERT_NE(conn, nullptr);
+    conn->channelId = 132;
+    ASSERT_EQ(TransTdcAddSessionConn(conn), SOFTBUS_OK);
+
+    AppInfo *appInfo = TestSetAppInfo();
+    ASSERT_NE(appInfo, nullptr);
+    uint8_t fastDataOld[4] = { 1, 2, 3, 4 };
+    appInfo->fastTransData = fastDataOld;
+    appInfo->fastTransDataSize = sizeof(fastDataOld);
+    ASSERT_EQ(SetAppInfoById(132, appInfo), SOFTBUS_OK);
+
+    /* replace with a new non-empty fastTransData, the old buffer is freed and copied again */
+    uint8_t fastDataNew[6] = { 6, 5, 4, 3, 2, 1 };
+    appInfo->fastTransData = fastDataNew;
+    appInfo->fastTransDataSize = sizeof(fastDataNew);
+    ASSERT_EQ(SetAppInfoById(132, appInfo), SOFTBUS_OK);
+    SessionConn check;
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(GetSessionConnById(132, &check), SOFTBUS_OK);
+    ASSERT_NE(check.appInfo.fastTransData, nullptr);
+    EXPECT_EQ(check.appInfo.fastTransDataSize, sizeof(fastDataNew));
+    EXPECT_EQ(memcmp(check.appInfo.fastTransData, fastDataNew, sizeof(fastDataNew)), 0);
+
+    /* fastTransData non-null but size is zero, the old buffer is freed without malloc */
+    appInfo->fastTransData = fastDataNew;
+    appInfo->fastTransDataSize = 0;
+    ASSERT_EQ(SetAppInfoById(132, appInfo), SOFTBUS_OK);
+    (void)memset_s(&check, sizeof(SessionConn), 0, sizeof(SessionConn));
+    ASSERT_EQ(GetSessionConnById(132, &check), SOFTBUS_OK);
+    EXPECT_EQ(check.appInfo.fastTransData, nullptr);
+    EXPECT_EQ(check.appInfo.fastTransDataSize, 0);
+
+    SoftBusFree(appInfo);
+    TransDelSessionConnById(132);
 }
 } // namespace OHOS

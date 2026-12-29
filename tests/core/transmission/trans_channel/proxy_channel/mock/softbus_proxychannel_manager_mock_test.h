@@ -67,6 +67,10 @@ public:
     {
         return *gmock_;
     }
+    static bool HasMockObj(void)
+    {
+        return gmock_ != nullptr;
+    }
     SoftbusTransProxyChannelManagerMock();
     ~SoftbusTransProxyChannelManagerMock();
     MOCK_METHOD(int32_t, SoftbusGetConfig, (ConfigType type, unsigned char *val, uint32_t len), (override));

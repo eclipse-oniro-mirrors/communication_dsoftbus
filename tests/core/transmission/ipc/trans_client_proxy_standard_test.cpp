@@ -317,4 +317,400 @@ HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest010, TestSize
     clientProxy->OnDataLevelChanged(nullptr, nullptr);
     clientProxy->OnMsdpRangeResult(nullptr);
 }
+
+/*
+ * @tc.name: OnChannelMsgReceived001
+ * @tc.desc: OnChannelMsgReceived test with null remote, null dataInfo and normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest011, TestSize.Level1)
+{
+    sptr<TransClientProxy> nullProxy = new (std::nothrow) TransClientProxy(nullptr);
+    ASSERT_TRUE(nullProxy != nullptr);
+    uint8_t dataInfo = 1;
+    uint32_t len = 1;
+    int32_t ret = nullProxy->OnChannelMsgReceived(TEST_TMP_DATE, TEST_TMP_DATE, &dataInfo, len, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_REMOTE_NULL, ret);
+
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    ret = clientProxy->OnChannelMsgReceived(TEST_TMP_DATE, TEST_TMP_DATE, nullptr, len, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_READRAWDATA_FAILED, ret);
+
+    ret = clientProxy->OnChannelMsgReceived(TEST_TMP_DATE, TEST_TMP_DATE, &dataInfo, len, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelQosEvent001
+ * @tc.desc: OnChannelQosEvent test with null remote, null tvList and normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest012, TestSize.Level1)
+{
+    sptr<TransClientProxy> nullProxy = new (std::nothrow) TransClientProxy(nullptr);
+    ASSERT_TRUE(nullProxy != nullptr);
+    QosTv tvList[1] = {};
+    int32_t ret = nullProxy->OnChannelQosEvent(TEST_TMP_DATE, TEST_TMP_DATE, TEST_TMP_DATE, 1, tvList);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_REMOTE_NULL, ret);
+
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    ret = clientProxy->OnChannelQosEvent(TEST_TMP_DATE, TEST_TMP_DATE, TEST_TMP_DATE, 1, nullptr);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED, ret);
+
+    ret = clientProxy->OnChannelQosEvent(TEST_TMP_DATE, TEST_TMP_DATE, TEST_TMP_DATE, 1, tvList);
+    EXPECT_NE(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelBind001
+ * @tc.desc: OnChannelBind test with null remote and normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest013, TestSize.Level1)
+{
+    sptr<TransClientProxy> nullProxy = new (std::nothrow) TransClientProxy(nullptr);
+    ASSERT_TRUE(nullProxy != nullptr);
+    int32_t ret = nullProxy->OnChannelBind(TEST_TMP_DATE, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_REMOTE_NULL, ret);
+
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    ret = clientProxy->OnChannelBind(TEST_TMP_DATE, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelOpenFailed001
+ * @tc.desc: OnChannelOpenFailed test with null remote and normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest014, TestSize.Level1)
+{
+    sptr<TransClientProxy> nullProxy = new (std::nothrow) TransClientProxy(nullptr);
+    ASSERT_TRUE(nullProxy != nullptr);
+    int32_t ret = nullProxy->OnChannelOpenFailed(TEST_TMP_DATE, TEST_TMP_DATE, TEST_ERRTMP_DATE);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_REMOTE_NULL, ret);
+
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    ret = clientProxy->OnChannelOpenFailed(TEST_TMP_DATE, TEST_TMP_DATE, TEST_ERRTMP_DATE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelClosed001
+ * @tc.desc: OnChannelClosed test with null remote and normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest015, TestSize.Level1)
+{
+    sptr<TransClientProxy> nullProxy = new (std::nothrow) TransClientProxy(nullptr);
+    ASSERT_TRUE(nullProxy != nullptr);
+    int32_t ret = nullProxy->OnChannelClosed(TEST_TMP_DATE, TEST_TMP_DATE, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_REMOTE_NULL, ret);
+
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    ret = clientProxy->OnChannelClosed(TEST_TMP_DATE, TEST_TMP_DATE, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnClientTransLimitChange001
+ * @tc.desc: OnClientTransLimitChange test with null remote and normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest016, TestSize.Level1)
+{
+    sptr<TransClientProxy> nullProxy = new (std::nothrow) TransClientProxy(nullptr);
+    ASSERT_TRUE(nullProxy != nullptr);
+    uint8_t tos = 1;
+    int32_t ret = nullProxy->OnClientTransLimitChange(TEST_TMP_DATE, tos);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_REMOTE_NULL, ret);
+
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    ret = clientProxy->OnClientTransLimitChange(TEST_TMP_DATE, tos);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelLinkDown001
+ * @tc.desc: OnChannelLinkDown test with null remote and normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest017, TestSize.Level1)
+{
+    const char *networkId = "testNetworkId";
+    sptr<TransClientProxy> nullProxy = new (std::nothrow) TransClientProxy(nullptr);
+    ASSERT_TRUE(nullProxy != nullptr);
+    int32_t ret = nullProxy->OnChannelLinkDown(networkId, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_REMOTE_NULL, ret);
+
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    ret = clientProxy->OnChannelLinkDown(networkId, TEST_TMP_DATE);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelOpened002
+ * @tc.desc: OnChannelOpened with d2d channel and null pagingNonce returns write raw data failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest018, TestSize.Level1)
+{
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    char peerDeviceId[] = "testPeerDeviceId";
+    char peerSessionName[] = "testPeerSessionName";
+    ChannelInfo channel = {0};
+    const char *sessionName = "testSessionName";
+    channel.channelType = CHANNEL_TYPE_PROXY;
+    channel.peerDeviceId = peerDeviceId;
+    channel.peerSessionName = peerSessionName;
+    channel.isD2D = true;
+    channel.pagingNonce = nullptr;
+
+    int32_t ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED, ret);
+}
+
+/*
+ * @tc.name: OnChannelOpened003
+ * @tc.desc: OnChannelOpened with d2d channel covers extraData null and valid branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest019, TestSize.Level1)
+{
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    char peerDeviceId[] = "testPeerDeviceId";
+    char peerSessionName[] = "testPeerSessionName";
+    char pagingNonce[64] = {0};
+    char pagingSessionkey[64] = {0};
+    char extraData[EXTRA_DATA_MAX_LEN] = {0};
+    ChannelInfo channel = {0};
+    const char *sessionName = "testSessionName";
+    channel.channelType = CHANNEL_TYPE_PROXY;
+    channel.peerDeviceId = peerDeviceId;
+    channel.peerSessionName = peerSessionName;
+    channel.isD2D = true;
+    channel.pagingNonce = pagingNonce;
+    channel.pagingSessionkey = pagingSessionkey;
+    channel.dataLen = EXTRA_DATA_MAX_LEN;
+    channel.extraData = nullptr;
+
+    int32_t ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED, ret);
+
+    channel.extraData = extraData;
+    ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelOpened004
+ * @tc.desc: OnChannelOpened with d2d channel covers isServer branch with null and valid account id
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest020, TestSize.Level1)
+{
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    char peerDeviceId[] = "testPeerDeviceId";
+    char peerSessionName[] = "testPeerSessionName";
+    char pagingNonce[64] = {0};
+    char pagingSessionkey[64] = {0};
+    char pagingAccountId[] = "testAccountId";
+    ChannelInfo channel = {0};
+    const char *sessionName = "testSessionName";
+    channel.channelType = CHANNEL_TYPE_PROXY;
+    channel.peerDeviceId = peerDeviceId;
+    channel.peerSessionName = peerSessionName;
+    channel.isD2D = true;
+    channel.isServer = true;
+    channel.pagingNonce = pagingNonce;
+    channel.pagingSessionkey = pagingSessionkey;
+    channel.pagingAccountId = nullptr;
+
+    int32_t ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_IPC_ERR, ret);
+
+    channel.pagingAccountId = pagingAccountId;
+    ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelOpened005
+ * @tc.desc: OnChannelOpened with token type greater than hap covers peer extra access info branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest021, TestSize.Level1)
+{
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    char peerDeviceId[] = "testPeerDeviceId";
+    char peerSessionName[] = "testPeerSessionName";
+    char peerExtraAccessInfo[] = "{}";
+    char sessionKey[64] = {0};
+    char groupId[] = "testGroupId";
+    ChannelInfo channel = {0};
+    const char *sessionName = "testSessionName";
+    channel.channelType = CHANNEL_TYPE_PROXY;
+    channel.peerDeviceId = peerDeviceId;
+    channel.peerSessionName = peerSessionName;
+    channel.isServer = true;
+    channel.tokenType = 1; // test value greater than ACCESS_TOKEN_TYPE_HAP
+    channel.peerExtraAccessInfo = nullptr;
+
+    int32_t ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_IPC_ERR, ret);
+
+    channel.peerExtraAccessInfo = peerExtraAccessInfo;
+    channel.sessionKey = sessionKey;
+    channel.keyLen = TEST_TMP_DATE;
+    channel.groupId = groupId;
+    ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnChannelOpened006
+ * @tc.desc: OnChannelOpened with invalid keyLen and null sessionKey returns write raw data failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest022, TestSize.Level1)
+{
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    char peerDeviceId[] = "testPeerDeviceId";
+    char peerSessionName[] = "testPeerSessionName";
+    ChannelInfo channel = {0};
+    const char *sessionName = "testSessionName";
+    channel.channelType = CHANNEL_TYPE_PROXY;
+    channel.peerDeviceId = peerDeviceId;
+    channel.peerSessionName = peerSessionName;
+    channel.keyLen = SESSION_KEY_LENGTH + 1;
+
+    int32_t ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED, ret);
+
+    channel.keyLen = TEST_TMP_DATE;
+    channel.sessionKey = nullptr;
+    ret = clientProxy->OnChannelOpened(sessionName, &channel);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED, ret);
+}
+
+/*
+ * @tc.name: OnClientChannelOnQos002
+ * @tc.desc: OnClientChannelOnQos test with normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest023, TestSize.Level1)
+{
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    QosTV qos[1] = {};
+    int32_t ret = clientProxy->OnClientChannelOnQos(TEST_TMP_DATE, TEST_TMP_DATE, QOS_SATISFIED, qos, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: OnProfileDeleted001
+ * @tc.desc: OnProfileDeleted test with null remote, invalid and normal parameter
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientProxyStandardTest, TransClientProxyStandardTest024, TestSize.Level1)
+{
+    int64_t serviceIds[] = {TEST_TMP_DATE};
+    sptr<TransClientProxy> nullProxy = new (std::nothrow) TransClientProxy(nullptr);
+    ASSERT_TRUE(nullProxy != nullptr);
+    int32_t ret = nullProxy->OnProfileDeleted(serviceIds, 1);
+    EXPECT_EQ(SOFTBUS_TRANS_PROXY_REMOTE_NULL, ret);
+
+    sptr<ISystemAbilityManager> saManager = SystemAbilityManagerClient::GetInstance().GetSystemAbilityManager();
+    sptr<IRemoteObject> remoteObject = saManager->GetSystemAbility(SOFTBUS_SA_ID);
+    ASSERT_TRUE(remoteObject != nullptr);
+    sptr<TransClientProxy> clientProxy = new (std::nothrow) TransClientProxy(remoteObject);
+    ASSERT_TRUE(clientProxy != nullptr);
+
+    ret = clientProxy->OnProfileDeleted(nullptr, 1);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = clientProxy->OnProfileDeleted(serviceIds, 0);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = clientProxy->OnProfileDeleted(serviceIds, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
 } // namespace OHOS

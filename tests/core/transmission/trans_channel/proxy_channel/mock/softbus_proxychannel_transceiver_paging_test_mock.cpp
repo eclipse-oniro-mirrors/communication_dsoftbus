@@ -71,5 +71,10 @@ int32_t LnnAsyncCallbackDelayHelper(SoftBusLooper *looper, LnnAsyncCallbackFunc 
     return GetSoftbusProxychannelTransceiverPagingInterface()->LnnAsyncCallbackDelayHelper(
         looper, callback, para, delayMillis);
 }
+
+int32_t GenerateChannelId(bool isTdcChannel)
+{
+    return GetSoftbusProxychannelTransceiverPagingInterface()->GenerateChannelId(isTdcChannel);
+}
 }
 }

@@ -70,6 +70,62 @@ ohos_unittest("TransAuthChannelTest") {
   ]
 }
 
+# trans_auth_channel_reply_test.cpp 与 trans_auth_channel_test.cpp 均 #include "trans_auth_manager.c"，
+# 同一目标内会重复定义该 .c 的外部符号，故拆为独立测试目标（配置镜像 TransAuthChannelTest）。
+ohos_unittest("TransAuthChannelReplyTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "auth_channel_mock.cpp",
+    "trans_auth_channel_reply_test.cpp",
+  ]
+
+  include_dirs = [
+    "$dsoftbus_core_path/adapter/bus_center/include",
+    "$dsoftbus_core_path/authentication/include",
+    "$dsoftbus_core_path/authentication/interface",
+    "$dsoftbus_core_path/bus_center/interface",
+    "$dsoftbus_core_path/bus_center/lnn/lane_hub/lane_manager/include",
+    "$dsoftbus_core_path/bus_center/lnn/net_builder/include",
+    "$dsoftbus_core_path/bus_center/lnn/net_ledger/common/include",
+    "$dsoftbus_core_path/bus_center/lnn/net_ledger/distributed_ledger/include",
+    "$dsoftbus_core_path/bus_center/utils/include",
+    "$dsoftbus_core_path/common/include",
+    "$dsoftbus_core_path/connection/interface",
+    "$dsoftbus_core_path/connection/wifi_direct_cpp",
+    "$dsoftbus_core_path/discovery/event_manager/include",
+    "$dsoftbus_core_path/discovery/interface",
+    "$dsoftbus_core_path/discovery/manager/include",
+    "$dsoftbus_core_path/transmission/common/include",
+    "$dsoftbus_core_path/transmission/session/include",
+    "$dsoftbus_core_path/transmission/trans_channel/auth/include",
+    "$dsoftbus_core_path/transmission/trans_channel/auth/src",
+    "$dsoftbus_core_path/transmission/trans_channel/common/include",
+    "$dsoftbus_core_path/transmission/trans_channel/manager/include",
+    "$dsoftbus_dfx_path/interface/include/form",
+    "$dsoftbus_dfx_path/interface/include/legacy",
+    "$dsoftbus_test_path/core/transmission/trans_channel/auth_channel",
+    "unittest/common/",
+  ]
+
+  deps = [
+    "$dsoftbus_core_path/common:softbus_utils",
+    "$dsoftbus_core_path/frame:softbus_server_test",
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/sdk:softbus_client",
+  ]
+
+  external_deps = [
+    "c_utils:utils",
+    "googletest:gmock",
+    "hilog:libhilog",
+  ]
+}
+
 ohos_unittest("TransAuthManagerTest") {
   module_out_path = module_output_path
   sanitize = {
@@ -178,6 +234,7 @@ group("unittest") {
   testonly = true
   deps = [
     ":TransAuthChannelMessageTest",
+    ":TransAuthChannelReplyTest",
     ":TransAuthChannelTest",
     ":TransAuthManagerTest",
     ":TransAuthMessageTest",

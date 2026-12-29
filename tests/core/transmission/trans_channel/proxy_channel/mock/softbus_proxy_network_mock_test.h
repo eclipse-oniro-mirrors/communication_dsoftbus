@@ -52,6 +52,8 @@ public:
     virtual char *TransProxyPackHandshakeMsg(ProxyChannelInfo *info) = 0;
 
     virtual char *TransProxyPackIdentity(const char *identity) = 0;
+
+    virtual int32_t TransProxyGetChannelCapaByChanId(int32_t channelId, uint32_t *channelCapability) = 0;
 };
 
 class SoftbusTransProxyNetworkMock : public SoftbusTransProxyNetworkInterface {
@@ -59,6 +61,10 @@ public:
     static SoftbusTransProxyNetworkMock &GetMockObj(void)
     {
         return *gmock_;
+    }
+    static bool HasMockObj(void)
+    {
+        return gmock_ != nullptr;
     }
     SoftbusTransProxyNetworkMock();
     ~SoftbusTransProxyNetworkMock();
@@ -90,6 +96,8 @@ public:
     MOCK_METHOD1(TransProxyPackHandshakeMsg, char * (ProxyChannelInfo *info));
 
     MOCK_METHOD1(TransProxyPackIdentity, char * (const char *identity));
+
+    MOCK_METHOD2(TransProxyGetChannelCapaByChanId, int32_t (int32_t channelId, uint32_t *channelCapability));
 
 private:
     static SoftbusTransProxyNetworkMock *gmock_;
