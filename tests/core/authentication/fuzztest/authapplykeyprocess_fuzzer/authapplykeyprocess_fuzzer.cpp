@@ -23,6 +23,7 @@
 #include "auth_apply_key_process.h"
 #include "auth_manager.h"
 #include "comm_log.h"
+#include "lnn_local_net_ledger.h"
 #include "fuzz_environment.h"
 #include "softbus_access_token_test.h"
 
@@ -30,8 +31,25 @@
 #define OPERATION_CODE     25
 #define AUTH_LINK_TYPE_MIN AUTH_LINK_TYPE_WIFI
 #define AUTH_LINK_TYPE_MAX AUTH_LINK_TYPE_MAX
+#define VALID_FINISH_JSON  "{\"peerUserId\":\"123456789012345678901234567890123\"}"
+#define VALID_ACL_JSON     "{\"account_auth\":\"abcdefghij\",\"udid_auth\":\"0123456789\",\"business_type\":0}"
 
 using namespace std;
+
+namespace {
+void FuzzOnGenSuccess(uint32_t requestId, uint8_t *applyKey, uint32_t applyKeyLen)
+{
+    (void)requestId;
+    (void)applyKey;
+    (void)applyKeyLen;
+}
+
+void FuzzOnGenFailed(uint32_t requestId, int32_t reason)
+{
+    (void)requestId;
+    (void)reason;
+}
+} // namespace
 
 namespace {
 class TestEnv {
@@ -39,6 +57,7 @@ public:
     TestEnv()
     {
         AuthCommonInit();
+        (void)LnnInitLocalLedger();
         isInited_ = true;
     }
     ~TestEnv()
@@ -71,6 +90,83 @@ void SetApplyKeyNegoInfo(
     SetApplyKeyStartState(requestId, state);
 }
 
+void ProcessApplyKeyNegoCallback(FuzzedDataProvider &provider, uint32_t requestId, bool isServer)
+{
+    ApplyKeyNegoInstance instance;
+    (void)memset_s(&instance, sizeof(ApplyKeyNegoInstance), 0, sizeof(ApplyKeyNegoInstance));
+    instance.requestId = requestId;
+    instance.isServer = isServer;
+    instance.state = GEN_APPLY_KEY_STATE_START;
+    instance.negoInfo.isRecvSessionKeyEvent = provider.ConsumeBool();
+    instance.negoInfo.isRecvFinishEvent = provider.ConsumeBool();
+    instance.negoInfo.isRecvCloseAckEvent = provider.ConsumeBool();
+    string accountHash = provider.ConsumeRandomLengthString(D2D_ACCOUNT_HASH_STR_LEN - 1);
+    if (strcpy_s(instance.info.accountHash, D2D_ACCOUNT_HASH_STR_LEN, accountHash.c_str()) != EOK) {
+        return;
+    }
+    string udidHash = provider.ConsumeRandomLengthString(D2D_UDID_HASH_STR_LEN - 1);
+    if (strcpy_s(instance.info.udidHash, D2D_UDID_HASH_STR_LEN, udidHash.c_str()) != EOK) {
+        return;
+    }
+    string peerAccountHash = provider.ConsumeRandomLengthString(SHA_256_HEX_HASH_LEN - 1);
+    if (strcpy_s(instance.info.peerAccountHash, SHA_256_HEX_HASH_LEN, peerAccountHash.c_str()) != EOK) {
+        return;
+    }
+    instance.info.type = BUSINESS_TYPE_D2D;
+    instance.genCb.onGenSuccess = FuzzOnGenSuccess;
+    instance.genCb.onGenFailed = FuzzOnGenFailed;
+    PrintfNegoInstance(&instance);
+    PrintfNegoInstance(nullptr);
+
+    SyncGenApplyKeyResult res;
+    (void)memset_s(&res, sizeof(SyncGenApplyKeyResult), 0, sizeof(SyncGenApplyKeyResult));
+    res.requestId = requestId;
+    res.isGenApplyKeySuccess = provider.ConsumeBool();
+    res.reason = provider.ConsumeIntegral<int32_t>();
+    HandleAsyncNegoResult(&instance, &res);
+    HandleAsyncNegoSuccess(&instance, &res);
+    HandleAsyncNegoFailure(&instance, &res);
+
+    SyncGenApplyKeyResult *asyncRes =
+        static_cast<SyncGenApplyKeyResult *>(SoftBusCalloc(sizeof(SyncGenApplyKeyResult)));
+    if (asyncRes != nullptr) {
+        (void)memset_s(asyncRes, sizeof(SyncGenApplyKeyResult), 0, sizeof(SyncGenApplyKeyResult));
+        asyncRes->requestId = requestId;
+        asyncRes->isGenApplyKeySuccess = provider.ConsumeBool();
+        asyncRes->reason = provider.ConsumeIntegral<int32_t>();
+        AsyncCallbackGenResultReceived(static_cast<void *>(asyncRes));
+    }
+    AsyncCallbackGenResultReceived(nullptr);
+
+    GenApplyKeyTimeoutProcess((void *)(uintptr_t)requestId);
+
+    string checkHash = provider.ConsumeRandomLengthString(SHA_256_HEX_HASH_LEN);
+    CheckAccountHashWithHichain(checkHash.c_str(), &instance);
+
+    InitApplyKeyNegoInstance(requestId, provider.ConsumeIntegral<uint32_t>(), isServer, &instance);
+}
+
+static void ProcessCommConnAndData(FuzzedDataProvider &provider, uint32_t connId, const string &data, uint32_t len)
+{
+    ConnectionInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(ConnectionInfo), 0, sizeof(ConnectionInfo));
+    connInfo.type = CONNECT_P2P;
+    connInfo.isAvailable = provider.ConsumeIntegral<int32_t>();
+    OnCommConnected(connId, &connInfo);
+    int64_t seq = provider.ConsumeIntegral<int64_t>();
+    OnCommDataReceived(connId, MODULE_AUTH_CHANNEL, seq, (char *)data.c_str(), len);
+    OnCommDataReceived(connId, MODULE_AUTH_MSG, seq, (char *)data.c_str(), len);
+    OnCommDataReceived(connId, MODULE_CONNECTION, seq, (char *)data.c_str(), len);
+    OnCommDisconnected(connId, &connInfo);
+}
+
+static void ProcessFindApplyKey(const RequestBusinessInfo &reqBusInfo, vector<uint8_t> &applyKey,
+    const string &localAccountShortHash)
+{
+    AuthFindApplyKey(&reqBusInfo, const_cast<uint8_t *>(applyKey.data()),
+        const_cast<char *>(localAccountShortHash.c_str()), localAccountShortHash.length());
+}
+
 void ProcessApplyKeyInfo(FuzzedDataProvider &provider, RequestBusinessInfo reqBusInfo, int32_t channelId,
     uint32_t requestId, uint32_t connId)
 {
@@ -90,51 +186,72 @@ void ProcessApplyKeyInfo(FuzzedDataProvider &provider, RequestBusinessInfo reqBu
     ProcessApplyKeyNegoState(&reqBusInfo, &isGreater);
     StartApplyKeyHichain(connId, &reqBusInfo, requestId);
     SendApplyKeyNegoDeviceId(connId, &reqBusInfo, requestId);
-    ConnectionInfo connInfo;
-    (void)memset_s(&connInfo, sizeof(ConnectionInfo), 0, sizeof(ConnectionInfo));
-    connInfo.type = CONNECT_P2P;
-    int32_t isAvailable = provider.ConsumeIntegral<int32_t>();
-    connInfo.isAvailable = isAvailable;
-    OnCommConnected(connId, &connInfo);
-    int64_t seq = provider.ConsumeIntegral<int64_t>();
-    OnCommDataReceived(connId, MODULE_AUTH_CHANNEL, seq, (char *)data.c_str(), len);
-    OnCommDataReceived(connId, MODULE_AUTH_MSG, seq, (char *)data.c_str(), len);
-    OnCommDataReceived(connId, MODULE_CONNECTION, seq, (char *)data.c_str(), len);
     vector<uint8_t> applyKey = provider.ConsumeRemainingBytes<uint8_t>();
-    AuthFindApplyKey(
-        &reqBusInfo, applyKey.data(), (char *)localAccountShortHash.c_str(), localAccountShortHash.length());
+    ProcessCommConnAndData(provider, connId, data, len);
+    ProcessFindApplyKey(reqBusInfo, applyKey, localAccountShortHash);
     GenApplyKeySeq();
-    OnCommDisconnected(connId, &connInfo);
     uint64_t time = provider.ConsumeIntegral<uint64_t>();
     AuthIsApplyKeyExpired(time);
+    char udidShortHashBuf[D2D_UDID_HASH_STR_LEN] = { 0 };
+    GenerateUdidShortHash(udidShortHashBuf, D2D_UDID_HASH_STR_LEN);
+    char accountShortHashBuf[D2D_ACCOUNT_HASH_STR_LEN] = { 0 };
+    GenerateAccountShortHash(accountShortHashBuf, D2D_ACCOUNT_HASH_STR_LEN);
+    GenApplyKeyCallback genCb;
+    (void)memset_s(&genCb, sizeof(GenApplyKeyCallback), 0, sizeof(GenApplyKeyCallback));
+    genCb.onGenSuccess = FuzzOnGenSuccess;
+    genCb.onGenFailed = FuzzOnGenFailed;
+    AuthGenApplyKey(&reqBusInfo, requestId, connId, &genCb);
+    AuthGenApplyKey(nullptr, requestId, connId, &genCb);
+    AuthGenApplyKey(&reqBusInfo, requestId, connId, nullptr);
+    AuthFindApplyKey(nullptr, const_cast<uint8_t *>(applyKey.data()),
+        const_cast<char *>(localAccountShortHash.c_str()), localAccountShortHash.length());
+    AuthFindApplyKey(&reqBusInfo, nullptr, const_cast<char *>(localAccountShortHash.c_str()),
+        localAccountShortHash.length());
+    AuthFindApplyKey(&reqBusInfo, const_cast<uint8_t *>(applyKey.data()), nullptr,
+        localAccountShortHash.length());
+}
+
+static bool InitReqBusInfo(FuzzedDataProvider &provider, RequestBusinessInfo &reqBusInfo)
+{
+    (void)memset_s(&reqBusInfo, sizeof(RequestBusinessInfo), 0, sizeof(RequestBusinessInfo));
+    string udidHash = provider.ConsumeRandomLengthString(D2D_UDID_HASH_STR_LEN - 1);
+    if (strcpy_s(reqBusInfo.udidHash, D2D_UDID_HASH_STR_LEN, udidHash.c_str()) != EOK) {
+        COMM_LOGE(COMM_TEST, "strcpy_s udidHash failed !");
+        return false;
+    }
+    string accountHash = provider.ConsumeRandomLengthString(D2D_ACCOUNT_HASH_STR_LEN - 1);
+    if (strcpy_s(reqBusInfo.accountHash, D2D_ACCOUNT_HASH_STR_LEN, accountHash.c_str()) != EOK) {
+        COMM_LOGE(COMM_TEST, "strcpy_s accountHash failed !");
+        return false;
+    }
+    string peerAccountHash = provider.ConsumeRandomLengthString(SHA_256_HEX_HASH_LEN - 1);
+    if (strcpy_s(reqBusInfo.peerAccountHash, SHA_256_HEX_HASH_LEN, peerAccountHash.c_str()) != EOK) {
+        COMM_LOGE(COMM_TEST, "strcpy_s peerAccountHash failed !");
+        return false;
+    }
+    reqBusInfo.type = BUSINESS_TYPE_D2D;
+    return true;
 }
 
 void ProcessApplyKey(FuzzedDataProvider &provider, AuthSessionInfo &sessionInfo, int64_t authSeq, uint32_t requestId)
 {
     vector<uint8_t> data = provider.ConsumeRemainingBytes<uint8_t>();
     RequestBusinessInfo reqBusInfo;
-    (void)memset_s(&reqBusInfo, sizeof(RequestBusinessInfo), 0, sizeof(RequestBusinessInfo));
-    string udidHash = provider.ConsumeRandomLengthString(D2D_UDID_HASH_STR_LEN);
-    if (strcpy_s(reqBusInfo.udidHash, D2D_UDID_HASH_STR_LEN, udidHash.c_str()) != EOK) {
-        COMM_LOGE(COMM_TEST, "strcpy_s udidHash failed !");
+    if (!InitReqBusInfo(provider, reqBusInfo)) {
         return;
     }
-    string accountHash = provider.ConsumeRandomLengthString(D2D_ACCOUNT_HASH_STR_LEN);
-    if (strcpy_s(reqBusInfo.accountHash, D2D_ACCOUNT_HASH_STR_LEN, accountHash.c_str()) != EOK) {
-        COMM_LOGE(COMM_TEST, "strcpy_s accountHash failed !");
-        return;
-    }
-    string peerAccountHash = provider.ConsumeRandomLengthString(SHA_256_HEX_HASH_LEN);
-    if (strcpy_s(reqBusInfo.peerAccountHash, SHA_256_HEX_HASH_LEN, peerAccountHash.c_str()) != EOK) {
-        COMM_LOGE(COMM_TEST, "strcpy_s peerAccountHash failed !");
-        return;
-    }
-    reqBusInfo.type = BUSINESS_TYPE_D2D;
     GetSameApplyKeyInstanceNum(&reqBusInfo);
     SetApplyKeyStartState(requestId, GEN_APPLY_KEY_STATE_START);
     int32_t channelId = provider.ConsumeIntegral<int32_t>();
+    GenApplyKeyCallback genCb;
+    (void)memset_s(&genCb, sizeof(GenApplyKeyCallback), 0, sizeof(GenApplyKeyCallback));
+    genCb.onGenSuccess = FuzzOnGenSuccess;
+    genCb.onGenFailed = FuzzOnGenFailed;
+    CreateApplyKeyNegoInstance(&reqBusInfo, requestId, (uint32_t)channelId, sessionInfo.isServer, &genCb);
+    uint32_t secondReqId = requestId ^ 0x5a5au;
+    ProcessApplyKeyDeviceId(channelId, secondReqId, VALID_ACL_JSON, strlen(VALID_ACL_JSON));
     ProcessApplyKeyDeviceId(channelId, requestId, data.data(), data.size());
-    ProcessApplyKeyData(requestId, data.data(), data.size());
+    ProcessApplyKeyData((uint32_t)channelId, data.data(), data.size());
     AuthDataHead authDataHead = {
         .dataType = provider.ConsumeIntegralInRange<uint32_t>(DATA_TYPE_AUTH, DATA_TYPE_APPLY_KEY_CONNECTION),
         .module = (int32_t)provider.ConsumeIntegralInRange<int32_t>(MODULE_MIN, MODULE_MAX),
@@ -156,9 +273,10 @@ void ProcessApplyKey(FuzzedDataProvider &provider, AuthSessionInfo &sessionInfo,
     SendApplyKeyNegoCloseAckEvent(channelId, requestId, true);
     OnTransmitted(authSeq, data.data(), data.size());
     AuthGenApplyKeyStartTimeout(requestId);
-    ProcessApplyKeyCloseAckData(requestId, data.data(), data.size());
+    ProcessApplyKeyCloseAckData((uint32_t)channelId, data.data(), data.size());
     vector<uint8_t> sessionKey = provider.ConsumeRemainingBytes<uint8_t>();
     OnSessionKeyReturned(authSeq, sessionKey.data(), sessionKey.size());
+    OnSessionKeyReturned((int64_t)requestId, sessionKey.data(), sessionKey.size());
 }
 
 bool AuthApplyKeyProcessFuzzTest(FuzzedDataProvider &provider)
@@ -166,8 +284,8 @@ bool AuthApplyKeyProcessFuzzTest(FuzzedDataProvider &provider)
     AuthSessionInfo sessionInfo;
     (void)memset_s(&sessionInfo, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
     sessionInfo.isServer = provider.ConsumeBool();
-    string udid = provider.ConsumeRandomLengthString(UDID_BUF_LEN);
-    string uuid = provider.ConsumeRandomLengthString(UUID_BUF_LEN);
+    string udid = provider.ConsumeRandomLengthString(UDID_BUF_LEN - 1);
+    string uuid = provider.ConsumeRandomLengthString(UUID_BUF_LEN - 1);
     if (strcpy_s(sessionInfo.udid, UDID_BUF_LEN, udid.c_str()) != EOK) {
         COMM_LOGE(COMM_TEST, "strcpy_s udid failed !");
         return false;
@@ -192,13 +310,17 @@ bool AuthApplyKeyProcessFuzzTest(FuzzedDataProvider &provider)
     SetApplyKeyNegoInfo(provider, requestId, true, GEN_APPLY_KEY_STATE_UNKNOW);
     ApplyKeyGetLightAccountInstance();
     OnGenSuccess(requestId);
+    ProcessApplyKeyNegoCallback(provider, requestId, sessionInfo.isServer);
     uint32_t len = provider.ConsumeIntegral<uint32_t>();
     string returnData = provider.ConsumeRandomLengthString(len);
     int32_t operationCode = provider.ConsumeIntegral<int32_t>();
     OnFinished(authSeq, operationCode, returnData.c_str());
+    OnFinished((int64_t)requestId, operationCode, VALID_FINISH_JSON);
     int32_t errCode = provider.ConsumeIntegral<int32_t>();
     OnError(authSeq, operationCode, errCode, returnData.c_str());
+    OnError((int64_t)requestId, operationCode, errCode, returnData.c_str());
     DeleteApplyKeyNegoInstance(requestId);
+    DeleteApplyKeyNegoInstance(requestId ^ 0x5a5au);
     ApplyKeyNegoDeinit();
     DeInitApplyKeyNegoInstanceList();
     RequireApplyKeyNegoListLock();
