@@ -708,7 +708,7 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest001, TestSize.Level1)
 
 /*
  * @tc.name: FillFileEventErrorCodeTest002
- * @tc.desc: test fill file event error code with NSTACKX_EPERM returns permission denied
+ * @tc.desc: NSTACKX_EPERM maps to SOFTBUS_TRANS_NSTACKX_ERR_BASE + 14
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -719,12 +719,12 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest002, TestSize.Level1)
 
     msgData.errorCode = NSTACKX_EPERM;
     FillFileEventErrorCode(&msgData, &event);
-    ASSERT_EQ(SOFTBUS_TRANS_FILE_PERMISSION_DENIED, event.errorCode);
+    ASSERT_EQ(SOFTBUS_TRANS_NSTACKX_ERR_BASE + 14, event.errorCode);
 }
 
 /*
  * @tc.name: FillFileEventErrorCodeTest003
- * @tc.desc: test fill file event error code with NSTACKX_EDQUOT returns disk quota exceeded
+ * @tc.desc: NSTACKX_EDQUOT maps to SOFTBUS_TRANS_NSTACKX_ERR_BASE + 15
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -735,12 +735,12 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest003, TestSize.Level1)
 
     msgData.errorCode = NSTACKX_EDQUOT;
     FillFileEventErrorCode(&msgData, &event);
-    ASSERT_EQ(SOFTBUS_TRANS_FILE_DISK_QUOTA_EXCEEDED, event.errorCode);
+    ASSERT_EQ(SOFTBUS_TRANS_NSTACKX_ERR_BASE + 15, event.errorCode);
 }
 
 /*
  * @tc.name: FillFileEventErrorCodeTest004
- * @tc.desc: test fill file event error code with NSTACKX_ENOMEM returns no memory
+ * @tc.desc: NSTACKX_ENOMEM maps to SOFTBUS_TRANS_NSTACKX_ERR_BASE + 5
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -751,12 +751,12 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest004, TestSize.Level1)
 
     msgData.errorCode = NSTACKX_ENOMEM;
     FillFileEventErrorCode(&msgData, &event);
-    ASSERT_EQ(SOFTBUS_TRANS_FILE_NO_MEMORY, event.errorCode);
+    ASSERT_EQ(SOFTBUS_TRANS_NSTACKX_ERR_BASE + 5, event.errorCode);
 }
 
 /*
  * @tc.name: FillFileEventErrorCodeTest005
- * @tc.desc: test fill file event error code with NSTACKX_ENETDOWN returns network error
+ * @tc.desc: NSTACKX_ENETDOWN maps to SOFTBUS_TRANS_NSTACKX_ERR_BASE + 16
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -767,12 +767,12 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest005, TestSize.Level1)
 
     msgData.errorCode = NSTACKX_ENETDOWN;
     FillFileEventErrorCode(&msgData, &event);
-    ASSERT_EQ(SOFTBUS_TRANS_FILE_NETWORK_ERROR, event.errorCode);
+    ASSERT_EQ(SOFTBUS_TRANS_NSTACKX_ERR_BASE + 16, event.errorCode);
 }
 
 /*
  * @tc.name: FillFileEventErrorCodeTest006
- * @tc.desc: test fill file event error code with NSTACKX_ENOENT returns not found
+ * @tc.desc: NSTACKX_ENOENT maps to SOFTBUS_TRANS_NSTACKX_ERR_BASE + 17
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -783,12 +783,12 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest006, TestSize.Level1)
 
     msgData.errorCode = NSTACKX_ENOENT;
     FillFileEventErrorCode(&msgData, &event);
-    ASSERT_EQ(SOFTBUS_TRANS_FILE_NOT_FOUND, event.errorCode);
+    ASSERT_EQ(SOFTBUS_TRANS_NSTACKX_ERR_BASE + 17, event.errorCode);
 }
 
 /*
  * @tc.name: FillFileEventErrorCodeTest007
- * @tc.desc: test fill file event error code with NSTACKX_EEXIST returns existed
+ * @tc.desc: NSTACKX_EEXIST maps to SOFTBUS_TRANS_NSTACKX_ERR_BASE + 6
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -799,12 +799,12 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest007, TestSize.Level1)
 
     msgData.errorCode = NSTACKX_EEXIST;
     FillFileEventErrorCode(&msgData, &event);
-    ASSERT_EQ(SOFTBUS_TRANS_FILE_EXISTED, event.errorCode);
+    ASSERT_EQ(SOFTBUS_TRANS_NSTACKX_ERR_BASE + 6, event.errorCode);
 }
 
 /*
  * @tc.name: FillFileEventErrorCodeTest008
- * @tc.desc: test fill file event error code with NSTACKX_NOTSUPPORT returns not support
+ * @tc.desc: NSTACKX_NOTSUPPORT maps to SOFTBUS_TRANS_NSTACKX_ERR_BASE + 12 (no raw passthrough)
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -815,7 +815,25 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest008, TestSize.Level1)
 
     msgData.errorCode = NSTACKX_NOTSUPPORT;
     FillFileEventErrorCode(&msgData, &event);
-    ASSERT_EQ(NSTACKX_NOTSUPPORT, event.errorCode);
+    ASSERT_EQ(SOFTBUS_TRANS_NSTACKX_ERR_BASE + 12, event.errorCode);
+}
+
+/*
+ * @tc.name: FillFileEventErrorCodeTest009
+ * @tc.desc: 入参判空：msgData/event 任一为 NULL 或均为 NULL 时提前返回，不解引用，event 不被修改。
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest009, TestSize.Level1)
+{
+    DFileMsg msgData;
+    FileEvent event;
+    msgData.errorCode = NSTACKX_EFAILED;
+    event.errorCode = SOFTBUS_INVALID_NUM;
+    EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(NULL, &event));
+    EXPECT_EQ(SOFTBUS_INVALID_NUM, event.errorCode);
+    EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(&msgData, NULL));
+    EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(NULL, NULL));
 }
 
 /*

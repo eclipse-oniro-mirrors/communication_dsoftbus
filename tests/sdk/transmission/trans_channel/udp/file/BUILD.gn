@@ -73,9 +73,13 @@ if (defined(ohos_lite)) {
 
   ohos_unittest("TransSdkFileTest") {
     module_out_path = module_output_path
-    sources = [ "trans_sdk_file_test.cpp" ]
+    sources = [
+      "trans_sdk_file_test.cpp",
+      "$dsoftbus_root_path/core/transmission/common/src/trans_nstackx_errcode.c",
+    ]
 
     include_dirs = [
+      "$dsoftbus_root_path/core/transmission/common/include",
       "$dsoftbus_root_path/interfaces/kits/transport",
       "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/stream/adaptor/include",
       "dsoftbus_root_path/sdk/transmission/trans_channel/udp/stream/include",
@@ -128,9 +132,13 @@ if (defined(ohos_lite)) {
 
   ohos_unittest("TransSdkFileTest2") {
     module_out_path = module_output_path
-    sources = [ "trans_sdk_file_test2.cpp" ]
+    sources = [
+      "trans_sdk_file_test2.cpp",
+      "$dsoftbus_root_path/core/transmission/common/src/trans_nstackx_errcode.c",
+    ]
 
     include_dirs = [
+      "$dsoftbus_root_path/core/transmission/common/include",
       "$dsoftbus_root_path/interfaces/kits/transport",
       "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/stream/adaptor/include",
       "dsoftbus_root_path/sdk/transmission/trans_channel/udp/stream/include",
@@ -185,9 +193,11 @@ if (defined(ohos_lite)) {
     sources = [
       "client_trans_file_test.cpp",
       "mock/client_trans_file_mock.cpp",
+      "$dsoftbus_root_path/core/transmission/common/src/trans_nstackx_errcode.c",
     ]
 
     include_dirs = [
+      "$dsoftbus_root_path/core/transmission/common/include",
       "$dsoftbus_root_path/interfaces/kits/transport",
       "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/file/include",
       "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/file/src",
