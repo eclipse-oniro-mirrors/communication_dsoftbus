@@ -41,46 +41,26 @@ public:
 
 /*
  * @tc.name: TransConvertNstackxErrCodeTest_001
- * @tc.desc: -1 maps to base+1 (AC-1.1).
+ * @tc.desc: 负值错误码映射 base+|errCode|、不透传原始值、0 越界映射 base（AC-1.1, AC-1.3）。
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_001, TestSize.Level1)
 {
     EXPECT_EQ(TransConvertNstackxErrCode(-1), SOFTBUS_TRANS_NSTACKX_ERR_BASE + 1);
-}
-
-/*
- * @tc.name: TransConvertNstackxErrCodeTest_002
- * @tc.desc: -2/-17 map to base+|errCode|; raw value not leaked (AC-1.1, AC-1.3).
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_002, TestSize.Level1)
-{
     EXPECT_EQ(TransConvertNstackxErrCode(-2), SOFTBUS_TRANS_NSTACKX_ERR_BASE + 2);
     EXPECT_EQ(TransConvertNstackxErrCode(-17), SOFTBUS_TRANS_NSTACKX_ERR_BASE + 17);
     EXPECT_NE(TransConvertNstackxErrCode(-1), -1);
-}
-
-/*
- * @tc.name: TransConvertNstackxErrCodeTest_003
- * @tc.desc: 0 is out-of-bounds -> reserved base (4096th slot).
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_003, TestSize.Level1)
-{
     EXPECT_EQ(TransConvertNstackxErrCode(0), SOFTBUS_TRANS_NSTACKX_ERR_BASE);
 }
 
 /*
- * @tc.name: TransConvertNstackxErrCodeTest_004
+ * @tc.name: TransConvertNstackxErrCodeTest_002
  * @tc.desc: -4095 (max) -> base+4095; -4096/-10000 (out-of-range) -> base.
  * @tc.type: FUNC
  * @tc.require:
  */
-HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_004, TestSize.Level1)
+HWTEST_F(TransNstackxErrCodeTest, TransConvertNstackxErrCodeTest_002, TestSize.Level1)
 {
     int32_t reservedSlot = SOFTBUS_TRANS_NSTACKX_ERR_BASE;
     EXPECT_EQ(TransConvertNstackxErrCode(-4095), SOFTBUS_TRANS_NSTACKX_ERR_BASE + 4095);
