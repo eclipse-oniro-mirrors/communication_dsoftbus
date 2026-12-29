@@ -20,10 +20,10 @@
 
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
-#include "softbus_def.h"
 #include "softbus_utils.h"
 #include "trans_log.h"
 
+#include "softbus_def.h"
 #include "softbus_proxychannel_manager.h"
 #include "softbus_proxychannel_transceiver.h"
 
@@ -224,7 +224,11 @@ int32_t TransNegotiateSessionKey(const AuthConnInfo *authConnInfo, int32_t chann
                 .onConnOpened = OnUpdateSessionKeySucc,
                 .onConnOpenFailed = OnUpdateSessionKeyFail,
             };
-            AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, AUTH_MODULE_TRANS, isFastAuth);
+            AuthConnVerifyParam connParam = {
+                .module = AUTH_MODULE_TRANS, .isFastAuth = isFastAuth,
+                .peerUserId = AUTH_INVALID_USER_ID, .localUserId = AUTH_INVALID_USER_ID
+            };
+            AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, &connParam);
             return SOFTBUS_OK;
         }
         TRANS_LOGI(TRANS_SVC, "no session key, start generation, authRequestId=%{public}u", authRequestId);
@@ -232,7 +236,11 @@ int32_t TransNegotiateSessionKey(const AuthConnInfo *authConnInfo, int32_t chann
             .onConnOpened = OnAuthSessionKeyGenSucc,
             .onConnOpenFailed = OnAuthSessionKeyGenFail,
         };
-        AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, AUTH_MODULE_TRANS, isFastAuth);
+        AuthConnVerifyParam connParam = {
+            .module = AUTH_MODULE_TRANS, .isFastAuth = isFastAuth,
+            .peerUserId = AUTH_INVALID_USER_ID, .localUserId = AUTH_INVALID_USER_ID
+        };
+        AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, &connParam);
         return WaitingForAuthNegoToBeDone(authRequestId, channelId);
     }
     TransProxyNegoSessionKeySucc(channelId);
@@ -250,7 +258,11 @@ SOFTBUS_VISIBILITY int32_t TransReNegotiateSessionKey(const AuthConnInfo *authCo
         .onConnOpened = OnAuthSessionKeyGenSucc,
         .onConnOpenFailed = OnAuthSessionKeyGenFail,
     };
-    AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, AUTH_MODULE_TRANS, isFastAuth);
+    AuthConnVerifyParam connParam = {
+        .module = AUTH_MODULE_TRANS, .isFastAuth = isFastAuth,
+        .peerUserId = AUTH_INVALID_USER_ID, .localUserId = AUTH_INVALID_USER_ID
+    };
+    AuthStartConnVerify(authConnInfo, authRequestId, &authCallback, &connParam);
     return WaitingForAuthNegoToBeDone(authRequestId, channelId);
 }
 

@@ -59,6 +59,8 @@ int32_t SoftBusGenerateHmacHash(
 int32_t SoftBusAesCfbRootEncrypt(const AesInputData *inData, const EncryptKey *randomKey, EncryptKey *rootKey,
     int32_t encMode, AesOutputData *outData);
 
+// Note: derives the session key in place and overwrites cipherKey->key (same behavior as the
+// openssl backend, kept for wire-format compatibility; callers must not reuse the input key).
 int32_t SoftBusAesCfbEncrypt(
     const AesInputData *inData, AesCipherKey *cipherKey, int32_t encMode, AesOutputData *outData);
 

@@ -23,10 +23,9 @@
 #include "securec.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
-#include "softbus_utils.h"
 
-SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapAssembleCapData(uint32_t capability, const char *capabilityData,
-    uint32_t dataLen, char *outData, uint32_t outLen)
+SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapAssembleCapData(
+    uint32_t capability, const char *capabilityData, uint32_t dataLen, char *outData, uint32_t outLen)
 {
     (void)capability;
     (void)capabilityData;
@@ -37,8 +36,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapAssembleCapData(uint32_t capability, const
 }
 
 #ifdef DSOFTBUS_FEATURE_DISC_COAP
-SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapFillServiceData(const PublishOption *option, char *outData, uint32_t outDataLen,
-    uint32_t allCap)
+SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapFillServiceData(
+    const PublishOption *option, char *outData, uint32_t outDataLen, uint32_t allCap)
 {
     (void)option;
     (void)outData;
@@ -135,13 +134,11 @@ SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapAssembleBdata(const unsigned char *capabil
     char *custDataStr = (char *)SoftBusCalloc(dataLen + 1);
     if (custDataStr == NULL) {
         cJSON_Delete(json);
-        DISC_LOGE(DISC_COAP, "malloc custDataStr fail");
         return SOFTBUS_MALLOC_ERR;
     }
     if (memcpy_s(custDataStr, dataLen + 1, capabilityData, dataLen) != EOK) {
         SoftBusFree(custDataStr);
         cJSON_Delete(json);
-        DISC_LOGE(DISC_COAP, "copy capabilityData fail");
         return SOFTBUS_MEM_ERR;
     }
     cJSON_AddStringToObject(json, "custData", custDataStr);
@@ -150,14 +147,12 @@ SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapAssembleBdata(const unsigned char *capabil
     char *jsonStr = cJSON_PrintUnformatted(json);
     cJSON_Delete(json);
     if (jsonStr == NULL) {
-        DISC_LOGE(DISC_COAP, "print json fail");
         return SOFTBUS_MALLOC_ERR;
     }
 
     if (businessDataLen == 0 || strlen(jsonStr) + 1 >= businessDataLen) {
         DISC_LOGE(DISC_COAP, "custData too long for businessData channel, dataLen=%{public}u", dataLen);
         cJSON_free(jsonStr);
-        DISC_LOGE(DISC_COAP, "copy businessData fail");
         return SOFTBUS_DISCOVER_COAP_ASSEMBLE_BDATA_FAIL;
     }
 

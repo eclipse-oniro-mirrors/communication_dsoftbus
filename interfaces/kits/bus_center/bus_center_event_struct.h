@@ -26,6 +26,12 @@ extern "C" {
 #endif
 
 typedef enum {
+    SOFTBUS_DEVICE_LOCK,
+    SOFTBUS_DEVICE_UNLOCK,
+    SOFTBUS_DEVICE_LOCK_STATE_UNKNOWN,
+} SoftBusDeviceLockState;
+
+typedef enum {
     /* event from system monitor */
     LNN_EVENT_IP_ADDR_CHANGED,
     LNN_EVENT_WIFI_STATE_CHANGED,
@@ -73,12 +79,18 @@ typedef enum {
     LNN_EVENT_ACCOUNT_SWITCH_CHECK,
     LNN_EVENT_ACCOUNT_ACL_CHANGE,
     LNN_EVENT_USER_SLEEP_STATE_CHANGED,
+    LNN_EVENT_DEVICE_LOCK_CHANGED,
     LNN_EVENT_TYPE_MAX,
 } LnnEventType;
 
 typedef struct {
     LnnEventType event;
 } LnnEventBasicInfo;
+
+typedef struct {
+    LnnEventBasicInfo basic;
+    SoftBusDeviceLockState state;
+} LnnDeviceLockChangedEvent;
 
 typedef struct {
     LnnEventBasicInfo basic;
@@ -229,7 +241,7 @@ typedef enum {
 } SoftBusDeviceRiskState;
 
 typedef enum {
-    SOFTBUS_HB_AP_ENABLE,
+    SOFTBUS_HB_AP_ENABLE = 1,
     SOFTBUS_HB_AP_DISABLE,
     SOFTBUS_HB_AP_STATE_UNKNOWN,
 } SoftBusHbApState;

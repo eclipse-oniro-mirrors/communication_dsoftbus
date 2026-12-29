@@ -294,9 +294,10 @@ int32_t LnnGetLocalNumInfo(InfoKey key, int32_t *info)
 }
 
 char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType,
-    const char *udidHash)
+    const char *udidHash, const char *peerAccountId)
 {
-    return GetAuthHichainMockInterface()->IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash);
+    return GetAuthHichainMockInterface()->IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash,
+        peerAccountId);
 }
 
 void CredTypesSort(int32_t *credTypes, int32_t credTypesLen)

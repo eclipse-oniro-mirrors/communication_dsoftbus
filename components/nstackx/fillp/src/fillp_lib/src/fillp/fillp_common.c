@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,6 +22,86 @@ extern "C" {
 #endif
 
 #define FILLP_PACKET_INTER  2
+
+static void AddNewRbbToTail(struct FillpPcb *pcb, FILLP_UINT32 endSeq, FILLP_UINT32 seqNum)
+{
+    struct FillpBubbleNode *rbbNew = SpungeAlloc(1, sizeof(struct FillpBubbleNode), SPUNGE_ALLOC_TYPE_CALLOC);
+    if (rbbNew == FILLP_NULL_PTR) {
+        FILLP_LOGERR("fillp_sock_id:%d, fail to alloc rbb node for new bubble:(%u,%u]",
+            FILLP_GET_SOCKET(pcb)->index, pcb->recv.endSeqNum, endSeq);
+        return;
+    }
+    rbbNew->beginSeq = pcb->recv.endSeqNum;
+    rbbNew->endSeq = endSeq; // bubble: (beginSeq, endSeq]
+    HlistAddTail(&(pcb->recv.rbbList), &rbbNew->node);
+    pcb->recv.endSeqNum = seqNum;
+    FILLP_LOGDBG("fillp_sock_id:%d, new bubble:(%u,%u], seqNum[%u, %u]", FILLP_GET_SOCKET(pcb)->index,
+        rbbNew->beginSeq, rbbNew->endSeq, pcb->recv.seqNum, pcb->recv.endSeqNum);
+}
+
+static void FillpUpdateRbbList(struct FillpPcb *pcb, struct FillpPcbItem *item)
+{
+    FILLP_UINT32 seq = item->seqNum - item->dataLen;
+
+    /* seq must bigger than pcb->recv.seqNum */
+    /* seq equal to pcb->recv.endSeqNum */
+    if (seq == pcb->recv.endSeqNum) {
+        pcb->recv.endSeqNum = item->seqNum;
+        return;
+    }
+
+    /* seq >  pcb->recv.endSeqNum, add new bubble at the tail */
+    if (FillpNumIsbigger(seq, pcb->recv.endSeqNum)) {
+        AddNewRbbToTail(pcb, seq, item->seqNum);
+        return;
+    }
+
+    /* seq <  pcb->recv.endSeqNum, update the bubble between recv.seqNum and recv.endSeqNum */
+    struct HlistNode *node = HLIST_FIRST(&(pcb->recv.rbbList));
+    while (node != FILLP_NULL_PTR) {
+        struct FillpBubbleNode *rbb = FillpBubbleNodeEntry(node);
+        node = node->next;
+        /* beginSeq > item->seqNum,  beginSeq can't equal to  item->seqNum */
+        if (FillpNumIsbigger(rbb->beginSeq, item->seqNum)) {
+            break;
+        }
+
+        /* item->seqNum > endSeq, endSeq can't equal to  item->seqNum */
+        if (FillpNumIsbigger(item->seqNum, rbb->endSeq)) {
+            continue;
+        }
+
+        /* beginSeq <= seq and item->seqNum <= beginSeq */
+        if ((seq == rbb->beginSeq) && (item->seqNum == rbb->endSeq)) {
+            FILLP_LOGDBG("fillp_sock_id:%d, del bubble:(%u,%u]",
+                FILLP_GET_SOCKET(pcb)->index, rbb->beginSeq, rbb->endSeq);
+            HlistDelete(&(pcb->recv.rbbList), &rbb->node);
+            SpungeFree(rbb, SPUNGE_ALLOC_TYPE_CALLOC);
+        } else if ((seq == rbb->beginSeq) && (item->seqNum != rbb->endSeq)) {
+            FILLP_LOGDBG("fillp_sock_id:%d, update bubble:(%u->%u,%u]", FILLP_GET_SOCKET(pcb)->index, rbb->beginSeq,
+                item->seqNum, rbb->endSeq);
+            rbb->beginSeq = item->seqNum;
+        } else if ((seq != rbb->beginSeq) && (item->seqNum == rbb->endSeq)) {
+            FILLP_LOGDBG("fillp_sock_id:%d, update bubble:(%u,%u->%u]",
+                FILLP_GET_SOCKET(pcb)->index, rbb->beginSeq, rbb->endSeq, seq);
+            rbb->endSeq = seq;
+        } else {
+            struct FillpBubbleNode *rbbNew = SpungeAlloc(1, sizeof(struct FillpBubbleNode), SPUNGE_ALLOC_TYPE_CALLOC);
+            if (rbbNew == FILLP_NULL_PTR) {
+                FILLP_LOGERR("fillp_sock_id:%d, fail to alloc rbb node for new bubble:(%u,%u]",
+                    FILLP_GET_SOCKET(pcb)->index, item->seqNum, rbb->endSeq);
+                break;
+            }
+            FILLP_LOGDBG("fillp_sock_id:%d, update bubble:(%u,%u] -> (%u,%u], (%u,%u]", FILLP_GET_SOCKET(pcb)->index,
+                rbb->beginSeq, rbb->endSeq, rbb->beginSeq, seq, item->seqNum, rbb->endSeq);
+            rbbNew->beginSeq = item->seqNum;
+            rbbNew->endSeq = rbb->endSeq;
+            HlistAddAfter(&(pcb->recv.rbbList), &rbb->node, &rbbNew->node);
+            rbb->endSeq = seq;
+        }
+        break;
+    }
+}
 
 void FillpFreeItemAndEvent(struct FillpPcb *pcb, struct FillpPcbItem *item)
 {
@@ -76,7 +156,7 @@ static FILLP_BOOL FillpMoveOneNode(struct Hlist *list, FILLP_UINT32 lostSeq, str
     struct FillpHashLlist *unackList = &pcb->send.unackList;
     FILLP_LLONG cmpGap;
     if (g_resource.retransmitCmpTime) {
-        cmpGap = (FILLP_LLONG)pcb->send.retramistRto;
+        cmpGap = (FILLP_LLONG)pcb->send.retransmitRto;
     } else {
         cmpGap = 0;
     }
@@ -283,8 +363,7 @@ static void FreeUnackList(struct FillpPcb *pcb, struct FillpPcbItem *item, struc
     FillpFreeItemAndEvent(pcb, item);
 }
 
-IGNORE_OVERFLOW static void FillpAckUnackList(struct FillpPcb *pcb,
-    FILLP_UINT32 curSeq, FILLP_INT cntLimit)
+IGNORE_OVERFLOW static void FillpAckUnackList(struct FillpPcb *pcb, FILLP_UINT32 curSeq, FILLP_INT cntLimit)
 {
     FILLP_UINT32 i, loopCount;
 
@@ -342,7 +421,7 @@ END:
     if ((count == 0) || (!FillpNumIsbigger(pcb->send.pktSendCache, (curSeq - pcb->send.ackSeqNum)))) {
         pcb->send.ackSeqNum = curSeq;
     }
-    SpungeEpollEventCallback(sock, SPUNGE_EPOLLOUT, count);
+    SpungeEpollEventCallback(sock, (FILLP_INT)SPUNGE_EPOLLOUT, count);
 }
 
 IGNORE_OVERFLOW void FillpAckSendPcb(struct FillpPcb *pcb, FILLP_INT cntLimit)
@@ -404,7 +483,7 @@ IGNORE_OVERFLOW void FillpUploadRecvBox(struct FillpPcb *pcb)
                 break;
             }
 
-            FillpFrameRx(&pcb->frameHandle, item);
+            FillpFrameRx(pcb, item);
 
             itemPool[count++] = (void *)item;
             pcb->recv.seqNum = item->seqNum;
@@ -465,7 +544,6 @@ static void FillpSendRepaetNack(struct FillpPcb *pcb, struct FillpPktNack *nack)
         }
     }
 }
-
 void FillpSendNack(struct FillpPcb *pcb, FILLP_UINT32 startPktNum, FILLP_UINT32 endPktNum)
 {
     struct FillpPktHead *pktHead = FILLP_NULL_PTR;
@@ -506,6 +584,17 @@ void FillpSendNack(struct FillpPcb *pcb, FILLP_UINT32 startPktNum, FILLP_UINT32 
         pcb->send.retryIndex = pcb->send.retryIndex % pcb->statistics.nack.historyNackQueueLen;
     }
 
+    if (g_appResource.common.isSendHistoryNack && ((pcb->characters & FILLP_SUPPORT_PACK_WITH_HRBB) == 0)) {
+        pcb->statistics.nack.currentHistoryNackNum++;
+
+        if (pcb->statistics.nack.currentHistoryNackNum > pcb->statistics.nack.historyNackQueueLen) {
+            pcb->statistics.nack.currentHistoryNackNum = (FILLP_UINT16)pcb->statistics.nack.historyNackQueueLen;
+        }
+
+        pcb->historyNackTimerNode.interval = pcb->statistics.nack.nackInterval;
+        FillpEnableHistoryNackTimer(pcb);
+    }
+
     FillpFcRecvLost(pcb, lostPktNum);
 }
 
@@ -515,7 +604,7 @@ static void FillpAddNodeAtDelayNackListTail(struct FillpPcb *pcb, FILLP_UINT32 s
     struct FillpNackNode *nackNode =
         (struct FillpNackNode *)SpungeAlloc(1, sizeof(struct FillpNackNode), SPUNGE_ALLOC_TYPE_CALLOC);
     if (nackNode == FILLP_NULL_PTR) {
-        FILLP_LOGERR("Failed allocate memory for FillpNackNode\n");
+        FILLP_LOGERR("Failed allocate memory for FillpNackNode");
         return;
     }
     nackNode->startPktNum = startPktNum;
@@ -574,7 +663,7 @@ static void FillpCheckAndUpdateDelayNackList(struct FillpPcb *pcb, FILLP_UINT32 
 
         newNackNode = (struct FillpNackNode *)SpungeAlloc(1, sizeof(struct FillpNackNode), SPUNGE_ALLOC_TYPE_CALLOC);
         if (newNackNode == FILLP_NULL_PTR) {
-            FILLP_LOGERR("Failed allocate memory for FillpNackNode\n");
+            FILLP_LOGERR("Failed allocate memory for FillpNackNode");
             return;
         }
 
@@ -676,14 +765,20 @@ void FillpDataToStack(struct FillpPcb *pcb, struct FillpPcbItem *item)
         return;
     }
     pcb->recv.recvBytes += item->dataLen;
+    if (pcb->characters & FILLP_SUPPORT_PACK_WITH_HRBB) {
+        FillpUpdateRbbList(pcb, item);
+    }
 
+#ifdef FILLP_SUPPORT_BW_DET
+    FillpBwDetUpdatePktInfo(pcb, item);
+#endif
     FillpUploadRecvBox(pcb);
 }
 
 void FillpAjustTlpParameterByRtt(struct FillpPcb *pcb, FILLP_LLONG rtt)
 {
     if (rtt < FILLP_RTT_TIME_LEVEL1) {
-#ifdef PDT_MIRACAST
+#if defined(PDT_MIRACAST)
         pcb->send.tailProtect.minJudgeThreshold = FILLP_ONE_THIRD_OF_RTT;
         pcb->send.tailProtect.maxJudgeThreshold = FILLP_ONE_THIRD_OF_RTT + 1;
 #else
@@ -712,7 +807,8 @@ static void FillpCalPackInterval(struct FillpPcb *pcb)
         pcb->algFuncs.calPackInterval(pcb);
     }
     pcb->packTimerNode.interval = pcb->statistics.pack.packInterval;
-    pcb->send.retramistRto = pcb->rtt;
+    /* this rtt value got during connection establishment period, not latest value. */
+    pcb->send.retransmitRto = pcb->rtt;
 
     pcb->statistics.pack.packIntervalBackup = pcb->statistics.pack.packInterval;
     pcb->statistics.debugPcb.curPackDeltaUs = pcb->statistics.pack.packIntervalBackup;
@@ -727,7 +823,7 @@ static void FillpCalPackInterval(struct FillpPcb *pcb)
 
     FILLP_LOGDTL("fillp_sock_id:%d, packInterval:%u, fcTime:%u, RTT:%llu, minPackInterval:%u, retransmitRTO:%llu",
         FILLP_GET_SOCKET(pcb)->index, pcb->packTimerNode.interval, pcb->FcTimerNode.interval, pcb->rtt,
-        packInterval, pcb->send.retramistRto);
+        packInterval, pcb->send.retransmitRto);
 }
 
 static void FillpCalNackDelayTimeByPackInterval(struct FillpPcb *pcb)
@@ -752,10 +848,33 @@ static void FillpCalNackDelayTimeByPackInterval(struct FillpPcb *pcb)
         FILLP_INTERVAL_DEFAULT);
 }
 
+static void FillpCalHistoryNackInterval(struct FillpPcb *pcb)
+{
+    if (pcb->rtt < FILLP_RTT_TIME_LEVEL1) {
+        pcb->statistics.nack.nackInterval = (FILLP_UINT32)(pcb->rtt / FILLP_ONE_FOURTH_OF_RTT);
+        if (pcb->statistics.nack.nackInterval < FILLP_MIN_NACK_INTERVAL) {
+            pcb->statistics.nack.nackInterval = FILLP_MIN_NACK_INTERVAL;
+        }
+    } else if (pcb->rtt < FILLP_RTT_TIME_LEVEL2) {
+        pcb->statistics.nack.nackInterval = (FILLP_UINT32)(pcb->rtt / FILLP_ONE_SIXTH_OF_RTT);
+    } else {
+        pcb->statistics.nack.nackInterval = (FILLP_UINT32)(pcb->rtt / FILLP_ONE_EIGHTH_OF_RTT);
+    }
+
+    pcb->historyNackTimerNode.interval = pcb->statistics.nack.nackInterval;
+
+    FILLP_LOGDBG("fillp_cal_nack_interval: fillp_sock_id:%d. nackInterval:%u", FILLP_GET_SOCKET(pcb)->index,
+        pcb->statistics.nack.nackInterval);
+}
+
 void FillpAdjustFcParamsByRtt(struct FillpPcb *pcb)
 {
     FillpCalPackInterval(pcb);
     FillpCalNackDelayTimeByPackInterval(pcb);
+
+    if (g_appResource.common.isSendHistoryNack == FILLP_TRUE) {
+        FillpCalHistoryNackInterval(pcb);
+    }
 
     FillpAjustTlpParameterByRtt(pcb, (FILLP_LLONG)pcb->rtt);
     pcb->statistics.appFcStastics.periodRtt = (FILLP_UINT32)FILLP_UTILS_US2MS(pcb->rtt);
@@ -797,6 +916,9 @@ void FillpBuildAndSendPack(struct FillpPcb *pcb, struct FtSocket *ftSock, struct
     pack->endPktNum = FILLP_HTONL(pack->endPktNum);
     pack->optsOffset = FILLP_HTONS(pack->optsOffset);
     pack->rcvListBytes = FILLP_HTONL(pack->rcvListBytes);
+    pack->owdPktSendTs = FILLP_HTONL(pack->owdPktSendTs);
+    pack->owdPackDelay = FILLP_HTONL(pack->owdPackDelay);
+    pack->queueingDelay = FILLP_HTONL(pack->queueingDelay);
 
     pcb->send.packRandomNum++;
     ret = pcb->sendFunc(FILLP_GET_CONN(pcb), (char *)pack, (FILLP_INT)(tmpDataLen + FILLP_HLEN),

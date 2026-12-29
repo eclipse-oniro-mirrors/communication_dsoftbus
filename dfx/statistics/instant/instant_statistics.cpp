@@ -20,7 +20,7 @@
 #include "bus_center_manager.h"
 #include "comm_log.h"
 #include "data/link_manager.h"
-#include "g_enhance_adapter_func_pack.h"
+#include "g_enhance_adapter_func.h"
 #include "legacy/softbus_hisysevt_transreporter.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_lane_interface.h"

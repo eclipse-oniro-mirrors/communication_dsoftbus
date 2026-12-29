@@ -39,6 +39,11 @@ constexpr char NODE2_ACCOUNT_ID[] = "123456ABCDEGACCOUNTID";
 constexpr int32_t TEST_DATA_LEN = 9;
 constexpr char TEST_DATA[] = "testdata";
 constexpr uint64_t UK_DECAY_TIME = 15552000000;
+constexpr char ACL_LOCAL_UDID[] = "AclLocalUdidTest01";
+constexpr char ACL_PEER_UDID[] = "AclPeerUdidTest02";
+constexpr int32_t ACL_LOCAL_SOURCE_USER_ID = 101;
+constexpr int32_t ACL_LOCAL_SINK_USER_ID = 200;
+constexpr int32_t ACL_PEER_USER_ID = 7;
 
 class AuthUkManagerTest : public testing::Test {
 public:
@@ -878,19 +883,6 @@ HWTEST_F(AuthUkManagerTest, UPDATE_ALL_GEN_CB_CALLBACK_Test_001, TestSize.Level1
 }
 
 /*
- * @tc.name: JUDGE_IS_SAME_ACCOUNT_Test_001
- * @tc.desc: JudgeIsSameAccount test
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AuthUkManagerTest, JUDGE_IS_SAME_ACCOUNT_Test_001, TestSize.Level1)
-{
-    char accountHashStr[SHA_256_HEX_HASH_LEN] = { 0 };
-    bool isSameAccount = JudgeIsSameAccount(accountHashStr);
-    EXPECT_EQ(isSameAccount, true);
-}
-
-/*
  * @tc.name: GET_CRED_ID_BY_ID_SERVICE_Test_001
  * @tc.desc: GetCredIdByIdService test
  * @tc.type: FUNC
@@ -904,7 +896,7 @@ HWTEST_F(AuthUkManagerTest, GET_CRED_ID_BY_ID_SERVICE_Test_001, TestSize.Level1)
     int32_t userId = 100;
     char *ptr = GetCredIdByIdService(
         const_cast<char *>(localUdidHash), const_cast<char *>(remoteUdidHash),
-        const_cast<char *>(accountHash), userId);
+        const_cast<char *>(accountHash), userId, nullptr);
     EXPECT_EQ(ptr, nullptr);
 }
 
@@ -943,6 +935,219 @@ HWTEST_F(AuthUkManagerTest, GENERATE_AUTH_PARAM_Test_001, TestSize.Level1)
     authMode = HICHAIN_AUTH_DEVICE;
     ret = GenerateAuthParam(&localNodeInfo, &remoteNodeInfo, &info, authMode, &authParam);
     EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: JUDGE_SAME_ACCOUNT_BY_ACL_Test_001
+ * @tc.desc: JudgeSameAccountByAcl with null info returns false
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, JUDGE_SAME_ACCOUNT_BY_ACL_Test_001, TestSize.Level1)
+{
+    // info == nullptr → not same account
+    EXPECT_EQ(JudgeSameAccountByAcl(nullptr), false);
+}
+
+/*
+ * @tc.name: JUDGE_SAME_ACCOUNT_BY_ACL_Test_002
+ * @tc.desc: JudgeSameAccountByAcl returns -1 when source/sink accountId is empty
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, JUDGE_SAME_ACCOUNT_BY_ACL_Test_002, TestSize.Level1)
+{
+    AuthACLInfo info = { 0 };
+    EXPECT_EQ(EOK, strcpy_s(info.sourceUdid, UDID_BUF_LEN, ACL_LOCAL_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkUdid, UDID_BUF_LEN, ACL_PEER_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE2_ACCOUNT_ID));
+    // sourceAccountId left empty → account ids differ
+    EXPECT_EQ(JudgeSameAccountByAcl(&info), false);
+
+    // peer side (sink) account id empty
+    EXPECT_EQ(EOK, strcpy_s(info.sourceAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    info.sinkAccountId[0] = '\0';
+    EXPECT_EQ(JudgeSameAccountByAcl(&info), false);
+}
+
+/*
+ * @tc.name: JUDGE_SAME_ACCOUNT_BY_ACL_Test_003
+ * @tc.desc: JudgeSameAccountByAcl returns 1 when both account ids are equal and non-default
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, JUDGE_SAME_ACCOUNT_BY_ACL_Test_003, TestSize.Level1)
+{
+    AuthACLInfo info = { 0 };
+    EXPECT_EQ(EOK, strcpy_s(info.sourceUdid, UDID_BUF_LEN, ACL_LOCAL_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkUdid, UDID_BUF_LEN, ACL_PEER_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sourceAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    // same non-default account on both ends
+    EXPECT_EQ(JudgeSameAccountByAcl(&info), true);
+}
+
+/*
+ * @tc.name: JUDGE_SAME_ACCOUNT_BY_ACL_Test_004
+ * @tc.desc: JudgeSameAccountByAcl returns false when either account id equals
+ *           DEFAULT_ACCOUNT_UID ("ohosAnonymousUid")
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, JUDGE_SAME_ACCOUNT_BY_ACL_Test_004, TestSize.Level1)
+{
+    AuthACLInfo info = { 0 };
+    EXPECT_EQ(EOK, strcpy_s(info.sourceUdid, UDID_BUF_LEN, ACL_LOCAL_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkUdid, UDID_BUF_LEN, ACL_PEER_UDID));
+    // both account ids are DEFAULT_ACCOUNT_UID
+    EXPECT_EQ(EOK, strcpy_s(info.sourceAccountId, ACCOUNT_ID_BUF_LEN, DEFAULT_ACCOUNT_UID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, DEFAULT_ACCOUNT_UID));
+    EXPECT_EQ(JudgeSameAccountByAcl(&info), false);
+    // source side is default account, sink is normal
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    EXPECT_EQ(JudgeSameAccountByAcl(&info), false);
+    // sink side is default account, source is normal
+    EXPECT_EQ(EOK, strcpy_s(info.sourceAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, DEFAULT_ACCOUNT_UID));
+    EXPECT_EQ(JudgeSameAccountByAcl(&info), false);
+}
+
+/*
+ * @tc.name: JUDGE_SAME_ACCOUNT_BY_ACL_Test_005
+ * @tc.desc: JudgeSameAccountByAcl with asymmetric source/sink account ids returns false,
+ *           equal account ids returns true
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, JUDGE_SAME_ACCOUNT_BY_ACL_Test_005, TestSize.Level1)
+{
+    AuthACLInfo info = { 0 };
+    EXPECT_EQ(EOK, strcpy_s(info.sourceUdid, UDID_BUF_LEN, ACL_LOCAL_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkUdid, UDID_BUF_LEN, ACL_PEER_UDID));
+    // asymmetric account ids: source side is NODE1, sink side is NODE2
+    EXPECT_EQ(EOK, strcpy_s(info.sourceAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE2_ACCOUNT_ID));
+    EXPECT_EQ(JudgeSameAccountByAcl(&info), false);
+    // make both ends equal → flips to same account
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    EXPECT_EQ(JudgeSameAccountByAcl(&info), true);
+}
+
+/*
+ * @tc.name: UNPACK_UK_ACL_PARAM_Test_001
+ * @tc.desc: UnpackUkAclParam of manually packed message keeps acl fields
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, UNPACK_UK_ACL_PARAM_Test_001, TestSize.Level1)
+{
+    AuthACLInfo info = { 0 };
+    cJSON *msg = cJSON_CreateObject();
+    ASSERT_NE(msg, nullptr);
+    EXPECT_TRUE(AddStringToJsonObject(msg, FIELD_PEER_UDID, ACL_PEER_UDID));
+    EXPECT_TRUE(AddStringToJsonObject(msg, FIELD_UDID, ACL_LOCAL_UDID));
+    EXPECT_TRUE(AddNumberToJsonObject(msg, FIELD_PEER_USER_ID, ACL_PEER_USER_ID));
+    EXPECT_TRUE(AddNumberToJsonObject(msg, FIELD_USER_ID, ACL_LOCAL_SINK_USER_ID));
+    EXPECT_TRUE(AddNumber64ToJsonObject(msg, FIELD_PEER_CONN_DEVICE_ID, 3));
+    EXPECT_TRUE(AddNumber64ToJsonObject(msg, FIELD_DEVICE_ID, 4));
+    EXPECT_TRUE(AddStringToJsonObject(msg, PEER_ACCOUNT_ID, NODE1_ACCOUNT_ID));
+    EXPECT_TRUE(AddStringToJsonObject(msg, LOCAL_ACCOUNT_ID, NODE2_ACCOUNT_ID));
+    EXPECT_TRUE(AddBoolToJsonObject(msg, FIELD_IS_CLIENT, true));
+    char *data = cJSON_PrintUnformatted(msg);
+    cJSON_Delete(msg);
+    ASSERT_NE(data, nullptr);
+    int32_t ret = UnpackUkAclParam(data, strlen(data), &info);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(info.isServer, false);
+}
+
+/*
+ * @tc.name: UNPACK_UK_ACL_PARAM_Test_002
+ * @tc.desc: UnpackUkAclParam of message packed by PackUkAclParam keeps acl fields
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, UNPACK_UK_ACL_PARAM_Test_002, TestSize.Level1)
+{
+    AuthACLInfo info = { 0 };
+    EXPECT_EQ(EOK, strcpy_s(info.sourceUdid, UDID_BUF_LEN, ACL_PEER_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkUdid, UDID_BUF_LEN, ACL_LOCAL_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sourceAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE2_ACCOUNT_ID));
+    info.sourceUserId = ACL_PEER_USER_ID;
+    info.sinkUserId = ACL_LOCAL_SINK_USER_ID;
+    info.sourceTokenId = 3;
+    info.sinkTokenId = 4;
+    char *data = PackUkAclParam(&info, true);
+    ASSERT_NE(data, nullptr);
+    int32_t ret = UnpackUkAclParam(data, strlen(data), &info);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(info.isServer, false);
+    EXPECT_EQ(info.sourceUserId, ACL_PEER_USER_ID);
+    EXPECT_EQ(info.sinkUserId, ACL_LOCAL_SINK_USER_ID);
+}
+
+/*
+ * @tc.name: GENERATE_AUTH_PARAM_Test_006
+ * @tc.desc: GenerateAuthParam in identity service mode returns SOFTBUS_AUTH_GET_CRED_ID_FAIL
+ *           when credential query fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, GENERATE_AUTH_PARAM_Test_006, TestSize.Level1)
+{
+    NodeInfo localNodeInfo;
+    (void)memset_s(&localNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_EQ(strcpy_s(localNodeInfo.deviceInfo.deviceUdid, UDID_BUF_LEN, ACL_LOCAL_UDID), EOK);
+    NodeInfo remoteNodeInfo;
+    (void)memset_s(&remoteNodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    EXPECT_EQ(strcpy_s(remoteNodeInfo.deviceInfo.deviceUdid, UDID_BUF_LEN, ACL_PEER_UDID), EOK);
+    AuthACLInfo info = { 0 };
+    info.isServer = true;
+    info.sourceUserId = ACL_LOCAL_SOURCE_USER_ID;
+    info.sinkUserId = ACL_LOCAL_SINK_USER_ID;
+    EXPECT_EQ(EOK, strcpy_s(info.sourceUdid, UDID_BUF_LEN, ACL_LOCAL_UDID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkUdid, UDID_BUF_LEN, ACL_PEER_UDID));
+    // same non default account ids: acl judgement says same account
+    EXPECT_EQ(EOK, strcpy_s(info.sourceAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    EXPECT_EQ(EOK, strcpy_s(info.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+
+    HiChainAuthMode authMode = HICHAIN_AUTH_IDENTITY_SERVICE;
+    HiChainAuthParam authParam;
+    (void)memset_s(&authParam, sizeof(HiChainAuthParam), 0, sizeof(HiChainAuthParam));
+    int32_t ret = GenerateAuthParam(&localNodeInfo, &remoteNodeInfo, &info, authMode, &authParam);
+    // credential query fails in test environment: expect explicit error, no crash
+    EXPECT_EQ(ret, SOFTBUS_AUTH_GET_CRED_ID_FAIL);
+}
+
+/*
+ * @tc.name: GET_CRED_ID_BY_ID_SERVICE_Test_002
+ * @tc.desc: GetCredIdByIdService with V1 peer and equal/different acl account ids uses
+ *           acl judgement result and returns nullptr without crash when credential query fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthUkManagerTest, GET_CRED_ID_BY_ID_SERVICE_Test_002, TestSize.Level1)
+{
+    const char *localUdidHash = "5fec";
+    const char *remoteUdidHash = "5fed";
+    uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
+    int32_t userId = 100;
+    // equal non-default account ids: acl judgement says same account
+    AuthACLInfo aclInfo = { 0 };
+    aclInfo.isServer = true;
+    EXPECT_EQ(EOK, strcpy_s(aclInfo.sourceAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    EXPECT_EQ(EOK, strcpy_s(aclInfo.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE1_ACCOUNT_ID));
+    char *ptr = GetCredIdByIdService(
+        const_cast<char *>(localUdidHash), const_cast<char *>(remoteUdidHash),
+        reinterpret_cast<char *>(accountHash), userId, &aclInfo);
+    EXPECT_EQ(ptr, nullptr);
+    // different account ids: acl judgement says different account
+    EXPECT_EQ(EOK, strcpy_s(aclInfo.sinkAccountId, ACCOUNT_ID_BUF_LEN, NODE2_ACCOUNT_ID));
+    ptr = GetCredIdByIdService(
+        const_cast<char *>(localUdidHash), const_cast<char *>(remoteUdidHash),
+        reinterpret_cast<char *>(accountHash), userId, &aclInfo);
+    EXPECT_EQ(ptr, nullptr);
 }
 
 /*
@@ -1465,25 +1670,6 @@ HWTEST_F(AuthUkManagerTest, PROCESS_UK_NEGO_STATE_TEST_002, TestSize.Level1)
 }
 
 /*
- * @tc.name: JUDGE_IS_SAME_ACCOUNT_TEST_002
- * @tc.desc: Test JudgeIsSameAccount with different account hash values
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AuthUkManagerTest, JUDGE_IS_SAME_ACCOUNT_TEST_002, TestSize.Level1)
-{
-    char accountHashStr1[SHA_256_HEX_HASH_LEN] = { 0 };
-    char accountHashStr2[SHA_256_HEX_HASH_LEN] = "1234567890ABCDEF";
-    char accountHashStr3[SHA_256_HEX_HASH_LEN] = "9876543210FEDCBA";
-    bool ret = JudgeIsSameAccount(accountHashStr1);
-    EXPECT_EQ(ret, true);
-    ret = JudgeIsSameAccount(accountHashStr2);
-    EXPECT_EQ(ret, false);
-    ret = JudgeIsSameAccount(accountHashStr3);
-    EXPECT_EQ(ret, false);
-}
-
-/*
  * @tc.name: GET_SHORT_UDID_HASH_TEST_002
  * @tc.desc: Test GetShortUdidHash with various UDID formats
  * @tc.type: FUNC
@@ -1573,24 +1759,6 @@ HWTEST_F(AuthUkManagerTest, SECURITY_ON_BYTES_RECEIVED_TEST_002, TestSize.Level1
     }
 }
 
-/*
- * @tc.name: UK_NEGOTIATE_INIT_DEINIT_TEST_001
- * @tc.desc: Test multiple init and deinit cycles
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(AuthUkManagerTest, UK_NEGOTIATE_INIT_DEINIT_TEST_001, TestSize.Level1)
-{
-    for (int i = 0; i < 3; i++) {
-        int32_t ret = UkNegotiateInit();
-        EXPECT_EQ(ret, SOFTBUS_OK);
-        ret = InitUkNegoInstanceList();
-        EXPECT_EQ(ret, SOFTBUS_OK);
-        EXPECT_NO_FATAL_FAILURE(UkNegotiateSessionInit());
-        EXPECT_NO_FATAL_FAILURE(UkNegotiateDeinit());
-        DeInitUkNegoInstanceList();
-    }
-}
 /*
  * @tc.name: COMPARE_BY_ALL_ACL_REFINED_Test_001
  * @tc.desc: Verify refactored CompareByAllAcl with mismatched UDID via CompareAclFields

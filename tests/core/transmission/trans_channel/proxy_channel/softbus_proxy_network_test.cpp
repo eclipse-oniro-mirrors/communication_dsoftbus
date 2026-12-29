@@ -35,6 +35,9 @@ namespace OHOS {
 #define TEST_VALID_PEER_NETWORKID "12345678"
 #define TEST_NUMBER_256 256
 #define TEST_CHANNEL_ID 1314
+#define TEST_UID_VALUE 100
+#define TEST_PID_VALUE 200
+#define TEST_PKGNAME_LEN 64
 
 class SoftbusProxyNetworkTest : public testing::Test {
 public:
@@ -411,5 +414,187 @@ HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingMsgReceived001, TestSize.Level
         .WillRepeatedly(DoAll(SetArgPointee<1>(channelCapability), Return(SOFTBUS_OK)));
 
     EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived(TEST_VALID_SESSIONNAME, 1024, data, 256));
+}
+
+int32_t TestChannelClosedCb(const char *pkgName, int32_t pid, int32_t channelId,
+    int32_t channelType, int32_t messageType)
+{
+    (void)pkgName;
+    (void)pid;
+    (void)channelId;
+    (void)channelType;
+    (void)messageType;
+    return SOFTBUS_OK;
+}
+
+int32_t TestChannelOpenFailedCb(const char *pkgName, int32_t pid, int32_t channelId,
+    int32_t channelType, int32_t errCode)
+{
+    (void)pkgName;
+    (void)pid;
+    (void)channelId;
+    (void)channelType;
+    (void)errCode;
+    return SOFTBUS_OK;
+}
+
+int32_t TestChannelBindCb(const char *pkgName, int32_t pid, int32_t channelId, int32_t channelType)
+{
+    (void)pkgName;
+    (void)pid;
+    (void)channelId;
+    (void)channelType;
+    return SOFTBUS_OK;
+}
+
+int32_t TestGetPkgNameCb(const char *sessionName, char *pkgName, uint16_t len)
+{
+    (void)sessionName;
+    (void)len;
+    if (pkgName != nullptr) {
+        pkgName[0] = '\0';
+    }
+    return SOFTBUS_OK;
+}
+
+int32_t TestGetUidAndPidCb(const char *sessionName, int32_t *uid, int32_t *pid)
+{
+    (void)sessionName;
+    if (uid != nullptr) {
+        *uid = TEST_UID_VALUE;
+    }
+    if (pid != nullptr) {
+        *pid = TEST_PID_VALUE;
+    }
+    return SOFTBUS_OK;
+}
+
+static void SetupFullCallBack(void)
+{
+    IServerChannelCallBack cb = {};
+    cb.OnChannelOpened = TestNormalChannelOpened;
+    cb.OnChannelClosed = TestChannelClosedCb;
+    cb.OnChannelOpenFailed = TestChannelOpenFailedCb;
+    cb.OnChannelBind = TestChannelBindCb;
+    cb.OnDataReceived = TestChannelDataReceived;
+    cb.GetPkgNameBySessionName = TestGetPkgNameCb;
+    cb.GetUidAndPidBySessionName = TestGetUidAndPidCb;
+    (void)TransProxySetCallBack(&cb);
+}
+
+/**
+ * @tc.name: TransProxyCallbackForwardTest001
+ * @tc.desc: Verify all callback pass-through functions forward to the registered callbacks.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, TransProxyCallbackForwardTest001, TestSize.Level1)
+{
+    SetupFullCallBack();
+    EXPECT_EQ(TransProxyOnChannelOpened("pkg", 0, "session", nullptr), SOFTBUS_OK);
+    EXPECT_EQ(TransProxyOnChannelClosed("pkg", 0, 1), SOFTBUS_OK);
+    EXPECT_EQ(TransProxyOnChannelBind("pkg", 0, 1), SOFTBUS_OK);
+    EXPECT_EQ(TransProxyOnChannelOpenFailed("pkg", 0, 1, SOFTBUS_OK), SOFTBUS_OK);
+    TransReceiveData data = {};
+    EXPECT_EQ(TransProxyOnMsgReceived("pkg", 0, 1, &data), SOFTBUS_OK);
+    char pkgName[TEST_PKGNAME_LEN] = {0};
+    EXPECT_EQ(TransProxyGetPkgName("session", pkgName, sizeof(pkgName)), SOFTBUS_OK);
+    int32_t uid = 0;
+    int32_t pid = 0;
+    EXPECT_EQ(TransProxyGetUidAndPidBySessionName("session", &uid, &pid), SOFTBUS_OK);
+}
+
+/**
+ * @tc.name: TransProxySetCallBackNullTest001
+ * @tc.desc: Verify TransProxySetCallBack rejects NULL callback and leaves existing state intact.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, TransProxySetCallBackNullTest001, TestSize.Level1)
+{
+    SetupFullCallBack();
+    int32_t ret = TransProxySetCallBack(nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    // Verify the existing callback still works after the NULL rejection.
+    ret = TransProxyOnChannelClosed("pkg", 0, 1);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/**
+ * @tc.name: NotifyNetworkingChannelOpenedValidTest001
+ * @tc.desc: Verify NotifyNetworkingChannelOpened succeeds with a registered listener and valid AppInfo.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingChannelOpenedValidTest001, TestSize.Level1)
+{
+    char sessionName[TEST_NUMBER_256] = {0};
+    strcpy_s(sessionName, TEST_NUMBER_256, TEST_VALID_SESSIONNAME);
+    SoftbusProxyNetworkTest::TestRegisterNetworkingChannelListener();
+    AppInfo appInfo = {};
+    int32_t ret = NotifyNetworkingChannelOpened(sessionName, TEST_CHANNEL_ID, &appInfo, 0);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/**
+ * @tc.name: NotifyNetworkingUnregisteredTest001
+ * @tc.desc: Verify NotifyNetworking functions handle an unregistered session name gracefully.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingUnregisteredTest001, TestSize.Level1)
+{
+    AppInfo appInfo = {};
+    const char *unreg = "unregistered_net_session";
+    int32_t ret = NotifyNetworkingChannelOpened(unreg, TEST_CHANNEL_ID, &appInfo, 0);
+    EXPECT_EQ(ret, SOFTBUS_NO_INIT);
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingChannelOpenFailed(unreg, TEST_CHANNEL_ID, nullptr));
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingChannelClosed(unreg, TEST_CHANNEL_ID));
+}
+
+/**
+ * @tc.name: TransNotifyDecryptNetworkingMsgLenInvalidTest001
+ * @tc.desc: Verify TransNotifyDecryptNetworkingMsg returns INVALID_DATA_LENGTH when len <= OVERHEAD_LEN.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, TransNotifyDecryptNetworkingMsgLenInvalidTest001, TestSize.Level1)
+{
+    SoftbusTransProxyNetworkMock networkObj;
+    EXPECT_CALL(networkObj, TransProxyGetSessionKeyByChanId).WillRepeatedly(Return(SOFTBUS_OK));
+    // len=1 is <= OVERHEAD_LEN, so the function returns after getting the key successfully.
+    int32_t ret = TransNotifyDecryptNetworkingMsg(TEST_VALID_SESSIONNAME, TEST_CHANNEL_ID, nullptr, 1);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_INVALID_DATA_LENGTH);
+}
+
+/**
+ * @tc.name: NotifyNetworkingMsgReceivedNullParamTest001
+ * @tc.desc: Verify NotifyNetworkingMsgReceived returns early when sessionName, data, or len is invalid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, NotifyNetworkingMsgReceivedNullParamTest001, TestSize.Level1)
+{
+    const char *data = "test_data";
+    uint32_t len = strlen(data) + 1;
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived(nullptr, 1, data, len));
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived(TEST_VALID_SESSIONNAME, 1, nullptr, len));
+    EXPECT_NO_FATAL_FAILURE(NotifyNetworkingMsgReceived(TEST_VALID_SESSIONNAME, 1, data, 0));
+}
+
+/**
+ * @tc.name: TransRegisterNetworkingListenerErrorTest001
+ * @tc.desc: Verify TransRegisterNetworkingChannelListener rejects NULL sessionName and over-limit listeners.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusProxyNetworkTest, TransRegisterNetworkingListenerErrorTest001, TestSize.Level1)
+{
+    INetworkingListener listener = {};
+    int32_t ret = TransRegisterNetworkingChannelListener(nullptr, &listener);
+    EXPECT_EQ(ret, SOFTBUS_STRCPY_ERR);
+    TransRegisterNetworkingChannelListener("max_exceed_second", &listener);
+    ret = TransRegisterNetworkingChannelListener("max_exceed_third", &listener);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_REGISTER_LISTENER_FAILED);
 }
 } // namespace OHOS

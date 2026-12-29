@@ -22,7 +22,6 @@
 #include "auth_apply_key_manager_mock.h"
 #include "auth_log.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_local_net_ledger.h"
 #include "lnn_net_ledger.h"

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,7 +21,6 @@
 #include <netinet/in.h>
 #include <netinet/udp.h>
 #include <arpa/inet.h>
-#include <error.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,7 +57,7 @@ static FILLP_INT SendUdpSegment(struct sockaddr_in *sa)
     }
 
     mh.msg_name = (struct sockaddr *)sa;
-    mh.msg_namelen = sizeof(struct sockaddr_in);
+    mh.msg_namelen = (socklen_t)sizeof(struct sockaddr_in);
     mh.msg_iov = iov;
     mh.msg_iovlen = IOV_CNT;
     mh.msg_control = ctrl;

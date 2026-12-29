@@ -117,10 +117,27 @@ LinkConflictType GetConflictTypeWithErrcode(int32_t conflictErrcode)
     return GetLaneLinkDepsInterface()->GetConflictTypeWithErrcode(conflictErrcode);
 }
 
+int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo)
+{
+    return GetLaneLinkDepsInterface()->AddLinkConflictInfo(inputInfo);
+}
+
 int32_t FindLinkConflictInfoByDevId(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
     LinkConflictInfo *outputInfo)
 {
     return GetLaneLinkDepsInterface()->FindLinkConflictInfoByDevId(inputInfo, conflictType, outputInfo);
+}
+
+int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
+    LinkConflictInfo *outputInfo)
+{
+    return GetLaneLinkDepsInterface()->FindLinkConflictInfo(inputInfo, conflictType, outputInfo);
+}
+
+int32_t RemoveDevIdFromLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
+    const char *device)
+{
+    return GetLaneLinkDepsInterface()->RemoveDevIdFromLinkConflictInfo(inputInfo, conflictType, device);
 }
 
 void RemoveConflictInfoTimelinessMsg(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType)
@@ -131,6 +148,16 @@ void RemoveConflictInfoTimelinessMsg(const DevIdentifyInfo *inputInfo, LinkConfl
 int32_t DelLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType)
 {
     return GetLaneLinkDepsInterface()->DelLinkConflictInfo(inputInfo, conflictType);
+}
+
+int32_t InitLaneLinkConflict(void)
+{
+    return GetLaneLinkDepsInterface()->InitLaneLinkConflict();
+}
+
+void DeinitLaneLinkConflict(void)
+{
+    GetLaneLinkDepsInterface()->DeinitLaneLinkConflict();
 }
 
 int32_t ClearLaneResourceByLaneId(uint64_t laneId)

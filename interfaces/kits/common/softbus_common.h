@@ -284,6 +284,12 @@ extern "C" {
 #define MAX_KEY_LEN 65
 
 /**
+ * @brief The maximum length of wifi config info.
+ *
+ */
+#define WIFI_CONFIG_INFO_MAX_LEN 256
+
+/**
  * @brief The maximum length of service find capacity.
  *
  */
@@ -514,6 +520,8 @@ typedef enum {
     HA_INTERCONNECT_CAPABILITY_BITMAP,
     /**Communication share capability */
     COMM_SHARE_CAPABILITY_BITMAP,
+    /**Hcp capability */
+    HCP_CAPABILITY_BITMAP = 20,
     /**max of capability */
     MAX_CAPABILITY_BITMAP
 } DataBitMap;

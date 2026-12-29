@@ -14,6 +14,7 @@
  */
 
 #include "auth_session_json_mock.h"
+#include "softbus_def.h"
 
 using namespace testing;
 using namespace testing::ext;
@@ -161,7 +162,7 @@ int32_t SetSessionKeyAvailable(SessionKeyList *list, int32_t index)
     return GetInterface()->SetSessionKeyAvailable(list, index);
 }
 
-int64_t AuthDeviceGetIdByConnInfo(const AuthConnInfo *connInfo, bool isServer)
+__attribute__((weak)) int64_t AuthDeviceGetIdByConnInfo(const AuthConnInfo *connInfo, bool isServer)
 {
     return GetInterface()->AuthDeviceGetIdByConnInfo(connInfo, isServer);
 }
@@ -188,9 +189,9 @@ uint64_t GenerateLaneId(const char *localUdid, const char *remoteUdid, LaneLinkT
     return GetInterface()->GenerateLaneId(localUdid, remoteUdid, linkType);
 }
 
-int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid)
+int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid, const char *networkId)
 {
-    return GetInterface()->UpdateLaneResourceLaneId(oldLaneId, newLaneId, peerUdid);
+    return GetInterface()->UpdateLaneResourceLaneId(oldLaneId, newLaneId, peerUdid, networkId);
 }
 
 struct WifiDirectManager *GetWifiDirectManager(void)
@@ -430,7 +431,7 @@ int32_t AuthIdServiceQueryCredential(
     return GetInterface()->AuthIdServiceQueryCredential(peerUserId, udidHash, accountidHash, isSameAccount, credList);
 }
 
-char *IdServiceGetCredIdFromCredList(int32_t userId, const char *credList)
+SOFTBUS_VISIBILITY char *IdServiceGetCredIdFromCredList(int32_t userId, const char *credList)
 {
     return GetInterface()->IdServiceGetCredIdFromCredList(userId, credList);
 }
@@ -471,9 +472,9 @@ int32_t JudgeDeviceTypeAndGetOsAccountIds(void)
 }
 
 char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType,
-    const char *udidHash)
+    const char *udidHash, const char *peerAccountId)
 {
-    return GetInterface()->IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash);
+    return GetInterface()->IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, peerAccountId);
 }
 
 void CredTypesSort(int32_t *credTypes, int32_t credTypesLen)

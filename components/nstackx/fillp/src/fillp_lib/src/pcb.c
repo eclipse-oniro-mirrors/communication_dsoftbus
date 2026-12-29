@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,6 +23,11 @@
 #include "res.h"
 #include "fillp_algorithm.h"
 #include "spunge.h"
+
+#ifdef FILLP_SUPPORT_MP
+#include "mp_adapter.h"
+#endif
+
 #include "fillp_mgt_msg_log.h"
 
 #ifdef __cplusplus
@@ -36,7 +41,6 @@ static FILLP_INT SpungePcbRecv(void *argConn, void **buf, FILLP_INT count)
     FillpErrorType err = FillpQueuePush(conn->pcb->fpcb.recv.recvBox, buf, FILLP_TRUE, (FILLP_UINT)count);
     if (err) {
         FILLP_LOGERR("SpungePcbRecv: FillpQueuePush failed. sockId =%d", sock->index);
-
         return err;
     }
 
@@ -50,7 +54,7 @@ static FILLP_INT SpungePcbRecv(void *argConn, void **buf, FILLP_INT count)
     }
 #endif /* SOCK_RECV_SEM */
 
-    SpungeEpollEventCallback(sock, SPUNGE_EPOLLIN, count);
+    SpungeEpollEventCallback(sock, (FILLP_INT)SPUNGE_EPOLLIN, count);
 
     return ERR_OK;
 }
@@ -84,18 +88,18 @@ static FILLP_INT SpungePcbSend(void *arg, FILLP_CONST char *buf,
 #ifndef UDP_MAX_SEG
 #define UDP_MAX_SEG 44
 #endif
-void SendUdpSegmentCmsg(struct cmsghdr *cm)
+static void SendUdpSegmentCmsg(struct cmsghdr *cm, FILLP_UINT16 cfgMss)
 {
     FILLP_UINT16 *valp = FILLP_NULL_PTR;
     cm->cmsg_level = SOL_UDP;
     cm->cmsg_type = UDP_SEGMENT;
     cm->cmsg_len = CMSG_LEN(sizeof(FILLP_UINT16));
     valp = (FILLP_UINT16 *)(void *)CMSG_DATA(cm);
-    *valp = CFG_MSS;
+    *valp = cfgMss;
 }
 
 static FILLP_INT SpungePcbSendmsgInner(struct FtNetconn *conn, struct SpungePcb *spcb,
-    SysIoUdpSock *udpSock, FILLP_INT size)
+    SysIoUdpSock *udpSock, FILLP_INT size, FILLP_UINT16 cfgMss)
 {
     struct msghdr mh;
     FILLP_CHAR control[CMSG_SPACE(sizeof(FILLP_UINT16))] = {0};
@@ -116,7 +120,7 @@ static FILLP_INT SpungePcbSendmsgInner(struct FtNetconn *conn, struct SpungePcb 
     } else {
         mh.msg_control = control;
         mh.msg_controllen = sizeof(control);
-        SendUdpSegmentCmsg(CMSG_FIRSTHDR(&mh));
+        SendUdpSegmentCmsg(CMSG_FIRSTHDR(&mh), cfgMss);
     }
     if (sendmsg(udpSock->udpSock, &mh, 0) < 0) {
         ret = -1;
@@ -127,7 +131,8 @@ static FILLP_INT SpungePcbSendmsgInner(struct FtNetconn *conn, struct SpungePcb 
 
     if (ret == -1 && errno == EIO) {
         FILLP_INT sentFail = 0;
-        for (size_t i = 0; i < conn->iovCount; i++) {
+        size_t i;
+        for (i = 0; i < conn->iovCount; i++) {
             /* EIO may be caused by netdevices not support checksum offload, so kernel gso return EIO.
              * As kernel udp gso suggested, fallback to send.
              */
@@ -156,7 +161,6 @@ FILLP_INT SpungePcbSendmsg(void *arg, FILLP_CONST char *buf, FILLP_INT size, voi
     struct SockOsSocket *osSock = FILLP_NULL_PTR;
     struct FillpPcb *fpcb = (struct FillpPcb *)pcb;
     struct SpungePcb *spcb = (struct SpungePcb *)fpcb->spcb;
-    FILLP_UINT16 cfgMss = CFG_MSS;
     FILLP_INT ret;
     SysIoUdpSock *udpSock = FILLP_NULL_PTR;
     FILLP_BOOL send = FILLP_FALSE;
@@ -170,11 +174,11 @@ FILLP_INT SpungePcbSendmsg(void *arg, FILLP_CONST char *buf, FILLP_INT size, voi
     if (osSock == FILLP_NULL_PTR) {
         return -1;
     }
-
+    FILLP_UINT16 cfgMss = osSock->addrType == AF_INET6 ? CFG_MSS_IPV6 : CFG_MSS;
     udpSock = (SysIoUdpSock *)osSock->ioSock;
 
     if (buf == FILLP_NULL_PTR) {
-        ret = SpungePcbSendmsgInner(conn, spcb, udpSock, size);
+        ret = SpungePcbSendmsgInner(conn, spcb, udpSock, size, cfgMss);
         return ret;
     }
 
@@ -189,10 +193,67 @@ FILLP_INT SpungePcbSendmsg(void *arg, FILLP_CONST char *buf, FILLP_INT size, voi
     if ((conn->iovCount < UDP_MAX_SEG) && (fpcb->isLast == FILLP_FALSE) && send == FILLP_FALSE) {
         return size;
     }
-    ret = SpungePcbSendmsgInner(conn, spcb, udpSock, size);
+    ret = SpungePcbSendmsgInner(conn, spcb, udpSock, size, cfgMss);
     return ret;
 }
 #endif
+
+#ifdef FILLP_SUPPORT_MP
+static FILLP_INT SpungePcbMpDataSend(struct FtNetconn *conn, FILLP_CONST char *buf, FILLP_INT size,
+    struct FillpPcb *fpcb)
+{
+    FILLP_INT ret;
+    FILLP_BOOL send = FILLP_FALSE;
+
+    if (buf == FILLP_NULL_PTR) {
+        ret = FillpMpAptDataSend(fpcb->mpPcb, conn->sendIov, conn->iovCount);
+        conn->iovCount = 0;
+        if (ret < 0) {
+            return -1;
+        } else {
+            return size;
+        }
+    }
+
+    if ((size < CFG_MSS)) {
+        send = FILLP_TRUE;
+    }
+
+    conn->sendIov[conn->iovCount].iov_len = (size_t)(FILLP_UINT)size;
+    conn->sendIov[conn->iovCount].iov_base = (void *)buf;
+    conn->iovCount++;
+
+    if ((g_gsoSupport == FILLP_TRUE) && (fpcb->sendmsgEio == FILLP_FALSE) &&
+        (conn->iovCount < UDP_MAX_SEG) && (fpcb->isLast == FILLP_FALSE) && (send == FILLP_FALSE)) {
+        return size;
+    }
+
+    ret = FillpMpAptDataSend(fpcb->mpPcb, conn->sendIov, conn->iovCount);
+    if (ret < 0) {
+        conn->iovCount = 0;
+        return -1;
+    }
+
+    conn->iovCount = 0;
+    return size;
+}
+
+static FILLP_INT SpungePcbMpSend(void *arg, FILLP_CONST char *buf, FILLP_INT size, void *pcb)
+{
+    struct FtNetconn *conn = FILLP_NULL_PTR;
+    struct FillpPcb *fpcb = (struct FillpPcb *)pcb;
+    struct SpungePcb *spcb = (struct SpungePcb *)fpcb->spcb;
+
+    if (buf == FILLP_NULL_PTR) {
+        conn = (struct FtNetconn *)spcb->conn;
+    } else {
+        conn = (struct FtNetconn *)arg;
+    }
+
+    return SpungePcbMpDataSend(conn, buf, size, fpcb);
+}
+#endif
+
 void SpcbAddPcbToSpinst(struct SpungeInstance *inst, struct SpungePcb *pcb)
 {
     SpinstAddToPcbList(inst, &pcb->udpNode);
@@ -224,12 +285,15 @@ struct SpungePcb *SpungePcbNew(void *argConn, struct SpungeInstance *inst)
     pcb->fpcb.send.pktStartNum = FILLP_CRYPTO_RAND();
     pcb->fpcb.send.seqStartNum = FILLP_CRYPTO_RAND();
 
+    /* Implementing Fair Bandwidth sharing among sockets [BEGIN]
+     Initialize the flow control in spunge PCB */
     pcb->rateControl.recv.curMaxRateLimitation = 0;
     pcb->rateControl.recv.weight = 0;
 
     pcb->rateControl.send.curMaxRateLimitation = 0;
     pcb->rateControl.send.weight = 0;
 
+    /* Implementing Fair Bandwidth sharing among sockets [END] */
     pcb->fpcb.pktSize = (FILLP_MAX_PKT_SIZE - FILLP_HLEN);
     pcb->fpcb.recvFunc = SpungePcbRecv;
     pcb->fpcb.sendFunc = SpungePcbSend;
@@ -238,6 +302,11 @@ struct SpungePcb *SpungePcbNew(void *argConn, struct SpungeInstance *inst)
     (void)memset_s(pcb->devName, IFNAMESIZE, 0, IFNAMESIZE);
     pcb->fpcb.sendmsgEio = FILLP_FALSE;
 #endif
+#ifdef FILLP_SUPPORT_MP
+    pcb->fpcb.sendMpFunc = SpungePcbMpSend;
+    pcb->hashNode.type = FILLP_RECV_HASH_TYPE_PCB;
+#endif
+    pcb->fpcb.isFinSent = FILLP_FALSE;
     pcb->fpcb.isFinAckReceived = FILLP_FALSE;
     SpcbAddPcbToSpinst(inst, pcb);
     return pcb;
@@ -285,9 +354,25 @@ void SpungePcbSetLocalPort(struct SpungePcb *pcb, FILLP_INT port)
     pcb->localPort = port;
 }
 
+void SpungePcbSetSemiReli(struct SpungePcb *pcb, FILLP_INT semiReli)
+{
+    pcb->fpcb.send.semiReli.enable = semiReli;
+}
+
 void SpungePcbSetDirectlySend(struct SpungePcb *pcb, FILLP_INT directlySend)
 {
     pcb->fpcb.send.directlySend = directlySend;
+}
+
+void SpungePcbSetMiracastVideoParams(struct SpungePcb *pcb, FILLP_CONST FtMiracastVideoParams *viParams)
+{
+    pcb->fpcb.miracastVideoInfo.fps = viParams->fps;
+    pcb->fpcb.miracastVideoInfo.gop = viParams->gop;
+}
+
+void SpungePcbSetDifferTransmit(struct SpungePcb *pcb, FILLP_BOOL differTransmit)
+{
+    pcb->fpcb.send.differTransmit = differTransmit;
 }
 
 void SpungePcbRemove(struct SpungePcb *pcb)
@@ -305,8 +390,12 @@ void SpungePcbRemove(struct SpungePcb *pcb)
     if (conn != FILLP_NULL_PTR) {
         osSock = NETCONN_GET_OSSOCK(conn, SPUNGE_GET_CUR_INSTANCE()->instIndex);
         if (OS_SOCK_OPS_FUNC_VALID(osSock, removePcb)) {
-            // If alloc sock fails, the free code will go to here, sock->netconn->osSocket will be null
+            // If sock allocation failed, the free code will go here, sock->netconn->osSocket will be null
+#ifdef FILLP_SUPPORT_MP
+            osSock->ioSock->ops->removePcb(osSock->ioSock, &conn->pcb->hashNode);
+#else
             osSock->ioSock->ops->removePcb(osSock->ioSock, conn->pcb);
+#endif
         }
     }
 

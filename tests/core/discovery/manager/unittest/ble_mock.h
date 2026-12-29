@@ -38,6 +38,7 @@ class BleMock : BleMockInterface {
 public:
     static BleMock* Get();
     static void InjectDeviceFoundEvent(const DeviceInfo *device);
+    static void InjectDeviceFoundEvent(const DeviceInfo *device, const InnerDeviceInfoAddtions *additions);
 
     BleMock();
     ~BleMock();

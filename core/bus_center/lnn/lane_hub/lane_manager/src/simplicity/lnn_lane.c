@@ -26,6 +26,7 @@
 #include "lnn_trans_lane.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 
 #define ID_SHIFT_STEP 5
 #define ID_CALC_MASK 0x1F
@@ -123,7 +124,7 @@ static bool AllocInfoCheck(const LaneAllocInfo *allocInfo, const LaneAllocListen
 }
 
 /* return laneReqId if the operation is successful, return 0 otherwise. */
-uint32_t ApplyLaneReqId(LaneType type)
+SOFTBUS_SYMBOL_EXPORT uint32_t ApplyLaneReqId(LaneType type)
 {
     return AllocLaneReqId(type);
 }
@@ -212,12 +213,12 @@ static LnnLaneManager g_laneManager = {
     .lnnFreeLane = LnnFreeLink,
 };
 
-LnnLaneManager *GetLaneManager(void)
+SOFTBUS_SYMBOL_EXPORT LnnLaneManager *GetLaneManager(void)
 {
     return &g_laneManager;
 }
 
-int32_t LnnRequestLane(uint32_t laneReqId, const LaneRequestOption *request,
+SOFTBUS_SYMBOL_EXPORT int32_t LnnRequestLane(uint32_t laneReqId, const LaneRequestOption *request,
     const ILaneListener *listener)
 {
     if (RequestInfoCheck(request, listener) == false) {
@@ -259,7 +260,7 @@ int32_t LnnFreeLane(uint32_t laneReqId)
     return SOFTBUS_OK;
 }
 
-int32_t InitLane(void)
+SOFTBUS_SYMBOL_EXPORT int32_t InitLane(void)
 {
     if (SoftBusMutexInit(&g_laneMutex, NULL) != SOFTBUS_OK) {
         return SOFTBUS_NO_INIT;
@@ -273,7 +274,7 @@ int32_t InitLane(void)
     return SOFTBUS_OK;
 }
 
-void DeinitLane(void)
+SOFTBUS_SYMBOL_EXPORT void DeinitLane(void)
 {
     if (g_laneObject[LANE_TYPE_TRANS] != NULL) {
         g_laneObject[LANE_TYPE_TRANS]->deinit();

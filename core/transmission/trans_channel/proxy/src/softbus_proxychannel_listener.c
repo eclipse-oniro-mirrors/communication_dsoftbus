@@ -177,10 +177,10 @@ SOFTBUS_VISIBILITY int32_t OnProxyChannelOpened(int32_t channelId, const AppInfo
 {
     int32_t ret = SOFTBUS_TRANS_PROXY_ERROR_APP_TYPE;
     if (appInfo == NULL) {
-        TRANS_LOGE(TRANS_CTRL, "proxy channel opened app info invalid.");
+        TRANS_LOGE(TRANS_CTRL, "app info invalid.");
         return SOFTBUS_INVALID_PARAM;
     }
-    TRANS_LOGI(TRANS_CTRL, "proxy channel opened: channelId=%{public}d, appType=%{public}d, isServer=%{public}d",
+    TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d, appType=%{public}d, isServer=%{public}d",
         channelId, appInfo->appType, isServer);
 
     switch (appInfo->appType) {

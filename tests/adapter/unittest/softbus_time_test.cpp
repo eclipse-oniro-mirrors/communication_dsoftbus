@@ -24,6 +24,15 @@ using namespace testing::ext;
 
 namespace OHOS {
 const int32_t TIMER_TIMEOUT = 1000;
+const int32_t UT_TIMER_TICK_MS = 1000;
+const int32_t UT_TIMER_WAIT_MS = 2000;
+
+static volatile int32_t g_utTimerTick = 0;
+
+static void UtTimerCallback(void)
+{
+    g_utTimerTick++;
+}
 
 class SoftbusTimeTest : public testing::Test {
 protected:
@@ -139,5 +148,83 @@ HWTEST_F(SoftbusTimeTest, SoftBusGetCalendarTime002, TestSize.Level1)
     usleep(1000);
     uint64_t timestamp2 = SoftBusGetCalendarTime();
     EXPECT_GE(timestamp2, timestamp1);
+}
+
+/*
+ * @tc.name: SoftBusGetRealTime002
+ * @tc.desc: SoftBusGetRealTime returns SOFTBUS_OK and fills the time when sysTime is valid
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusTimeTest, SoftBusGetRealTime002, TestSize.Level1)
+{
+    SoftBusSysTime times = { 0 };
+    int32_t ret = SoftBusGetRealTime(&times);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_GT(times.sec, 0);
+}
+
+/*
+ * @tc.name: SoftBusGetSysTimeMs001
+ * @tc.desc: SoftBusGetSysTimeMs returns a timestamp greater than zero
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusTimeTest, SoftBusGetSysTimeMs001, TestSize.Level1)
+{
+    uint64_t timestamp = SoftBusGetSysTimeMs();
+    EXPECT_GT(timestamp, 0ULL);
+}
+
+/*
+ * @tc.name: SoftBusGetTimeMs001
+ * @tc.desc: SoftBusGetTimeMs returns a timestamp greater than zero
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusTimeTest, SoftBusGetTimeMs001, TestSize.Level1)
+{
+    uint64_t timestamp = SoftBusGetTimeMs();
+    EXPECT_GT(timestamp, 0ULL);
+}
+
+/*
+ * @tc.name: SoftBusSleepMs001
+ * @tc.desc: SoftBusSleepMs sleeps the expected time
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusTimeTest, SoftBusSleepMs001, TestSize.Level1)
+{
+    uint64_t start = SoftBusGetTimeMs();
+    int32_t ret = SoftBusSleepMs(UT_TIMER_TICK_MS);
+    uint64_t end = SoftBusGetTimeMs();
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+    EXPECT_GE(end - start, static_cast<uint64_t>(UT_TIMER_TICK_MS - 1));
+    ret = SoftBusSleepMs(0);
+    EXPECT_EQ(SOFTBUS_ERR, ret);
+}
+
+/*
+ * @tc.name: SoftBusTimerTest003
+ * @tc.desc: period timer will trigger the timer function registered by SetTimerFunc
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftbusTimeTest, SoftBusTimerTest003, TestSize.Level1)
+{
+    void *timerId = nullptr;
+    g_utTimerTick = 0;
+    SetTimerFunc(UtTimerCallback);
+    void *created = SoftBusCreateTimer(&timerId, TIMER_TYPE_PERIOD);
+    EXPECT_NE(nullptr, created);
+    int32_t ret = SoftBusStartTimer(timerId, UT_TIMER_TICK_MS);
+    EXPECT_NE(SOFTBUS_ERR, ret);
+    SoftBusSleepMs(UT_TIMER_WAIT_MS);
+    int32_t tick = g_utTimerTick;
+    EXPECT_GT(tick, 0);
+    ret = SoftBusDeleteTimer(timerId);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    SetTimerFunc(nullptr);
 }
 } // namespace OHOS

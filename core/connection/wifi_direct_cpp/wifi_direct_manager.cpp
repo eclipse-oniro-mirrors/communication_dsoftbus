@@ -212,14 +212,15 @@ static void RegisterStatusListener(struct WifiDirectStatusListener *listener)
     g_listeners.push_back(*listener);
 }
 
-static int32_t PrejudgeAvailability(const char *remoteNetworkId, enum WifiDirectLinkType connectType)
+static int32_t PrejudgeAvailability(
+    const char *remoteNetworkId, enum WifiDirectLinkType connectType, int32_t deviceType)
 {
-    CONN_LOGI(CONN_WIFI_DIRECT, "enter");
+    CONN_LOGI(CONN_WIFI_DIRECT, "enter, deviceType=%{public}d", deviceType);
     CONN_CHECK_AND_RETURN_RET_LOGE(
         remoteNetworkId != nullptr, SOFTBUS_INVALID_PARAM, CONN_WIFI_DIRECT, "remote networkid is null");
     auto selector = OHOS::SoftBus::ProcessorSelectorFactory::GetInstance().NewSelector();
     auto processor = (*selector)(remoteNetworkId, connectType);
-    return processor->PrejudgeAvailability(connectType);
+    return processor->PrejudgeAvailability(connectType, deviceType);
 }
 
 static void RefreshRelationShip(const char *remoteUuid, const char *remoteMac)
@@ -619,6 +620,15 @@ static void NotifyDisconnectedForSink(const struct WifiDirectSinkLink *link)
     }
 }
 
+static bool HasReuseLink(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
+{
+    CONN_LOGD(CONN_WIFI_DIRECT, "enter");
+    CONN_CHECK_AND_RETURN_RET_LOGE(remoteNetworkId != nullptr, false, CONN_WIFI_DIRECT, "remote networkId is null");
+    auto remoteUuid = OHOS::SoftBus::WifiDirectUtils::NetworkIdToUuid(remoteNetworkId);
+    CONN_CHECK_AND_RETURN_RET_LOGE(!remoteUuid.empty(), false, CONN_WIFI_DIRECT, "get remote uuid fail");
+    return OHOS::SoftBus::LinkManager::GetInstance().GetReuseLink(linkType, remoteUuid) != nullptr;
+}
+
 static bool IsNegotiateChannelNeeded(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
 {
     CONN_LOGD(CONN_WIFI_DIRECT, "enter");
@@ -858,7 +868,7 @@ static int32_t FastWakeUpByUuid(const char *remoteUuid, WakeUpLevel level)
     return OHOS::SoftBus::P2pAdapter::FastWakeUp(macAddrStr, level);
 }
 
-static int32_t SetEdcaParam(int scene, int speedMode)
+static int32_t SetEdcaParam(int32_t scene, int32_t speedMode)
 {
     return OHOS::SoftBus::P2pAdapter::SetEdcaParam(scene, speedMode);
 }
@@ -922,7 +932,7 @@ static struct WifiDirectManager g_manager = {
     
     .connCreateGroupOwner = ConnCreateGroupOwner,
     .connDestroyGroupOwner = ConnDestroyGroupOwner,
-    
+
     .registerRefreshNfcDataListener = RegisterRefreshNfcDataListener,
     .notifyRefreshNfcData = NotifyRefreshNfcData,
 
@@ -930,9 +940,11 @@ static struct WifiDirectManager g_manager = {
     .fastWakeUpByUuid = FastWakeUpByUuid,
 
     .setEdcaParam = SetEdcaParam,
+
+    .hasReuseLink = HasReuseLink,
 };
 
-struct WifiDirectManager *GetWifiDirectManager(void)
+SOFTBUS_DEFAULT_USED_EXPORT struct WifiDirectManager *GetWifiDirectManager(void)
 {
     return &g_manager;
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -14,7 +14,6 @@
  */
 
 #include "fillp_stack_config_in.h"
-
 
 /**********************************************************************************
   Function      : FtSetConfigStack
@@ -49,7 +48,6 @@ FILLP_INT32 FtConfigSetRxBurst(IN FILLP_CONST void *value)
     return FILLP_SUCCESS;
 }
 
-
 FILLP_INT32 FtConfigSetRecvCachePktNumBufferSize(IN FILLP_CONST void *value)
 {
     FILLP_UINT32 configValue = *(FILLP_UINT32 *)value;
@@ -59,11 +57,8 @@ FILLP_INT32 FtConfigSetRecvCachePktNumBufferSize(IN FILLP_CONST void *value)
     }
 
     g_resource.common.recvCachePktNumBufferSize = configValue;
-
-
     return FILLP_SUCCESS;
 }
-
 
 FILLP_INT32 FtConfigSetOutOfOrderCacheFeature(IN FILLP_CONST void *value)
 {
@@ -111,7 +106,6 @@ FILLP_INT32 FtConfigSetMaxSockNum(IN FILLP_CONST void *value)
     return FILLP_SUCCESS;
 }
 
-
 FILLP_INT32 FtConfigSetMaxConnectionNum(IN FILLP_CONST void *value)
 {
     FILLP_UINT16 configValue;
@@ -130,6 +124,25 @@ FILLP_INT32 FtConfigSetMaxConnectionNum(IN FILLP_CONST void *value)
     }
 
     g_resource.common.maxConnNum = configValue;
+
+    return FILLP_SUCCESS;
+}
+
+FILLP_INT32 FtConfigSetMaxAssistMsgItemNum(IN FILLP_CONST void *value)
+{
+    if ((g_spunge != FILLP_NULL_PTR) && (g_spunge->hasInited == FILLP_TRUE)) {
+        FILLP_LOGERR("Cannot Set maxAssistMsgItemNum after stack initialization!!!");
+        return ERR_FAILURE;
+    }
+
+    FILLP_UINT32 tempConfigValue = *(FILLP_UINT32 *)value;
+
+    if ((tempConfigValue == 0) || (tempConfigValue > FILLP_MAX_ASSIST_MSG_ITEM_NUM)) {
+        FILLP_LOGERR("maxAssistMsgItemNum %u is invalid parameter!!!", tempConfigValue);
+        return ERR_FAILURE;
+    }
+
+    g_resource.common.maxAssistMsgItemNum = tempConfigValue;
 
     return FILLP_SUCCESS;
 }
@@ -187,6 +200,19 @@ FILLP_INT32 FtConfigSetNackRepeatTimes(IN FILLP_CONST void *value)
     return FILLP_SUCCESS;
 }
 
+FILLP_INT32 FtConfigSetUseFec(IN FILLP_CONST void *value)
+{
+    FILLP_BOOL val = *(FILLP_BOOL *)value;
+    if ((val == FILLP_FALSE) || (val == FILLP_TRUE)) {
+        g_resource.flowControl.fecEnable = val;
+    } else {
+        FILLP_LOGERR("use_redundancy %u is invalid parameter!!!", val);
+        return ERR_FAILURE;
+    }
+
+    return FILLP_SUCCESS;
+}
+
 FILLP_INT32 FtConfigSetAlg(IN FILLP_CONST void *value)
 {
     FILLP_UINT8 val = *(FILLP_UINT8 *)value;
@@ -214,11 +240,11 @@ FILLP_INT32 FtConfigSetPktLossAllow(IN FILLP_CONST void *value)
     return FILLP_SUCCESS;
 }
 
-
 FILLP_INT32 FtConfigSetInitialRate(IN FILLP_CONST void *value)
 {
     FILLP_UINT32 configValue = *(FILLP_UINT32 *)value;
 
+    /* [VPPTECH-381][06-04-2017][Csec review fix round1 and round2] */
     if ((configValue > FILLP_NULL)
         && (configValue <= g_resource.flowControl.maxRate)
         && (configValue <= g_resource.flowControl.maxRecvRate)) {
@@ -230,7 +256,6 @@ FILLP_INT32 FtConfigSetInitialRate(IN FILLP_CONST void *value)
 
     return FILLP_SUCCESS;
 }
-
 
 FILLP_INT32 FtConfigSetMaxRatePercentage(IN FILLP_CONST void *value)
 {
@@ -246,7 +271,6 @@ FILLP_INT32 FtConfigSetMaxRatePercentage(IN FILLP_CONST void *value)
     return FILLP_SUCCESS;
 }
 
-
 FILLP_INT32 FtConfigSetSupportFairness(IN FILLP_CONST void *value)
 {
     FILLP_UINT8 val = *(FILLP_UINT8 *)value;
@@ -257,11 +281,18 @@ FILLP_INT32 FtConfigSetSupportFairness(IN FILLP_CONST void *value)
         return ERR_FAILURE;
     }
 
+    /* Support Connection maxRate for Oceanstor */
+    if (((g_spunge != FILLP_NULL_PTR) && (g_spunge->hasInited == FILLP_TRUE)) &&
+        (g_resource.flowControl.supportFairness == FILLP_FAIRNESS_TYPE_CONN_SET_VAL)) {
+        FillpCalConnRatePercent();
+    }
+
     return FILLP_SUCCESS;
 }
 
 FILLP_INT32 FtConfigSetMaxRate(IN FILLP_CONST void *value)
 {
+    /* [VPPTECH-381][06-04-2017][Csec review fix round1 and round2] */
     if ((*(FILLP_UINT32 *)value != FILLP_NULL) && (*(FILLP_UINT32 *)value <= FILLP_MAX_STACK_RATE) &&
         (*(FILLP_UINT32 *)value >= g_resource.flowControl.initialRate)) {
         g_resource.flowControl.maxRate = *(FILLP_UINT32 *)value;
@@ -287,6 +318,7 @@ FILLP_INT32 FtConfigSetLimitRate(IN FILLP_CONST void *value)
 
 FILLP_INT32 FtConfigSetMaxRecvRate(IN FILLP_CONST void *value)
 {
+    /* [VPPTECH-381][06-04-2017][Csec review fix round1 and round2] */
     if ((*(FILLP_UINT32 *)value != FILLP_NULL) && (*(FILLP_UINT32 *)value <= FILLP_MAX_STACK_RECV_RATE) &&
         (*(FILLP_UINT32 *)value >= g_resource.flowControl.initialRate)) {
         g_resource.flowControl.maxRecvRate = *(FILLP_UINT32 *)value;
@@ -345,6 +377,12 @@ static FILLP_INT32 FtValidateConfigParamsInner(IN FILLP_CONST FillpGlobalConfigs
         return ERR_FAILURE;
     }
 
+    if ((resource->flowControl.fecEnable != FILLP_TRUE) &&
+        (resource->flowControl.fecEnable != FILLP_FALSE)) {
+        FILLP_LOGERR("use_redundancy %u is invalid parameter!!!", resource->flowControl.fecEnable);
+        return ERR_FAILURE;
+    }
+
     return ERR_OK;
 }
 
@@ -370,6 +408,12 @@ static FILLP_INT32 FtValidateCommonConfigParamsInner(IN FILLP_CONST FillpGlobalC
         (resource->common.maxConnectionNum > FILLP_MAX_CONN_NUMBER)) {
         FILLP_LOGERR("maxConnectionNum is invalid parameter maxConnectionNum = %u, maxSockNum = %u!!!",
                      resource->common.maxConnectionNum, resource->common.maxSockNum);
+        return ERR_FAILURE;
+    }
+
+    if ((resource->common.maxAssistMsgItemNum == 0) ||
+        (resource->common.maxAssistMsgItemNum > FILLP_MAX_ASSIST_MSG_ITEM_NUM)) {
+        FILLP_LOGERR("maxAssistMsgItemNum %u is invalid parameter!!!", resource->common.maxAssistMsgItemNum);
         return ERR_FAILURE;
     }
 
@@ -409,12 +453,18 @@ static FILLP_INT32 FtValidateTimersConfigParamsInner(IN FILLP_CONST FillpGlobalC
 
 static FILLP_INT32 FtValidateFlowcontorMaxRateMaxRecvRate(IN FILLP_CONST FillpGlobalConfigsSt *resource)
 {
+    /* [VPPTECH-381][06-04-2017][Csec review fix round1 and round2] maxRate
+        cannot be 0 here, as initial rate check make sure it cannot be zero in
+        function FtValidateFlowcontorRateConfigParamsInner */
     if ((resource->flowControl.maxRate > FILLP_MAX_STACK_RATE) ||
         (resource->flowControl.maxRate == FILLP_NULL)) {
         FILLP_LOGERR("maxRate %u is invalid parameter!!!", resource->flowControl.maxRate);
         return ERR_FAILURE;
     }
 
+    /* [VPPTECH-381][06-04-2017][Csec review fix round1 and round2] maxRecvRate
+        cannot be 0 here, as initial rate check make sure it cannot be zero in
+        function FtValidateFlowcontorRateConfigParamsInner */
     if ((resource->flowControl.maxRecvRate > FILLP_MAX_STACK_RECV_RATE) ||
         (resource->flowControl.maxRecvRate == FILLP_NULL)) {
         FILLP_LOGERR("maxRecvRate %u is invalid parameter!!!", resource->flowControl.maxRecvRate);
@@ -426,13 +476,13 @@ static FILLP_INT32 FtValidateFlowcontorMaxRateMaxRecvRate(IN FILLP_CONST FillpGl
 
 static FILLP_INT32 FtValidateFlowcontorRateConfigParamsInner(IN FILLP_CONST FillpGlobalConfigsSt *resource)
 {
+    /* [VPPTECH-381][06-04-2017][Csec review fix round1 and round2] */
     if ((resource->flowControl.initialRate == 0) ||
         (resource->flowControl.initialRate > resource->flowControl.maxRate) ||
         (resource->flowControl.initialRate > resource->flowControl.maxRecvRate)) {
         FILLP_LOGERR("initialRate %u is invalid parameter!!!", resource->flowControl.initialRate);
         return ERR_FAILURE;
     }
-
 
     if ((resource->flowControl.maxRatePercentage == 0) ||
         (resource->flowControl.maxRatePercentage > FILLP_MAX_STACK_RATE_PERCENTAGE)) {

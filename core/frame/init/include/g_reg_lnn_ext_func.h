@@ -30,6 +30,7 @@
 #include "lnn_node_info_struct.h"
 #include "lnn_heartbeat_medium_mgr_struct.h"
 #include "lnn_heartbeat_utils_struct.h"
+#include "lnn_heartbeat_channel_struct.h"
 #include "lnn_sync_info_manager_struct.h"
 #include "lnn_network_manager_struct.h"
 #include "lnn_physical_subnet_manager_struct.h"
@@ -72,6 +73,7 @@ typedef int32_t (*AuthGetLatestAuthSeqListByTypeFunc)(const char *udid, int64_t 
     uint64_t *authVerifyTime, DiscoveryType type);
 typedef void (*LnnDeinitHeartbeatFunc)(void);
 typedef bool (*IsHeartbeatEnableFunc)(void);
+typedef bool (*LnnHbChannelIsEnabledFunc)(LnnHeartbeatChannel channel);
 typedef int32_t (*LnnRegistHeartbeatMediumMgrFunc)(LnnHeartbeatMediumMgr *mgr);
 typedef int32_t (*LnnSetMediumParamBySpecificTypeFunc)(const LnnHeartbeatMediumParam *param);
 typedef int32_t (*LnnGetMediumParamBySpecificTypeFunc)(LnnHeartbeatMediumParam *param, LnnHeartbeatType type);
@@ -109,6 +111,8 @@ typedef void (*LnnRemoveNodeFunc)(const char *udid);
 typedef bool (*LnnSetRemoteScreenStatusInfoFunc)(const char *networkId, bool isScreenOn);
 typedef int32_t (*LnnGetDLHeartbeatTimestampFunc)(const char *networkId, uint64_t *timestamp);
 typedef int32_t (*LnnGetDLBleDirectTimestampFunc)(const char *networkId, uint64_t *timestamp);
+typedef int32_t (*LnnGetDLBurstTimestampFunc)(const char *networkId, uint64_t *timestamp);
+typedef int32_t (*LnnSetDLBurstTimestampFunc)(const char *networkId, uint64_t timestamp);
 typedef int32_t (*LnnGetDLUpdateTimestampFunc)(const char *udid, uint64_t *timestamp);
 typedef int32_t (*LnnSetDLBleDirectTimestampFunc)(const char *networkId, uint64_t timestamp);
 typedef bool (*LnnIsRemoteSupportAuthCapBitFunc)(const char *networkid, AuthCapability capaBit);
@@ -167,7 +171,8 @@ typedef int32_t (*SoftBusReadFullFileAndSizeFunc)(const char *fileName, char *re
 typedef int (*SoftBusChannelToFrequencyFunc)(int channel);
 typedef bool (*SoftBusIs5GBandFunc)(int frequency);
 typedef int32_t (*LnnNotifyDiscoveryDeviceFunc)(
-    const ConnectionAddr *addr, const LnnDfxDeviceInfoReport *infoReport, bool isNeedConnect);
+    const ConnectionAddr *addr, const LnnDfxDeviceInfoReport *infoReport, bool isNeedConnect, int32_t peerUserId,
+    int32_t localUserId);
 typedef int32_t (*LnnRequestLeaveSpecificFunc)(const char *networkId, ConnectionAddrType addrType,
     DeviceLeaveReason leaveReason);
 typedef ListenerModule (*LnnGetProtocolListenerModuleFunc)(ProtocolType protocol, ListenerMode mode);
@@ -178,6 +183,9 @@ typedef const char *(*LnnGetDeviceUdidFunc)(const NodeInfo *info);
 typedef bool (*LnnHasDiscoveryTypeFunc)(const NodeInfo *info, DiscoveryType type);
 typedef void (*LnnDumpRemotePtkFunc)(const char *oldPtk, const char *newPtk, const char *log);
 typedef int32_t (*LnnGetTrustedDevInfoFromDbFunc)(char **udidArray, uint32_t *num);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+typedef int32_t (*LnnGetTrustedDevInfoFromDbByUserFunc)(int32_t userId, char **udidArray, uint32_t *num);
+#endif
 typedef int32_t (*LnnGetRemoteNodeInfoByKeyFunc)(const char *key, NodeInfo *info);
 typedef int32_t (*LnnConvertDlIdFunc)(const char *srcId, IdCategory srcIdType, IdCategory dstIdType,
     char *dstIdBuf, uint32_t dstIdBufLen);
@@ -219,6 +227,8 @@ typedef DiscoveryType (*LnnConvAddrTypeToDiscTypeFunc)(ConnectionAddrType type);
 typedef int32_t (*GetOsAccountUidFunc)(char *id, uint32_t idLen, uint32_t *len);
 typedef bool (*LnnIsDefaultOhosAccountFunc)(void);
 typedef int32_t (*GetActiveOsAccountIdsFunc)(void);
+typedef int32_t (*GetAllForegroundAccountIdsFunc)(int32_t **userIds, uint32_t *userIdsLen);
+typedef int32_t (*LnnGetAccountIdByUserIdFunc)(int32_t userId, int64_t *accountId, uint8_t *accountHash, uint32_t len);
 typedef int32_t (*JudgeDeviceTypeAndGetOsAccountIdsFunc)(void);
 typedef int32_t (*LnnGetAllMetaNodeInfoFunc)(MetaNodeInfo *infos, int32_t *infoNum);
 typedef void (*LnnNotifyNodeStatusChangedFunc)(NodeStatus *info, NodeStatusType type);
@@ -322,7 +332,8 @@ typedef uint32_t (*GetAuthDataSizeFunc)(uint32_t len);
 typedef int32_t (*ConnPostBytesFunc)(uint32_t connectionId, ConnPostData *data);
 typedef uint32_t (*ConnGetHeadSizeFunc)(void);
 
-typedef int32_t (*UpdateLaneResourceLaneIdFunc)(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid);
+typedef int32_t (*UpdateLaneResourceLaneIdFunc)(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid,
+    const char *networkId);
 typedef int32_t (*UpdateLaneBusinessInfoItemFunc)(uint64_t oldLaneId, uint64_t newLaneId);
 typedef int32_t (*UpdateReqListLaneIdFunc)(uint64_t oldLaneId, uint64_t newLaneId);
 typedef int32_t (*ConvertToConnectOptionFunc)(const AuthConnInfo *connInfo, ConnectOption *option);
@@ -362,6 +373,8 @@ typedef bool (*LnnSaveBroadcastLinkKeyFunc)(const char *udid, const BroadcastCip
 typedef SoftBusLooper *(*GetLooperFunc)(int type);
 typedef void (*LnnUpdateNodeBleMacFunc)(const char *networkId, char *bleMac, uint32_t len);
 typedef int32_t (*HandleForceDownWifiDirectTransFunc)(const char *udidhashStr, LinkConflictType conflictType);
+typedef int32_t (*LnnForceDownLinkByDeviceFunc)(const DevIdentifyInfo *identifyInfo, int32_t conflictCode,
+    const char *targetNetworkId);
 
 typedef LinkConflictType (*GetConflictTypeWithErrcodeFunc)(int32_t conflictErrcode);
 typedef LnnLaneManager* (*GetLaneManagerFunc)(void);
@@ -395,6 +408,7 @@ typedef int8_t (*BleGetAdvPowerFunc)(int32_t businessType);
 typedef int32_t (*SendParamsToLpDeviceFunc)(const uint8_t *data, uint32_t dataSize, int32_t type);
 typedef void (*LnnNotifyVirLinkReportEventFunc)(const uint8_t *data, uint32_t dataSize);
 typedef void (*LnnNotifyDmHookRegisteredEventFunc)(void);
+typedef void (*LnnNotifyDeviceLockChangedFunc)(SoftBusDeviceLockState state);
 typedef int32_t (*FragmentRecvProcessFunc)(const char *udid, const uint8_t *data, uint32_t dataLen,
     ConversationChannelType channelType, FragmentRecvCallback callback);
 typedef void (*OnRecvCloudQueryInfoFunc)(const char *udid, const char *data, uint32_t length);

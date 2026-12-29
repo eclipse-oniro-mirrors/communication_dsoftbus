@@ -51,7 +51,7 @@ static int32_t FillNodeInfoAsMeta(const char *metaNodeId, NodeInfo *nodeInfo)
         return SOFTBUS_INVALID_PARAM;
     }
     ret = strcpy_s(nodeInfo->networkId, sizeof(nodeInfo->networkId), metaNodeId);
-    TRANS_CHECK_AND_RETURN_RET_LOGE(ret == EOK, SOFTBUS_STRCPY_ERR, TRANS_SVC, "strcpy_s netowrkId failed");
+    TRANS_CHECK_AND_RETURN_RET_LOGE(ret == EOK, SOFTBUS_STRCPY_ERR, TRANS_SVC, "strcpy_s networkId failed");
 
     ret = strcpy_s(nodeInfo->uuid, sizeof(nodeInfo->uuid), metaNodeId);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == EOK, SOFTBUS_STRCPY_ERR, TRANS_SVC, "strcpy_s uuid failed");

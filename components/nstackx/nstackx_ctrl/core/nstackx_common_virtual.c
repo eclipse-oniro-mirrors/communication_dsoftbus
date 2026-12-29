@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -184,6 +184,12 @@ int32_t NSTACKX_SendMsgDirect(const char *moduleName, const char *deviceId, cons
     return NSTACKX_EOK;
 }
 
+int32_t NSTACKX_SendServiceData(const NSTACKX_ServiceDataParam *data)
+{
+    (void)data;
+    return NSTACKX_EOK;
+}
+
 int32_t NSTACKX_GetDeviceList(NSTACKX_DeviceInfo *deviceList, uint32_t *deviceCountPtr)
 {
     (void)deviceList;
@@ -232,11 +238,13 @@ int32_t NSTACKX_StopSendNotification(uint8_t businessType)
     return NSTACKX_EOK;
 }
 
+#ifdef ENABLE_USER_LOG
 int32_t NSTACKX_DFinderRegisterLog(DFinderLogCallback userLogCallback)
 {
     (void)userLogCallback;
     return NSTACKX_EOK;
 }
+#endif
 
 int32_t NSTACKX_RegisterDeviceHash(uint64_t deviceHash)
 {

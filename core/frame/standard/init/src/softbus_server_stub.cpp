@@ -48,7 +48,7 @@
 #include "os_account_manager.h"
 #include "system_ability_definition.h"
 #endif
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_trans_func.h"
 
 #define SERVER_JOIN_LNN_NAME "SERVER_JOIN_LNN"
 #define SERVER_LEAVE_LNN_NAME "SERVER_LEAVE_LNN"
@@ -257,7 +257,6 @@ void SoftBusServerStub::InitMemberFuncMap()
     memberFuncMap_[SERVER_RIPPLE_STATS] = &SoftBusServerStub::RippleStatsInner;
     memberFuncMap_[SERVER_GET_SOFTBUS_SPEC_OBJECT] = &SoftBusServerStub::GetSoftbusSpecObjectInner;
     memberFuncMap_[SERVER_GET_BUS_CENTER_EX_OBJ] = &SoftBusServerStub::GetBusCenterExObjInner;
-    memberFuncMap_[SERVER_GET_DATASYNC_EX_OBJ] = &SoftBusServerStub::GetBusCenterExObjInner;
     memberFuncMap_[SERVER_GET_DM_EX_OBJ] = &SoftBusServerStub::GetBusCenterExObjInner;
     memberFuncMap_[SERVER_PROCESS_INNER_EVENT] = &SoftBusServerStub::ProcessInnerEventInner;
     memberFuncMap_[SERVER_SET_WIRELESS_LINK_CTRL] = &SoftBusServerStub::SetWirelessLinkCtrlInner;
@@ -272,6 +271,7 @@ void SoftBusServerStub::InitMemberFuncMap()
     memberFuncMap_[SERVER_GENERAL_DISCONNECT] = &SoftBusServerStub::DisconnectInner;
     memberFuncMap_[SERVER_GENERAL_SEND] = &SoftBusServerStub::SendInner;
     memberFuncMap_[SERVER_GENERAL_GET_PEER_DEVICE_ID] = &SoftBusServerStub::GetPeerDeviceIdInner;
+    memberFuncMap_[SERVER_GENERAL_IS_EMULATOR] = &SoftBusServerStub::IsEmulatorInner;
     memberFuncMap_[SERVER_SET_NODE_KEY_INFO] = &SoftBusServerStub::SetNodeKeyInfoInner;
     memberFuncMap_[SERVER_START_ACCOUNT_AUTH] = &SoftBusServerStub::StartAccountAuthInner;
     memberFuncMap_[SERVER_PROCESS_ACCOUNT_AUTH] = &SoftBusServerStub::ProcessAccountAuthInner;
@@ -333,7 +333,6 @@ void SoftBusServerStub::InitMemberPermissionMap()
     memberPermissionMap_[SERVER_RIPPLE_STATS] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
     memberPermissionMap_[SERVER_GET_SOFTBUS_SPEC_OBJECT] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
     memberPermissionMap_[SERVER_GET_BUS_CENTER_EX_OBJ] = OHOS_PERMISSION_DISTRIBUTED_SOFTBUS_CENTER;
-    memberPermissionMap_[SERVER_GET_DATASYNC_EX_OBJ] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
     memberPermissionMap_[SERVER_GET_DM_EX_OBJ] = OHOS_PERMISSION_ACCESS_SERVICE_DM;
     memberPermissionMap_[SERVER_EVALUATE_QOS] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
     memberPermissionMap_[SERVER_PROCESS_INNER_EVENT] = OHOS_PERMISSION_DISTRIBUTED_DATASYNC;
@@ -759,11 +758,11 @@ EXIT:
     return SOFTBUS_OK;
 }
 
-static void ReadSessionAttrs(MessageParcel &data, SessionAttribute *getAttr)
+static bool ReadSessionAttrs(MessageParcel &data, SessionAttribute *getAttr)
 {
     if (getAttr == nullptr) {
         COMM_LOGE(COMM_SVC, "ReadSessionAttrs getAttr is nullptr");
-        return;
+        return false;
     }
     LinkType *pGetArr = nullptr;
 
@@ -781,9 +780,17 @@ static void ReadSessionAttrs(MessageParcel &data, SessionAttribute *getAttr)
             COMM_LOGE(COMM_SVC, "LinkType copy failed linkTypeNum = %{public}d, dataType = %{public}d",
                 getAttr->linkTypeNum, getAttr->dataType);
         }
+        for (int32_t i = 0; i < getAttr->linkTypeNum; ++i) {
+            if ((uint32_t)(int32_t)getAttr->linkType[i] > LINK_TYPE_MAX) {
+                COMM_LOGE(COMM_SVC, "invalid linkType=%{public}d, index=%{public}d",
+                    (int32_t)getAttr->linkType[i], i);
+                return false;
+            }
+        }
     }
 
     getAttr->attr.streamAttr.streamType = data.ReadInt32();
+    return true;
 }
 
 static bool ReadQosInfo(MessageParcel &data, SessionParam &param)
@@ -914,7 +921,10 @@ int32_t SoftBusServerStub::OpenSessionInner(MessageParcel &data, MessageParcel &
     SoftBusOpenSessionStatus isSucc = SOFTBUS_EVT_OPEN_SESSION_FAIL;
     char networkId[NETWORK_ID_BUF_LEN] = { 0 };
     ReadSessionInfo(data, param);
-    ReadSessionAttrs(data, &getAttr);
+    if (!ReadSessionAttrs(data, &getAttr)) {
+        retReply = SOFTBUS_INVALID_PARAM;
+        goto EXIT;
+    }
     param.attr = &getAttr;
     COMM_CHECK_AND_RETURN_RET_LOGE(ReadQosInfo(data, param), SOFTBUS_IPC_ERR, COMM_SVC, "failed to read qos info");
     if (param.sessionName == nullptr || param.peerSessionName == nullptr || param.peerDeviceId == nullptr ||
@@ -2680,6 +2690,20 @@ int32_t SoftBusServerStub::GetPeerDeviceIdInner(MessageParcel &data, MessageParc
     return SOFTBUS_OK;
 }
 
+int32_t SoftBusServerStub::IsEmulatorInner(MessageParcel &data, MessageParcel &reply)
+{
+    (void)data;
+    bool isEmulator = false;
+#ifdef DSOFTBUS_FEATURE_EMULATOR
+    isEmulator = true;
+#endif
+    if (!reply.WriteBool(isEmulator)) {
+        COMM_LOGE(COMM_SVC, "write reply failed");
+        return SOFTBUS_IPC_ERR;
+    }
+    return SOFTBUS_OK;
+}
+
 int32_t SoftBusServerStub::StartAccountAuthInner(MessageParcel &data, MessageParcel &reply)
 {
     int32_t ret = PermissionVerify(SERVER_START_ACCOUNT_AUTH);
@@ -3364,11 +3388,6 @@ int32_t SoftBusServerStub::BasicPermissionVerify(uint32_t code)
     if (support && !OHOS::Security::AccessToken::TokenIdKit::IsSystemAppByFullTokenID(callingFullTokenId)) {
         COMM_LOGE(COMM_SVC, "permission denied, is not system app, check=%{public}s",
             support ? "true" : "false");
-        return SOFTBUS_PERMISSION_DENIED;
-    }
-    if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(
-        tokenId, OHOS_PERMISSION_SEC_ACCESS_UDID) != Security::AccessToken::PERMISSION_GRANTED) {
-        COMM_LOGE(COMM_SVC, "permission %{public}s denied.", OHOS_PERMISSION_SEC_ACCESS_UDID);
         return SOFTBUS_PERMISSION_DENIED;
     }
     if (OHOS::Security::AccessToken::AccessTokenKit::VerifyAccessToken(

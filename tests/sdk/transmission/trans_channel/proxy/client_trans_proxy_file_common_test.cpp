@@ -14,6 +14,8 @@
  */
 
 #include <arpa/inet.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <iostream>
 #include "securec.h"
 #include <gtest/gtest.h>
@@ -382,5 +384,82 @@ HWTEST_F(ClientTransProxyFileCommonTest, FileLockInvalidParamTest001, TestSize.L
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     ret = FileLock(TEST_FD, SOFTBUS_F_RDLCK, false);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: GetAndCheckRealPathValidFileTest001
+ * @tc.desc: get and check real path with existing file returns ok
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyFileCommonTest, GetAndCheckRealPathValidFileTest001, TestSize.Level1)
+{
+    const char *tmpFile = "/data/local/tmp/test_realpath_valid";
+    int32_t fd = open(tmpFile, O_CREAT | O_RDWR, 0666);
+    ASSERT_GE(fd, 0);
+    close(fd);
+    char absPath[PATH_MAX] = { 0 };
+    int32_t ret = GetAndCheckRealPath(tmpFile, absPath);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    unlink(tmpFile);
+}
+
+/*
+ * @tc.name: FileLockWrlckValidFdTest001
+ * @tc.desc: file lock with write lock on valid fd returns ok
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyFileCommonTest, FileLockWrlckValidFdTest001, TestSize.Level1)
+{
+    const char *tmpFile = "/data/local/tmp/test_filelock_wrlck_valid";
+    int32_t fd = open(tmpFile, O_CREAT | O_RDWR, 0666);
+    ASSERT_GE(fd, 0);
+    int32_t ret = FileLock(fd, SOFTBUS_F_WRLCK, true);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)FileUnLock(fd);
+    close(fd);
+    unlink(tmpFile);
+}
+
+/*
+ * @tc.name: FileUnLockValidFdTest001
+ * @tc.desc: file unlock on locked valid fd returns ok
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyFileCommonTest, FileUnLockValidFdTest001, TestSize.Level1)
+{
+    const char *tmpFile = "/data/local/tmp/test_fileunlock_valid";
+    int32_t fd = open(tmpFile, O_CREAT | O_RDWR, 0666);
+    ASSERT_GE(fd, 0);
+    int32_t ret = FileLock(fd, SOFTBUS_F_WRLCK, true);
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = FileUnLock(fd);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    close(fd);
+    unlink(tmpFile);
+}
+
+/*
+ * @tc.name: TryFileLockSuccessTest001
+ * @tc.desc: try file lock on valid fd with retry returns ok
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyFileCommonTest, TryFileLockSuccessTest001, TestSize.Level1)
+{
+    const char *tmpFile = "/data/local/tmp/test_tryfilelock_success";
+    int32_t fd = open(tmpFile, O_CREAT | O_RDWR, 0666);
+    ASSERT_GE(fd, 0);
+    int32_t ret = TryFileLock(fd, SOFTBUS_F_RDLCK, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    (void)FileUnLock(fd);
+    close(fd);
+    unlink(tmpFile);
 }
 } // namespace OHOS

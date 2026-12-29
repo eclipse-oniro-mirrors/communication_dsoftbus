@@ -128,6 +128,40 @@ static ISessionListener g_sessionlistener = {
     .OnMessageReceived = OnMessageReceived,
 };
 
+static SessionInfo *AddMultipathTdcSession(const char *sessionName, int32_t primaryChannelId,
+    int32_t reserveChannelId)
+{
+    ISessionListener listener = {};
+    uint64_t timestamp = 0;
+    if (ClientAddSessionServer(SEC_TYPE_PLAINTEXT, g_pkgName, sessionName, &listener, &timestamp) != SOFTBUS_OK) {
+        return nullptr;
+    }
+    SessionInfo *session = reinterpret_cast<SessionInfo *>(SoftBusCalloc(sizeof(SessionInfo)));
+    if (session == nullptr) {
+        (void)ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, sessionName);
+        return nullptr;
+    }
+    (void)strcpy_s(session->info.peerSessionName, SESSION_NAME_SIZE_MAX, sessionName);
+    (void)strcpy_s(session->info.peerDeviceId, DEVICE_ID_SIZE_MAX, g_deviceId);
+    (void)strcpy_s(session->info.groupId, GROUP_ID_SIZE_MAX, g_groupId);
+    session->channelId = primaryChannelId;
+    session->channelType = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeType = WIFI_P2P;
+    session->channelIdReserve = reserveChannelId;
+    session->channelTypeReserve = CHANNEL_TYPE_TCP_DIRECT;
+    session->routeTypeReserve = WIFI_USB;
+    session->enableMultipath = true;
+    session->role = SESSION_ROLE_CLIENT;
+    session->ctrlWiredStatus = CTRL_CH_STATUS_UP;
+    session->ctrlWirelessStatus = CTRL_CH_STATUS_UP;
+    if (ClientAddNewSession(sessionName, session) != SOFTBUS_OK) {
+        SoftBusFree(session);
+        (void)ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, sessionName);
+        return nullptr;
+    }
+    return session;
+}
+
 /*
  * @tc.name: CreateSessionServerNullParamTest001
  * @tc.desc: CreateSessionServer with null parameters returns SOFTBUS_INVALID_PARAM
@@ -1604,6 +1638,101 @@ HWTEST_F(TransTcpDirectTest, ClientTdcOnDataEventSocketExceptionTest001, TestSiz
 }
 
 /*
+ * @tc.name: ClientTdcOnDataEventMultipathPromoteTest001
+ * @tc.desc: ClientTdcOnDataEvent promotes reserve channel to primary when primary channel
+ *           data error occurs and the reserve control path is still up
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectTest, ClientTdcOnDataEventMultipathPromoteTest001, TestSize.Level1)
+{
+    const int32_t primaryChannelId = 101;
+    const int32_t reserveChannelId = 202;
+    const char *sessionName = "ohos.distributedschedule.dms.test.mpromote";
+    TransDataListDeinit();
+    TcpDirectChannelInfo *info = reinterpret_cast<TcpDirectChannelInfo *>(SoftBusCalloc(sizeof(TcpDirectChannelInfo)));
+    ASSERT_NE(info, nullptr);
+    g_tcpDirectChannelInfoList = CreateSoftBusList();
+    ASSERT_NE(g_tcpDirectChannelInfoList, nullptr);
+    info->channelId = primaryChannelId;
+    info->detail.fd = g_fd;
+    (void)SoftBusMutexLock(&g_tcpDirectChannelInfoList->lock);
+    ListAdd(&g_tcpDirectChannelInfoList->list, &info->node);
+    (void)SoftBusMutexUnlock(&g_tcpDirectChannelInfoList->lock);
+
+    SessionInfo *session = AddMultipathTdcSession(sessionName, primaryChannelId, reserveChannelId);
+    ASSERT_NE(session, nullptr);
+    NiceMock<TransTcpDirectInterfaceMock> tcpDirectMock;
+    EXPECT_CALL(tcpDirectMock, SoftBusSocketGetError).WillRepeatedly(Return(SOFTBUS_CONN_BAD_FD));
+    int32_t ret = ClientTdcOnDataEvent(DIRECT_CHANNEL_SERVER_WIFI, SOFTBUS_SOCKET_IN, g_fd);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    testing::Mock::VerifyAndClearExpectations(&tcpDirectMock);
+
+    EXPECT_EQ(session->channelId, reserveChannelId);
+    EXPECT_EQ(session->channelType, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(session->routeType, WIFI_USB);
+    EXPECT_EQ(session->channelIdReserve, INVALID_CHANNEL_ID);
+    EXPECT_EQ(session->channelTypeReserve, CHANNEL_TYPE_UNDEFINED);
+    EXPECT_EQ(session->routeTypeReserve, INVALID_ROUTE_TYPE);
+    EXPECT_EQ(session->ctrlWiredStatus, CTRL_CH_STATUS_UP);
+    EXPECT_EQ(session->ctrlWirelessStatus, CTRL_CH_STATUS_DOWN);
+
+    ret = ClientDeleteSession(session->sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, sessionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    DestroySoftBusList(g_tcpDirectChannelInfoList);
+    g_tcpDirectChannelInfoList = nullptr;
+}
+
+/*
+ * @tc.name: ClientTdcOnDataEventMultipathReserveDownTest001
+ * @tc.desc: ClientTdcOnDataEvent keeps primary channel unchanged when reserve channel
+ *           data error occurs and the primary control path is still up
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransTcpDirectTest, ClientTdcOnDataEventMultipathReserveDownTest001, TestSize.Level1)
+{
+    const int32_t primaryChannelId = 301;
+    const int32_t reserveChannelId = 402;
+    const char *sessionName = "ohos.distributedschedule.dms.test.mpreserve";
+    TransDataListDeinit();
+    TcpDirectChannelInfo *info = reinterpret_cast<TcpDirectChannelInfo *>(SoftBusCalloc(sizeof(TcpDirectChannelInfo)));
+    ASSERT_NE(info, nullptr);
+    g_tcpDirectChannelInfoList = CreateSoftBusList();
+    ASSERT_NE(g_tcpDirectChannelInfoList, nullptr);
+    info->channelId = reserveChannelId;
+    info->detail.fd = g_fd;
+    (void)SoftBusMutexLock(&g_tcpDirectChannelInfoList->lock);
+    ListAdd(&g_tcpDirectChannelInfoList->list, &info->node);
+    (void)SoftBusMutexUnlock(&g_tcpDirectChannelInfoList->lock);
+
+    SessionInfo *session = AddMultipathTdcSession(sessionName, primaryChannelId, reserveChannelId);
+    ASSERT_NE(session, nullptr);
+    NiceMock<TransTcpDirectInterfaceMock> tcpDirectMock;
+    EXPECT_CALL(tcpDirectMock, SoftBusSocketGetError).WillRepeatedly(Return(SOFTBUS_CONN_BAD_FD));
+    int32_t ret = ClientTdcOnDataEvent(DIRECT_CHANNEL_SERVER_WIFI, SOFTBUS_SOCKET_IN, g_fd);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    testing::Mock::VerifyAndClearExpectations(&tcpDirectMock);
+
+    EXPECT_EQ(session->channelId, primaryChannelId);
+    EXPECT_EQ(session->channelType, CHANNEL_TYPE_TCP_DIRECT);
+    EXPECT_EQ(session->routeType, WIFI_P2P);
+    EXPECT_EQ(session->channelIdReserve, INVALID_CHANNEL_ID);
+    EXPECT_EQ(session->channelTypeReserve, CHANNEL_TYPE_UNDEFINED);
+    EXPECT_EQ(session->ctrlWiredStatus, CTRL_CH_STATUS_DOWN);
+    EXPECT_EQ(session->ctrlWirelessStatus, CTRL_CH_STATUS_UP);
+
+    ret = ClientDeleteSession(session->sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, sessionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    DestroySoftBusList(g_tcpDirectChannelInfoList);
+    g_tcpDirectChannelInfoList = nullptr;
+}
+
+/*
  * @tc.name: TransTdcCreateListenerWithoutAddTriggerTest001
  * @tc.desc: TransTdcCreateListenerWithoutAddTrigger returns SOFTBUS_OK with inited and not-inited states
  * @tc.type: FUNC
@@ -1629,7 +1758,7 @@ HWTEST_F(TransTcpDirectTest, TransTdcCreateListenerWithoutAddTriggerTest001, Tes
 HWTEST_F(TransTcpDirectTest, TransTdcCloseFdTest001, TestSize.Level1)
 {
     NiceMock<TransTcpDirectInterfaceMock> tcpDirectMock;
-    EXPECT_CALL(tcpDirectMock, SoftBusSocketGetError).WillOnce(Return(SOFTBUS_CONN_BAD_FD));
+    EXPECT_CALL(tcpDirectMock, SoftBusSocketGetError).WillRepeatedly(Return(SOFTBUS_CONN_BAD_FD));
     int32_t fd = 1000000;
     TransTdcCloseFd(fd);
     testing::Mock::VerifyAndClearExpectations(&tcpDirectMock);

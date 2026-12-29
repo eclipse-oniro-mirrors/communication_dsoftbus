@@ -56,6 +56,12 @@ public:
     virtual int32_t LnnSetDLSleHbTimestamp(const char *networkId, const uint64_t timestamp) = 0;
     virtual int32_t LnnStartSleOfflineTimingStrategy(const char *networkId) = 0;
     virtual int32_t LnnStopSleOfflineTimingStrategy(const char *networkId) = 0;
+    virtual int32_t LnnFindUserByUserIdAndUdid(const char *udid, int32_t userId, UserInfo *outUserInfo) = 0;
+    virtual int32_t LnnFindUserByBothUserIds(const char *udid, int32_t localUserId, int32_t peerUserId,
+        UserInfo *outUserInfo) = 0;
+    virtual int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen) = 0;
+    virtual int32_t LnnGetAccountIdByUserId(int32_t userId, int64_t *accountId, uint8_t *accountHash,
+        uint32_t len) = 0;
 };
 class HbMediumMgrInterfaceMock : public HbMediumMgrInterface {
 public:
@@ -82,6 +88,10 @@ public:
     MOCK_METHOD2(LnnSetDLSleHbTimestamp, int32_t(const char *, const uint64_t));
     MOCK_METHOD1(LnnStartSleOfflineTimingStrategy, int32_t(const char *));
     MOCK_METHOD1(LnnStopSleOfflineTimingStrategy, int32_t(const char *));
+    MOCK_METHOD3(LnnFindUserByUserIdAndUdid, int32_t(const char *, int32_t, UserInfo *));
+    MOCK_METHOD4(LnnFindUserByBothUserIds, int32_t(const char *, int32_t, int32_t, UserInfo *));
+    MOCK_METHOD2(GetAllForegroundAccountIds, int32_t(int32_t **, uint32_t *));
+    MOCK_METHOD4(LnnGetAccountIdByUserId, int32_t(int32_t, int64_t *, uint8_t *, uint32_t));
 };
 } // namespace OHOS
 #endif // HB_MEDIUM_MGR_STATIC_MOCK_H

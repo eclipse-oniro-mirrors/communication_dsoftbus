@@ -42,7 +42,7 @@ int32_t LnnPostNextSendOnceMsgToHbFsm(
 }
 
 int32_t LnnPostSendBeginMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatType type, bool wakeupFlag,
-    const LnnProcessSendOnceMsgPara *msgPara, uint64_t delayMillis)
+    LnnProcessSendOnceMsgPara *msgPara, uint64_t delayMillis)
 {
     (void)hbFsm;
     (void)type;

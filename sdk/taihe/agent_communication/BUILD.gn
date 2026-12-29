@@ -35,6 +35,7 @@ copy_taihe_idl("copy_conversation") {
 
 ohos_taihe("run_conversation_taihe") {
   taihe_generated_file_path = "$taihe_generated_file_path"
+  use_ats = true
   deps = [ ":copy_conversation" ]
   outputs = [
     "$taihe_generated_file_path/src/ohos.distributedSoftBus.conversation.ani.cpp",
@@ -105,7 +106,7 @@ taihe_shared_library("conversation_taihe_native") {
 
 generate_static_abc("conversation_taihe_ani") {
   base_url = "$taihe_generated_file_path"
-  files = [ "$taihe_generated_file_path/@ohos.distributedSoftBus.conversation.ets" ]
+  files = [ "$taihe_generated_file_path/@ohos.distributedSoftBus.conversation.ats" ]
   is_boot_abc = "True"
   device_dst_file = "system/framework/conversation_taihe_ani.abc"
   dependencies = [ ":run_conversation_taihe" ]

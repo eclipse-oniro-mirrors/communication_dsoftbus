@@ -30,9 +30,9 @@
 #include "access_control.h"
 #include "auth_interface.h"
 #include "bus_center_manager.h"
-#include "g_enhance_auth_func_pack.h"
-#include "g_enhance_lnn_func_pack.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_auth_func.h"
+#include "g_enhance_lnn_func.h"
+#include "g_enhance_trans_func.h"
 #include "legacy/softbus_adapter_hitrace.h"
 #include "legacy/softbus_hisysevt_transreporter.h"
 #include "lnn_distributed_net_ledger.h"
@@ -332,8 +332,8 @@ int32_t NotifyUdpChannelOpenFailed(const AppInfo *info, int32_t errCode)
     return ret;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t NotifyUdpQosEvent(const AppInfo *info, int32_t eventId, int32_t tvCount,
-    const QosTv *tvList)
+SOFTBUS_SYMBOL_EXPORT int32_t NotifyUdpQosEvent(
+    const AppInfo *info, int32_t eventId, int32_t tvCount, const QosTv *tvList)
 {
     TRANS_LOGI(TRANS_QOS, "notify udp qos eventId=%{public}d.", eventId);
     TRANS_CHECK_AND_RETURN_RET_LOGE(g_channelCb != NULL, SOFTBUS_TRANS_INIT_FAILED,
@@ -566,7 +566,7 @@ int32_t SendReplyErrInfo(int32_t errCode, char *errDesc, AuthHandle authHandle, 
     }
     ret = SendUdpInfo(replyMsg, authHandle, seq);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "SendReplyeErrInfo failed.");
+        TRANS_LOGE(TRANS_CTRL, "SendUdpInfo failed.");
         cJSON_Delete(replyMsg);
         return ret;
     }
@@ -595,7 +595,7 @@ static int32_t SendReplyUdpInfo(AppInfo *appInfo, AuthHandle authHandle, int64_t
     }
     ret = SendUdpInfo(replyMsg, authHandle, seq);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "SendReplyeErrInfo failed.");
+        TRANS_LOGE(TRANS_CTRL, "SendUdpInfo failed.");
         cJSON_Delete(replyMsg);
         return ret;
     }
@@ -1098,7 +1098,7 @@ static void UdpOnAuthConnOpenFailed(uint32_t requestId, int32_t reason)
     (void)memset_s(channel->info.sinkSessionKey, sizeof(channel->info.sinkSessionKey), 0,
         sizeof(channel->info.sinkSessionKey));
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "UdpOnAuthConnOpened get channel fail");
+        TRANS_LOGE(TRANS_CTRL, "get channel fail");
         SoftBusFree(channel);
         SoftBusHitraceChainEnd();
         return;

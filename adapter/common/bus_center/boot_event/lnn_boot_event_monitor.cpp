@@ -18,12 +18,12 @@
 #include "auth_interface.h"
 #include "bus_center_manager.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "softbus_init_common.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_event_monitor_impl.h"
 #include "lnn_heartbeat_strategy.h"
 #include "lnn_log.h"
+#include "lnn_multi_user_process.h"
 #include "lnn_ohos_account.h"
 #include "parameter.h"
 #include "lnn_init_monitor.h"
@@ -33,6 +33,12 @@ static int32_t ProcessBootEvent(void)
     uint8_t userIdCheckSum[USERID_CHECKSUM_LEN];
     LNN_LOGI(LNN_EVENT, "start process account ready event");
     LnnUpdateOhosAccount(UPDATE_HEARTBEAT);
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    (void)HbMultiUserHandleLogin();
+    if (LnnRetryStartChannelFsms() != SOFTBUS_OK) {
+        LNN_LOGW(LNN_EVENT, "retry start channel fsms fail on account boot event");
+    }
+#endif
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
     LNN_LOGI(LNN_EVENT, "get userId:%{public}d", userId);
     int32_t ret = LnnSetLocalNumInfo(NUM_KEY_USERID, userId);

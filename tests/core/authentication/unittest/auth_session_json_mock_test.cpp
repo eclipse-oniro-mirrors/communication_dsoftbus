@@ -832,11 +832,11 @@ HWTEST_F(AuthSessionJsonMockTest, PACK_USER_ID_CHECK_SUM_TEST_001, TestSize.Leve
     EXPECT_CALL(mocker, JSON_AddStringToObject)
         .WillOnce(Return(false))
         .WillRepeatedly(Return(true));
-    int32_t ret = PackUserIdCheckSum(&json, &nodeInfo);
+    int32_t ret = PackUserIdCheckSum(&json, &nodeInfo, NULL);
     EXPECT_NE(ret, SOFTBUS_OK);
-    ret = PackUserIdCheckSum(&json, &nodeInfo);
+    ret = PackUserIdCheckSum(&json, &nodeInfo, NULL);
     EXPECT_NE(ret, SOFTBUS_OK);
-    ret = PackUserIdCheckSum(&json, &nodeInfo);
+    ret = PackUserIdCheckSum(&json, &nodeInfo, NULL);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
@@ -2507,4 +2507,173 @@ HWTEST_F(AuthSessionJsonMockTest, OLD_VERSION_INVALID_ECTERNAL_AUTH_INFO_TEST_00
     EXPECT_FALSE(ret);
 }
 
+/*
+ * @tc.name: QUERY_CRED_ID_WITH_FALLBACK_TEST_001
+ * @tc.desc: accountHash is default account (isDefaultAccount=true), primary hits headlessAccountUid
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionJsonMockTest, QUERY_CRED_ID_WITH_FALLBACK_TEST_001, TestSize.Level1)
+{
+    int32_t localUserId = 1;
+    int32_t peerUserId = 2;
+    int32_t credType = ACCOUNT_RELATED;
+    char udidHash[UDID_HASH_LEN] = {0};
+    // 64-char hex string representing SHA-256 hash
+    const char *accountHash = "aabbccdd00112233445566778899aabbccddeeff00112233445566778899aabb";
+    NiceMock<AuthSessionJsonDepsInterfaceMock> mocker;
+    char *credIdResult = reinterpret_cast<char *>(SoftBusCalloc(1));
+    ASSERT_NE(credIdResult, nullptr);
+    EXPECT_CALL(mocker, ConvertHexStringToBytes).WillOnce(Return(SOFTBUS_OK));
+    // SoftBusGenerateStrHash returns OK, defaultAccountHash stays all-zero (matching peerAccountHash)
+    EXPECT_CALL(mocker, SoftBusGenerateStrHash).WillOnce(Return(SOFTBUS_OK));
+    // primaryAccountId = HEADLESS_ACCOUNT_UID, should hit on first call
+    EXPECT_CALL(mocker, IdServiceGetCredIdByCredType)
+        .WillOnce(Return(credIdResult));
+    char *ret = QueryCredIdWithFallback(localUserId, peerUserId, credType, udidHash, accountHash);
+    EXPECT_NE(ret, nullptr);
+    SoftBusFree(ret);
+}
+
+/*
+ * @tc.name: QUERY_CRED_ID_WITH_FALLBACK_TEST_002
+ * @tc.desc: accountHash is non-default (isDefaultAccount=false), primary hits accountHash
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionJsonMockTest, QUERY_CRED_ID_WITH_FALLBACK_TEST_002, TestSize.Level1)
+{
+    int32_t localUserId = 1;
+    int32_t peerUserId = 2;
+    int32_t credType = ACCOUNT_RELATED;
+    char udidHash[UDID_HASH_LEN] = {0};
+    const char *accountHash = "aabbccdd00112233445566778899aabbccddeeff00112233445566778899aabb";
+    NiceMock<AuthSessionJsonDepsInterfaceMock> mocker;
+    char *credIdResult = reinterpret_cast<char *>(SoftBusCalloc(1));
+    ASSERT_NE(credIdResult, nullptr);
+    EXPECT_CALL(mocker, ConvertHexStringToBytes).WillOnce(Return(SOFTBUS_OK));
+    // SoftBusGenerateStrHash fills defaultAccountHash with non-zero, so memcmp != 0 (isDefaultAccount=false)
+    uint8_t nonZeroHash[SHA_256_HASH_LEN] = { 0xFF };
+    EXPECT_CALL(mocker, SoftBusGenerateStrHash)
+        .WillOnce(DoAll(SetArrayArgument<2>(nonZeroHash, nonZeroHash + SHA_256_HASH_LEN), Return(SOFTBUS_OK)));
+    // primaryAccountId = accountHash (non-default), should hit on first call
+    EXPECT_CALL(mocker, IdServiceGetCredIdByCredType)
+        .WillOnce(Return(credIdResult));
+    char *ret = QueryCredIdWithFallback(localUserId, peerUserId, credType, udidHash, accountHash);
+    EXPECT_NE(ret, nullptr);
+    SoftBusFree(ret);
+}
+
+/*
+ * @tc.name: QUERY_CRED_ID_WITH_FALLBACK_TEST_003
+ * @tc.desc: primary miss, OHOS_ANONYMOUS_UID hits
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionJsonMockTest, QUERY_CRED_ID_WITH_FALLBACK_TEST_003, TestSize.Level1)
+{
+    int32_t localUserId = 1;
+    int32_t peerUserId = 2;
+    int32_t credType = ACCOUNT_RELATED;
+    char udidHash[UDID_HASH_LEN] = {0};
+    const char *accountHash = "aabbccdd00112233445566778899aabbccddeeff00112233445566778899aabb";
+    NiceMock<AuthSessionJsonDepsInterfaceMock> mocker;
+    char *credIdResult = reinterpret_cast<char *>(SoftBusCalloc(1));
+    ASSERT_NE(credIdResult, nullptr);
+    EXPECT_CALL(mocker, ConvertHexStringToBytes).WillOnce(Return(SOFTBUS_OK));
+    uint8_t nonZeroHash[SHA_256_HASH_LEN] = { 0xFF };
+    EXPECT_CALL(mocker, SoftBusGenerateStrHash)
+        .WillOnce(DoAll(SetArrayArgument<2>(nonZeroHash, nonZeroHash + SHA_256_HASH_LEN), Return(SOFTBUS_OK)));
+    // first call (accountHash) returns NULL, second (OHOS_ANONYMOUS_UID) hits
+    EXPECT_CALL(mocker, IdServiceGetCredIdByCredType)
+        .WillOnce(Return(nullptr))
+        .WillOnce(Return(credIdResult));
+    char *ret = QueryCredIdWithFallback(localUserId, peerUserId, credType, udidHash, accountHash);
+    EXPECT_NE(ret, nullptr);
+    SoftBusFree(ret);
+}
+
+/*
+ * @tc.name: QUERY_CRED_ID_WITH_FALLBACK_TEST_004
+ * @tc.desc: all fallbacks fail, returns NULL
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionJsonMockTest, QUERY_CRED_ID_WITH_FALLBACK_TEST_004, TestSize.Level1)
+{
+    int32_t localUserId = 1;
+    int32_t peerUserId = 2;
+    int32_t credType = ACCOUNT_RELATED;
+    char udidHash[UDID_HASH_LEN] = {0};
+    const char *accountHash = "aabbccdd00112233445566778899aabbccddeeff00112233445566778899aabb";
+    NiceMock<AuthSessionJsonDepsInterfaceMock> mocker;
+    EXPECT_CALL(mocker, ConvertHexStringToBytes).WillOnce(Return(SOFTBUS_OK));
+    uint8_t nonZeroHash[SHA_256_HASH_LEN] = { 0xFF };
+    EXPECT_CALL(mocker, SoftBusGenerateStrHash)
+        .WillOnce(DoAll(SetArrayArgument<2>(nonZeroHash, nonZeroHash + SHA_256_HASH_LEN), Return(SOFTBUS_OK)));
+    // all three calls return NULL
+    EXPECT_CALL(mocker, IdServiceGetCredIdByCredType)
+        .WillOnce(Return(nullptr))
+        .WillOnce(Return(nullptr))
+        .WillOnce(Return(nullptr));
+    char *ret = QueryCredIdWithFallback(localUserId, peerUserId, credType, udidHash, accountHash);
+    EXPECT_EQ(ret, nullptr);
+}
+
+/*
+ * @tc.name: QUERY_CRED_ID_WITH_FALLBACK_TEST_005
+ * @tc.desc: accountHash is NULL, skip primary, go directly to OHOS_ANONYMOUS_UID
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionJsonMockTest, QUERY_CRED_ID_WITH_FALLBACK_TEST_005, TestSize.Level1)
+{
+    int32_t localUserId = 1;
+    int32_t peerUserId = 2;
+    int32_t credType = ACCOUNT_RELATED;
+    char udidHash[UDID_HASH_LEN] = {0};
+    NiceMock<AuthSessionJsonDepsInterfaceMock> mocker;
+    char *credIdResult = reinterpret_cast<char *>(SoftBusCalloc(1));
+    ASSERT_NE(credIdResult, nullptr);
+    // accountHash is NULL, so ConvertHexStringToBytes and SoftBusGenerateStrHash not called
+    // primaryAccountId = NULL, skip to OHOS_ANONYMOUS_UID
+    EXPECT_CALL(mocker, IdServiceGetCredIdByCredType)
+        .WillOnce(Return(credIdResult));
+    char *ret = QueryCredIdWithFallback(localUserId, peerUserId, credType, udidHash, NULL);
+    EXPECT_NE(ret, nullptr);
+    SoftBusFree(ret);
+}
+
+/*
+ * @tc.name: QUERY_CRED_ID_WITH_FALLBACK_TEST_006
+ * @tc.desc: accountHash is invalid hex (ConvertHexStringToBytes fails), treated as non-default, uses accountHash
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthSessionJsonMockTest, QUERY_CRED_ID_WITH_FALLBACK_TEST_006, TestSize.Level1)
+{
+    int32_t localUserId = 1;
+    int32_t peerUserId = 2;
+    int32_t credType = ACCOUNT_RELATED;
+    char udidHash[UDID_HASH_LEN] = {0};
+    const char *accountHash = "invalid_hex";
+    NiceMock<AuthSessionJsonDepsInterfaceMock> mocker;
+    char *credIdResult = reinterpret_cast<char *>(SoftBusCalloc(1));
+    ASSERT_NE(credIdResult, nullptr);
+    // ConvertHexStringToBytes fails, validAccountHash set to NULL, isDefaultAccount stays false
+    EXPECT_CALL(mocker, ConvertHexStringToBytes).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    // SoftBusGenerateStrHash not called
+    // primaryAccountId = NULL (validAccountHash was set to NULL), skip to OHOS_ANONYMOUS_UID
+    EXPECT_CALL(mocker, IdServiceGetCredIdByCredType)
+        .WillOnce(Return(credIdResult));
+    char *ret = QueryCredIdWithFallback(localUserId, peerUserId, credType, udidHash, accountHash);
+    EXPECT_NE(ret, nullptr);
+    SoftBusFree(ret);
+}
 } // namespace OHOS

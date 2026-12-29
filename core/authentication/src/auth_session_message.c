@@ -149,8 +149,8 @@ SOFTBUS_VISIBILITY int32_t PostDeviceIdMessage(int64_t authSeq, const AuthSessio
     }
 }
 
-SOFTBUS_VISIBILITY
-int32_t ProcessDeviceIdMessage(AuthSessionInfo *info, const uint8_t *data, uint32_t len, int64_t authSeq)
+SOFTBUS_VISIBILITY int32_t ProcessDeviceIdMessage(AuthSessionInfo *info, const uint8_t *data, uint32_t len,
+    int64_t authSeq)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(info != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "info is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(data != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "data is NULL");
@@ -228,6 +228,7 @@ SOFTBUS_VISIBILITY int32_t PostDeviceInfoMessage(int64_t authSeq, const AuthSess
 {
     DfxRecordLnnPostDeviceInfoStart(authSeq, info);
     AUTH_CHECK_AND_RETURN_RET_LOGE(info != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "info is NULL");
+    AUTH_LOGD(AUTH_FSM, "connType=%{public}d", info->connInfo.type);
     char *msg = PackDeviceInfoMessage(&(info->connInfo), info->version, false, info->uuid, info);
     if (msg == NULL) {
         AUTH_LOGE(AUTH_FSM, "pack device info fail");
@@ -282,7 +283,8 @@ int32_t TryUpdateLaneResourceLaneId(AuthSessionInfo *info)
     AUTH_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, AUTH_FSM, "get local udid fail");
     uint64_t oldLaneId = GenerateLaneId(localUDID, info->connInfo.info.ipInfo.ip, LANE_HML_RAW);
     uint64_t newLaneId = GenerateLaneId(localUDID, info->nodeInfo.deviceInfo.deviceUdid, LANE_HML_RAW);
-    ret = UpdateLaneResourceLaneId(oldLaneId, newLaneId, info->nodeInfo.deviceInfo.deviceUdid);
+    ret = UpdateLaneResourceLaneId(oldLaneId, newLaneId, info->nodeInfo.deviceInfo.deviceUdid,
+        info->nodeInfo.networkId);
     AUTH_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, AUTH_FSM, "update lane resource laneid fail");
     ret = UpdateLaneBusinessInfoItem(oldLaneId, newLaneId);
     AUTH_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, AUTH_FSM, "update lane business info fail");
@@ -291,7 +293,8 @@ int32_t TryUpdateLaneResourceLaneId(AuthSessionInfo *info)
     return SOFTBUS_OK;
 }
 
-int32_t ProcessDeviceInfoMessage(int64_t authSeq, AuthSessionInfo *info, const uint8_t *data, uint32_t len)
+SOFTBUS_VISIBILITY int32_t ProcessDeviceInfoMessage(int64_t authSeq, AuthSessionInfo *info,
+    const uint8_t *data, uint32_t len)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(info != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "info is NULL");
     AUTH_CHECK_AND_RETURN_RET_LOGE(data != NULL, SOFTBUS_INVALID_PARAM, AUTH_FSM, "data is NULL");

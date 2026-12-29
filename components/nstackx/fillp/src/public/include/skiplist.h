@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,7 +15,9 @@
 
 #ifndef SKIPLIST_H
 #define SKIPLIST_H
+#include "lf_ring.h"
 #include "queue.h"
+#include "log.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,10 +31,12 @@ struct SkipListNode {
     void *item;                                       /* value */
     struct SkipListNode *forward[MAX_SKIPLIST_LEVEL]; /* level next */
     struct SkipListNode *pre[MAX_SKIPLIST_LEVEL];
+    /* [[VPPTECH-108][2016-05-03]] Added begin: 64 Bit Padding Re-Check */
     FILLP_INT level;
 #ifdef FILLP_64BIT_ALIGN
     FILLP_UINT8 padd[4];
 #endif
+    /* [[VPPTECH-108][2016-05-03]] Added End: 64 Bit Padding Re-Check */
 };
 
 struct SkipList {
@@ -58,7 +62,7 @@ struct SkipList {
 
     Output      : None
 
-    Return      : None
+    Return      : Node addr
 *******************************************************************************/
 static __inline struct SkipListNode *SkipListGetPop(struct SkipList *list)
 {
@@ -75,7 +79,7 @@ static __inline struct SkipListNode *SkipListGetPop(struct SkipList *list)
 
     Output      : None
 
-    Return      : None
+    Return      : Node addr
 *******************************************************************************/
 static __inline struct SkipListNode *SkipListGetTail(struct SkipList *list)
 {
@@ -123,10 +127,9 @@ FILLP_INT SkipListInsert(struct SkipList *list, void *item, struct SkipListNode 
 
     Output      : None
 
-    Return      : None
+    Return      : Value addr
 *******************************************************************************/
 void *SkipListPopValue(struct SkipList *list);
-
 
 /*******************************************************************************
     Function    : SkipListPopTail
@@ -137,10 +140,9 @@ void *SkipListPopValue(struct SkipList *list);
 
     Output      : None
 
-    Return      : None
+    Return      : Tail value addr
 *******************************************************************************/
 void *SkipListPopTail(struct SkipList *list);
-
 
 /*******************************************************************************
     Function    : SkiplistDestroy

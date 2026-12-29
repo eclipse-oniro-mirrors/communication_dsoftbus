@@ -350,7 +350,7 @@ SOFTBUS_VISIBILITY int32_t LnnFsmRemoveMessageByType(FsmStateMachine *fsm, int32
     return SOFTBUS_OK;
 }
 
-int32_t LnnFsmRemoveMessage(FsmStateMachine *fsm, int32_t msgType)
+SOFTBUS_VISIBILITY int32_t LnnFsmRemoveMessage(FsmStateMachine *fsm, int32_t msgType)
 {
     if (fsm == NULL || fsm->looper == NULL || fsm->looper->RemoveMessageCustom == NULL) {
         return SOFTBUS_INVALID_PARAM;

@@ -287,8 +287,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusEncryptData(AesGcmCipherKey *cipherKey, con
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t SoftBusEncryptDataWithSeq(AesGcmCipherKey *cipherKey, const unsigned char *input, uint32_t inLen,
-    unsigned char *encryptData, uint32_t *encryptLen, int32_t seqNum)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusEncryptDataWithSeq(AesGcmCipherKey *cipherKey, const unsigned char *input,
+    uint32_t inLen, unsigned char *encryptData, uint32_t *encryptLen, int32_t seqNum)
 {
     if (cipherKey == NULL || input == NULL || inLen == 0 || encryptData == NULL || encryptLen == NULL ||
         inLen >= UINT32_MAX - OVERHEAD_LEN) {
@@ -330,8 +330,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDecryptData(AesGcmCipherKey *cipherKey, con
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDecryptDataWithSeq(AesGcmCipherKey *cipherKey, const unsigned char *input, uint32_t inLen,
-    unsigned char *decryptData, uint32_t *decryptLen, int32_t seqNum)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDecryptDataWithSeq(AesGcmCipherKey *cipherKey, const unsigned char *input,
+    uint32_t inLen, unsigned char *decryptData, uint32_t *decryptLen, int32_t seqNum)
 {
     (void)seqNum;
     return SoftBusDecryptData(cipherKey, input, inLen, decryptData, decryptLen);

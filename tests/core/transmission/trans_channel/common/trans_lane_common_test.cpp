@@ -700,7 +700,8 @@ HWTEST_F(TransLaneCommonTest, TransBuildTransOpenChannelStartEvent001, TestSize.
     AppInfo *appInfo = TestCreateAppInfo();
     EXPECT_NE(appInfo, nullptr);
     NodeInfo nodeInfo;
-    (void)memcpy_s(nodeInfo.masterUdid, TEST_LEN, TEST_IP, TEST_LEN);
+    (void)memset_s(&nodeInfo, sizeof(nodeInfo), 0, sizeof(nodeInfo));
+    (void)strcpy_s(nodeInfo.masterUdid, sizeof(nodeInfo.masterUdid), TEST_IP);
     (void)memset_s(&extra, sizeof(extra), 0, sizeof(extra));
     int32_t peerRet = SOFTBUS_OK;
     TransBuildTransOpenChannelStartEvent(nullptr, appInfo, &nodeInfo, peerRet);
@@ -1041,5 +1042,194 @@ HWTEST_F(TransLaneCommonTest, SetUdpChannelCapabilityTest001, TestSize.Level1)
     EXPECT_EQ(value, 2);
     SetUdpChannelCapability(false, &value, 1);
     EXPECT_EQ(value, 0);
+}
+
+/*
+ * @tc.name: TransSetSocketChannelStateExpectCancelBySession001
+ * @tc.desc: test TransSetSocketChannelStateExpectCancelBySession returns SOFTBUS_OK and
+ *           updates the state when the socket record exists and is not cancelled
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransSetSocketChannelStateExpectCancelBySession001, TestSize.Level1)
+{
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, TransGetUidAndPid).WillRepeatedly(Return(SOFTBUS_TRANS_BAD_KEY));
+
+    int32_t ret = TransSetSocketChannelStateExpectCancelBySession(nullptr, TEST_SESSION_ID, CORE_SESSION_STATE_INIT);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_INVALID_SESSION_NAME);
+    ret = TransSetSocketChannelStateExpectCancelBySession(
+        TEST_SESSION_NAME, TEST_INVALID_SESSION_ID, CORE_SESSION_STATE_INIT);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_INVALID_SESSION_ID);
+
+    ret = TransSocketLaneMgrInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = TransAddSocketChannelInfo(
+        TEST_SESSION_NAME, TEST_SESSION_ID, TEST_CHANNEL_ID, CHANNEL_TYPE_TCP_DIRECT, CORE_SESSION_STATE_INIT);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ret = TransSetSocketChannelStateExpectCancelBySession(
+        TEST_SESSION_NAME, TEST_SESSION_ID, CORE_SESSION_STATE_WAIT_LANE);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    CoreSessionState state = CORE_SESSION_STATE_INIT;
+    ret = TransGetSocketChannelStateBySession(TEST_SESSION_NAME, TEST_SESSION_ID, &state);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(state, CORE_SESSION_STATE_WAIT_LANE);
+
+    ret = TransDeleteSocketChannelInfoBySession(TEST_SESSION_NAME, TEST_SESSION_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransSetSocketChannelStateExpectCancelBySession002
+ * @tc.desc: test TransSetSocketChannelStateExpectCancelBySession keeps CANCELLING state and
+ *           returns SOFTBUS_TRANS_STOP_BIND_BY_CANCEL when the socket is cancelled concurrently
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransSetSocketChannelStateExpectCancelBySession002, TestSize.Level1)
+{
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, TransGetUidAndPid).WillRepeatedly(Return(SOFTBUS_TRANS_BAD_KEY));
+
+    int32_t ret = TransSocketLaneMgrInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = TransAddSocketChannelInfo(
+        TEST_SESSION_NAME, TEST_SESSION_ID, TEST_CHANNEL_ID, CHANNEL_TYPE_TCP_DIRECT, CORE_SESSION_STATE_WAIT_LANE);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* Simulate a concurrent Shutdown marking the socket CANCELLING. */
+    ret = TransSetSocketChannelStateBySession(TEST_SESSION_NAME, TEST_SESSION_ID, CORE_SESSION_STATE_CANCELLING);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* The open-channel flow must not overwrite CANCELLING with LAN_COMPLETE. */
+    ret = TransSetSocketChannelStateExpectCancelBySession(
+        TEST_SESSION_NAME, TEST_SESSION_ID, CORE_SESSION_STATE_LAN_COMPLETE);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_STOP_BIND_BY_CANCEL);
+    CoreSessionState state = CORE_SESSION_STATE_INIT;
+    ret = TransGetSocketChannelStateBySession(TEST_SESSION_NAME, TEST_SESSION_ID, &state);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(state, CORE_SESSION_STATE_CANCELLING);
+
+    ret = TransDeleteSocketChannelInfoBySession(TEST_SESSION_NAME, TEST_SESSION_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: TransSetSocketChannelStateExpectCancelBySession003
+ * @tc.desc: test TransSetSocketChannelStateExpectCancelBySession returns SOFTBUS_NOT_FIND
+ *           when the socket record has been deleted by a concurrent close
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransSetSocketChannelStateExpectCancelBySession003, TestSize.Level1)
+{
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, TransGetUidAndPid).WillRepeatedly(Return(SOFTBUS_TRANS_BAD_KEY));
+
+    int32_t ret = TransSocketLaneMgrInit();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    /* No record added for TEST_NEW_SESSION_ID: the record has been deleted by a concurrent close. */
+    ret = TransSetSocketChannelStateExpectCancelBySession(
+        TEST_SESSION_NAME, TEST_NEW_SESSION_ID, CORE_SESSION_STATE_LAN_COMPLETE);
+    EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
+}
+
+/*
+ * @tc.name: TransGetLaneTransTypeBySessionTest002
+ * @tc.desc: null attr, unsupported data type and all stream types branches
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransGetLaneTransTypeBySessionTest002, TestSize.Level1)
+{
+    SessionAttribute attr;
+    SessionParam param;
+    (void)memset_s(&attr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+
+    EXPECT_EQ(LANE_T_BUTT, TransGetLaneTransTypeBySession(nullptr));
+    EXPECT_EQ(LANE_T_BUTT, TransGetLaneTransTypeBySession(&param));
+
+    param.attr = &attr;
+    attr.dataType = TYPE_MESSAGE;
+    EXPECT_EQ(LANE_T_MSG, TransGetLaneTransTypeBySession(&param));
+    attr.dataType = TYPE_BYTES;
+    EXPECT_EQ(LANE_T_BYTE, TransGetLaneTransTypeBySession(&param));
+    attr.dataType = TYPE_FILE;
+    EXPECT_EQ(LANE_T_FILE, TransGetLaneTransTypeBySession(&param));
+
+    attr.dataType = TYPE_STREAM;
+    attr.attr.streamAttr.streamType = RAW_STREAM;
+    EXPECT_EQ(LANE_T_RAW_STREAM, TransGetLaneTransTypeBySession(&param));
+    attr.attr.streamAttr.streamType = COMMON_VIDEO_STREAM;
+    EXPECT_EQ(LANE_T_COMMON_VIDEO, TransGetLaneTransTypeBySession(&param));
+    attr.attr.streamAttr.streamType = COMMON_AUDIO_STREAM;
+    EXPECT_EQ(LANE_T_COMMON_VOICE, TransGetLaneTransTypeBySession(&param));
+    attr.attr.streamAttr.streamType = -1;
+    EXPECT_EQ(LANE_T_BUTT, TransGetLaneTransTypeBySession(&param));
+
+    attr.dataType = -1;
+    EXPECT_EQ(LANE_T_BUTT, TransGetLaneTransTypeBySession(&param));
+}
+
+/*
+ * @tc.name: TransCommonGetLocalConfigTest002
+ * @tc.desc: invalid channel type or business type returns SOFTBUS_INVALID_PARAM
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransCommonGetLocalConfigTest002, TestSize.Level1)
+{
+    uint32_t len = 0;
+    int32_t ret = TransCommonGetLocalConfig(CHANNEL_TYPE_BUTT, BUSINESS_TYPE_BUTT, &len);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = TransCommonGetLocalConfig(-1, BUSINESS_TYPE_BYTE, &len);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    EXPECT_EQ(0u, len);
+}
+
+/*
+ * @tc.name: IsPeerDeviceLegacyOsTest001
+ * @tc.desc: OH_OS_TYPE is not legacy, other os type is legacy
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, IsPeerDeviceLegacyOsTest001, TestSize.Level1)
+{
+    EXPECT_FALSE(IsPeerDeviceLegacyOs(OH_OS_TYPE));
+    EXPECT_TRUE(IsPeerDeviceLegacyOs(OH_OS_TYPE + 1));
+    EXPECT_TRUE(IsPeerDeviceLegacyOs(-1));
+}
+
+/*
+ * @tc.name: TransCheckServerPermissionTest001
+ * @tc.desc: mismatched serviceId session name is denied and matched serviceId names are allowed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransCheckServerPermissionTest001, TestSize.Level1)
+{
+    int32_t ret = TransCheckServerPermission("serviceId_1", "abc");
+    EXPECT_EQ(SOFTBUS_PERMISSION_SERVER_DENIED, ret);
+    ret = TransCheckServerPermission("abc", "serviceId_2");
+    EXPECT_EQ(SOFTBUS_PERMISSION_SERVER_DENIED, ret);
+    ret = TransCheckServerPermission("serviceId_1", "serviceId_2");
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransCheckServerPermission("abc", "def");
+    EXPECT_TRUE(ret == SOFTBUS_OK || ret == SOFTBUS_PERMISSION_SERVER_DENIED);
+}
+
+/*
+ * @tc.name: TransGetDeviceStateTest001
+ * @tc.desc: null networkId returns DEVICE_STATE_INVALID and valid networkId does not crash
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLaneCommonTest, TransGetDeviceStateTest001, TestSize.Level1)
+{
+    EXPECT_EQ(DEVICE_STATE_INVALID, TransGetDeviceState(nullptr));
+    EXPECT_NO_FATAL_FAILURE(TransGetDeviceState("1234567890abcdef1234567890abcdef"));
 }
 } // namespace OHOS

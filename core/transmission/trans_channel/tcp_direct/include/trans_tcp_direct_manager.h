@@ -32,6 +32,7 @@ extern "C" {
 
 #define MAGIC_NUMBER 0xBABEFACE
 #define MODULE_SESSION 6
+#define MODULE_CSN_SESSION 7
 #define FLAG_REQUEST 0
 #define FLAG_REPLY 1
 #define FLAG_WIFI 0
@@ -43,6 +44,7 @@ extern "C" {
 #define FLAG_SESSION_KEY 64
 #define FLAG_SLE 64
 #define FLAG_EXTERNAL_DEVICE 128
+#define FLAG_CSN 256
 #define AUTH_CONN_SERVER_SIDE 0x01
 
 typedef struct {

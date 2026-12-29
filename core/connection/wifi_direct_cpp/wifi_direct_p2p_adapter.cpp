@@ -27,7 +27,7 @@
 #include "utils/wifi_direct_utils.h"
 
 namespace OHOS::SoftBus {
-WifiDirectP2pAdapter *WifiDirectP2pAdapter::GetInstance()
+SOFTBUS_DEFAULT_USED_EXPORT WifiDirectP2pAdapter *WifiDirectP2pAdapter::GetInstance()
 {
     static WifiDirectP2pAdapter instance;
     return &instance;
@@ -51,7 +51,7 @@ void WifiDirectP2pAdapter::Listener(BroadcastReceiverAction action, const struct
 }
 
 static bool g_wifiDirectP2pAdapterInit = false;
-void WifiDirectP2pAdapter::Init()
+SOFTBUS_DEFAULT_USED_EXPORT void WifiDirectP2pAdapter::Init()
 {
     if (g_wifiDirectP2pAdapterInit) {
         return;
@@ -96,6 +96,20 @@ int WifiDirectP2pAdapter::SetGroupOwnerResult(std::string groupConfig, struct Gr
     return SOFTBUS_OK;
 }
 
+void WifiDirectP2pAdapter::SetWifiConfigInfo(const struct GroupOwnerConfig *config)
+{
+    if (config->wifiConfigInfoLen > 0 && config->wifiConfigInfoLen <= WIFI_CONFIG_INFO_MAX_LEN) {
+        int32_t cfgRet = P2pAdapter::SetPeerWifiConfigInfo(
+            std::string(config->wifiConfigInfo, config->wifiConfigInfoLen));
+        if (cfgRet != SOFTBUS_OK) {
+            CONN_LOGW(CONN_WIFI_DIRECT, "set peer wifi config info fail, ret=%{public}d, continue", cfgRet);
+        }
+    } else if (config->wifiConfigInfoLen > WIFI_CONFIG_INFO_MAX_LEN) {
+        CONN_LOGW(CONN_WIFI_DIRECT, "wifiConfigInfoLen=%{public}d exceeds max, skip",
+            config->wifiConfigInfoLen);
+    }
+}
+
 int WifiDirectP2pAdapter::CreateGroup(const struct GroupOwnerConfig *config, struct GroupOwnerResult *result)
 {
     CONN_CHECK_AND_RETURN_RET_LOGE(config != nullptr, SOFTBUS_INVALID_PARAM, CONN_WIFI_DIRECT, "config is null");
@@ -106,6 +120,8 @@ int WifiDirectP2pAdapter::CreateGroup(const struct GroupOwnerConfig *config, str
         return SOFTBUS_OK;
     });
     CONN_CHECK_AND_RETURN_RET_LOGE(p2pEnable, SOFTBUS_P2P_NOT_SUPPORT, CONN_WIFI_DIRECT, "p2p is not enable");
+
+    SetWifiConfigInfo(config);
 
     auto freq = WifiDirectUtils::ChannelToFrequency(P2pAdapter::GetRecommendChannel());
     CONN_CHECK_AND_RETURN_RET_LOGE(freq != FREQUENCY_INVALID,
@@ -271,6 +287,7 @@ int WifiDirectP2pAdapter::CheckRoleAndProcess(
     }
 }
 
+SOFTBUS_DEFAULT_USED_EXPORT
 int32_t WifiDirectP2pAdapter::ConnCreateGoOwner(const char *pkgName, const struct GroupOwnerConfig *config,
     struct GroupOwnerResult *result, GroupOwnerDestroyListener listener)
 {
@@ -310,7 +327,7 @@ int32_t WifiDirectP2pAdapter::ConnCreateGoOwner(const char *pkgName, const struc
     return SOFTBUS_OK;
 }
 
-void WifiDirectP2pAdapter::ConnDestroyGoOwner(const char *pkgName)
+SOFTBUS_DEFAULT_USED_EXPORT void WifiDirectP2pAdapter::ConnDestroyGoOwner(const char *pkgName)
 {
     CONN_CHECK_AND_RETURN_LOGE(pkgName != nullptr, CONN_WIFI_DIRECT, "pkgName is null");
     {

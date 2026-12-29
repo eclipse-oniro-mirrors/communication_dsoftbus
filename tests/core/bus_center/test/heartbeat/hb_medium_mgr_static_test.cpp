@@ -182,11 +182,12 @@ HWTEST_F(HeartBeatMediumStaticTest, HbIsNeedReAuthTest_01, TestSize.Level1)
     char newAccountHash[] = "newAccountHash";
     hbResp.userIdCheckSum[0] = 11;
     EXPECT_NO_FATAL_FAILURE(UpdateUserIdCheckSum(nullptr, nullptr));
-    bool ret = HbIsNeedReAuth(&nodeInfo, newAccountHash, &hbResp);
+    int32_t outLocalUserId = 0;
+    bool ret = HbIsNeedReAuth(&nodeInfo, newAccountHash, 0, &outLocalUserId);
     EXPECT_TRUE(ret);
     EXPECT_NO_FATAL_FAILURE(UpdateUserIdCheckSum(&deviceInfo, &hbResp));
     EXPECT_EQ(strcpy_s(nodeInfo.accountHash, sizeof(newAccountHash), newAccountHash), EOK);
-    ret = HbIsNeedReAuth(&nodeInfo, newAccountHash, &hbResp);
+    ret = HbIsNeedReAuth(&nodeInfo, newAccountHash, 0, &outLocalUserId);
     EXPECT_FALSE(ret);
 }
 

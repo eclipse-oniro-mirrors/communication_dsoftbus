@@ -63,8 +63,8 @@ SOFTBUS_VISIBILITY int32_t TransTdcGetUidAndPid(const char *sessionName, int32_t
     return g_channelCb.GetUidAndPidBySessionName(sessionName, uid, pid);
 }
 
-SOFTBUS_VISIBILITY
-int32_t TransTdcOnMsgReceived(const char *pkgName, int32_t pid, int32_t channelId, TransReceiveData *receiveData)
+SOFTBUS_VISIBILITY int32_t TransTdcOnMsgReceived(const char *pkgName, int32_t pid, int32_t channelId,
+    TransReceiveData *receiveData)
 {
     return g_channelCb.OnDataReceived(pkgName, pid, channelId, CHANNEL_TYPE_TCP_DIRECT, receiveData);
 }

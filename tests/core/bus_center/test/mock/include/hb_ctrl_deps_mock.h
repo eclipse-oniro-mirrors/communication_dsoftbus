@@ -40,6 +40,7 @@ public:
     virtual ConnectionAddrType LnnConvertHbTypeToConnAddrType(LnnHeartbeatType type) = 0;
     virtual bool IsEnableSoftBusHeartbeat(void) = 0;
     virtual void LnnUpdateOhosAccount(UpdateAccountReason reason) = 0;
+    virtual int32_t LnnHbMediumMgrInit(void) = 0;
     virtual int32_t LnnHbMediumMgrSetParam(void *param) = 0;
     virtual bool LnnIsLocalSupportBurstFeature(void) = 0;
     virtual int32_t AuthSendKeepaliveOption(const char *uuid, ModeCycle cycle) = 0;
@@ -58,6 +59,7 @@ public:
     MOCK_METHOD1(LnnConvertHbTypeToConnAddrType, ConnectionAddrType(LnnHeartbeatType));
     MOCK_METHOD0(IsEnableSoftBusHeartbeat, bool(void));
     MOCK_METHOD1(LnnUpdateOhosAccount, void(UpdateAccountReason));
+    MOCK_METHOD0(LnnHbMediumMgrInit, int32_t(void));
     MOCK_METHOD1(LnnHbMediumMgrSetParam, int32_t(void *));
     MOCK_METHOD0(LnnIsLocalSupportBurstFeature, bool(void));
     MOCK_METHOD2(AuthSendKeepaliveOption, int32_t(const char *, ModeCycle));

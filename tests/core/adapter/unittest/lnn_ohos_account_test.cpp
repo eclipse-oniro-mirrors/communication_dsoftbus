@@ -63,66 +63,83 @@ HWTEST_F(LNNOhosAccountTest, LNN_GET_OHOS_ACCOUNT_INFO_001, TestSize.Level1)
 }
 
 /*
- * @tc.name: LnnGetOhosAccountInfoByUserIdTest_001
- * @tc.desc: Return SOFTBUS_INVALID_PARAM when accountHash buffer is nullptr with valid userId and len
+ * @tc.name: LnnGetAccountIdByUserId_Test_001
+ * @tc.desc: Test LnnGetAccountIdByUserId with null accountId returns SOFTBUS_INVALID_PARAM
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
  */
-HWTEST_F(LNNOhosAccountTest, LnnGetOhosAccountInfoByUserIdTest_001, TestSize.Level1)
+HWTEST_F(LNNOhosAccountTest, LnnGetAccountIdByUserId_Test_001, TestSize.Level1)
 {
     int32_t userId = 100;
+    int64_t *accountId = nullptr;
+    uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
+    int32_t ret = LnnGetAccountIdByUserId(userId, accountId, accountHash, SHA_256_HASH_LEN);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LnnGetAccountIdByUserId_Test_002
+ * @tc.desc: Test LnnGetAccountIdByUserId with null accountHash returns SOFTBUS_INVALID_PARAM
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(LNNOhosAccountTest, LnnGetAccountIdByUserId_Test_002, TestSize.Level1)
+{
+    int32_t userId = 100;
+    int64_t accountId = 0;
     uint8_t *accountHash = nullptr;
-    uint32_t len = SHA_256_HASH_LEN;
-    int32_t ret = LnnGetOhosAccountInfoByUserId(userId, accountHash, len);
+    int32_t ret = LnnGetAccountIdByUserId(userId, &accountId, accountHash, SHA_256_HASH_LEN);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
 
 /*
- * @tc.name: LnnGetOhosAccountInfoByUserIdTest_002
- * @tc.desc: Return SOFTBUS_INVALID_PARAM when len is 0 with valid userId and accountHash buffer
+ * @tc.name: LnnGetAccountIdByUserId_Test_003
+ * @tc.desc: Test LnnGetAccountIdByUserId with invalid len returns SOFTBUS_INVALID_PARAM
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
  */
-HWTEST_F(LNNOhosAccountTest, LnnGetOhosAccountInfoByUserIdTest_002, TestSize.Level1)
+HWTEST_F(LNNOhosAccountTest, LnnGetAccountIdByUserId_Test_003, TestSize.Level1)
 {
     int32_t userId = 100;
+    int64_t accountId = 0;
     uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
-    uint32_t len = 0;
-    int32_t ret = LnnGetOhosAccountInfoByUserId(userId, accountHash, len);
+    int32_t ret = LnnGetAccountIdByUserId(userId, &accountId, accountHash, SHA_256_HASH_LEN - 1);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
 
 /*
- * @tc.name: LnnGetOhosAccountInfoByUserIdTest_003
- * @tc.desc: Return SOFTBUS_INVALID_PARAM when userId is 0 with valid accountHash buffer and len
+ * @tc.name: LnnGetAccountIdByUserId_Test_004
+ * @tc.desc: Test LnnGetAccountIdByUserId with userId <= 0 returns SOFTBUS_INVALID_PARAM
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
  */
-HWTEST_F(LNNOhosAccountTest, LnnGetOhosAccountInfoByUserIdTest_003, TestSize.Level1)
+HWTEST_F(LNNOhosAccountTest, LnnGetAccountIdByUserId_Test_004, TestSize.Level1)
 {
-    int32_t userId = 0;
+    int32_t userId = -1;
+    int64_t accountId = 0;
     uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
-    uint32_t len = SHA_256_HASH_LEN;
-    int32_t ret = LnnGetOhosAccountInfoByUserId(userId, accountHash, len);
+    int32_t ret = LnnGetAccountIdByUserId(userId, &accountId, accountHash, SHA_256_HASH_LEN);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
 
 /*
- * @tc.name: LnnGetOhosAccountInfoByUserIdTest_004
- * @tc.desc: Return SOFTBUS_ERR when GetOsAccountIdByUserId fails and SOFTBUS_OK when GetOsAccountIdByUserId succeeds
+ * @tc.name: LnnGetAccountIdByUserId_Test_005
+ * @tc.desc: Test LnnGetAccountIdByUserId with valid params (returns MEM_ERR from real adapter)
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
  */
-HWTEST_F(LNNOhosAccountTest, LnnGetOhosAccountInfoByUserIdTest_004, TestSize.Level1)
+HWTEST_F(LNNOhosAccountTest, LnnGetAccountIdByUserId_Test_005, TestSize.Level1)
 {
     int32_t userId = 100;
+    int64_t accountId = 0;
     uint8_t accountHash[SHA_256_HASH_LEN] = { 0 };
-    uint32_t len = SHA_256_HASH_LEN;
-    int32_t ret = LnnGetOhosAccountInfoByUserId(userId, accountHash, len);
+    int32_t ret = LnnGetAccountIdByUserId(userId, &accountId, accountHash, SHA_256_HASH_LEN);
     EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
-} // namespace OHOS
 }
+
+} // namespace OHOS

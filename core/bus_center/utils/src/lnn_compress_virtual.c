@@ -19,13 +19,13 @@
 #include "softbus_def.h"
 
 /* compress data by GZIP  */
-int32_t DataCompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT int32_t DataCompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
 {
     return SOFTBUS_OK;
 }
 
 /* decompress data by GZIP */
-SOFTBUS_VISIBILITY int32_t DataDecompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT int32_t DataDecompress(uint8_t *in, uint32_t inLen, uint8_t **out, uint32_t *outLen)
 {
     return SOFTBUS_OK;
 }

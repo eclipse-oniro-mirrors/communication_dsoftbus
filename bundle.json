@@ -87,7 +87,9 @@
       "dsoftbus_feature_lnn_ledger_ext",
       "dsoftbus_feature_trans_io_uring",
       "dsoftbus_feature_lnn_push",
-      "dsoftbus_feature_multi_foreground_user"
+      "dsoftbus_feature_multi_foreground_user",
+      "dsoftbus_feature_qos_boost",
+      "dsoftbus_feature_lnn_multi_netif"
     ],
     "rom": "3000KB",
     "ram": "40MB",
@@ -113,6 +115,7 @@
         "init",
         "ipc",
         "openssl",
+        "openhitls",
         "os_account",
         "relational_store",
         "c_utils",
@@ -141,13 +144,15 @@
         "taihe_ffi_gen",
         "hdf_core",
         "drivers_interface_udx",
-        "drivers_interface_usb"
+        "drivers_interface_usb",
+        "qos_manager"
       ],
       "third_party": [
         "cJSON",
         "json",
         "mbedtls",
         "openssl",
+        "openhitls",
         "bounds_checking_function",
         "sqlite",
         "zlib",

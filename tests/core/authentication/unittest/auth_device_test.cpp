@@ -885,7 +885,7 @@ HWTEST_F(AuthDeviceTest, AUTH_DEVICE_GET_VERSION_TEST_003, TestSize.Level1)
  */
 HWTEST_F(AuthDeviceTest, AUTH_DEVICE_NOT_TRUST_TEST_001, TestSize.Level1)
 {
-    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(nullptr));
+    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(nullptr, 0));
 }
 
 /*
@@ -897,7 +897,7 @@ HWTEST_F(AuthDeviceTest, AUTH_DEVICE_NOT_TRUST_TEST_001, TestSize.Level1)
  */
 HWTEST_F(AuthDeviceTest, AUTH_DEVICE_NOT_TRUST_TEST_002, TestSize.Level1)
 {
-    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(""));
+    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust("", 0));
 }
 
 /*
@@ -911,7 +911,7 @@ HWTEST_F(AuthDeviceTest, AUTH_DEVICE_NOT_TRUST_TEST_003, TestSize.Level1)
 {
     NiceMock<AuthDeviceDepsInterfaceMock> mock;
     EXPECT_CALL(mock, LnnGetNetworkIdByUdid).WillOnce(Return(SOFTBUS_NOT_FIND));
-    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(TEST_UDID));
+    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(TEST_UDID, 0));
 }
 
 /*
@@ -931,7 +931,27 @@ HWTEST_F(AuthDeviceTest, AUTH_DEVICE_NOT_TRUST_TEST_004, TestSize.Level1)
     EXPECT_CALL(mock, LnnHbOnTrustedRelationReduced).Times(1);
     EXPECT_CALL(mock, AuthRemoveDeviceKeyByUdidPacked).Times(1);
     EXPECT_CALL(mock, LnnRequestLeaveSpecific).WillOnce(Return(SOFTBUS_OK));
-    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(TEST_UDID));
+    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(TEST_UDID, 0));
+}
+
+/*
+ * @tc.name: AUTH_DEVICE_NOT_TRUST_TEST_005
+ * @tc.desc: Test AuthDeviceNotTrust with invalid localUserId falls back to delete by udid
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthDeviceTest, AUTH_DEVICE_NOT_TRUST_TEST_005, TestSize.Level1)
+{
+    NiceMock<AuthDeviceDepsInterfaceMock> mock;
+    EXPECT_CALL(mock, LnnGetNetworkIdByUdid).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, RemoveNotPassedAuthManagerByUdid).Times(1);
+    EXPECT_CALL(mock, AuthSessionHandleDeviceNotTrusted).Times(1);
+    EXPECT_CALL(mock, LnnDeleteSpecificTrustedDevInfo).Times(1);
+    EXPECT_CALL(mock, LnnHbOnTrustedRelationReduced).Times(1);
+    EXPECT_CALL(mock, AuthRemoveDeviceKeyByUdidPacked).Times(1);
+    EXPECT_CALL(mock, LnnRequestLeaveSpecific).WillOnce(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(AuthDeviceNotTrust(TEST_UDID, AUTH_INVALID_USER_ID));
 }
 
 /*
@@ -1476,7 +1496,8 @@ HWTEST_F(AuthDeviceTest, AUTH_START_CONN_VERIFY_TEST_001, TestSize.Level1)
     (void)memset_s(&cb, sizeof(cb), 0, sizeof(cb));
     AuthConnInfo connInfo;
     (void)memset_s(&connInfo, sizeof(connInfo), 0, sizeof(connInfo));
-    EXPECT_EQ(AuthStartConnVerify(nullptr, TEST_REQUEST_ID, &cb, AUTH_MODULE_LNN, true), SOFTBUS_INVALID_PARAM);
+    AuthConnVerifyParam connVerifyParam = {.module = AUTH_MODULE_LNN, .isFastAuth = true};
+    EXPECT_EQ(AuthStartConnVerify(nullptr, TEST_REQUEST_ID, &cb, &connVerifyParam), SOFTBUS_INVALID_PARAM);
 }
 
 /*
@@ -1639,6 +1660,32 @@ HWTEST_F(AuthDeviceTest, ON_DEVICE_NOT_TRUSTED_TEST_002, TestSize.Level1)
 {
     NiceMock<AuthDeviceDepsInterfaceMock> mock;
     int32_t localUserId = 100;
+    g_callbackCalled = false;
+    g_verifyListener.onDeviceNotTrusted = CallbackDeviceNotTrusted;
+    EXPECT_CALL(mock, RemoveNotPassedAuthManagerByUdid).Times(1);
+    EXPECT_CALL(mock, AuthSessionHandleDeviceNotTrusted).Times(1);
+    EXPECT_CALL(mock, DpHasAccessControlProfile(_, false, localUserId)).WillOnce(Return(false));
+    EXPECT_CALL(mock, LnnDeleteLinkFinderInfo).Times(1);
+    EXPECT_CALL(mock, DpHasAccessControlProfile(_, true, localUserId)).WillOnce(Return(false));
+    EXPECT_CALL(mock, LnnDeleteSpecificTrustedDevInfo).Times(1);
+    EXPECT_CALL(mock, LnnHbOnTrustedRelationReduced).Times(1);
+    EXPECT_CALL(mock, AuthRemoveDeviceKeyByUdidPacked).Times(1);
+    EXPECT_NO_FATAL_FAILURE(OnDeviceNotTrusted(TEST_UDID, localUserId, HICHAIN_DEVICE));
+    EXPECT_TRUE(g_callbackCalled);
+    g_verifyListener.onDeviceNotTrusted = nullptr;
+}
+
+/*
+ * @tc.name: ON_DEVICE_NOT_TRUSTED_TEST_003
+ * @tc.desc: Test OnDeviceNotTrusted with invalid localUserId falls back to delete by udid
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthDeviceTest, ON_DEVICE_NOT_TRUSTED_TEST_003, TestSize.Level1)
+{
+    NiceMock<AuthDeviceDepsInterfaceMock> mock;
+    int32_t localUserId = AUTH_INVALID_USER_ID;
     g_callbackCalled = false;
     g_verifyListener.onDeviceNotTrusted = CallbackDeviceNotTrusted;
     EXPECT_CALL(mock, RemoveNotPassedAuthManagerByUdid).Times(1);

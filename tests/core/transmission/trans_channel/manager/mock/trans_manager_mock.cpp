@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2024-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "softbus_error_code.h"
 #include "trans_manager_mock.h"
 
 using namespace testing;
@@ -89,7 +90,11 @@ int32_t TransProxyGetConnOptionByChanId(int32_t channelId, ConnectOption *connOp
 
 int32_t TransGetUidAndPid(const char *sessionName, int32_t *uid, int32_t *pid)
 {
-    return GetTransManagerInterface()->TransGetUidAndPid(sessionName, uid, pid);
+    TransManagerInterface *mock = GetTransManagerInterface();
+    if (mock == nullptr) {
+        return SOFTBUS_TRANS_SESSION_NAME_NO_EXIST;
+    }
+    return mock->TransGetUidAndPid(sessionName, uid, pid);
 }
 
 int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len)

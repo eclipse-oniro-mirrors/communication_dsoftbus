@@ -54,6 +54,7 @@ typedef struct {
 typedef struct {
     ListNode node;
     int32_t channelId;
+    int32_t peerChannelId;
     int32_t businessType;
     int32_t connectType;
     char myIp[IP_LEN];
@@ -155,6 +156,10 @@ int32_t TransGetPkgNameByChanId(int32_t channelId, char *pkgName);
 int32_t UpdateAccessInfoById(int32_t channelId, const AccessInfo *accessInfo);
 
 int32_t TransGetTdcChannelById(int32_t channelId, TcpChannelInfo *channel);
+
+int32_t TransGetTcpChannelByPeerId(int32_t peerChannelId, int32_t *localChannelId);
+
+int32_t TransSetTcpChannelPeerId(int32_t channelId, int32_t peerChannelId);
 
 int32_t TransTdcGetWakeUpInfo(int32_t channelId, char *uuid, int32_t uuidLen, bool *needFastWakeUp);
 

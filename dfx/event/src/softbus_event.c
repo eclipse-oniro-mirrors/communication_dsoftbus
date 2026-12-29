@@ -15,6 +15,12 @@
 
 #include "softbus_event.h"
 
+#ifndef DSOFTBUS_TEST_BUILD
+#define SOFTBUS_SYMBOL_EXPORT __attribute__((visibility("default"), used, noinline))
+#else
+#define SOFTBUS_SYMBOL_EXPORT
+#endif
+
 #include "comm_log.h"
 #include "convert/conn_audit_converter.h"
 #include "convert/conn_event_converter.h"
@@ -163,7 +169,7 @@ static void WriteSoftbusEvent(SoftbusEventModule module, SoftbusEventForm *form)
     HiSysEventParamsFree(params, size);
 }
 
-void SoftbusEventInner(SoftbusEventModule module, SoftbusEventForm *form)
+SOFTBUS_SYMBOL_EXPORT void SoftbusEventInner(SoftbusEventModule module, SoftbusEventForm *form)
 {
     if (form == NULL) {
         return;
@@ -215,7 +221,7 @@ static void WriteSoftbusAudit(SoftbusEventModule module, SoftbusEventForm *form)
     HiSysEventParamsFree(params, size);
 }
 
-void SoftbusAuditInner(SoftbusEventModule module, SoftbusEventForm *form)
+SOFTBUS_SYMBOL_EXPORT void SoftbusAuditInner(SoftbusEventModule module, SoftbusEventForm *form)
 {
     if (form == NULL) {
         return;

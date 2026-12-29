@@ -54,6 +54,7 @@ config("protocol_test_include_dirs") {
     "$wifi_direct_cpp_path",
     "$wifi_direct_cpp_unit_path",
   ]
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
 }
 
 ohos_unittest("JsonProtocolTest") {
@@ -69,6 +70,7 @@ ohos_unittest("JsonProtocolTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/dbinder",
     "$dsoftbus_root_path/core/frame/common/include",
     "$dsoftbus_root_path/interfaces/kits/connect",
@@ -121,6 +123,7 @@ ohos_unittest("TlvProtocolTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/dbinder",
     "$dsoftbus_root_path/core/frame/common/include",
     "$dsoftbus_root_path/interfaces/kits/connect",

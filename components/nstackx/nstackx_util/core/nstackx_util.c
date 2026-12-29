@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -14,31 +14,37 @@
  */
 
 #include "nstackx_util.h"
-#include "nstackx_timer.h"
+
+#ifndef _WIN32
+#include <arpa/inet.h>
+#endif
 #include "nstackx_error.h"
 #include "nstackx_log.h"
+#include "nstackx_socket.h"
+#include "nstackx_timer.h"
+
 #include "securec.h"
 
 #define TAG "nStackXUtil"
-#define DEFAULT_NEW_PATH_AUTHORITY 0750
 
-int32_t GetTargetFileSize(const char *dir, uint64_t *size)
-{
-    struct stat statbuf;
+#ifndef UDP_SEGMENT
+#define UDP_SEGMENT     103
+#endif
 
-    if (dir == NULL || size == NULL) {
-        LOGE(TAG, "Invalid dir or size");
-        return NSTACKX_EINVAL;
-    }
+#ifndef SOL_UDP
+#define SOL_UDP         17
+#endif
 
-    if (stat(dir, &statbuf) != 0 || statbuf.st_size < 0) {
-        LOGE(TAG, "stat error: %d", GetErrno());
-        return NSTACKX_EFAILED;
-    }
+#define DEFAULT_UDP_MSS 1472
+#define DEFAULT_UDP_MSS_V6 1452
+#define DEFAULT_MAX_BUF 4096
+#define IOV_CNT 2
+#define UNSUPPORT_GSO 0
 
-    *size = (uint64_t)statbuf.st_size;
-    return NSTACKX_EOK;
-}
+#define NSTACKX_INVALID_FD (-1)
+#ifdef ABM_SWITCH
+static uint32_t g_abmSwitchStatus = ABM_SWITCH_OFF;
+#endif
 
 int32_t CheckPathSeprator(const char *path)
 {
@@ -57,7 +63,6 @@ int32_t CheckFilenameSeprator(const char *fileName)
 }
 
 /*
- * return value includes the length of terminator '\0'
  * return value 0 means the input dir is null or it's last char is PATH_SEPARATOR
  */
 uint32_t GetFileNameLen(const char *dir)
@@ -79,7 +84,7 @@ uint32_t GetFileNameLen(const char *dir)
             break;
         }
     }
-    return (uint32_t)(dirLen + 1 - i);
+    return (uint32_t)(dirLen - i);
 }
 
 int32_t GetFileName(const char *dir, char *name, uint32_t nameLen)
@@ -93,10 +98,10 @@ int32_t GetFileName(const char *dir, char *name, uint32_t nameLen)
 
     fileNameLen = GetFileNameLen(dir);
     if (fileNameLen == 0 || fileNameLen > nameLen) {
-        LOGE(TAG, "Invalid fileNameLen dir: %s", dir);
+        LOGE(TAG, "Invalid fileNameLen dir");
         return NSTACKX_EINVAL;
     }
-    startIdx = (uint32_t)(strlen(dir) + 1 - fileNameLen);
+    startIdx = (uint32_t)(strlen(dir) - fileNameLen);
     if (strcpy_s(name, nameLen, dir + startIdx) != EOK) {
         LOGE(TAG, "strcpy_s name error");
         return NSTACKX_EFAILED;
@@ -104,74 +109,203 @@ int32_t GetFileName(const char *dir, char *name, uint32_t nameLen)
     return NSTACKX_EOK;
 }
 
-uint8_t IsAccessiblePath(const char *pathName, int32_t mode, uint32_t fileType)
+#ifndef BUILD_FOR_WINDOWS
+int SemTimedWait(sem_t *sem, struct timespec expire)
 {
-    struct stat statbuf;
-    if (pathName == NULL) {
-        LOGE(TAG, "invalid input");
-        return NSTACKX_FALSE;
-    }
-    if (stat(pathName, &statbuf) != 0) {
-        LOGE(TAG, "can't get file stat.error: %d", GetErrno());
-        return NSTACKX_FALSE;
-    }
-    if (((statbuf.st_mode) & S_IFMT) != fileType) {
-        LOGE(TAG, "this path name is not target file type");
-        return NSTACKX_FALSE;
-    }
+    struct timespec timeout;
 
-    if (access(pathName, F_OK) != 0) {
-        return NSTACKX_FALSE;
-    }
-
-    if (access(pathName, mode) != 0) {
-        return NSTACKX_FALSE;
-    }
-    return NSTACKX_TRUE;
-}
-
-uint8_t IsExistingFile(const char *fileName)
-{
-    if (access(fileName, F_OK) != 0) {
-        return NSTACKX_FALSE;
-    }
-    return NSTACKX_TRUE;
-}
-
-int32_t TestAndCreateDirectory(const char *path)
-{
-    uint32_t len, i;
-    char *tmp = NULL;
-    int32_t ret;
-
-    if (path == NULL || strlen(path) == 0) {
-        return NSTACKX_EINVAL;
-    }
-
-    len = (uint32_t)strlen(path);
-
-    tmp = (char *)calloc(len + 1, sizeof(char));
-    if (tmp == NULL) {
-        LOGE(TAG, "tmp calloc error");
+    if (clock_gettime(CLOCK_REALTIME, &timeout) != NSTACKX_EOK) {
+        LOGE(TAG, "clock_gettime fail");
         return NSTACKX_EFAILED;
     }
 
-    for (i = 0; i < len; i++) {
-        tmp[i] = path[i];
-        if (tmp[i] != PATH_SEPARATOR) {
-            continue;
+    timeout.tv_sec += expire.tv_sec;
+    timeout.tv_nsec += expire.tv_nsec;
+    if (timeout.tv_nsec >= NSEC_TICKS_PER_SEC) {
+        timeout.tv_sec += 1;
+        timeout.tv_nsec -= NSEC_TICKS_PER_SEC;
+    }
+    int ret = sem_timedwait(sem, &timeout);
+    if (ret == NSTACKX_EFAILED) {
+        if (GetErrno() == ETIMEDOUT || GetErrno() == EINTR) {
+            return NSTACKX_EAGAIN;
         }
-        if (access(tmp, 0) == -1) {
-            ret = mkdir(tmp, DEFAULT_NEW_PATH_AUTHORITY);
-            if (ret == -1 && errno != EEXIST) {
-                LOGI(TAG, "mkdir failed(%d)", errno);
-                free(tmp);
-                return NSTACKX_EFAILED;
-            }
+        return NSTACKX_EFAILED;
+    }
+
+    return NSTACKX_EOK;
+}
+
+static inline void SetupCmsg(struct cmsghdr *cm, uint16_t mss)
+{
+    cm->cmsg_level = SOL_UDP;
+    cm->cmsg_type = UDP_SEGMENT;
+    cm->cmsg_len = CMSG_LEN(sizeof(mss));
+    *(uint16_t *)(void *)CMSG_DATA(cm) = mss;
+}
+
+static inline int32_t IsSocketValid(const Socket *s)
+{
+    return !(s == NULL || s->protocol != NSTACKX_PROTOCOL_UDP);
+}
+
+int32_t SocketSendEx(const Socket *s, uint16_t mss, const struct iovec *iov, uint32_t cnt)
+{
+    int32_t ret = NSTACKX_EFAILED;
+    bool isIp4 = s->dstAddr.sin_family == AF_INET;
+    char ctrl[CMSG_SPACE(sizeof(uint16_t))] = {0};
+    struct msghdr mh;
+
+    if (!IsSocketValid(s)) {
+        LOGE(TAG, "invalid socket input\n");
+        return ret;
+    }
+
+    mh.msg_name = (struct sockaddr *)&s->dstAddr;
+    mh.msg_namelen = isIp4 ? sizeof(struct sockaddr_in) : sizeof(struct sockaddr_in6);
+    mh.msg_iov = (struct iovec *)iov;
+    mh.msg_iovlen = (size_t)cnt;
+    mh.msg_control = ctrl;
+    mh.msg_controllen = sizeof(ctrl);
+    mh.msg_flags = 0;
+
+    SetupCmsg(CMSG_FIRSTHDR(&mh), mss);
+
+    ret = (int32_t)sendmsg(s->sockfd, &mh, 0);
+    if (ret <= 0) {
+        ret = CheckSocketError();
+    }
+
+    return ret;
+}
+#endif
+
+#ifdef ABM_SWITCH
+void SetAbmSwitchStatus(uint32_t abmSwitchStatus)
+{
+    g_abmSwitchStatus = abmSwitchStatus;
+    LOGD(TAG, "ABM_SWITCH, g_abmSwitchStatus is set to %u", abmSwitchStatus);
+}
+#endif
+
+#if !defined(BUILD_FOR_WINDOWS) && !defined(NSTACKX_DEVICE_L1)
+static int32_t SendUdpSegment(const Socket *socket)
+{
+    char buf[DEFAULT_UDP_MSS] = {0};
+    bool isIp4 = socket->dstAddr.sin_family == AF_INET;
+    int32_t udpMss = isIp4 ? DEFAULT_UDP_MSS : DEFAULT_UDP_MSS_V6;
+    struct iovec iov[IOV_CNT] = {
+        {
+            .iov_base = buf,
+            .iov_len = udpMss,
+        },
+        {
+            .iov_base = buf,
+            .iov_len = udpMss,
+        }
+    };
+    int err = SocketSendEx(socket, udpMss, iov, IOV_CNT);
+    return (err == (IOV_CNT * udpMss)) ? NSTACKX_EOK : NSTACKX_EFAILED;
+}
+
+static int32_t LocalAddrBindAndGet(int32_t fd, struct sockaddr_in *sa)
+{
+    int32_t err;
+    socklen_t len = sizeof(*sa);
+
+    sa->sin_family = AF_INET;
+    sa->sin_port = 0;
+    sa->sin_addr.s_addr = inet_addr("127.0.0.1");
+    err = bind(fd, (struct sockaddr *)sa, len);
+    if (err != 0) {
+        return NSTACKX_EFAILED;
+    }
+
+    err = getsockname(fd, (struct sockaddr *)sa, &len);
+    if (err) {
+        return NSTACKX_EFAILED;
+    }
+    return NSTACKX_EOK;
+}
+
+static int RecvUdpSegment(int32_t fd)
+{
+    ssize_t err;
+    char buf[DEFAULT_MAX_BUF];
+
+    err = recvfrom(fd, buf, sizeof(buf), 0, NULL, NULL);
+    if (err == DEFAULT_UDP_MSS) {
+        err = recvfrom(fd, buf, sizeof(buf), 0, NULL, NULL);
+        if (err == DEFAULT_UDP_MSS) {
+            return NSTACKX_EOK;
         }
     }
-    free(tmp);
-    return NSTACKX_EOK;
+
+    return NSTACKX_EFAILED;
+}
+
+static int CheckAddrGsoSupport(SocketDesc sockfd, const struct sockaddr_in *remoteIp)
+{
+    int32_t loopBackFd = NSTACKX_EFAILED;
+    int32_t ret = NSTACKX_EFAILED;
+    struct sockaddr_in localAddr = {0};
+    Socket sock = {0};
+
+    sock.protocol = NSTACKX_PROTOCOL_UDP;
+    if (remoteIp == NULL) {
+        loopBackFd = socket(AF_INET, SOCK_DGRAM, 0);
+        if (loopBackFd < 0) {
+            return NSTACKX_EFAILED;
+        }
+        if (LocalAddrBindAndGet(loopBackFd, &localAddr) != NSTACKX_EOK) {
+            goto L_OUT;
+        }
+        sock.sockfd = loopBackFd;
+        sock.dstAddr = localAddr;
+    } else {
+        sock.sockfd = sockfd;
+        if (remoteIp->sin_family == AF_INET) {
+            sock.dstAddr = *remoteIp;
+        } else {
+            sock.dstAddr6 = *(struct sockaddr_in6 *)remoteIp;
+        }
+    }
+
+    ret = SendUdpSegment(&sock);
+    if (ret != NSTACKX_EOK) {
+        LOGE(TAG, "SendUdpSegment failed, ret %d", ret);
+        goto L_OUT;
+    }
+
+    if (loopBackFd > 0) {
+        ret = RecvUdpSegment(loopBackFd);
+    }
+
+L_OUT:
+    if (loopBackFd > 0) {
+        CloseSocketInner(loopBackFd);
+    }
+    return ret;
+}
+#endif
+
+uint8_t UtilCheckGSOSupport(SocketDesc fd, struct sockaddr_in *remoteIp)
+{
+    uint8_t support = NSTACKX_FALSE;
+
+#if !defined(BUILD_FOR_WINDOWS) && !defined(NSTACKX_DEVICE_L1)
+    if (CheckAddrGsoSupport(0, NULL) == NSTACKX_EOK &&
+        CheckAddrGsoSupport(fd, remoteIp) == NSTACKX_EOK) {
+        support = NSTACKX_TRUE;
+    }
+#endif
+
+    if (support == NSTACKX_TRUE) {
+        LOGI(TAG, "kernel support UDP GSO");
+    } else {
+        LOGI(TAG, "kernel does not support UDP GSO");
+    }
+    return support;
 }
 
 #define UCHAR2_TO_UINT16(_buf) (((uint16_t)((_buf)[0]) << 8u) | (uint16_t)((_buf)[1]))

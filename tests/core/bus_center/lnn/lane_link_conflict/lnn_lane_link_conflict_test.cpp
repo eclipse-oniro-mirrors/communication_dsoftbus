@@ -30,6 +30,7 @@ using namespace testing::ext;
 using namespace testing;
 
 constexpr char PEER_NETWORK_ID[] = "111122223333abcdef";
+constexpr char PEER_NETWORK_ID_SECOND[] = "444455556666bcdefa";
 constexpr char PEER_IP_P2P[] = "127.31.0.1";
 
 class LNNLaneLinkConflictTest : public testing::Test {
@@ -223,6 +224,42 @@ HWTEST_F(LNNLaneLinkConflictTest, LNN_ADD_DEL_CONFLICT_INFO_002, TestSize.Level1
 }
 
 /*
+* @tc.name: LNN_ADD_DEL_CONFLICT_INFO_003
+* @tc.desc: add conflictInfo fail when update exist node with invalid devIdList
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_ADD_DEL_CONFLICT_INFO_003, TestSize.Level1)
+{
+    LinkConflictInfo inputInfo;
+    (void)memset_s(&inputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    inputInfo.conflictType = CONFLICT_THREE_VAP;
+    inputInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(inputInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.releaseLink = LANE_P2P;
+    inputInfo.devIdList = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    ASSERT_NE(inputInfo.devIdList, nullptr);
+    EXPECT_EQ(strcpy_s(inputInfo.devIdList[0], NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.devIdCnt = 1;
+    int32_t ret = AddLinkConflictInfo(&inputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(RemoveConflictInfoTimelinessMsg(&inputInfo.identifyInfo, inputInfo.conflictType));
+
+    LinkConflictInfo updateInfo;
+    (void)memset_s(&updateInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    updateInfo.conflictType = CONFLICT_THREE_VAP;
+    updateInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(updateInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    updateInfo.releaseLink = LANE_P2P;
+    updateInfo.devIdCnt = 1;
+    ret = AddLinkConflictInfo(&updateInfo);
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+    ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&inputInfo));
+}
+
+/*
 * @tc.name: LNN_FIND_CONFLICT_INFO_BY_DEV_ID_001
 * @tc.desc: find conflictInfo by peerDevId when saved identifyType is DEV_ID
 * @tc.type: FUNC
@@ -354,6 +391,199 @@ HWTEST_F(LNNLaneLinkConflictTest, LNN_FIND_CONFLICT_INFO_BY_DEV_ID_003, TestSize
     ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
     EXPECT_EQ(ret, SOFTBUS_OK);
     FreeConflictDevInfo(&inputInfo);
+}
+
+/*
+* @tc.name: LNN_FIND_CONFLICT_INFO_001
+* @tc.desc: find conflictInfo by exact identifyInfo match
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_FIND_CONFLICT_INFO_001, TestSize.Level1)
+{
+    LinkConflictInfo inputInfo;
+    (void)memset_s(&inputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    inputInfo.conflictType = CONFLICT_THREE_VAP;
+    inputInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(inputInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.releaseLink = LANE_P2P;
+    int32_t ret = GenerateConflictDevInfo(&inputInfo);
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    ret = AddLinkConflictInfo(&inputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(RemoveConflictInfoTimelinessMsg(&inputInfo.identifyInfo, inputInfo.conflictType));
+
+    LinkConflictInfo outputInfo;
+    (void)memset_s(&outputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    ret = FindLinkConflictInfo(nullptr, inputInfo.conflictType, &outputInfo);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = FindLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = FindLinkConflictInfo(&inputInfo.identifyInfo, CONFLICT_ROLE, &outputInfo);
+    EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
+    LinkConflictInfo findInfo;
+    (void)memset_s(&findInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    findInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(findInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID_SECOND), EOK);
+    ret = FindLinkConflictInfo(&findInfo.identifyInfo, inputInfo.conflictType, &outputInfo);
+    EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
+    ret = FindLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, &outputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(outputInfo.releaseLink, inputInfo.releaseLink);
+    EXPECT_EQ(outputInfo.identifyInfo.type, IDENTIFY_TYPE_DEV_ID);
+    EXPECT_EQ(outputInfo.devIdCnt, inputInfo.devIdCnt);
+    EXPECT_EQ(outputInfo.devIpCnt, 0);
+    EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&outputInfo));
+    ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&inputInfo));
+}
+
+/*
+* @tc.name: LNN_FIND_CONFLICT_INFO_002
+* @tc.desc: find conflictInfo fail when generate conflict devInfo fail
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_FIND_CONFLICT_INFO_002, TestSize.Level1)
+{
+    LinkConflictInfo inputInfo;
+    (void)memset_s(&inputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    inputInfo.conflictType = CONFLICT_THREE_VAP;
+    inputInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(inputInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.releaseLink = LANE_P2P;
+    inputInfo.devIdList = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN);
+    ASSERT_NE(inputInfo.devIdList, nullptr);
+    EXPECT_EQ(strcpy_s(inputInfo.devIdList[0], NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.devIdCnt = 1;
+    int32_t ret = AddLinkConflictInfo(&inputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(RemoveConflictInfoTimelinessMsg(&inputInfo.identifyInfo, inputInfo.conflictType));
+
+    LinkConflictInfo *item = nullptr;
+    LIST_FOR_EACH_ENTRY(item, &g_linkConflictList.list, LinkConflictInfo, node) {
+        break;
+    }
+    ASSERT_NE(item, nullptr);
+    SoftBusFree(item->devIdList);
+    item->devIdList = nullptr;
+    LinkConflictInfo outputInfo;
+    (void)memset_s(&outputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    ret = FindLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, &outputInfo);
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+    ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&inputInfo));
+}
+
+/*
+* @tc.name: LNN_REMOVE_DEVID_FROM_LINK_CONFLICT_001
+* @tc.desc: remove devId from conflictInfo devIdList
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_REMOVE_DEVID_FROM_LINK_CONFLICT_001, TestSize.Level1)
+{
+    LinkConflictInfo inputInfo;
+    (void)memset_s(&inputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    inputInfo.conflictType = CONFLICT_THREE_VAP;
+    inputInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(inputInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.releaseLink = LANE_P2P;
+    inputInfo.devIdList = (char (*)[NETWORK_ID_BUF_LEN])SoftBusCalloc(NETWORK_ID_BUF_LEN * 2);
+    ASSERT_NE(inputInfo.devIdList, nullptr);
+    EXPECT_EQ(memcpy_s(inputInfo.devIdList[0], NETWORK_ID_BUF_LEN, PEER_NETWORK_ID, strlen(PEER_NETWORK_ID)), EOK);
+    EXPECT_EQ(memcpy_s(inputInfo.devIdList[1], NETWORK_ID_BUF_LEN, PEER_NETWORK_ID_SECOND,
+        strlen(PEER_NETWORK_ID_SECOND)), EOK);
+    inputInfo.devIdCnt = 2;
+
+    int32_t ret = RemoveDevIdFromLinkConflictInfo(nullptr, inputInfo.conflictType, PEER_NETWORK_ID);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = RemoveDevIdFromLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = RemoveDevIdFromLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, PEER_NETWORK_ID);
+    EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
+    ret = AddLinkConflictInfo(&inputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(RemoveConflictInfoTimelinessMsg(&inputInfo.identifyInfo, inputInfo.conflictType));
+
+    ret = RemoveDevIdFromLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, "9999invalid");
+    EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
+    ret = RemoveDevIdFromLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, PEER_NETWORK_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    LinkConflictInfo outputInfo;
+    (void)memset_s(&outputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    ret = FindLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, &outputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(outputInfo.devIdCnt, 2);
+    EXPECT_EQ(outputInfo.devIdList[0][0], '\0');
+    EXPECT_EQ(strcmp(outputInfo.devIdList[1], PEER_NETWORK_ID_SECOND), 0);
+    EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&outputInfo));
+
+    ret = RemoveDevIdFromLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, PEER_NETWORK_ID_SECOND);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = FindLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType, &outputInfo);
+    EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
+    ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
+    EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
+    EXPECT_NO_FATAL_FAILURE(FreeConflictDevInfo(&inputInfo));
+}
+
+/*
+* @tc.name: LNN_IS_DEVID_LIST_EMPTY_001
+* @tc.desc: devIdList empty check with null item
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_IS_DEVID_LIST_EMPTY_001, TestSize.Level1)
+{
+    EXPECT_EQ(IsDevIdListEmpty(nullptr), true);
+}
+
+/*
+* @tc.name: LNN_FREE_LINK_CONFLICT_NODE_001
+* @tc.desc: free link conflict node with null item or empty devIdList and devIpList
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkConflictTest, LNN_FREE_LINK_CONFLICT_NODE_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(FreeLinkConflictNode(nullptr));
+
+    LinkConflictInfo inputInfo;
+    (void)memset_s(&inputInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    inputInfo.conflictType = CONFLICT_ROLE;
+    inputInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(inputInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    inputInfo.releaseLink = LANE_HML;
+    int32_t ret = AddLinkConflictInfo(&inputInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(RemoveConflictInfoTimelinessMsg(&inputInfo.identifyInfo, inputInfo.conflictType));
+
+    LinkConflictInfo *item = nullptr;
+    LIST_FOR_EACH_ENTRY(item, &g_linkConflictList.list, LinkConflictInfo, node) {
+        break;
+    }
+    ASSERT_NE(item, nullptr);
+    char (*ipList)[CONFLICT_DEV_IP_LEN] = (char (*)[CONFLICT_DEV_IP_LEN])SoftBusCalloc(CONFLICT_DEV_IP_LEN);
+    ASSERT_NE(ipList, nullptr);
+    item->devIpList = ipList;
+    ret = DelLinkConflictInfo(&inputInfo.identifyInfo, inputInfo.conflictType);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    LinkConflictInfo guardInfo;
+    (void)memset_s(&guardInfo, sizeof(LinkConflictInfo), 0, sizeof(LinkConflictInfo));
+    guardInfo.conflictType = CONFLICT_LINK_NUM_LIMITED;
+    guardInfo.identifyInfo.type = IDENTIFY_TYPE_DEV_ID;
+    EXPECT_EQ(strcpy_s(guardInfo.identifyInfo.devInfo.peerDevId, NETWORK_ID_BUF_LEN, PEER_NETWORK_ID), EOK);
+    guardInfo.releaseLink = LANE_HML;
+    ret = AddLinkConflictInfo(&guardInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(RemoveConflictInfoTimelinessMsg(&guardInfo.identifyInfo, guardInfo.conflictType));
+    g_linkConflictList.cnt = 0;
+    ret = DelLinkConflictInfo(&guardInfo.identifyInfo, guardInfo.conflictType);
+    EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
 /*

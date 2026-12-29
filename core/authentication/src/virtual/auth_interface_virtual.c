@@ -18,21 +18,22 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY int32_t RegAuthVerifyListener(const AuthVerifyListener *listener)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RegAuthVerifyListener(const AuthVerifyListener *listener)
 {
     (void)listener;
     AUTH_LOGW(AUTH_INIT, "not implement");
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void UnregAuthVerifyListener(void) { }
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void UnregAuthVerifyListener(void) { }
 
-SOFTBUS_VISIBILITY uint32_t AuthGenRequestId(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t AuthGenRequestId(void)
 {
     return 0;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthStartVerify(const AuthConnInfo *connInfo, const AuthVerifyParam *authVerifyParam,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthStartVerify(
+    const AuthConnInfo *connInfo, const AuthVerifyParam *authVerifyParam,
     const AuthVerifyCallback *callback)
 {
     (void)connInfo;
@@ -42,31 +43,31 @@ SOFTBUS_VISIBILITY int32_t AuthStartVerify(const AuthConnInfo *connInfo, const A
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void AuthHandleLeaveLNN(AuthHandle authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthHandleLeaveLNN(AuthHandle authHandle)
 {
     (void)authHandle;
     return;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthFlushDevice(const char *uuid, AuthLinkType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthFlushDevice(const char *uuid, AuthLinkType type)
 {
     (void)uuid;
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t RegGroupChangeListener(const GroupChangeListener *listener)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RegGroupChangeListener(const GroupChangeListener *listener)
 {
     (void)listener;
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void UnregGroupChangeListener(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void UnregGroupChangeListener(void)
 {
     return;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthStartListening(AuthLinkType type, const char *ip, int32_t port)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthStartListening(AuthLinkType type, const char *ip, int32_t port)
 {
     (void)type;
     (void)ip;
@@ -74,25 +75,25 @@ SOFTBUS_VISIBILITY int32_t AuthStartListening(AuthLinkType type, const char *ip,
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void AuthStopListening(AuthLinkType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthStopListening(AuthLinkType type)
 {
     return;
 }
 
-SOFTBUS_VISIBILITY int32_t RegAuthTransListener(int32_t module, const AuthTransListener *listener)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RegAuthTransListener(int32_t module, const AuthTransListener *listener)
 {
     (void)module;
     (void)listener;
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void UnregAuthTransListener(int32_t module)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void UnregAuthTransListener(int32_t module)
 {
     return;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthOpenConn(const AuthConnInfo *info, uint32_t requestId, const AuthConnCallback *callback, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthOpenConn(const AuthConnInfo *info, uint32_t requestId,
+    const AuthConnCallback *callback, bool isMeta)
 {
     (void)info;
     (void)requestId;
@@ -111,21 +112,21 @@ int32_t AuthOpenConnWithOtherOsType(const AuthConnInfo *info, const char *networ
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
 {
     (void)authHandle;
     (void)dataInfo;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void AuthCloseConn(AuthHandle authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthCloseConn(AuthHandle authHandle)
 {
     (void)authHandle;
     return;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthGetPreferConnInfo(const char *uuid, const char *networkId, AuthConnInfo *connInfo, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetPreferConnInfo(const char *uuid, const char *networkId,
+    AuthConnInfo *connInfo, bool isMeta)
 {
     (void)uuid;
     (void)networkId;
@@ -143,7 +144,8 @@ int32_t AuthGetPreferConnInfoWithoutSle(const char *uuid, const char *networkId,
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetP2pConnInfo(const char *uuid, AuthConnInfo *connInfo, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetP2pConnInfo(
+    const char *uuid, AuthConnInfo *connInfo, bool isMeta)
 {
     (void)uuid;
     (void)connInfo;
@@ -151,7 +153,8 @@ SOFTBUS_VISIBILITY int32_t AuthGetP2pConnInfo(const char *uuid, AuthConnInfo *co
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetHmlConnInfo(const char *uuid, AuthConnInfo *connInfo, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetHmlConnInfo(
+    const char *uuid, AuthConnInfo *connInfo, bool isMeta)
 {
     (void)uuid;
     (void)connInfo;
@@ -159,7 +162,8 @@ SOFTBUS_VISIBILITY int32_t AuthGetHmlConnInfo(const char *uuid, AuthConnInfo *co
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void AuthGetLatestIdByUuid(const char *uuid, AuthLinkType type, bool isMeta, AuthHandle *authHandle)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void AuthGetLatestIdByUuid(
+    const char *uuid, AuthLinkType type, bool isMeta, AuthHandle *authHandle)
 {
     (void)uuid;
     (void)type;
@@ -167,7 +171,8 @@ SOFTBUS_VISIBILITY void AuthGetLatestIdByUuid(const char *uuid, AuthLinkType typ
     (void)authHandle;
 }
 
-SOFTBUS_VISIBILITY int64_t AuthGetIdByConnInfo(const AuthConnInfo *connInfo, bool isServer, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int64_t AuthGetIdByConnInfo(
+    const AuthConnInfo *connInfo, bool isServer, bool isMeta)
 {
     (void)connInfo;
     (void)isServer;
@@ -184,18 +189,18 @@ int64_t AuthGetIdByUuid(const char *uuid, AuthLinkType type, bool isServer, bool
     return AUTH_INVALID_ID;
 }
 
-SOFTBUS_VISIBILITY uint32_t AuthGetEncryptSize(int64_t authId, uint32_t inLen)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t AuthGetEncryptSize(int64_t authId, uint32_t inLen)
 {
     return 0;
 }
 
-SOFTBUS_VISIBILITY uint32_t AuthGetDecryptSize(uint32_t inLen)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t AuthGetDecryptSize(uint32_t inLen)
 {
     return 0;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthEncrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLen, uint8_t *outData, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthEncrypt(AuthHandle *authHandle, const uint8_t *inData,
+    uint32_t inLen, uint8_t *outData, uint32_t *outLen)
 {
     (void)authHandle;
     (void)inData;
@@ -205,8 +210,8 @@ int32_t AuthEncrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLe
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthDecrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLen, uint8_t *outData, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthDecrypt(AuthHandle *authHandle, const uint8_t *inData,
+    uint32_t inLen, uint8_t *outData, uint32_t *outLen)
 {
     (void)authHandle;
     (void)inData;
@@ -216,28 +221,28 @@ int32_t AuthDecrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLe
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthSetP2pMac(int64_t authId, const char *p2pMac)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthSetP2pMac(int64_t authId, const char *p2pMac)
 {
     (void)authId;
     (void)p2pMac;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetConnInfo(AuthHandle authHandle, AuthConnInfo *connInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetConnInfo(AuthHandle authHandle, AuthConnInfo *connInfo)
 {
     (void)authHandle;
     (void)connInfo;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetServerSide(int64_t authId, bool *isServer)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetServerSide(int64_t authId, bool *isServer)
 {
     (void)authId;
     (void)isServer;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetDeviceUuid(int64_t authId, char *uuid, uint16_t size)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetDeviceUuid(int64_t authId, char *uuid, uint16_t size)
 {
     (void)authId;
     (void)uuid;
@@ -245,27 +250,27 @@ SOFTBUS_VISIBILITY int32_t AuthGetDeviceUuid(int64_t authId, char *uuid, uint16_
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetVersion(int64_t authId, SoftBusVersion *version)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetVersion(int64_t authId, SoftBusVersion *version)
 {
     (void)authId;
     (void)version;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetMetaType(int64_t authId, bool *isMetaAuth)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetMetaType(int64_t authId, bool *isMetaAuth)
 {
     (void)authId;
     (void)isMetaAuth;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthInit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthInit(void)
 {
     AUTH_LOGW(AUTH_FSM, "not implement");
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void AuthDeinit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthDeinit(void)
 {
     return;
 }
@@ -280,14 +285,21 @@ bool IsAuthHasTrustedRelation(void)
     return false;
 }
 
-bool AuthIsPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint)
+SOFTBUS_SYMBOL_EXPORT bool AuthIsPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint)
 {
     (void)device;
     (void)isOnlyPointToPoint;
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthCheckMetaExist(const AuthConnInfo *connInfo, bool *isExist)
+bool AuthIsCarPeerMultiUserPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint)
+{
+    (void)device;
+    (void)isOnlyPointToPoint;
+    return false;
+}
+
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthCheckMetaExist(const AuthConnInfo *connInfo, bool *isExist)
 {
     (void)connInfo;
     (void)isExist;
@@ -300,15 +312,16 @@ int32_t AuthCheckSessionKeyValidByAuthHandle(const AuthHandle *authHandle)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthCheckSessionKeyValidByConnInfo(const char *networkId, const AuthConnInfo *connInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthCheckSessionKeyValidByConnInfo(
+    const char *networkId, const AuthConnInfo *connInfo)
 {
     (void)networkId;
     (void)connInfo;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthGetAuthHandleByIndex(const AuthConnInfo *connInfo, bool isServer, int32_t index, AuthHandle *authHandle)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetAuthHandleByIndex(const AuthConnInfo *connInfo, bool isServer,
+    int32_t index, AuthHandle *authHandle)
 {
     (void)connInfo;
     (void)isServer;
@@ -336,7 +349,8 @@ int32_t AuthGetConnInfoBySide(
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetConnInfoByType(const char *uuid, AuthLinkType type, AuthConnInfo *connInfo,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetConnInfoByType(
+    const char *uuid, AuthLinkType type, AuthConnInfo *connInfo,
     bool isMeta)
 {
     (void)uuid;
@@ -353,13 +367,14 @@ uint32_t AuthGetGroupType(const char *udid, const char *uuid)
     return 0;
 }
 
-SOFTBUS_VISIBILITY int64_t AuthGetIdByIp(const char *ip)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int64_t AuthGetIdByIp(const char *ip)
 {
     (void)ip;
     return AUTH_INVALID_ID;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetLatestAuthSeqList(const char *udid, int64_t *seqList, uint32_t num)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetLatestAuthSeqList(
+    const char *udid, int64_t *seqList, uint32_t num)
 {
     (void)udid;
     (void)seqList;
@@ -367,8 +382,8 @@ SOFTBUS_VISIBILITY int32_t AuthGetLatestAuthSeqList(const char *udid, int64_t *s
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthGetLatestAuthSeqListByType(const char *udid, int64_t *seqList, uint64_t *authVerifyTime, DiscoveryType type)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetLatestAuthSeqListByType(const char *udid, int64_t *seqList,
+    uint64_t *authVerifyTime, DiscoveryType type)
 {
     (void)udid;
     (void)seqList;
@@ -377,7 +392,8 @@ int32_t AuthGetLatestAuthSeqListByType(const char *udid, int64_t *seqList, uint6
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetUsbConnInfo(const char *uuid, AuthConnInfo *connInfo, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetUsbConnInfo(
+    const char *uuid, AuthConnInfo *connInfo, bool isMeta)
 {
     (void)uuid;
     (void)connInfo;
@@ -390,7 +406,7 @@ bool AuthHasSameAccountGroup(void)
     return false;
 }
 
-SOFTBUS_VISIBILITY TrustedReturnType AuthHasTrustedRelation(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT TrustedReturnType AuthHasTrustedRelation(void)
 {
     return TRUSTED_RELATION_NOT;
 }
@@ -411,14 +427,14 @@ int32_t AuthMetaStartVerify(uint32_t connectionId, const AuthKeyInfo *authKeyInf
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void AuthRemoveAuthManagerByAuthHandle(AuthHandle authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthRemoveAuthManagerByAuthHandle(AuthHandle authHandle)
 {
     (void)authHandle;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthRestoreAuthManager(const char *udidHash, const AuthConnInfo *connInfo,
-    uint32_t requestId,
-    NodeInfo *nodeInfo, int64_t *authId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthRestoreAuthManager(
+    const char *udidHash, const AuthConnInfo *connInfo, 
+    uint32_t requestId, NodeInfo *nodeInfo, int64_t *authId)
 {
     (void)udidHash;
     (void)connInfo;
@@ -428,7 +444,7 @@ SOFTBUS_VISIBILITY int32_t AuthRestoreAuthManager(const char *udidHash, const Au
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthSendKeepaliveOption(const char *uuid, ModeCycle cycle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthSendKeepaliveOption(const char *uuid, ModeCycle cycle)
 {
     (void)uuid;
     (void)cycle;
@@ -442,17 +458,17 @@ void AuthServerDeathCallback(const char *pkgName, int32_t pid)
 }
 
 int32_t AuthStartConnVerify(const AuthConnInfo *connInfo, uint32_t requestId, const AuthConnCallback *connCallback,
-    AuthVerifyModule module, bool isFastAuth)
+    const AuthConnVerifyParam *param)
 {
     (void)connInfo;
     (void)requestId;
     (void)connCallback;
-    (void)module;
-    (void)isFastAuth;
+    (void)param;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t AuthStartListeningForWifiDirect(AuthLinkType type, const char *ip, int32_t port, ListenerModule *moduleId)
+SOFTBUS_SYMBOL_EXPORT int32_t AuthStartListeningForWifiDirect(
+    AuthLinkType type, const char *ip, int32_t port, ListenerModule *moduleId)
 {
     (void)type;
     (void)ip;
@@ -461,7 +477,7 @@ int32_t AuthStartListeningForWifiDirect(AuthLinkType type, const char *ip, int32
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-void AuthStopListeningForWifiDirect(AuthLinkType type, ListenerModule moduleId)
+SOFTBUS_SYMBOL_EXPORT void AuthStopListeningForWifiDirect(AuthLinkType type, ListenerModule moduleId)
 {
     (void)type;
     (void)moduleId;
@@ -473,20 +489,20 @@ bool IsSameAccountDevice(const DeviceInfo *device)
     return false;
 }
 
-SOFTBUS_VISIBILITY bool IsSameAccountId(int64_t accountId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsSameAccountId(int64_t accountId)
 {
     (void)accountId;
     return false;
 }
 
-SOFTBUS_VISIBILITY bool IsSupportFeatureByCapaBit(uint32_t feature, AuthCapability capaBit)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsSupportFeatureByCapaBit(uint32_t feature, AuthCapability capaBit)
 {
     (void)feature;
     (void)capaBit;
     return false;
 }
 
-bool IsNeedReOpenAuthConnection(const char *uuid)
+SOFTBUS_SYMBOL_EXPORT bool IsNeedReOpenAuthConnection(const char *uuid)
 {
     (void)uuid;
     return false;

@@ -24,7 +24,7 @@ SOFTBUS_VISIBILITY uint64_t TransAclGetFirstTokenID(void)
     return TOKENID_NOT_SET;
 }
 
-uint64_t TransAclGetCallingTokenID(void)
+SOFTBUS_SYMBOL_EXPORT uint64_t TransAclGetCallingTokenID(void)
 {
     return TOKENID_NOT_SET;
 }

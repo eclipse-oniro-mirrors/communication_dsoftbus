@@ -608,7 +608,7 @@ HWTEST_F(ProxyManagerTest, ProxyManagerTest017, TestSize.Level1)
     EXPECT_CALL(farFieldMock, CloseP2P).WillRepeatedly(Return(SOFTBUS_OK));
 
     RegisterTestListener();
-    // 1. open BR proxy channel → success (isDirectly=true)
+    // 1. open BR proxy channel ? success (isDirectly=true)
     ProxyChannelParam param = {};
     strcpy_s(param.brMac, BT_MAC_MAX_LEN, "99:AA:BB:CC:DD:EE");
     param.requestId = 209;
@@ -623,12 +623,12 @@ HWTEST_F(ProxyManagerTest, ProxyManagerTest017, TestSize.Level1)
     // SetUp() disables retry policies; restore them so BR reconnect can proceed
     ProxyChannelMock::InjectProxyConfigRestoreRetryConnect();
 
-    // 2. ACL disconnected → OnBrProxyDisable → isDirectly=false → far field starts
+    // 2. ACL disconnected ? OnBrProxyDisable ? isDirectly=false ? far field starts
     SoftBusBtAddr btAddr = { .addr = { 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE } };
     ProxyChannelMock::InjectBtAclStateChanged(1, &btAddr, SOFTBUS_ACL_STATE_DISCONNECTED, 0);
     SoftBusSleepMs(CONNECT_SLEEP_TIME_MS1 * 2);
 
-    // 3. ACL reconnected → BR reconnects → OnBrProxyReconnected (isDirectly=false) → onProxyChannelReconnected
+    // 3. ACL reconnected ? BR reconnects ? OnBrProxyReconnected (isDirectly=false) ? onProxyChannelReconnected
     ProxyChannelMock::InjectBtAclStateChanged(1, &btAddr, SOFTBUS_ACL_STATE_CONNECTED, 0);
     SoftBusSleepMs(CONNECT_SLEEP_TIME_MS1);
     std::string addr = "99:AA:BB:CC:DD:EE";

@@ -121,7 +121,7 @@ uint32_t GetConnId(uint64_t connId)
     return (uint32_t)(connId & MASK_UINT64_L32);
 }
 
-SOFTBUS_VISIBILITY int32_t GetFd(uint64_t connId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetFd(uint64_t connId)
 {
     return (int32_t)(connId & MASK_UINT64_L32);
 }
@@ -215,12 +215,12 @@ static void NotifyDataReceived(
 }
 
 /* AuthData */
-SOFTBUS_VISIBILITY uint32_t GetAuthDataSize(uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint32_t GetAuthDataSize(uint32_t len)
 {
     return AUTH_CONN_DATA_HEAD_SIZE + len;
 }
 
-SOFTBUS_VISIBILITY int32_t PackAuthData(const AuthDataHead *head, const uint8_t *data,
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t PackAuthData(const AuthDataHead *head, const uint8_t *data,
     uint8_t *buf, uint32_t size)
 {
     if (head == NULL || data == NULL || buf == NULL) {
@@ -249,7 +249,8 @@ SOFTBUS_VISIBILITY int32_t PackAuthData(const AuthDataHead *head, const uint8_t 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY const uint8_t *UnpackAuthData(const uint8_t *data, uint32_t len, AuthDataHead *head)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY const uint8_t *UnpackAuthData(
+    const uint8_t *data, uint32_t len, AuthDataHead *head)
 {
     if (len < GetAuthDataSize(0)) {
         AUTH_LOGE(AUTH_CONN, "head not enough");
@@ -1038,7 +1039,7 @@ bool CheckActiveAuthConnection(const AuthConnInfo *connInfo)
     return CheckActiveConnection(&connOpt, true);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthStartListening(AuthLinkType type, const char *ip, int32_t port)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthStartListening(AuthLinkType type, const char *ip, int32_t port)
 {
     if (ip == NULL) {
         AUTH_LOGW(AUTH_CONN, "invalid param");
@@ -1081,7 +1082,7 @@ SOFTBUS_VISIBILITY int32_t AuthStartListening(AuthLinkType type, const char *ip,
     return SOFTBUS_INVALID_PARAM;
 }
 
-SOFTBUS_VISIBILITY void AuthStopListening(AuthLinkType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthStopListening(AuthLinkType type)
 {
     AUTH_LOGI(AUTH_CONN, "stop auth listening, linkType=%{public}d", type);
     switch (type) {
@@ -1100,8 +1101,8 @@ SOFTBUS_VISIBILITY void AuthStopListening(AuthLinkType type)
     }
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t AuthStartListeningForWifiDirect(AuthLinkType type, const char *ip, int32_t port,
-    ListenerModule *moduleId)
+SOFTBUS_SYMBOL_EXPORT int32_t AuthStartListeningForWifiDirect(
+    AuthLinkType type, const char *ip, int32_t port, ListenerModule *moduleId)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(ip != NULL, SOFTBUS_INVALID_PARAM, AUTH_CONN, "ip is null");
     AUTH_CHECK_AND_RETURN_RET_LOGE(moduleId != NULL, SOFTBUS_INVALID_PARAM, AUTH_CONN, "moduleId is null");

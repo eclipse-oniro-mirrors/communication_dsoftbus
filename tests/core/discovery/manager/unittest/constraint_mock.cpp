@@ -61,25 +61,56 @@ ConstraintMock::~ConstraintMock()
 
 void ConstraintMock::TriggerConstraintEvent(bool isConstraint)
 {
-    if (registeredHandler_ != nullptr) {
-        LnnConstraintChangeEvent event;
-        event.basic.event = LNN_EVENT_CONSTRAINT_ENABLE;
-        event.isConstraint = isConstraint;
-        registeredHandler_((const LnnEventBasicInfo *)&event);
+    if (constraintHandler_ == nullptr) {
+        return;
     }
+    LnnConstraintChangeEvent event;
+    event.basic.event = LNN_EVENT_CONSTRAINT_ENABLE;
+    event.isConstraint = isConstraint;
+    constraintHandler_((const LnnEventBasicInfo *)&event);
+}
+
+void ConstraintMock::TriggerConstraintEventWithInfo(LnnEventBasicInfo *info)
+{
+    if (constraintHandler_ == nullptr) {
+        return;
+    }
+    constraintHandler_(info);
+}
+
+void ConstraintMock::TriggerMultiScreenEvent(int64_t screenId, bool onScreen)
+{
+    if (multiScreenHandler_ == nullptr) {
+        return;
+    }
+    LnnMultiScreenStateChangedEvent event;
+    event.basic.event = LNN_EVENT_MULTI_SCREEN_STATE_CHANGED;
+    event.status = onScreen ? SOFTBUS_MULTI_SCREEN_ON : SOFTBUS_MULTI_SCREEN_OFF;
+    event.screenId = screenId;
+    event.userId = 0;
+    multiScreenHandler_((const LnnEventBasicInfo *)&event);
 }
 
 void ConstraintMock::SetupStub()
 {
     EXPECT_CALL(*this, LnnRegisterEventHandler(testing::_, testing::_))
         .WillRepeatedly([](LnnEventType event, LnnEventHandler handler) {
-            (void)event;
-            registeredHandler_ = handler;
+            if (event == LNN_EVENT_CONSTRAINT_ENABLE) {
+                constraintHandler_ = handler;
+            } else if (event == LNN_EVENT_MULTI_SCREEN_STATE_CHANGED) {
+                multiScreenHandler_ = handler;
+            }
             return SOFTBUS_OK;
         });
-    EXPECT_CALL(*this, LnnUnregisterEventHandler(testing::_, testing::_)).WillRepeatedly([]() {
-        registeredHandler_ = nullptr;
-    });
+    EXPECT_CALL(*this, LnnUnregisterEventHandler(testing::_, testing::_))
+        .WillRepeatedly([](LnnEventType event, LnnEventHandler handler) {
+            (void)handler;
+            if (event == LNN_EVENT_CONSTRAINT_ENABLE) {
+                constraintHandler_ = nullptr;
+            } else if (event == LNN_EVENT_MULTI_SCREEN_STATE_CHANGED) {
+                multiScreenHandler_ = nullptr;
+            }
+        });
     EXPECT_CALL(*this, LnnIsOsAccountConstraint()).WillRepeatedly(Return(false));
     EXPECT_CALL(*this, LnnIsAllMultiScreenOff()).WillRepeatedly(Return(false));
 }

@@ -45,6 +45,8 @@ typedef struct {
     DeviceKeyId deviceKeyId;
     ForceJoinInfo forceJoinInfo;
     uint16_t deviceTypeId;
+    int32_t peerUserId;
+    int32_t localUserId;
 } AuthRequest;
 
 bool CheckVerifyCallback(const AuthVerifyCallback *verifyCb);

@@ -42,6 +42,10 @@ public:
     virtual std::shared_ptr<WifiDirectProcessor> GetProcessor() = 0;
     virtual CommandType GetType() const { return CommandType::NOT_COMMAND; }
     virtual ~WifiDirectCommand() = default;
+    virtual bool NeedEnableFfrt()
+    {
+        return false;
+    }
 
     uint32_t GetId() const
     {

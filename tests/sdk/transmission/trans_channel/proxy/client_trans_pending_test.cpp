@@ -15,6 +15,8 @@
 
 #include "securec.h"
 #include <gtest/gtest.h>
+#include <thread>
+#include <chrono>
 
 #include "client_trans_pending.h"
 #include "client_trans_proxy_file_manager.h"
@@ -241,5 +243,29 @@ HWTEST_F(ClientTransPendingTest, DeletePendingPacketTest002, TestSize.Level1)
     ret = CreatePendingPacket(channelId, seq);
     EXPECT_EQ(SOFTBUS_ALREADY_EXISTED, ret);
     DeletePendingPacket(channelId, seq);
+}
+
+/*
+ * @tc.name: GetPendingPacketDataSignaledTest001
+ * @tc.desc: get pending packet data returns ok when signaled by another thread during wait
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransPendingTest, GetPendingPacketDataSignaledTest001, TestSize.Level1)
+{
+    uint32_t channelId = 2;
+    uint64_t seq = 1;
+    int32_t ret = CreatePendingPacket(channelId, seq);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    std::thread t([channelId, seq]() {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        TransPendData data = { 0 };
+        SetPendingPacketData(channelId, seq, &data);
+    });
+    TransPendData pendData = { 0 };
+    ret = GetPendingPacketData(channelId, seq, 1000, true, &pendData);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    t.join();
 }
 } // namespace OHOS

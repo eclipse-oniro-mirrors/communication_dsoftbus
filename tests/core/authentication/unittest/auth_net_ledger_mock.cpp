@@ -55,6 +55,27 @@ int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len)
     return GetNetLedgerInterface()->LnnGetLocalStrInfo(key, info, len);
 }
 
+int32_t LnnGetLocalNum64Info(InfoKey key, int64_t *info)
+{
+    (void)key;
+    (void)info;
+    return SOFTBUS_OK;
+}
+
+int32_t LnnGetLocalNumU32Info(InfoKey key, uint32_t *info)
+{
+    (void)key;
+    (void)info;
+    return SOFTBUS_OK;
+}
+
+bool IsRemoteDeviceSupportBleGuide(const char *id, IdCategory type)
+{
+    (void)id;
+    (void)type;
+    return false;
+}
+
 int32_t LnnDeleteSpecificTrustedDevInfo(const char *udid)
 {
     return GetNetLedgerInterface()->LnnDeleteSpecificTrustedDevInfo(udid);

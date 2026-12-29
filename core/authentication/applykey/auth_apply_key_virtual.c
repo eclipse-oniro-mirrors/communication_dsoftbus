@@ -32,7 +32,7 @@ void DeInitApplyKeyManager(void)
     AUTH_LOGI(AUTH_CONN, "not support");
 }
 
-SOFTBUS_VISIBILITY int32_t AuthInsertApplyKey(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthInsertApplyKey(
     const RequestBusinessInfo *info, const uint8_t *uk, uint32_t ukLen, uint64_t time, char *accountHash)
 {
     (void)info;
@@ -44,7 +44,7 @@ SOFTBUS_VISIBILITY int32_t AuthInsertApplyKey(
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t GetApplyKeyByBusinessInfo(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetApplyKeyByBusinessInfo(
     const RequestBusinessInfo *info, uint8_t *uk, uint32_t ukLen, char *accountHash, uint32_t accountHashLen)
 {
     (void)info;
@@ -68,12 +68,12 @@ void AuthRecoveryApplyKey(void)
     AUTH_LOGI(AUTH_CONN, "not support");
 }
 
-void AuthClearAccountApplyKey(void)
+SOFTBUS_SYMBOL_EXPORT void AuthClearAccountApplyKey(void)
 {
     AUTH_LOGI(AUTH_CONN, "not support");
 }
 
-SOFTBUS_VISIBILITY int32_t AuthFindApplyKey(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthFindApplyKey(
     const RequestBusinessInfo *info, uint8_t *applyKey, char *accountHash, uint32_t accountHashLen)
 {
     (void)info;
@@ -84,7 +84,7 @@ SOFTBUS_VISIBILITY int32_t AuthFindApplyKey(
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGenApplyKey(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGenApplyKey(
     const RequestBusinessInfo *info, uint32_t requestId, uint32_t connId, const GenApplyKeyCallback *genCb)
 {
     (void)info;
@@ -95,7 +95,7 @@ SOFTBUS_VISIBILITY int32_t AuthGenApplyKey(
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-uint32_t GenApplyKeySeq(void)
+SOFTBUS_SYMBOL_EXPORT uint32_t GenApplyKeySeq(void)
 {
     AUTH_LOGI(AUTH_CONN, "not support");
     return INVALID_KEY_SEQ;

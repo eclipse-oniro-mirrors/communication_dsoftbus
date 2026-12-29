@@ -25,7 +25,11 @@ extern "C" {
 #endif
 
 #ifndef HB_MAX_CHANNEL_COUNT
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
 #define HB_MAX_CHANNEL_COUNT 3
+#else
+#define HB_MAX_CHANNEL_COUNT 1
+#endif
 #endif
 
 typedef enum {

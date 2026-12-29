@@ -399,9 +399,9 @@ int32_t LnnGetLocalNodeInfoSafe(NodeInfo *info)
     return GetNetLedgerDepsInterface()->LnnGetLocalNodeInfoSafe(info);
 }
 
-bool LnnIsFeatureSupportDetailPacked(void)
+bool IsFeatureSupportDetailPacked(void)
 {
-    return GetNetLedgerDepsInterface()->LnnIsFeatureSupportDetailPacked();
+    return GetNetLedgerDepsInterface()->IsFeatureSupportDetailPacked();
 }
 
 int32_t LnnSetLocalByteInfo(InfoKey key, const uint8_t *info, uint32_t len)
@@ -467,6 +467,11 @@ int32_t LnnInitDistributedUserLedger(void)
 void LnnDeinitDistributedUserLedger(void)
 {
     return GetNetLedgerDepsInterface()->LnnDeinitDistributedUserLedger();
+}
+
+void LnnMarkLocalDeviceInfoReadyPacked(void)
+{
+    return GetNetLedgerDepsInterface()->LnnMarkLocalDeviceInfoReadyPacked();
 }
 } // extern "C"
 } // namespace OHOS

@@ -17,44 +17,45 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY int32_t LnnConnectP2p(const LinkRequest *request, uint32_t laneReqId, const LaneLinkCb *callback)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnConnectP2p(
+    const LinkRequest *request, uint32_t laneReqId, const LaneLinkCb *callback)
 {
     (void)request;
     (void)laneReqId;
     (void)callback;
     return SOFTBUS_P2P_NOT_SUPPORT;
 }
-SOFTBUS_VISIBILITY int32_t LnnDisconnectP2p(const char *networkId, uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnDisconnectP2p(const char *networkId, uint32_t laneReqId)
 {
     (void)networkId;
     (void)laneReqId;
     return SOFTBUS_P2P_NOT_SUPPORT;
 }
-SOFTBUS_VISIBILITY void LnnDestroyP2p(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDestroyP2p(void)
 {
     return;
 }
 
-SOFTBUS_VISIBILITY void LnnCancelWifiDirect(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnCancelWifiDirect(uint32_t laneReqId)
 {
     (void)laneReqId;
     return;
 }
 
-int32_t CheckIsAuthSessionServer(const char *peerIp, bool *isServer)
+SOFTBUS_SYMBOL_EXPORT int32_t CheckIsAuthSessionServer(const char *peerIp, bool *isServer)
 {
     (void)peerIp;
     (void)isServer;
     return SOFTBUS_P2P_NOT_SUPPORT;
 }
 
-SOFTBUS_VISIBILITY int32_t RemoveAuthSessionServer(const char *peerIp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RemoveAuthSessionServer(const char *peerIp)
 {
     (void)peerIp;
     return SOFTBUS_P2P_NOT_SUPPORT;
 }
 
-SOFTBUS_VISIBILITY void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
 {
     (void)laneReqId;
     return;

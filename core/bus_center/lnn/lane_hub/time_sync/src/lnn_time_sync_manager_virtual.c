@@ -19,7 +19,7 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY int32_t LnnStartTimeSync(const char *pkgName, int32_t callingPid, const char *targetNetworkId,
+SOFTBUS_SYMBOL_EXPORT int32_t LnnStartTimeSync(const char *pkgName, int32_t callingPid, const char *targetNetworkId,
     TimeSyncAccuracy accuracy, TimeSyncPeriod period)
 {
     (void)pkgName;
@@ -30,7 +30,7 @@ SOFTBUS_VISIBILITY int32_t LnnStartTimeSync(const char *pkgName, int32_t calling
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopTimeSync(const char *pkgName, const char *targetNetworkId, int32_t callingPid)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnStopTimeSync(const char *pkgName, const char *targetNetworkId, int32_t callingPid)
 {
     (void)pkgName;
     (void)targetNetworkId;
@@ -38,12 +38,12 @@ SOFTBUS_VISIBILITY int32_t LnnStopTimeSync(const char *pkgName, const char *targ
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnInitTimeSync(void)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnInitTimeSync(void)
 {
     LNN_LOGI(LNN_INIT, "time sync virtual init success");
     return SOFTBUS_OK;
 }
 
-void LnnDeinitTimeSync(void)
+SOFTBUS_SYMBOL_EXPORT void LnnDeinitTimeSync(void)
 {
 }

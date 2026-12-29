@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -80,10 +80,15 @@ void CoapServiceNotification(void);
 
 int32_t CoapInitResources(coap_context_t *ctx);
 
+void HndPostServiceData(coap_resource_t *resource, coap_session_t *session,
+    const coap_pdu_t *request, const coap_string_t *query, coap_pdu_t *response);
+
 int32_t CoapDiscoverInit(EpollDesc epollfd);
 void CoapDiscoverDeinit(void);
 
 int32_t CoapSendServiceMsg(MsgCtx *msgCtx, const char *remoteIpStr, const struct in_addr *remoteIp);
+int32_t CoapSendServiceData(const char *localNetworkName, const char *remoteIp, const uint8_t *msg,
+    uint32_t length, uint8_t af);
 void CoapSubscribeModuleInner(uint8_t isSubscribe);
 void CoapUnsubscribeModuleInner(uint8_t isUnsubscribe);
 void CoapInitSubscribeModuleInner(void);

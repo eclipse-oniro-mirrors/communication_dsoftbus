@@ -708,24 +708,6 @@ static int32_t UnpackUkAclParam(const char *data, uint32_t len, AuthACLInfo *inf
     return SOFTBUS_OK;
 }
 
-static bool JudgeIsSameAccount(const char *accountHash)
-{
-    uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
-    uint8_t peerAccountHash[SHA_256_HASH_LEN] = { 0 };
-
-    if (LnnGetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
-        AUTH_LOGE(AUTH_CONN, "get local account hash fail");
-        return false;
-    }
-    if (ConvertHexStringToBytes(peerAccountHash, SHA_256_HASH_LEN, accountHash, strlen(accountHash)) != SOFTBUS_OK) {
-        AUTH_LOGE(AUTH_CONN, "convert peer account hash to bytes fail");
-        return false;
-    }
-    AUTH_LOGI(AUTH_CONN, "local account=%{public}02X%{public}02X, peer account=%{public}02X%{public}02X",
-        localAccountHash[0], localAccountHash[1], peerAccountHash[0], peerAccountHash[1]);
-    return ((memcmp(localAccountHash, peerAccountHash, SHA_256_HASH_LEN) == 0) && (!LnnIsDefaultOhosAccount()));
-}
-
 static int32_t GetShortUdidHash(char *udid, char *udidHash, uint32_t len)
 {
     if (udid == NULL || udidHash == NULL) {
@@ -745,18 +727,30 @@ static int32_t GetShortUdidHash(char *udid, char *udidHash, uint32_t len)
     return SOFTBUS_OK;
 }
 
-static char *GetCredIdByIdService(
-    const char *localUdidHash, const char *remoteUdidHash, const char *accountHash, int32_t userId)
+static bool JudgeSameAccountByAcl(const AuthACLInfo *info)
+{
+    if (info == NULL) {
+        return false;
+    }
+    return (strcmp(info->sourceAccountId, DEFAULT_ACCOUNT_UID) != 0 &&
+        strcmp(info->sinkAccountId, DEFAULT_ACCOUNT_UID) != 0 &&
+        strcmp(info->sourceAccountId, info->sinkAccountId) == 0);
+}
+
+static char *GetCredIdByIdService(const char *localUdidHash, const char *remoteUdidHash, const char *accountHash,
+    int32_t userId, const AuthACLInfo *aclInfo)
 {
     char *credList = NULL;
     char *credId = NULL;
     char accountHashStr[SHA_256_HEX_HASH_LEN] = { 0 };
+
     if (ConvertBytesToHexString(accountHashStr, SHA_256_HEX_HASH_LEN, (unsigned char *)accountHash, SHA_256_HASH_LEN) !=
         SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "convert account to string fail");
         return credId;
     }
-    bool isSameAccount = JudgeIsSameAccount(accountHashStr);
+    bool isSameAccount = (aclInfo != NULL) && JudgeSameAccountByAcl(aclInfo);
+    AUTH_LOGI(AUTH_CONN, "isSameAccount=%{public}d", isSameAccount);
     char *udidShortHash = isSameAccount ? (char *)localUdidHash : (char *)remoteUdidHash;
     if (IdServiceQueryCredential(userId, udidShortHash, accountHashStr, isSameAccount, &credList) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "query credential fail");
@@ -770,6 +764,33 @@ static char *GetCredIdByIdService(
     return credId;
 }
 
+static int32_t SetCredIdToAuthParam(const NodeInfo *remoteNodeInfo, const char *localUdidHash,
+    const char *remoteUdidHash, int32_t localUserId, const AuthACLInfo *info, HiChainAuthParam *authParam)
+{
+    char *credId = GetCredIdByIdService(localUdidHash, remoteUdidHash, remoteNodeInfo->accountHash, localUserId, info);
+    if (credId == NULL) {
+        AUTH_LOGE(AUTH_CONN, "get cred id fail, localUserId=%{public}d", localUserId);
+        return SOFTBUS_AUTH_GET_CRED_ID_FAIL;
+    }
+    if (strcpy_s(authParam->credId, MAX_CRED_ID_SIZE, credId) != EOK) {
+        AUTH_LOGE(AUTH_FSM, "copy peer udid and uid fail");
+        SoftBusFree(credId);
+        return SOFTBUS_STRCPY_ERR;
+    }
+    SoftBusFree(credId);
+    return SOFTBUS_OK;
+}
+
+static int32_t GetLocalUserIdByAclInfo(const AuthACLInfo *info)
+{
+    int32_t localUserId = (info != NULL) ? (info->isServer ? info->sourceUserId : info->sinkUserId) : -1;
+    if (localUserId < 0) {
+        localUserId = JudgeDeviceTypeAndGetOsAccountIds();
+        AUTH_LOGI(AUTH_CONN, "invalid acl localUserId, fallback to foreground userId=%{public}d", localUserId);
+    }
+    return localUserId;
+}
+
 static int32_t GenerateAuthParam(NodeInfo *localNodeInfo, NodeInfo *remoteNodeInfo, const AuthACLInfo *info,
     HiChainAuthMode authMode, HiChainAuthParam *authParam)
 {
@@ -777,13 +798,15 @@ static int32_t GenerateAuthParam(NodeInfo *localNodeInfo, NodeInfo *remoteNodeIn
         AUTH_LOGE(AUTH_CONN, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
-    char *credId = NULL;
     char localUdidHash[SHA_256_HEX_HASH_LEN] = { 0 };
     char remoteUdidHash[SHA_256_HEX_HASH_LEN] = { 0 };
     char *remoteUdid = info->isServer ? (char *)info->sinkUdid : (char *)info->sourceUdid;
     char *remoteAccountId = info->isServer ? (char *)info->sinkAccountId : (char *)info->sourceAccountId;
     int32_t remoteUserId = info->isServer ? info->sinkUserId : info->sourceUserId;
+    int32_t localUserId = GetLocalUserIdByAclInfo(info);
 
+    AUTH_LOGI(AUTH_CONN, "uknego gen auth param: isServer=%{public}d, aclLocalUserId=%{public}d", info->isServer,
+        localUserId);
     int32_t ret = GetShortUdidHash(localNodeInfo->deviceInfo.deviceUdid, localUdidHash, SHA_256_HEX_HASH_LEN);
     if (ret != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "get local udid hash fail");
@@ -800,22 +823,13 @@ static int32_t GenerateAuthParam(NodeInfo *localNodeInfo, NodeInfo *remoteNodeIn
         return SOFTBUS_STRCPY_ERR;
     }
     if (authMode == HICHAIN_AUTH_IDENTITY_SERVICE) {
-        credId =
-            GetCredIdByIdService(localUdidHash, remoteUdidHash, remoteNodeInfo->accountHash,
-                localNodeInfo->localUserId);
-        if (credId == NULL) {
-            AUTH_LOGE(AUTH_CONN, "get cred id fail");
-            return SOFTBUS_AUTH_GET_CRED_ID_FAIL;
+        ret = SetCredIdToAuthParam(remoteNodeInfo, localUdidHash, remoteUdidHash, localUserId, info, authParam);
+        if (ret != SOFTBUS_OK) {
+            return ret;
         }
-        if (strcpy_s(authParam->credId, MAX_CRED_ID_SIZE, credId) != EOK) {
-            AUTH_LOGE(AUTH_FSM, "copy peer udid and uid fail");
-            SoftBusFree(credId);
-            return SOFTBUS_STRCPY_ERR;
-        }
-        SoftBusFree(credId);
     }
     authParam->peerUserId = remoteUserId;
-    authParam->localUserId = JudgeDeviceTypeAndGetOsAccountIds();
+    authParam->localUserId = localUserId;
     return SOFTBUS_OK;
 }
 
@@ -907,8 +921,7 @@ static void OnSessionKeyReturned(int64_t authSeq, const uint8_t *sessionKey, uin
         AUTH_LOGE(AUTH_CONN, "get instance fail! ret=%{public}d", ret);
         return;
     }
-    bool isSameAccount =
-        JudgeIsSameAccount(!instance.info.isServer ? instance.info.sourceAccountId : instance.info.sinkAccountId);
+    bool isSameAccount = JudgeSameAccountByAcl(&instance.info);
     PrintfAuthAclInfo(instance.requestId, instance.channelId, &instance.info);
     UpdateAssetSessionKeyByAcl(&instance.info, (uint8_t *)sessionKey, sessionKeyLen, &sessionKeyId, isSameAccount);
     (void)memset_s(&instance, sizeof(UkNegotiateInstance), 0, sizeof(UkNegotiateInstance));
@@ -979,6 +992,7 @@ static void OnError(int64_t authSeq, int32_t operationCode, int32_t errCode, con
 static int32_t JsonObjectPackAuthBaseInfo(const UkNegotiateInstance *instance, cJSON *json)
 {
     int32_t peerUserId = instance->info.isServer ? instance->info.sinkUserId : instance->info.sourceUserId;
+    int32_t localUserId = GetLocalUserIdByAclInfo(&instance->info);
     if (!AddNumberToJsonObject(json, FIELD_CONFIRMATION, REQUEST_ACCEPTED) ||
         !AddStringToJsonObject(json, FIELD_SERVICE_PKG_NAME, AUTH_APPID) ||
         !AddStringToJsonObject(json, FIELD_PEER_CONN_DEVICE_ID,
@@ -986,6 +1000,7 @@ static int32_t JsonObjectPackAuthBaseInfo(const UkNegotiateInstance *instance, c
         !AddStringToJsonObject(
             json, FIELD_DEVICE_ID, instance->info.isServer ? instance->info.sourceUdid : instance->info.sinkUdid) ||
         !AddBoolToJsonObject(json, FIELD_IS_UDID_HASH, false) ||
+        !AddNumberToJsonObject(json, FIELD_OS_ACCOUNT_ID, localUserId) ||
         (peerUserId != 0 && !AddNumberToJsonObject(json, PEER_OS_ACCOUNT_ID_STR, peerUserId))) {
         AUTH_LOGE(AUTH_CONN, "pack request json fail");
         return SOFTBUS_PARSE_JSON_ERR;
@@ -1175,10 +1190,7 @@ static int32_t ProcessUkDeviceId(int32_t channelId, uint32_t requestId, const vo
         }
     } else {
         ret = UpdateExistAclInfo(channelId, requestId, info, &instance);
-        if (ret != SOFTBUS_OK) {
-            AUTH_LOGE(AUTH_CONN, "update acl fail, ret=%{public}d", ret);
-            return ret;
-        }
+        AUTH_LOGW(AUTH_CONN, "update acl fail, ret=%{public}d", ret);
     }
     ret = ProcessUkNegoState(&info, &isLocalUdidGreater);
     if (ret != SOFTBUS_OK || GetSameUkInstanceNum(&info) > 0) {
@@ -1384,8 +1396,8 @@ uint32_t AuthGetUkDecryptSize(uint32_t inLen)
     return inLen - OVERHEAD_LEN;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthEncryptByUkId(int32_t ukId, const uint8_t *inData, uint32_t inLen, uint8_t *outData, uint32_t *outLen)
+SOFTBUS_VISIBILITY int32_t AuthEncryptByUkId(int32_t ukId, const uint8_t *inData, uint32_t inLen, uint8_t *outData,
+    uint32_t *outLen)
 {
     if (inData == NULL || inLen == 0 || outData == NULL || outLen == NULL || *outLen < (inLen + OVERHEAD_LEN)) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -1423,8 +1435,8 @@ int32_t AuthEncryptByUkId(int32_t ukId, const uint8_t *inData, uint32_t inLen, u
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthDecryptByUkId(int32_t ukId, const uint8_t *inData, uint32_t inLen, uint8_t *outData, uint32_t *outLen)
+SOFTBUS_VISIBILITY int32_t AuthDecryptByUkId(int32_t ukId, const uint8_t *inData, uint32_t inLen, uint8_t *outData,
+    uint32_t *outLen)
 {
     if (inData == NULL || inLen < OVERHEAD_LEN || outData == NULL || outLen == NULL ||
         *outLen < (inLen - OVERHEAD_LEN)) {

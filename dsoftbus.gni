@@ -56,6 +56,7 @@ declare_args() {
   dsoftbus_access_token_feature = true
   dsoftbus_ipc_feature = true
   softbus_config_enhance = false
+  dsoftbus_feature_qos_boost = false
 
   if (product_name != "qemu-arm-linux-min") {
     qemu_arm_disable = true
@@ -116,6 +117,10 @@ if (defined(ohos_lite)) {
   import(
       "$dsoftbus_feature_product_config_path/feature_config/standard/config.gni")
 
+  if (dsoftbus_feature_encrypt == 2 && !defined(global_parts_info.thirdparty_openhitls)) {
+    dsoftbus_feature_encrypt = 1
+  }
+
   if (build_variant == "root") {
     defines += [ "BUILD_VARIANT_ENG" ]
     dsoftbus_build_eng = true
@@ -125,6 +130,10 @@ if (defined(ohos_lite)) {
 }
 
 defines += [ "OPENSSL_NO_FILENAMES" ]
+
+if (defined(is_emulator) && is_emulator) {
+  defines += [ "DSOFTBUS_FEATURE_EMULATOR" ]
+}
 
 if (dsoftbus_feature_disc_coap && dsoftbus_feature_inner_disc_coap) {
   defines += [ "DSOFTBUS_FEATURE_DISC_COAP" ]
@@ -165,6 +174,10 @@ if (softbus_config_enhance) {
   defines += [ "DSOFTBUS_CONFIG_ENHANCE" ]
 }
 
+if (dsoftbus_feature_qos_boost) {
+  defines += [ "DSOFTBUS_FEATURE_QOS_BOOST" ]
+}
+
 import("$dsoftbus_dfx_path/dsoftbus_dfx.gni")
 if (defined(global_parts_info) &&
     !defined(global_parts_info.notification_common_event_service)) {
@@ -179,6 +192,10 @@ if (dsoftbus_feature_lnn_wifi) {
 
 if (dsoftbus_feature_lnn_ble) {
   defines += [ "ENABLE_FEATURE_LNN_BLE" ]
+}
+
+if (dsoftbus_feature_lnn_multi_netif) {
+  defines += [ "ENABLE_FEATURE_LNN_MULTI_NETIF" ]
 }
 
 if (dsoftbus_feature_deps_data_share && dsoftbus_feature_deps_datamgr_service) {

@@ -25,7 +25,7 @@
 #include "auth_apply_key_process.h"
 #include "auth_log.h"
 #include "bus_center_event.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_decision_db.h"
 #include "lnn_map.h"

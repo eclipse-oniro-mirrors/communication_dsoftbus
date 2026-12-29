@@ -151,7 +151,7 @@ static int32_t TransTdcProcessPostData(TcpDirectChannelInfo *channel, const char
     bool supportTlv = false;
     int32_t ret = GetSupportTlvAndNeedAckById(channel->channelId, channel->detail.channelType, &supportTlv, NULL);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "failed to get supprotTlv. channelId=%{public}d", channel->channelId);
+        TRANS_LOGE(TRANS_SDK, "failed to get supportTlv. channelId=%{public}d", channel->channelId);
         return ret;
     }
     DataLenInfo lenInfo = { 0 };
@@ -398,7 +398,7 @@ static int32_t TransTdcSendAck(int32_t channelId, int32_t seq)
         return SOFTBUS_TRANS_TDC_GET_INFO_FAILED;
     }
     if (channel.detail.needRelease) {
-        TRANS_LOGE(TRANS_SDK, "trans tdc channel need release, cancel sendMessage, channelId=%{public}d.", channelId);
+        TRANS_LOGE(TRANS_SDK, "trans tdc channel need release, cancel sendAck, channelId=%{public}d.", channelId);
         return SOFTBUS_TRANS_TDC_CHANNEL_CLOSED_BY_ANOTHER_THREAD;
     }
     int32_t ret = TransTdcProcessPostData(&channel, (char *)(&seq), ACK_SIZE, FLAG_ACK);
@@ -615,13 +615,13 @@ static int32_t TransTdcProcessData(int32_t channelId)
     TcpDirectChannelInfo channel;
     int32_t ret = TransTdcGetInfoById(channelId, &channel);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, SOFTBUS_TRANS_TDC_CHANNEL_NOT_FOUND, TRANS_SDK,
-        "get key fail. channelId=%{public}d ", channelId);
+        "get key fail. channelId=%{public}d", channelId);
     ret = SoftBusMutexLock(&g_tcpDataList->lock);
-    TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, SOFTBUS_LOCK_ERR, TRANS_SDK, "lock failed ");
+    TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, SOFTBUS_LOCK_ERR, TRANS_SDK, "lock failed");
     uint32_t plainLen = 1;
     DataBuf *node = TransGetDataBufNodeById(channelId);
     if (node == NULL || node->data == NULL) {
-        TRANS_LOGE(TRANS_SDK, "node is null. channelId=%{public}d ", channelId);
+        TRANS_LOGE(TRANS_SDK, "node is null. channelId=%{public}d", channelId);
         (void)SoftBusMutexUnlock(&g_tcpDataList->lock);
         return SOFTBUS_TRANS_NODE_NOT_FOUND;
     }
@@ -683,7 +683,7 @@ static void DfxReceiveRateStatistic(int32_t channelId, int32_t dataLen)
 
 static int32_t TransTdcProcAllTlvData(int32_t channelId, bool isMinTp)
 {
-    TRANS_CHECK_AND_RETURN_RET_LOGE(g_tcpDataList != NULL, SOFTBUS_NO_INIT, TRANS_CTRL, "g_tcpSrvDataList is NULL");
+    TRANS_CHECK_AND_RETURN_RET_LOGE(g_tcpDataList != NULL, SOFTBUS_NO_INIT, TRANS_CTRL, "g_tcpDataList is NULL");
     while (1) {
         if (!isMinTp) {
             TransTdcSetTimestamp(channelId, SoftBusGetTimeMs());
@@ -719,7 +719,7 @@ static int32_t TransTdcProcAllTlvData(int32_t channelId, bool isMinTp)
 
 static int32_t TransTdcProcAllData(int32_t channelId)
 {
-    TRANS_CHECK_AND_RETURN_RET_LOGE(g_tcpDataList != NULL, SOFTBUS_NO_INIT, TRANS_CTRL, "g_tcpSrvDataList is NULL");
+    TRANS_CHECK_AND_RETURN_RET_LOGE(g_tcpDataList != NULL, SOFTBUS_NO_INIT, TRANS_CTRL, "g_tcpDataList is NULL");
     while (1) {
         int32_t ret = SoftBusMutexLock(&g_tcpDataList->lock);
         if (ret != SOFTBUS_OK) {
@@ -936,7 +936,7 @@ int32_t TransDataListInit(void)
 
     g_tcpDataList = CreateSoftBusList();
     if (g_tcpDataList == NULL) {
-        TRANS_LOGE(TRANS_SDK, "g_tcpDataList creat list failed");
+        TRANS_LOGE(TRANS_SDK, "g_tcpDataList create list failed");
         return SOFTBUS_NO_INIT;
     }
     return SOFTBUS_OK;

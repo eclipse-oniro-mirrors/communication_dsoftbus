@@ -20,7 +20,7 @@
 #include <string.h>
 
 #include "common_list.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_device_cloud_convergence_struct.h"
 #include "lnn_log.h"
 #include "lnn_cloud_query_fragment.h"
@@ -28,6 +28,7 @@
 #include "softbus_adapter_thread.h"
 #include "softbus_common.h"
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 
 #define FRAGMENT_CONTEXT_TIMEOUT_MS (5 * 60 * 1000)
 
@@ -225,7 +226,7 @@ static int32_t ProcessSingleFragment(SingleFragmentData *singleData, Conversatio
     }
 
     uint32_t moduleType = 0;
-    if (!FarfieldParseModuleTypePacked(singleData->data + *(singleData->offset),
+    if (!LnnFarFieldParseModuleTypePacked(singleData->data + *(singleData->offset),
         singleData->dataLen - *(singleData->offset), &moduleType)) {
         LNN_LOGE(LNN_EVENT, "parse module type failed");
         return SOFTBUS_INVALID_PARAM;
@@ -269,7 +270,7 @@ static int32_t ProcessSingleFragment(SingleFragmentData *singleData, Conversatio
     return SOFTBUS_OK;
 }
 
-int32_t FragmentRecvProcess(const char *udid, const uint8_t *data, uint32_t dataLen,
+SOFTBUS_SYMBOL_EXPORT int32_t FragmentRecvProcess(const char *udid, const uint8_t *data, uint32_t dataLen,
     ConversationChannelType channelType, FragmentRecvCallback callback)
 {
     if (udid == NULL || data == NULL || callback == NULL) {
@@ -292,7 +293,7 @@ int32_t FragmentRecvProcess(const char *udid, const uint8_t *data, uint32_t data
 
     // 解析模块类型，判断是否需要分片处理
     uint32_t moduleType = 0;
-    if (!FarfieldParseModuleTypePacked(data, dataLen, &moduleType)) {
+    if (!LnnFarFieldParseModuleTypePacked(data, dataLen, &moduleType)) {
         LNN_LOGE(LNN_EVENT, "parse module type failed");
         return SOFTBUS_INVALID_PARAM;
     }

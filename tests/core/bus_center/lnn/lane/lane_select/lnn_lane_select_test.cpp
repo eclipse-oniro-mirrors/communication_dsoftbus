@@ -19,7 +19,6 @@
 #include <thread>
 
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "lnn_feature_capability.h"
 #include "lnn_lane_deps_mock.h"
 #include "lnn_lane_link_deps_mock.h"

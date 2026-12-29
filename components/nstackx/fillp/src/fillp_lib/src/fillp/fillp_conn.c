@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,6 +16,7 @@
 #include "fillp_common.h"
 #include "fillp_mgt_msg_log.h"
 #include "fillp_dfx.h"
+#include "sysio_mtp.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -65,7 +66,7 @@ static FILLP_INT FillpConnReqStateCheck(struct FillpPcb *pcb, FILLP_CONST struct
     FILLP_UINT8 connState = FILLP_GET_CONN_STATE(pcb);
     if (connState == CONN_STATE_CONNECTED) {
         if ((pcb->recv.seqNum == pcb->recv.seqStartNum) && (pcb->send.maxAckNumFromReceiver ==
-            pcb->send.seqStartNum)) { /* Only if no data received or no data acked */
+            pcb->send.seqStartNum)) { /* Only if no data recved or no data acked */
             FILLP_LOGINF("fillp_sock_id:%d Conn req in open state"
                          "as data not received, so sending conn resp,state = %u",
                          sock->index, connState);
@@ -97,6 +98,11 @@ void FillpConnReqInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p)
     struct FtSocket *sock = FILLP_GET_SOCKET(pcb);
     if (sock == FILLP_NULL_PTR) {
         FILLP_LOGERR("sock is NULL");
+        return;
+    }
+
+    if (!FILLP_IS_SERVER(sock)) {
+        FILLP_LOGERR("sock is not used for server");
         return;
     }
 
@@ -175,7 +181,6 @@ static FILLP_INT32 FillpEncodeExtPara(FILLP_UCHAR *buf, FILLP_INT32 bufLen, FILL
     return len;
 }
 
-
 /* On success returns buffer consumed, otherwise -ve value */
 static FILLP_INT32 FillpDecodeExtParaNameLen(FILLP_CONST FILLP_UCHAR *buf, FILLP_INT bufLen, FILLP_UCHAR *paraType,
     FILLP_UCHAR *paraLen)
@@ -216,7 +221,7 @@ static void FillpDecodeRtt(struct FtNetconn *conn, FILLP_CONST FILLP_UCHAR *buf,
 
     FILLP_INT err = memcpy_s(&rtt, sizeof(rtt), buf, (FILLP_UINT32)bufLen);
     if (err != EOK) {
-        FILLP_LOGERR("memcpy_s failed: %d", err);
+        FILLP_LOGERR("memcpy_s failed:%d ", err);
         return;
     }
 
@@ -235,7 +240,7 @@ static void FillpDecodePktSize(struct FtNetconn *conn, FILLP_CONST FILLP_UCHAR *
 
     FILLP_INT err = memcpy_s(&pktSize, sizeof(pktSize), buf, (FILLP_UINT32)bufLen);
     if (err != EOK) {
-        FILLP_LOGERR("memcpy_s failed: %d", err);
+        FILLP_LOGERR("memcpy_s failed:%d ", err);
         return;
     }
 
@@ -254,7 +259,7 @@ static void FillpDecodeCharacters(struct FtNetconn *conn, FILLP_CONST FILLP_UCHA
 
     FILLP_INT err = memcpy_s(&characters, sizeof(characters), buf, (FILLP_UINT32)bufLen);
     if (err != EOK) {
-        FILLP_LOGERR("memcpy_s failed: %d", err);
+        FILLP_LOGERR("memcpy_s failed:%d ", err);
         return;
     }
 
@@ -276,13 +281,75 @@ static void FillpDecodeFcAlg(struct FtNetconn *conn, FILLP_CONST FILLP_UCHAR *bu
 #endif
 }
 
-typedef void (*FIllpExtParaDecoder)(struct FtNetconn *conn, FILLP_CONST FILLP_UCHAR *buf, FILLP_INT bufLen);
-static FIllpExtParaDecoder g_extParaDecoder[FILLP_PKT_EXT_BUTT] = {
+static void FillpDecodeMpConfig(struct FtNetconn *conn, FILLP_CONST FILLP_UCHAR *buf, FILLP_INT bufLen)
+{
+#ifdef FILLP_SUPPORT_MP
+    /* in FillpExtParaFormat, the conn is a temporary variable and the conn->pcb is null, so should check it */
+    if (conn->pcb != FILLP_NULL_PTR &&
+        FillpMpDecodePeerMpCapability(&conn->pcb->fpcb, buf, bufLen, &conn->mpCap) != FILLP_OK) {
+        conn->mpCap.enable = FILLP_FALSE;
+    }
+
+#ifdef FILLP_MGT_MSG_LOG
+    conn->extParaMpCapLen = (FILLP_UINT8)bufLen;
+    conn->extParameterExisted[FILLP_PKT_EXT_CONNECT_CARRY_MP_CAPABILITY] = FILLP_TRUE;
+#endif
+#else
+    FILLP_UNUSED_PARA(conn);
+    FILLP_UNUSED_PARA(buf);
+    FILLP_UNUSED_PARA(bufLen);
+#endif
+}
+
+static void FillpDecodeMtpMacAddr(struct FtNetconn *conn, FILLP_CONST FILLP_UCHAR *buf, FILLP_INT bufLen)
+{
+    if (bufLen != (FILLP_INT)MIP_MAC_LENGTH) {
+        return;
+    }
+    FILLP_INT err = memcpy_s(conn->mtpConnect.peerAddr.mac.addr, (FILLP_INT)MIP_MAC_LENGTH, buf, (FILLP_UINT32)bufLen);
+    if (err != EOK) {
+        FILLP_LOGERR("memcpy_s failed:%d ", err);
+        return;
+    }
+
+    FILLP_LOGINF("decode peer mintp mac addr");
+    conn->mtpConnect.peerSupportMtp = FILLP_TRUE;
+
+#ifdef FILLP_MGT_MSG_LOG
+    conn->extParameterExisted[FILLP_PKT_EXT_CONNECT_CARRY_MTP_MAC_ADDR] = FILLP_TRUE;
+#endif
+}
+
+static void FillpDecodeMtpPort(struct FtNetconn *conn, FILLP_CONST FILLP_UCHAR *buf, FILLP_INT bufLen)
+{
+    FILLP_UCHAR mtpPort;
+    if (bufLen != (FILLP_INT)sizeof(mtpPort)) {
+        return;
+    }
+    FILLP_INT err = memcpy_s(&mtpPort, sizeof(mtpPort), buf, (FILLP_UINT32)bufLen);
+    if (err != EOK) {
+        FILLP_LOGERR("memcpy_s failed:%d ", err);
+        return;
+    }
+
+    FILLP_LOGERR("decode peer mintp port:%d", (int)mtpPort);
+    conn->mtpConnect.peerSupportMtp = FILLP_TRUE;
+    conn->mtpConnect.peerAddr.port = mtpPort;
+#ifdef FILLP_MGT_MSG_LOG
+    conn->extParameterExisted[FILLP_PKT_EXT_CONNECT_CARRY_MTP_PORT] = FILLP_TRUE;
+#endif
+}
+
+typedef void (*FillpExtParaDecoder)(struct FtNetconn *conn, FILLP_CONST FILLP_UCHAR *buf, FILLP_INT bufLen);
+static FillpExtParaDecoder g_extParaDecoder[FILLP_PKT_EXT_BUTT] = {
     FILLP_NULL_PTR, /* FILLP_PKT_EXT_START */
     FillpDecodeRtt, /* FILLP_PKT_EXT_CONNECT_CONFIRM_CARRY_RTT */
     FillpDecodePktSize, /* FILLP_PKT_EXT_CONNECT_CONFIRM_CARRY_PKT_SIZE */
     FillpDecodeCharacters, /* FILLP_PKT_EXT_CONNECT_CARRY_CHARACTER */
     FillpDecodeFcAlg, /* FILLP_PKT_EXT_CONNECT_CARRY_FC_ALG */
+    FillpDecodeMpConfig, /* FILLP_PKT_EXT_CONNECT_CARRY_MP_CAPABILITY */
+    FillpDecodeMtpMacAddr, /* FILLP_PKT_EXT_CONNECT_CARRY_MTP_MAC_ADDR */
+    FillpDecodeMtpPort, /* FILLP_PKT_EXT_CONNECT_CARRY_MTP_PORT */
 };
 
 FILLP_INT32 FillpDecodeExtPara(FILLP_CONST FILLP_UCHAR *buf, FILLP_INT bufLen, struct FtNetconn *conn)
@@ -348,6 +415,25 @@ static FILLP_INT32 FillpConnReqAckClientBuild(FILLP_CHAR *buf, FILLP_INT32 *len,
     return FILLP_OK;
 }
 
+#ifdef FILLP_SUPPORT_MP
+static void FillpDecodeMpConfigPreInit(struct FtNetconn *conn, FILLP_CONST struct FtSocket *sock,
+    FILLP_CONST struct sockaddr_in6 *localAddr, FILLP_CONST struct sockaddr_in6 *remoteAddr)
+{
+    (void)strncpy_s(conn->mpCap.sched, MP_SCHED_NAME_MAX, sock->schedName, MP_SCHED_NAME_MAX - 1);
+    conn->tmpLocalAddr = localAddr;
+    conn->tmpRemoteAddr = remoteAddr;
+}
+#endif
+
+static void FillpCheckFcAlg(struct FillpPcb *pcb)
+{
+    if (pcb->fcAlg == 0) {
+        FILLP_LOGINF("peer side not support fc alg consultation, set fc alg to %d",
+            FILLP_DEFAULT_ALG_WHEN_PEER_NO_ALG);
+        pcb->fcAlg = (FILLP_UINT8)FILLP_SUPPORT_ALG_N(FILLP_DEFAULT_ALG_WHEN_PEER_NO_ALG);
+    }
+}
+
 static FILLP_UINT8 FillpConsultFcAlg(FILLP_UINT8 presetFcAlg, FILLP_UINT8 peerFcAlgs)
 {
     FILLP_UINT8 resultFcAlg;
@@ -384,6 +470,9 @@ static FILLP_INT32 FillpDecodeConnReqAckClientPara(struct FillpPcb *pcb, FILLP_C
     }
     buf += len;
 
+#ifdef FILLP_SUPPORT_MP
+    FillpDecodeMpConfigPreInit(conn, (struct FtSocket *)conn->sock, &conn->pcb->localAddr, &conn->pcb->remoteAddr);
+#endif
     conn->peerFcAlgs = 0;
     conn->peerCharacters = 0;
     if (FillpDecodeExtPara((FILLP_UCHAR *)buf, p->len - len, conn) != ERR_OK) {
@@ -394,8 +483,10 @@ static FILLP_INT32 FillpDecodeConnReqAckClientPara(struct FillpPcb *pcb, FILLP_C
     FILLP_CONN_REQ_ACK_RX_LOG(FILLP_GET_SOCKET(pcb)->index, (struct FillpPktHead *)p->p, reqAck,
         (FILLP_UCHAR *)buf, p->len - len);
 
-    pcb->characters = conn->peerCharacters & (FILLP_UINT32)FILLP_DEFAULT_SUPPORT_CHARACTERS;
+    FILLP_UINT32 localCharater = (FILLP_UINT32)FILLP_DEFAULT_SUPPORT_CHARACTERS;
+    pcb->characters = conn->peerCharacters & localCharater;
     pcb->fcAlg = FillpConsultFcAlg(pcb->fcAlg, conn->peerFcAlgs);
+    FillpCheckFcAlg(pcb);
 
     return FILLP_SUCCESS;
 }
@@ -434,9 +525,13 @@ void FillpConnReqAckInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p)
         return;
     }
 
+    if (FILLP_IS_SERVER(sock)) {
+        FILLP_LOGERR("sock is not used for client");
+        return;
+    }
+
     FILLP_LOGINF("req ack input, fillp_sock_id:%d, pcb, source port:%u, destport:%u", sock->index,
         UTILS_GET_ADDRPORT(&(FILLP_GET_CONN(pcb))->pcb->localAddr), UTILS_GET_ADDRPORT(&p->addr));
-
 
     if (FillpDecodeConnReqAckClientPara(pcb, p, &reqAck) != FILLP_SUCCESS) {
         FILLP_LOGINF("fillp_sock_id:%d Invalid connection request, len = %d", sock->index, p->len);
@@ -453,15 +548,13 @@ void FillpConnReqAckInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p)
     }
 
     pcb->peerUniqueId = pktHdr->seqNum;
-    FILLP_LLONG curTime = SYS_ARCH_GET_CUR_TIME_LONGLONG();
-    FILLP_LLONG rttTime = curTime - (FILLP_LLONG)reqAck.timestamp;
-    if (rttTime <= 0) {
-        FILLP_LOGWAR("System Time has changed;curTime:%lld,reqTime:%llu", curTime, reqAck.timestamp);
+    FILLP_ULLONG curTime = (FILLP_ULLONG)SYS_ARCH_GET_CUR_TIME_LONGLONG();
+    if (curTime <= reqAck.timestamp) {
+        FILLP_LOGWAR("System Time has changed;curTime:%llu,reqTime:%llu", curTime, reqAck.timestamp);
         return;
     }
 
-    pcb->rtt = (FILLP_ULLONG)rttTime;
-
+    pcb->rtt = UTILS_MIN((curTime - reqAck.timestamp), FILLP_MAX_RTT);
 
     if (FILLP_GET_CONN(pcb)->calcRttDuringConnect == 0) {
         FILLP_GET_CONN(pcb)->calcRttDuringConnect = pcb->rtt;
@@ -472,7 +565,6 @@ void FillpConnReqAckInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p)
     {
         struct SpungePcb *spcb = (struct SpungePcb*)pcb->spcb;
         struct sockaddr *addr = (struct sockaddr *)(void *)&p->addr;
-
 
         if (addr->sa_family == AF_INET) {
             spcb->addrType = AF_INET;
@@ -511,8 +603,10 @@ static FILLP_INT FillpInitNewPcbByNewConn(struct FtNetconn *newConn, FILLP_SIZE_
         fpcb->rtt = newConn->calcRttDuringConnect;
     }
 
-    newConn->pcb->fpcb.characters = newConn->peerCharacters & (FILLP_UINT32)FILLP_DEFAULT_SUPPORT_CHARACTERS;
+    FILLP_UINT32 localCharacter = (FILLP_UINT32)FILLP_DEFAULT_SUPPORT_CHARACTERS;
+    newConn->pcb->fpcb.characters = newConn->peerCharacters & localCharacter;
     newConn->pcb->fpcb.fcAlg = newConn->peerFcAlgs & (FILLP_UINT8)FILLP_SUPPORT_ALGS;
+    FillpCheckFcAlg(&newConn->pcb->fpcb);
 
     if (FillpInitPcb(&newConn->pcb->fpcb, (FILLP_INT)maxSendCache, (FILLP_INT)maxRecvCache) != ERR_OK) {
         FILLP_LOGERR("fillp_sock_id:%d Failed to init fillp pcb", sock->index);
@@ -545,26 +639,35 @@ static void FillpInitNewPcbByConfirm(struct FtNetconn *newConn, FILLP_CONST stru
     newConn->pcb->fpcb.peerUniqueId = confirm->cookieContent.remoteMessageSeqNumber;
 }
 
-void FillpInitNewconnBySock(struct FtNetconn *conn, FILLP_CONST struct FtSocket *sock)
+void FillpInitNewconnBySock(struct FtNetconn *conn, struct FtSocket *sock)
 {
     NetconnSetAddrType(conn, sock->sockAddrType);
+    if (sock->sockAddrType == AF_INET6) {
+        sock->resConf.flowControl.pktSize = FILLP_IPV6_DEFAULT_APP_PKT_SIZE;
+        FILLP_LOGINF("reset pktSize to:%u", sock->resConf.flowControl.pktSize);
+    }
     NetconnSetPktSize(conn, sock->resConf.flowControl.pktSize);
     NetconnSetOpersiteRate(conn, sock->resConf.flowControl.oppositeSetRate);
     NetconnSetSlowStart(conn, sock->resConf.flowControl.slowStart);
     NetconnSetPackInterval(conn, sock->resConf.flowControl.packInterval);
     FILLP_LOGDBG("Set pack interval:%u", sock->resConf.flowControl.packInterval);
+
+    /* set the miracast info */
+    NetconnSetSemiReli(conn, sock->semiReli);
+    NetconnSetMiracastVideoParams(conn, &sock->miracastVideoInfo);
+    NetconnSetDifferTransmit(conn, sock->resConf.flowControl.differTransmit);
     NetconnSetDirectlySend(conn, sock->directlySend);
 }
 
-static FILLP_INT FillpInitNewConnByConfirm(struct FillpPcb *pcb, struct FtNetconn *newConn,
+static FILLP_INT FillpInitNewConnByConfirm(FILLP_CONST struct FillpPcb *pcb, struct FtNetconn *newConn,
     FILLP_CONST struct FillpPktConnConfirm *confirm, FILLP_CONST struct FtNetconn *conn, FILLP_CONST struct NetBuf *p)
 {
     FILLP_SIZE_T maxSendCache;
     FILLP_SIZE_T maxRecvCache;
     struct sockaddr *addr = FILLP_NULL_PTR;
     FILLP_UINT16 addrLen = 0;
-    struct SpungePcb *spcb = (struct SpungePcb*)pcb->spcb;
-    struct sockaddr *localAddr = (struct sockaddr *)(void *)(&spcb->localAddr);
+    FILLP_CONST struct SpungePcb *spcb = (FILLP_CONST struct SpungePcb *)pcb->spcb;
+    FILLP_CONST struct sockaddr *localAddr = (FILLP_CONST struct sockaddr *)(FILLP_CONST void *)(&spcb->localAddr);
     struct FtSocket *sock = (struct FtSocket *)conn->sock;
 
     maxSendCache = sock->resConf.common.maxServerAllowSendCache;
@@ -577,7 +680,12 @@ static FILLP_INT FillpInitNewConnByConfirm(struct FillpPcb *pcb, struct FtNetcon
     NetconnSetSendCacheSize(newConn, (FILLP_UINT32)maxSendCache);
     FillpInitNewconnBySock(newConn, sock);
     NetconnSetLocalPort(newConn, conn->pcb->localPort); // The same with the server listen port
-
+#ifdef FILLP_SUPPORT_MP
+    NetconnSetDomainType(newConn, conn->domain, conn->type, conn->protocol);
+#endif
+#ifdef FILLP_WIN32
+    NetconnSetWinQos(newConn, conn);
+#endif
     /* Scenario: FtAccept() is not done. So NetconnSetSock() is not yet set in
          SpungeHandleMsgConnAccepted(), hence the variable ftSock is NULL
          and dumping in FillpDoInput.
@@ -628,7 +736,57 @@ static inline void FillpInitPeerOfNewconn(struct FtNetconn *newConn, FILLP_UINT3
     newConn->peerCharacters = 0;
 }
 
-static void FillpProcessConnConfirm(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p,
+static FILLP_INT FillpInitAcceptedConn(FILLP_CONST struct FillpPcb *pcb, struct FtNetconn *newConn,
+    FILLP_CONST struct NetBuf *p, FILLP_CONST struct FillpPktConnConfirm *confirm, FILLP_CONST struct FtNetconn *conn)
+{
+    FILLP_INT err;
+    struct FtSocket *sock = (struct FtSocket *)conn->sock;
+
+    /* If client is old version then it will not have FILLP_PKT_EXT_CONNECT_CONFIRM_CARRY_PKT_SIZE
+        parameter, so used current node pkt size */
+    FillpInitPeerOfNewconn(newConn, sock->resConf.flowControl.pktSize);
+
+#ifdef FILLP_SUPPORT_MP
+    FillpDecodeMpConfigPreInit(newConn, sock, &conn->pcb->localAddr, &p->addr);
+#endif
+
+    /* Decode connection confirm extention parameters */
+    (void)FillpDecodeExtPara((FILLP_UCHAR *)(p->p) + sizeof(struct FillpPktConnConfirm),
+        (FILLP_INT)(p->len - ((FILLP_INT)sizeof(struct FillpPktConnConfirm) - FILLP_HLEN)), newConn);
+
+    err = FillpInitNewConnByConfirm(pcb, newConn, confirm, conn, p);
+    if (err != ERR_OK) {
+        return err;
+    }
+
+    struct SockOsSocket *osSock = NETCONN_GET_OSSOCK(conn, SPUNGE_GET_CUR_INSTANCE()->instIndex);
+    if (!OS_SOCK_OPS_FUNC_VALID(osSock, handlePacket)) {
+        FILLP_LOGERR("os sock ops handlePacket is null");
+        return ERR_NULLPTR;
+    }
+    err = osSock->ioSock->ops->handlePacket(FILLP_PKT_TYPE_CONN_CONFIRM, (void *)osSock->ioSock,
+        (void *)newConn->pcb, (void *)p);
+
+    /* Here we need to set newConn->osSock, or it will be null pointer, and when do accept, it will be rewrite */
+    newConn->osSocket[SPUNGE_GET_CUR_INSTANCE()->instIndex] = osSock;
+    osSock->reference++;
+    if (err != ERR_OK) {
+        FILLP_LOGERR("sysio connect fail");
+        return err;
+    }
+
+#ifdef FILLP_SUPPORT_MP
+    err = FillpInitPcbMp(&newConn->pcb->fpcb);
+    if (err != ERR_OK) {
+        FILLP_LOGERR("fillp_sock_id:%d Failed to init the fillp PCB MP, releasing the connection", sock->index);
+        return err;
+    }
+#endif
+
+    return ERR_OK;
+}
+
+static void FillpProcessConnConfirm(FILLP_CONST struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p,
     FILLP_CONST struct FillpPktConnConfirm *confirm, FILLP_CONST struct FtNetconn *conn,
     struct SpungeInstance *inst)
 {
@@ -646,36 +804,13 @@ static void FillpProcessConnConfirm(struct FillpPcb *pcb, FILLP_CONST struct Net
         return;
     }
 
-    /* If client is old version then it will not have FILLP_PKT_EXT_CONNECT_CONFIRM_CARRY_PKT_SIZE
-        parameter, so used current node pkt size */
-    FillpInitPeerOfNewconn(newConn, sock->resConf.flowControl.pktSize);
-
-    /* Decode connection confirm extension parameters */
-    (void)FillpDecodeExtPara((FILLP_UCHAR *)(p->p) + sizeof(struct FillpPktConnConfirm),
-        (FILLP_INT)(p->len - ((FILLP_INT)sizeof(struct FillpPktConnConfirm) - FILLP_HLEN)), newConn);
-
-    if (FillpInitNewConnByConfirm(pcb, newConn, confirm, conn, p) != ERR_OK) {
+    if (FillpInitAcceptedConn(pcb, newConn, p, confirm, conn) != ERR_OK) {
+        FILLP_LOGERR("init accpeted connection failed");
         FillpNetconnDestroy(newConn);
         return;
     }
 
-    struct SockOsSocket *osSock = NETCONN_GET_OSSOCK(conn, SPUNGE_GET_CUR_INSTANCE()->instIndex);
-    if (!OS_SOCK_OPS_FUNC_VALID(osSock, handlePacket)) {
-        FILLP_LOGERR("os sock ops handlePacket is null");
-        FillpNetconnDestroy(newConn);
-        return;
-    }
-    FillpErrorType err = osSock->ioSock->ops->handlePacket(FILLP_PKT_TYPE_CONN_CONFIRM, (void *)osSock->ioSock,
-        (void *)newConn->pcb, (void *)p);
-
-    /* Here we need to set newConn->osSock, or it will be null pointer, and when do accept, it will be rewrite */
-    newConn->osSocket[SPUNGE_GET_CUR_INSTANCE()->instIndex] = osSock;
-    osSock->reference++;
-    if (err != ERR_OK) {
-        FILLP_LOGERR("sysio connect fail");
-        FillpNetconnDestroy(newConn);
-        return;
-    }
+    CheckClientSupportMtp(newConn);
 
     if (FillpQueuePush(sock->acceptBox, (void *)&newConn, FILLP_TRUE, 1) != ERR_OK) {
         FILLP_LOGERR("push to accept box fail");
@@ -691,7 +826,7 @@ static void FillpProcessConnConfirm(struct FillpPcb *pcb, FILLP_CONST struct Net
 
     FILLP_LOGINF("Push conn to accept box fillp_sock_id:%d,sock->listenBacklog:%d", sock->index, sock->listenBacklog);
 
-    SpungeEpollEventCallback(sock, SPUNGE_EPOLLIN, 1);
+    SpungeEpollEventCallback(sock, (FILLP_INT)SPUNGE_EPOLLIN, 1);
 }
 
 static void FillpConnConfirmTrace(struct FtSocket *sock, struct FillpPktConnConfirm *confirm)
@@ -751,6 +886,11 @@ void FillpConnConfirmInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p, s
     struct FtSocket *sock = (struct FtSocket *)conn->sock;
     if (sock == FILLP_NULL_PTR) {
         FILLP_LOGERR("sock is null");
+        return;
+    }
+
+    if (!FILLP_IS_SERVER(sock)) {
+        FILLP_LOGERR("sock is not used for server");
         return;
     }
 
@@ -821,6 +961,11 @@ void FillpHandleConnConfirmAckInput(struct FtSocket *sock, struct FtNetconn *con
         sock->resConf.flowControl.maxRecvRate = g_resource.flowControl.maxRecvRate;
     }
 
+    (void)FillpDecodeExtPara((FILLP_UCHAR *)(p->p) + sizeof(struct FillpPktConnConfirmAck),
+        (FILLP_INT)(p->len - ((FILLP_INT)sizeof(struct FillpPktConnConfirmAck) - FILLP_HLEN)), conn);
+
+    CheckServerSupportMtp(conn);
+
     FILLP_LOGINF("FillpConnConfirmAckInput: fillp_sock_id:%d client connection "
                  "established, time = %lld, local seq num = %u, local pkt num = %u, peer seq num = %u, "
                  "peer pkt num = %u, maxRate:%u, maxRecvRate:%u",
@@ -834,8 +979,10 @@ void FillpHandleConnConfirmAckInput(struct FtSocket *sock, struct FtNetconn *con
     sock->coreErrType[MSG_TYPE_DO_CONNECT] = ERR_OK;
 
     FILLP_UNUSED_PARA(p);
-
     pcb->connTimestamp = SYS_ARCH_GET_CUR_TIME_LONGLONG();
+#ifdef FILLP_WIN32
+    (void)WinQosAdd(conn);
+#endif
 }
 
 static FILLP_BOOL FillpCheckConfirmAckInfoIsValid(struct FillpPcb *pcb, struct FtSocket *sock,
@@ -844,6 +991,7 @@ static FILLP_BOOL FillpCheckConfirmAckInfoIsValid(struct FillpPcb *pcb, struct F
     FILLP_UINT32 serverSendCache;
     FILLP_UINT32 serverRecvCache;
 
+    /* Issue-147: Remove the redundant check */
     if ((confirmAck->pktSize == 0) || (confirmAck->pktSize > (FILLP_MAX_PKT_SIZE - FILLP_HLEN))) {
         FILLP_LOGINF("fillp_sock_id:%d pktSize value is not correct, pktSize = %u "
                      "conn->pcb->sock->g_resource.flowControl.pktSize = %u",
@@ -868,7 +1016,7 @@ static FILLP_BOOL FillpCheckConfirmAckInfoIsValid(struct FillpPcb *pcb, struct F
 
     if ((serverSendCache > pcb->mpRecvSize) || (serverRecvCache > pcb->mpSendSize)) {
         FILLP_LOGINF("FillpConnConfirmAckInput: fillp_sock_id:%d Connection response send cache or receive "
-                     "cache is more than what client requested sendCache : %u receive_cache:%u \r\n",
+                     "cache is more than what client requested sendCache : %u receive_cache:%u",
                      sock->index, serverSendCache, serverRecvCache);
         return FILLP_FALSE;
     }
@@ -914,6 +1062,23 @@ void FillpConnConnectionEstFailure(struct FillpPcb *pcb, FILLP_CONST struct NetB
     } else {
         FillpNetconnSetSafeErr(conn, ERR_NORES);
     }
+
+    SpungeConnConnectFail(conn->sock);
+}
+
+void FillpConnConnectionRefused(struct FtNetconn *conn)
+{
+    struct FtSocket *sock = (struct FtSocket *)conn->sock;
+    FILLP_LOGINF("fillp_sock_id:%u connection is refused", sock->index);
+
+    FillpDisableConnRetryCheckTimer(&conn->pcb->fpcb);
+    FillpNetconnSetState(conn, CONN_STATE_IDLE);
+    SET_ERRNO(FILLP_ECONNREFUSED);
+    sock->coreErrType[MSG_TYPE_DO_CONNECT] = ERR_CONNREFUSED;
+    if (SOCK_IS_NONBLOCKING(sock)) {
+        FILLP_SOCK_SET_ERR(sock, FILLP_ECONNREFUSED);
+    }
+    FillpNetconnSetSafeErr(conn, ERR_CONNREFUSED);
 
     SpungeConnConnectFail(conn->sock);
 }
@@ -970,11 +1135,11 @@ static void FillpCheckandcopyConfirmAckAddr(struct FillpPcb *fpcb,
 static FILLP_BOOL FillpCheckConfirmAckPar(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p)
 {
     if (pcb == FILLP_NULL_PTR) {
-        FILLP_LOGWAR("fillp pcb pointer is NULL \r\n");
+        FILLP_LOGWAR("fillp pcb pointer is NULL");
         return FILLP_FALSE;
     }
     if (p == FILLP_NULL_PTR) {
-        FILLP_LOGWAR("net buf pointer is NULL \r\n");
+        FILLP_LOGWAR("net buf pointer is NULL");
         return FILLP_FALSE;
     }
     if (p->len < (FILLP_INT)(sizeof(struct FillpPktConnConfirmAck) - FILLP_HLEN)) {
@@ -989,6 +1154,10 @@ static FILLP_BOOL FillpCheckConfirmAckPar(struct FillpPcb *pcb, FILLP_CONST stru
     struct FtSocket *sock = (struct FtSocket *)conn->sock;
     if (sock == FILLP_NULL_PTR) {
         FILLP_LOGERR("sock is null");
+        return FILLP_FALSE;
+    }
+    if (FILLP_IS_SERVER(sock)) {
+        FILLP_LOGERR("sock is not used for client");
         return FILLP_FALSE;
     }
     FILLP_LOGINF("confirm ack input fillp_sock_id:%d, source port:%u, remote port:%u", sock->index,
@@ -1063,14 +1232,23 @@ void FillpConnConfirmAckInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p
     }
     sock->resConf.flowControl.pktSize = (FILLP_UINT16)confirmAck->pktSize;
     FillpCheckandcopyConfirmAckAddr(pcb, confirmAck);
+    FillpDisableConnRetryCheckTimer(&conn->pcb->fpcb);
+
     if (FillpInitPcb(pcb, (FILLP_INT)(confirmAck->recvCache), (FILLP_INT)(confirmAck->sendCache)) != ERR_OK) {
         FILLP_LOGERR("fillp_sock_id:%d Failed to init the fillp PCB, releasing the connection", sock->index);
-        FillpDisableConnRetryCheckTimer(&conn->pcb->fpcb);
         FillpConnConnectionEstFailure(pcb, p);
         return;
     }
+
+#ifdef FILLP_SUPPORT_MP
+    if (FillpInitPcbMp(pcb) != ERR_OK) {
+        FILLP_LOGERR("fillp_sock_id:%d Failed to init the fillp PCB MP, releasing the connection", sock->index);
+        FillpConnConnectionEstFailure(pcb, p);
+        return;
+    }
+#endif
+
     (void)SYS_ARCH_ATOMIC_SET(&sock->sendEventCount, (FILLP_INT)pcb->send.curItemCount);
-    FillpDisableConnRetryCheckTimer(&conn->pcb->fpcb);
     FillpSaveConfirmActToPcb(confirmAck, pcb);
     struct SockOsSocket *osSock = NETCONN_GET_OSSOCK(sock->netconn, sock->inst->instIndex);
     if (!OS_SOCK_OPS_FUNC_VALID(osSock, connected)) {
@@ -1086,7 +1264,7 @@ void FillpConnConfirmAckInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p
 }
 
 static void ConnectingHandleFinInput(struct FillpPcb *pcb, struct FtSocket *sock,
-    struct FtNetconn *conn, FILLP_CONST struct NetBuf *p, FILLP_CONST struct FillpFinFlags *flags)
+    struct FtNetconn *conn, FILLP_CONST struct NetBuf *p, struct FillpFinFlags *flags)
 {
     /* If this socket is not accepted then no event need to given to application as listen socket
         IN event is already gives and current socket is accepted by application. No need to change state also.
@@ -1122,7 +1300,7 @@ static void FillpStateClosingHandleFinInput(struct FillpPcb *pcb, struct FtNetco
     if (isWr || conn->peerWrSet || (isAck && conn->shutdownRdSet && conn->shutdownWrSet)) {
         // If not recved fin before, then there should be one IN event
         struct FtSocket *sock = (struct FtSocket *)conn->sock;
-        FILLP_INT epEvt = (conn->peerWrSet ? 0 : (SPUNGE_EPOLLIN | SPUNGE_EPOLLRDHUP));
+        FILLP_INT epEvt = (conn->peerWrSet ? 0 : (FILLP_INT)(SPUNGE_EPOLLIN | SPUNGE_EPOLLRDHUP));
         conn->peerWrSet = FILLP_TRUE;
         SpungeShutdownSock(conn->sock, SPUNGE_SHUT_RDWR);
 
@@ -1208,7 +1386,7 @@ static FILLP_INT FillpHandleFinFlagGet(FILLP_CONST struct NetBuf *p, struct Fill
 static void FillpHandleFinRst(struct FtNetconn *conn, struct FtSocket *sock)
 {
     // If not recved fin before, then there should be one IN event
-    FILLP_INT epEvt = conn->peerWrSet ? 0 : (SPUNGE_EPOLLIN | SPUNGE_EPOLLRDHUP);
+    FILLP_INT epEvt = conn->peerWrSet ? 0 : (FILLP_INT)(SPUNGE_EPOLLIN | SPUNGE_EPOLLRDHUP);
     conn->peerRdSet = conn->peerWrSet = FILLP_TRUE;
     SpungeShutdownSock(conn->sock, SPUNGE_SHUT_RDWR);
 
@@ -1229,7 +1407,6 @@ static void FillpHandleFin(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p, F
     conn = FILLP_GET_CONN(pcb);
     netconnState = NETCONN_GET_STATE(conn);
     sock = (struct FtSocket *)conn->sock;
-
 
     if (FillpHandleFinFlagGet(p, &flags) != ERR_OK) {
         return;
@@ -1326,9 +1503,43 @@ void FillpFinInput(struct FillpPcb *pcb, FILLP_CONST struct NetBuf *p, FILLP_BOO
     fin = (struct FillpPktFin *)(void *)p->p;
     fillpHead = (struct FillpPktHead *)fin->head;
 
+    /* Node A                                                      Node B
+
+               ------------------------------------------
+                 Connection is established
+               ------------------------------------------
+                             ||
+                             ||
+                             ||
+                       Disconnect Req (ID-0) is sent
+           ------------------------------------------>
+           <------------------------------------------
+                       Disconnect Rsp is sent
+
+                             ||
+                             ||
+                             ||
+           ------------------------------------------
+                  NEW Connection is established
+                   from same client IP:PORT
+               ------------------------------------------
+
+                DUPLICATE/STALE
+                    Disconnect Req (ID-0) is sent
+                    by attacker or by stack itself
+                    due to delay (before receiveing the disconnect_rsp).
+                    In this case the newly accepted connection will be
+                    disconnected.
+           ------------------------------------------>
+
+    To solve above issue, now "unique_conn_id" will be carried in the disconnect_req
+    If it do not match at the processing side, then it can be discarded as stale packet.
+
+    Before connected state only server send fin req when processing of conn confirm req fails.
+    But it will have correct seq number, so this check can be done for all state */
     if (fillpHead->seqNum != pcb->peerUniqueId) {
         FILLP_LOGWAR("FillpFinInput: fillp_sock_id:%d Stale fin received peerUniqueId = %u,"
-            "fin->head.seqNum %u\r\n", sock->index, pcb->peerUniqueId, fillpHead->seqNum);
+            "fin->head.seqNum %u", sock->index, pcb->peerUniqueId, fillpHead->seqNum);
         return;
     }
 
@@ -1343,6 +1554,11 @@ static void FillpSendConnReqBuild(struct FillpPcb *pcb, struct FillpPktConnReq *
     req->recvCache = FILLP_HTONL(pcb->mpRecvSize);
 
     req->cookiePreserveTime = FILLP_HTONL(pcb->clientCookiePreserveTime);
+
+    /* IMPORTANT: we should use SYS_ARCH_GET_CUR_TIME_LONGLONG instead of pcb->curTime
+       This is because, pcb->curTime is not yet calculated in SpungeInstanceMainThread->SpungeHandleMsgCycle
+       It will be calculated only in next TICK.
+    */
     req->timestamp = FILLP_HTONLL((FILLP_ULLONG)curTime);
 
     pktHdr = (struct FillpPktHead *)req->head;
@@ -1369,7 +1585,7 @@ static void FillpSendConnReqBuild(struct FillpPcb *pcb, struct FillpPktConnReq *
     pktHdr->pktNum = FILLP_HTONL(pktHdr->pktNum);
     pktHdr->seqNum = FILLP_HTONL(pktHdr->seqNum);
 
-    FILLP_CONN_REQ_LOG(FILLP_GET_SOCKET(pcb)->index, req, FILLP_DIRECTION_RX);
+    FILLP_CONN_REQ_LOG(FILLP_GET_SOCKET(pcb)->index, req, FILLP_DIRECTION_TX);
 }
 
 FILLP_INT FillpSendConnReq(struct FillpPcb *pcb)
@@ -1404,11 +1620,11 @@ FILLP_INT FillpSendConnReq(struct FillpPcb *pcb)
     if (ret <= 0) {
         osErrno = FT_OS_GET_ERRNO;
         pcb->statistics.debugPcb.connReqFailed++;
+        FILLP_LOGINF("send connreq fail, os errno: %d", osErrno);
 
         if ((osErrno == FILLP_EWOULDBLOCK) || (osErrno == FILLP_EINPROGRESS)) {
             return ERR_NON_FATAL;
         }
-        FILLP_LOGINF("send connreq fail");
         return ret;
     } else {
         fillpTrcDesc.traceDirection = FILLP_TRACE_DIRECT_SEND;
@@ -1428,12 +1644,76 @@ FILLP_INT FillpSendConnReq(struct FillpPcb *pcb)
     return ret;
 }
 
+#ifdef FILLP_SUPPORT_MP
+#define FILLP_MP_CAPABILITY_LEN 256
+static FILLP_UINT16 FillpEncodeExtParaMpCap(FILLP_CONST struct FillpPcb *pcb, FILLP_UCHAR *buf, FILLP_INT bufLen)
+{
+    struct FtSocket *sock = FILLP_GET_SOCKET(pcb);
+    struct MpCapability cap;
+    cap.enable = FILLP_TRUE;
+    (void)strncpy_s(cap.sched, MP_SCHED_NAME_MAX, sock->schedName, MP_SCHED_NAME_MAX - 1);
+
+    FILLP_UCHAR mpCapBuf[FILLP_MP_CAPABILITY_LEN];
+    FILLP_UINT16 mpCapLen = FillpMpEncodeCapability(pcb, mpCapBuf, FILLP_MP_CAPABILITY_LEN, &cap);
+    if (mpCapLen == 0) {
+        return 0;
+    }
+
+    FILLP_INT32 ret = FillpEncodeExtPara(buf, bufLen, FILLP_PKT_EXT_CONNECT_CARRY_MP_CAPABILITY, mpCapLen, mpCapBuf);
+    if (ret <= 0) {
+        /* As encode of extension parameter has failed, still we can continue to send request, it does not impact base
+         * functionality */
+        FILLP_LOGWAR("encode extension parameter FILLP_PKT_EXT_CONNECT_CARRY_MP_CAPABILITY failed");
+        return 0;
+    }
+
+    return ret;
+}
+#endif
+
+static FILLP_UINT16 FillpSendConnReqAckEncodeExtPara(FILLP_CONST struct FillpPcb *pcb,
+    FILLP_UCHAR *buf, FILLP_INT bufLen)
+{
+    FILLP_UINT32 localCharacters = (FILLP_UINT32)FILLP_DEFAULT_SUPPORT_CHARACTERS;
+    FILLP_UINT8 localAlg = (FILLP_UINT8)FILLP_SUPPORT_ALGS;
+
+    int dataLen = 0;
+    int ret = FillpEncodeExtPara(buf, bufLen,
+        FILLP_PKT_EXT_CONNECT_CARRY_FC_ALG, (FILLP_UCHAR)(sizeof(FILLP_UINT8)), (FILLP_UCHAR *)&localAlg);
+    if (ret <= 0) {
+        /* As encode of extension parameter has failed, still we can continue to send request, it does not impact base
+         * functionality */
+        FILLP_LOGWAR("encode extension parameter FILLP_PKT_EXT_CONNECT_CARRY_FC_ALG failed");
+    } else {
+        dataLen += ret;
+    }
+
+    localCharacters = FILLP_HTONL(localCharacters);
+    ret = FillpEncodeExtPara(buf + dataLen, (FILLP_INT32)(bufLen - dataLen),
+        FILLP_PKT_EXT_CONNECT_CARRY_CHARACTER, (FILLP_UCHAR)(sizeof(FILLP_UINT32)), (FILLP_UCHAR *)&localCharacters);
+    if (ret <= 0) {
+        /* As encode of extension parameter has failed, still we can continue to send request, it does not impact base
+         * functionality */
+        FILLP_LOGWAR("encode extension parameter FILLP_PKT_EXT_CONNECT_CARRY_CHARACTER failed");
+    } else {
+        dataLen += ret;
+    }
+
+#ifdef FILLP_SUPPORT_MP
+    if (FillpMpIsEnabled(pcb)) {
+        dataLen += FillpEncodeExtParaMpCap(pcb, buf + dataLen, (FILLP_INT32)(bufLen - dataLen));
+    }
+#else
+    FILLP_UNUSED_PARA(pcb);
+#endif
+
+    return (FILLP_UINT16)dataLen;
+}
+
 static FILLP_UINT16 FillpSendConnReqAckBuild(FILLP_CONST struct FillpPcb *pcb,
     FILLP_CONST FillpCookieContent *stateCookie, FILLP_ULLONG timestamp)
 {
     FILLP_INT ret;
-    FILLP_UINT32 localCharacters = (FILLP_UINT32)FILLP_DEFAULT_SUPPORT_CHARACTERS;
-    FILLP_UINT8 localAlg = (FILLP_UINT8)FILLP_SUPPORT_ALGS;
     FILLP_UINT16 dataLen = 0;
     struct FillpPktConnReqAck *reqAck = FILLP_NULL_PTR;
     struct FillpPktHead *pktHdr = FILLP_NULL_PTR;
@@ -1462,28 +1742,10 @@ static FILLP_UINT16 FillpSendConnReqAckBuild(FILLP_CONST struct FillpPcb *pcb,
 
     reqAck->cookieLength = FILLP_HTONS(reqAck->cookieLength);
     dataLen = sizeof(struct FillpPktConnReqAck);
-    ret = FillpEncodeExtPara(g_rawMsg + dataLen, (FILLP_INT32)(FILLP_FRAME_MTU - dataLen),
-        FILLP_PKT_EXT_CONNECT_CARRY_FC_ALG, (FILLP_UCHAR)(sizeof(FILLP_UINT8)), (FILLP_UCHAR *)&localAlg);
-    if (ret <= 0) {
-        /* As encode of extension parameter has failed, still we can continue to send request, it does not impact base
-         * functionality */
-        FILLP_LOGWAR("encode extension parameter FILLP_PKT_EXT_CONNECT_CARRY_FC_ALG failed");
-    } else {
-        dataLen += (FILLP_UINT16)ret;
-    }
 
-    localCharacters = FILLP_HTONL(localCharacters);
-    ret = FillpEncodeExtPara(g_rawMsg + dataLen, (FILLP_INT32)(FILLP_FRAME_MTU - dataLen),
-        FILLP_PKT_EXT_CONNECT_CARRY_CHARACTER, (FILLP_UCHAR)(sizeof(FILLP_UINT32)), (FILLP_UCHAR *)&localCharacters);
-    if (ret <= 0) {
-        /* As encode of extension parameter has failed, still we can continue to send request, it does not impact base
-         * functionality */
-        FILLP_LOGWAR("encode extension parameter FILLP_PKT_EXT_CONNECT_CARRY_CHARACTER failed");
-    } else {
-        dataLen += (FILLP_UINT16)ret;
-    }
+    dataLen += FillpSendConnReqAckEncodeExtPara(pcb, g_rawMsg + dataLen, (FILLP_INT32)(FILLP_FRAME_MTU - dataLen));
 
-    pktHdr->dataLen = FILLP_HTONS(dataLen - (FILLP_UINT16)FILLP_HLEN);
+    pktHdr->dataLen = FILLP_HTONS(dataLen - FILLP_HLEN);
 
     FILLP_CONN_REQ_ACK_TX_LOG(FILLP_GET_SOCKET(pcb)->index, reqAck, g_rawMsg + sizeof(struct FillpPktConnReqAck),
         dataLen - sizeof(struct FillpPktConnReqAck));
@@ -1516,7 +1778,7 @@ void FillpSendConnReqAck(struct FillpPcb *pcb, FILLP_CONST FillpCookieContent *s
         return;
     }
 
-    if (AF_INET == stateCookie->addressType) {
+    if (AF_INET == stateCookie->addresType) {
         *((struct sockaddr_in *)&tempPcb->remoteAddr) = *((struct sockaddr_in *)&stateCookie->remoteSockIpv6Addr);
         tempPcb->addrType = AF_INET;
         tempPcb->addrLen = sizeof(struct sockaddr_in);
@@ -1559,7 +1821,7 @@ static FILLP_INT32 ConnConfirmBuild(struct FillpPcb *pcb, FILLP_CONST struct Fil
 
     encMsgLen = FILLP_HLEN;
     *((FILLP_UINT16 *)(g_rawMsg + encMsgLen)) = FILLP_HTONS(reqAck->tagCookie);
-    encMsgLen += sizeof(FILLP_UINT16);
+    encMsgLen += (FILLP_INT32)sizeof(FILLP_UINT16);
     *((FILLP_UINT16 *)(g_rawMsg + encMsgLen)) = FILLP_HTONS(reqAck->cookieLength);
     encMsgLen += sizeof(FILLP_UINT16);
     if (reqAck->cookieLength != sizeof(FillpCookieContent) || reqAck->cookieContent == FILLP_NULL_PTR) {
@@ -1576,7 +1838,7 @@ static FILLP_INT32 ConnConfirmBuild(struct FillpPcb *pcb, FILLP_CONST struct Fil
     encMsgLen += reqAck->cookieLength;
 
     /* NOTE: This parameter needs to be encoded as old server will use struct FillpPktConnConfirm-> remoteAddr
-        address. */
+        address,  V100R003C00SPC002B020 version or older */
     {
         struct SpungePcb*spcb = (struct SpungePcb*)pcb->spcb;
         ret = memcpy_s(g_rawMsg + encMsgLen, (FILLP_UINT32)((FILLP_INT)sizeof(g_rawMsg) - encMsgLen),
@@ -1588,6 +1850,37 @@ static FILLP_INT32 ConnConfirmBuild(struct FillpPcb *pcb, FILLP_CONST struct Fil
         encMsgLen += sizeof(spcb->remoteAddr);
     }
     return encMsgLen;
+}
+
+static FILLP_INT32 EncodeMtpMacAddrToExtPara(const struct FillpPcb *pcb, FILLP_UCHAR *buf, FILLP_INT bufLen)
+{
+    int dataLen = 0;
+    int ret = FillpEncodeExtPara(buf, bufLen, FILLP_PKT_EXT_CONNECT_CARRY_MTP_MAC_ADDR,
+        (FILLP_UCHAR)(MIP_MAC_LENGTH), (FILLP_UCHAR *)pcb->mtpManager.localAddr.mac.addr);
+    if (ret <= 0) {
+        /* As encode of extension parameter has failed, still we can continue to send request, it does not impact base
+         * functionality */
+        FILLP_LOGWAR("encode extension parameter FILLP_PKT_EXT_CONNECT_CARRY_MTP_MAC_ADDR failed");
+    } else {
+        dataLen += ret;
+    }
+    return dataLen;
+}
+
+static FILLP_INT32 EncodeMtpPortToExtPara(const struct FillpPcb *pcb, FILLP_UCHAR *buf, FILLP_INT bufLen)
+{
+    FILLP_UCHAR mtpPort = pcb->mtpManager.localAddr.port;
+    int dataLen = 0;
+    int ret = FillpEncodeExtPara(buf, bufLen,
+        FILLP_PKT_EXT_CONNECT_CARRY_MTP_PORT, (FILLP_UCHAR)(sizeof(FILLP_UCHAR)), (FILLP_UCHAR *)&mtpPort);
+    if (ret <= 0) {
+        /* As encode of extension parameter has failed, still we can continue to send request, it does not impact base
+         * functionality */
+        FILLP_LOGWAR("encode extension parameter FILLP_PKT_EXT_CONNECT_CARRY_MTP_PORT failed");
+    } else {
+        dataLen += ret;
+    }
+    return dataLen;
 }
 
 static FILLP_INT32 ConnConfirmEncodeExtPara(const struct FillpPcb *pcb, FILLP_INT32 encMsgLen)
@@ -1641,7 +1934,24 @@ static FILLP_INT32 ConnConfirmEncodeExtPara(const struct FillpPcb *pcb, FILLP_IN
     } else {
         encMsgLen += ret;
     }
+
+#ifdef FILLP_SUPPORT_MP
+    if (FillpMpIsEnabled(pcb) && FILLP_GET_CONN(pcb)->mpCap.enable == FILLP_TRUE) {
+        encMsgLen += FillpEncodeExtParaMpCap(pcb, g_rawMsg + encMsgLen, (FILLP_INT32)(FILLP_FRAME_MTU - encMsgLen));
+    }
+#endif
+
+    if (IsLocalSupportMtp(pcb)) {
+        encMsgLen += EncodeMtpMacAddrToExtPara(pcb, g_rawMsg + encMsgLen, (FILLP_INT32)(FILLP_FRAME_MTU - encMsgLen));
+        encMsgLen += EncodeMtpPortToExtPara(pcb, g_rawMsg + encMsgLen, (FILLP_INT32)(FILLP_FRAME_MTU - encMsgLen));
+    }
+
     return encMsgLen;
+}
+
+static struct sockaddr_in *GetLocalAddrFromCookie(FillpCookieContent *cookieContent)
+{
+    return (struct sockaddr_in *)&(cookieContent->remoteSockIpv6Addr);
 }
 
 void FillpSendConnConfirm(struct FillpPcb *pcb, FILLP_CONST struct FillpConnReqAckClient *reqAck)
@@ -1663,6 +1973,8 @@ void FillpSendConnConfirm(struct FillpPcb *pcb, FILLP_CONST struct FillpConnReqA
     if (encMsgLen == 0) {
         return;
     }
+
+    FillpCreateMtpClient(pcb, GetLocalAddrFromCookie((FillpCookieContent *)reqAck->cookieContent));
 
     FILLP_INT extParaOffset = encMsgLen;
     encMsgLen = ConnConfirmEncodeExtPara(pcb, encMsgLen);
@@ -1690,10 +2002,9 @@ void FillpSendConnConfirm(struct FillpPcb *pcb, FILLP_CONST struct FillpConnReqA
         UTILS_GET_ADDRPORT(&conn->pcb->localAddr), UTILS_GET_ADDRPORT(&conn->pcb->remoteAddr));
 }
 
-
 void FillpSendConnConfirmAck(struct FillpPcb *pcb)
 {
-    struct FillpPktConnConfirmAck confirmAck;
+    struct FillpPktConnConfirmAck *confirmAck = (struct FillpPktConnConfirmAck *)g_rawMsg;
     struct FillpPktHead *pktHdr = FILLP_NULL_PTR;
     FILLP_INT ret;
     FillpTraceDescriptSt fillpTrcDesc;
@@ -1709,12 +2020,12 @@ void FillpSendConnConfirmAck(struct FillpPcb *pcb)
     FILLP_LOGINF("Send conn confirm ack fillp_sock_id:%d, source port:%u, remote port:%u", ftSock->index,
         UTILS_GET_ADDRPORT(&conn->pcb->localAddr), UTILS_GET_ADDRPORT(&conn->pcb->remoteAddr));
 
-    confirmAck.sendCache = FILLP_HTONL(pcb->mpSendSize);
-    confirmAck.recvCache = FILLP_HTONL(pcb->mpRecvSize);
+    confirmAck->sendCache = FILLP_HTONL(pcb->mpSendSize);
+    confirmAck->recvCache = FILLP_HTONL(pcb->mpRecvSize);
 
-    confirmAck.pktSize = FILLP_HTONL((FILLP_UINT32)pcb->pktSize);
+    confirmAck->pktSize = FILLP_HTONL((FILLP_UINT32)pcb->pktSize);
 
-    pktHdr = (struct FillpPktHead *)confirmAck.head;
+    pktHdr = (struct FillpPktHead *)confirmAck->head;
 
     /* 0 converted to network order is also 0, hence explicit conversion not applied */
     pktHdr->pktNum = FILLP_HTONL(pcb->send.pktStartNum);
@@ -1727,12 +2038,19 @@ void FillpSendConnConfirmAck(struct FillpPcb *pcb)
 
     pktHdr->dataLen = (sizeof(struct FillpPktConnConfirmAck) - FILLP_HLEN);
     pktHdr->dataLen = FILLP_HTONS(pktHdr->dataLen);
-    (void)memcpy_s(&confirmAck.remoteAddr, sizeof(confirmAck.remoteAddr), &conn->pcb->remoteAddr,
+    (void)memcpy_s(&confirmAck->remoteAddr, sizeof(confirmAck->remoteAddr), &conn->pcb->remoteAddr,
         sizeof(conn->pcb->remoteAddr));
 
-    FILLP_CONN_CONFIRM_ACK_LOG(ftSock->index, &confirmAck, FILLP_DIRECTION_TX);
+    FILLP_UINT16 dataLen = (FILLP_UINT16)sizeof(struct FillpPktConnConfirmAck);
+    if (IsLocalSupportMtp(pcb)) {
+        ret = EncodeMtpPortToExtPara(pcb, g_rawMsg + dataLen, (FILLP_INT32)(FILLP_FRAME_MTU - dataLen));
+        dataLen += (FILLP_UINT16)ret;
+    }
+    pktHdr->dataLen = FILLP_HTONS(dataLen - FILLP_HLEN);
 
-    ret = pcb->sendFunc(FILLP_GET_CONN(pcb), (char *)&confirmAck, sizeof(struct FillpPktConnConfirmAck), conn->pcb);
+    FILLP_CONN_CONFIRM_ACK_LOG(ftSock->index, confirmAck, FILLP_DIRECTION_TX);
+
+    ret = pcb->sendFunc(FILLP_GET_CONN(pcb), (char *)confirmAck, (FILLP_INT)dataLen, conn->pcb);
     if (ret <= 0) {
         pcb->statistics.debugPcb.connConfirmAckFailed++;
         FILLP_LOGINF("send fail fillp_sock_id:%d", ftSock->index);
@@ -1741,10 +2059,13 @@ void FillpSendConnConfirmAck(struct FillpPcb *pcb)
 
         FILLP_LM_FILLPMSGTRACE_OUTPUT(ftSock->traceFlag, FILLP_TRACE_DIRECT_NETWORK, ftSock->traceHandle,
             sizeof(struct FillpPktConnConfirmAck), ftSock->index, (FILLP_UINT8 *)(void *)&fillpTrcDesc,
-            (FILLP_CHAR *)(&confirmAck));
+            (FILLP_CHAR *)confirmAck);
 
         pcb->statistics.debugPcb.connConfirmAckSend++;
         pcb->connTimestamp = SYS_ARCH_GET_CUR_TIME_LONGLONG();
+#ifdef FILLP_WIN32
+        (void)WinQosAdd(conn);
+#endif
     }
 }
 
@@ -1753,6 +2074,41 @@ static void FillpSendFinBuild(FILLP_CONST struct FillpPcb *pcb, struct FillpPktF
 {
     struct FillpPktHead *pktHdr = (struct FillpPktHead *)req->head;
 
+    /* Store Initial disconnect_req generated timestamp, in all further disconnect_req
+       for this current socket, the stored intial timestamp should be sent.
+
+    Node A                                                      Node B
+
+               ------------------------------------------
+                 Connection is established
+               ------------------------------------------
+                             ||
+                             ||
+                             ||
+                       Disconnect Req (ID-0) is sent
+           ------------------------------------------>
+           <------------------------------------------
+                       Disconnect Rsp is sent
+
+                             ||
+                             ||
+                             ||
+           ------------------------------------------
+                  NEW Connection is established
+                   from same client IP:PORT
+               ------------------------------------------
+
+                DUPLICATE/STALE
+                    Disconnect Req (ID-0) is sent
+                    by attacker or by stack itself
+                    due to delay (before receiveing the disconnect_rsp).
+                    In this case the newly accepted connection will be
+                    disconnected.
+           ------------------------------------------>
+
+    To solve above issue, now "unique_conn_id" will be carried in the disconnect_req
+    If it do not match at the processing side, then it can be discarded as stale packet.
+    */
     pktHdr->seqNum = FILLP_HTONL(pcb->localUniqueId);
     pktHdr->pktNum = FILLP_HTONL(pcb->send.pktNum);
 
@@ -1798,6 +2154,9 @@ static void FillpSendFinInnerImpl(struct FillpPcb *pcb, FILLP_CONST struct Fillp
 
     FillpSendFinBuild(pcb, &req, flags);
     remotePcb = &SPUNGE_GET_CUR_INSTANCE()->tempSpcb;
+    /* In the below flow: the PCB addrLen is not yet updated:
+        FillpConnConfirmInput->FillpSendRst->FillpSendFinInner
+        so copy the remote addr to pcb, rather than using a new local PCB */
     UtilsAddrCopy((struct sockaddr *)&remotePcb->remoteAddr, (struct sockaddr *)remoteAddr);
 
     if (((struct SpungePcb *)(pcb->spcb))->addrLen) {
@@ -1845,7 +2204,7 @@ static void FillpSendFinInner(struct FillpPcb *pcb, FILLP_BOOL wrSet, FILLP_BOOL
     FillpSendFinInnerImpl(pcb, &flags, remoteAddr);
 }
 
-void FillpSendRstWithVersionImcompatible(struct FillpPcb *pcb, struct sockaddr *remoteAddr)
+void FillpSendRstWithVersionIncompatible(struct FillpPcb *pcb, struct sockaddr *remoteAddr)
 {
     struct FillpFinFlags flags = {0};
     flags.wrSet = FILLP_TRUE;
@@ -1872,6 +2231,7 @@ void FillpSendFin(struct FillpPcb *pcb)
 
     FillpSendFinInner(pcb, wrSet, rdSet, ackSet,
         (struct sockaddr *)(&((struct SpungePcb*)(pcb->spcb))->remoteAddr));
+    pcb->isFinSent = FILLP_TRUE;
 }
 
 void FillpSendFinAck(struct FillpPcb *pcb, struct sockaddr *remoteAddr)
@@ -1883,7 +2243,6 @@ void FillpSendRst(struct FillpPcb *pcb, struct sockaddr *remoteAddr)
 {
     FillpSendFinInner(pcb, FILLP_TRUE, FILLP_TRUE, FILLP_TRUE, remoteAddr);
 }
-
 
 /* This function Generates the cookieContent for fillp on receiving Connection request from peer. */
 void FillpGenerateCookie(IN FILLP_CONST struct FillpPcb *pcb, IN struct FillpPktConnReq *req,
@@ -1913,7 +2272,7 @@ void FillpGenerateCookie(IN FILLP_CONST struct FillpPcb *pcb, IN struct FillpPkt
     stateCookie->localPacketSeqNumber = FILLP_CRYPTO_RAND();
     stateCookie->remoteMessageSeqNumber = pktHdr->seqNum;
     stateCookie->remotePacketSeqNumber = pktHdr->pktNum;
-    stateCookie->addressType = addr->sa_family;
+    stateCookie->addresType = addr->sa_family;
     stateCookie->srcPort = serverPort;
     if (req->cookiePreserveTime <= FILLP_MAX_COOKIE_LIFETIME) {
         stateCookie->lifeTime = FILLP_INITIAL_COOKIE_LIFETIME + req->cookiePreserveTime;
@@ -2007,12 +2366,13 @@ FILLP_INT FillpValidateCookie(IN FILLP_CONST struct FillpPcb *pcb, IN FILLP_UINT
 
     if (stateCookie->srcPort != serverPort) {
         FILLP_LOGINF("fillp_sock_id:%d FillP cookieContent Server Port mismatch. "
-                     "cookieContent Generated server port:%u Msg Server Port:%u \r\n",
+                     "cookieContent Generated server port:%u Msg Server Port:%u",
             FILLP_GET_SOCKET(pcb)->index, stateCookie->srcPort, serverPort);
         return ERR_COOKIE_PORT_MISMATCH;
     }
 
-    /* no need to explicitly validate the server IP again here, since it is already
+    /* Modify Begin
+    no need to explicitly validate the server IP again here, since it is already
     validated in hash when receive the UDP packet
     Validate the source port and IP  of the client against the port and IP
     of the client stored in the cookie content, if mismatches, then discard the
@@ -2031,14 +2391,14 @@ FILLP_INT FillpValidateCookie(IN FILLP_CONST struct FillpPcb *pcb, IN FILLP_UINT
 
     if (timeDiffVal < 0) {
         FILLP_LOGERR("fillp_sock_id:%d FillP cookieContent is stale due to system time change."
-            "CookieGenerated time:%llu Current time:%lld Life time of cookie:%u \r\n",
+            "CookieGenerated time:%llu Current time:%lld Life time of cookie:%u",
             FILLP_GET_SOCKET(pcb)->index, *cookieTime, curTime, stateCookie->lifeTime);
         return ERR_STALE_COOKIE_ERROR;
     }
 
     if (timeDiffVal > stateCookie->lifeTime) {
         FILLP_LOGINF("fillp_sock_id:%d FillP cookieContent is stale. CookieGenerated time:%llu"
-            "Current time:%lld Life time of cookie:%u \r\n",
+            "Current time:%lld Life time of cookie:%u",
             FILLP_GET_SOCKET(pcb)->index, *cookieTime, curTime, stateCookie->lifeTime);
         return ERR_STALE_COOKIE_ERROR;
     }

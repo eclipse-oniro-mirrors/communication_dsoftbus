@@ -19,7 +19,7 @@
 #include "auth_device.h"
 #include "auth_deviceprofile.h"
 #include "bus_center_decision_center.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_conversation_query.h"
 #include "lnn_discovery_manager.h"
@@ -302,7 +302,7 @@ static int32_t BusCenterServerInitSecondStep(void)
     return SOFTBUS_OK;
 }
 
-int32_t LnnInitLnnLooper(void)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnInitLnnLooper(void)
 {
     SoftBusLooper *looper = CreateNewLooper("Lnn_Lp");
     if (!looper) {
@@ -314,7 +314,7 @@ int32_t LnnInitLnnLooper(void)
     return SOFTBUS_OK;
 }
 
-void LnnDeinitLnnLooper(void)
+SOFTBUS_SYMBOL_EXPORT void LnnDeinitLnnLooper(void)
 {
     SoftBusLooper *looper = GetLooper(LOOP_TYPE_LNN);
     if (looper != NULL) {
@@ -323,7 +323,7 @@ void LnnDeinitLnnLooper(void)
     }
 }
 
-int32_t LnnInitLaneLooper(void)
+SOFTBUS_SYMBOL_EXPORT int32_t LnnInitLaneLooper(void)
 {
     SoftBusLooper *looper = CreateNewLooper("lane_looper");
     if (!looper) {
@@ -335,7 +335,7 @@ int32_t LnnInitLaneLooper(void)
     return SOFTBUS_OK;
 }
 
-void LnnDeinitLaneLooper(void)
+SOFTBUS_SYMBOL_EXPORT void LnnDeinitLaneLooper(void)
 {
     SoftBusLooper *looper = GetLooper(LOOP_TYPE_LANE);
     if (looper != NULL) {

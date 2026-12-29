@@ -18,6 +18,7 @@
 #include <stdbool.h>
 #include "client_trans_file.h"
 #include "client_trans_file_listener.h"
+#include "client_trans_multipath_manager.h"
 #include "client_trans_socket_manager.h"
 #include "client_trans_stream.h"
 #include "g_enhance_sdk_func.h"
@@ -34,6 +35,7 @@
 #include "trans_server_proxy.h"
 
 #define LIMIT_CHANGE_INFO_NUM 2
+#define MULTIPATH_CHANNEL_MAX_NUM 2
 
 static SoftBusList *g_udpChannelMgr = NULL;
 static IClientSessionCallBack *g_sessionCb = NULL;
@@ -260,7 +262,6 @@ static UdpChannel *ConvertChannelInfoToUdpChannel(const char *sessionName, const
     newChannel->routeType = channel->routeType;
     newChannel->tokenType = channel->tokenType;
     newChannel->enableMultipath = channel->enableMultipath;
-    newChannel->isReserveChannel = channel->isMultiNeg;
     newChannel->keyType = channel->keyType;
     if (strcpy_s(newChannel->info.peerSessionName, SESSION_NAME_SIZE_MAX, channel->peerSessionName) != EOK ||
         strcpy_s(newChannel->info.mySessionName, SESSION_NAME_SIZE_MAX, sessionName) != EOK ||
@@ -327,7 +328,7 @@ static bool TransCheckIsSecondPath(int32_t channelId, int32_t *routeType)
     if (routeType != NULL) {
         *routeType = channel.routeType;
     }
-    return channel.isReserveChannel;
+    return TransMultipathIsOtherUp(channel.sessionId, channelId);
 }
 
 static int32_t ClosePeerUdpChannel(int32_t channelId)
@@ -603,9 +604,23 @@ static int32_t CloseReserveUdpChannel(int32_t channelId, ShutdownReason reason, 
 /* Skip VTP cleanup when closing stream with unexpected reason */
 int32_t TransOnUdpChannelClosed(int32_t channelId, ShutdownReason reason)
 {
-    int32_t routeType = -1;
-    if (TransCheckIsSecondPath(channelId, &routeType)) {
-        return CloseReserveUdpChannel(channelId, SHUTDOWN_REASON_LOCAL, routeType, true);
+    UdpChannel channel;
+    (void)memset_s(&channel, sizeof(UdpChannel), 0, sizeof(UdpChannel));
+    int32_t ret = TransGetUdpChannel(channelId, &channel);
+    if (ret != SOFTBUS_OK) {
+        return CloseUdpChannel(channelId, reason);
+    }
+    (void)TransMultipathMarkDown(channel.sessionId, channelId);
+    if (TransMultipathIsOtherUp(channel.sessionId, channelId)) {
+        ret = CloseReserveUdpChannel(channelId, SHUTDOWN_REASON_LOCAL, channel.routeType, true);
+        if (ret == SOFTBUS_OK) {
+            int32_t surviveChannelId = INVALID_CHANNEL_ID;
+            int32_t surviveChannelType = CHANNEL_TYPE_UNDEFINED;
+            int32_t deadRouteType = INVALID_ROUTE_TYPE;
+            (void)TransMultipathHandleChannelClose(
+                channel.sessionId, channelId, &surviveChannelId, &surviveChannelType, &deadRouteType);
+        }
+        return ret;
     }
     return CloseUdpChannel(channelId, reason);
 }
@@ -683,7 +698,7 @@ int32_t TransUdpChannelSendStream(int32_t channelId, const StreamData *data, con
     return TransSendStream(channelId, data, ext, param);
 }
 
-int32_t TransUdpChannelSetStreamMultiLayer(int32_t channelId, const void *optValue)
+SOFTBUS_SYMBOL_EXPORT int32_t TransUdpChannelSetStreamMultiLayer(int32_t channelId, const void *optValue)
 {
     UdpChannel channel;
     (void)memset_s(&channel, sizeof(UdpChannel), 0, sizeof(UdpChannel));
@@ -822,6 +837,8 @@ int32_t ClientTransUdpMgrInit(IClientSessionCallBack *callback)
     (void)TransFileSchemaInitPacked();
     if (PendingInit(PENDING_TYPE_UDP) != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_INIT, "trans udp pending init failed.");
+        UnregisterStreamCb();
+        g_sessionCb = NULL;
         return SOFTBUS_TRANS_SERVER_INIT_FAILED;
     }
 #ifdef DSOFTBUS_FEATURE_TRANS_UDP_FILE
@@ -831,6 +848,9 @@ int32_t ClientTransUdpMgrInit(IClientSessionCallBack *callback)
     g_udpChannelMgr = CreateSoftBusList();
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_INIT, "create udp channel manager list failed.");
+        RegisterFileCb(NULL);
+        PendingDeinit(PENDING_TYPE_UDP);
+        g_sessionCb = NULL;
         return SOFTBUS_MALLOC_ERR;
     }
     TRANS_LOGI(TRANS_INIT, "trans udp channel manager init success.");
@@ -889,7 +909,7 @@ int32_t TransUdpChannelSendFile(int32_t channelId, const char *sFileList[], cons
     return TransSendFile(channel.dfileId, sFileList, dFileList, fileCnt);
 }
 
-int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
+SOFTBUS_SYMBOL_EXPORT int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
 {
     if (udpChannel == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -908,9 +928,6 @@ int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
     UdpChannel *channelNode = NULL;
     LIST_FOR_EACH_ENTRY(channelNode, &(g_udpChannelMgr->list), UdpChannel, node) {
         if (channelNode->dfileId == dfileId) {
-            if (channelNode->isReserveChannel) {
-                continue;
-            }
             if (memcpy_s(udpChannel, sizeof(UdpChannel), channelNode, sizeof(UdpChannel)) != EOK) {
                 TRANS_LOGE(TRANS_FILE, "memcpy_s failed.");
                 (void)SoftBusMutexUnlock(&(g_udpChannelMgr->lock));
@@ -926,12 +943,8 @@ int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
-int32_t TransGetReserveUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
+int32_t TransSetUdpChannelEnableByFileId(int32_t dfileId)
 {
-    if (udpChannel == NULL) {
-        TRANS_LOGE(TRANS_SDK, "invalid param");
-        return SOFTBUS_INVALID_PARAM;
-    }
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_INIT, "udp channel manager hasn't init.");
         return SOFTBUS_NO_INIT;
@@ -943,24 +956,46 @@ int32_t TransGetReserveUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChanne
     }
 
     UdpChannel *channelNode = NULL;
+    bool found = false;
     LIST_FOR_EACH_ENTRY(channelNode, &(g_udpChannelMgr->list), UdpChannel, node) {
-        if (channelNode->dfileId == dfileId) {
-            if (!channelNode->isReserveChannel) {
-                continue;
-            }
-            if (memcpy_s(udpChannel, sizeof(UdpChannel), channelNode, sizeof(UdpChannel)) != EOK) {
-                TRANS_LOGE(TRANS_FILE, "memcpy_s failed.");
-                (void)SoftBusMutexUnlock(&(g_udpChannelMgr->lock));
-                return SOFTBUS_MEM_ERR;
-            }
-            TRANS_LOGI(TRANS_FILE, "find reserve channelId=%{public}d, with dfileId=%{public}d.",
+        if (channelNode->dfileId == dfileId && !channelNode->isEnable) {
+            channelNode->isEnable = true;
+            found = true;
+            TRANS_LOGI(TRANS_SDK, "set reserve udp channel enable, channelId=%{public}d, dfileId=%{public}d",
                 channelNode->channelId, dfileId);
-            (void)SoftBusMutexUnlock(&(g_udpChannelMgr->lock));
-            return SOFTBUS_OK;
+            break;
         }
     }
     (void)SoftBusMutexUnlock(&(g_udpChannelMgr->lock));
-    return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
+    if (!found) {
+        TRANS_LOGE(TRANS_SDK, "reserve udp channel not found or already enabled, dfileId=%{public}d", dfileId);
+        return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
+    }
+    return SOFTBUS_OK;
+}
+
+void TransCloseUdpChannelByFileId(int32_t dfileId, ShutdownReason reason)
+{
+    if (g_udpChannelMgr == NULL) {
+        TRANS_LOGE(TRANS_INIT, "udp channel manager hasn't init.");
+        return;
+    }
+    if (SoftBusMutexLock(&(g_udpChannelMgr->lock)) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_FILE, "lock failed");
+        return;
+    }
+    int32_t channelIds[MULTIPATH_CHANNEL_MAX_NUM] = { INVALID_CHANNEL_ID, INVALID_CHANNEL_ID };
+    uint32_t count = 0;
+    UdpChannel *channelNode = NULL;
+    LIST_FOR_EACH_ENTRY(channelNode, &(g_udpChannelMgr->list), UdpChannel, node) {
+        if (channelNode->dfileId == dfileId && count < MULTIPATH_CHANNEL_MAX_NUM) {
+            channelIds[count++] = channelNode->channelId;
+        }
+    }
+    (void)SoftBusMutexUnlock(&(g_udpChannelMgr->lock));
+    for (uint32_t i = 0; i < count; i++) {
+        TransOnUdpChannelClosed(channelIds[i], reason);
+    }
 }
 
 void TransUdpDeleteFileListener(const char *sessionName)
@@ -1104,7 +1139,7 @@ int32_t TransSetUdpChannelSessionId(int32_t channelId, int32_t sessionId)
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
-int32_t TransSetUdpChannelRenameHook(int32_t channelId, OnRenameFileCallback onRenameFile)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSetUdpChannelRenameHook(int32_t channelId, OnRenameFileCallback onRenameFile)
 {
     if (onRenameFile == NULL) {
         TRANS_LOGE(TRANS_SDK, "onRenameFile is null");
@@ -1134,7 +1169,7 @@ int32_t TransSetUdpChannelRenameHook(int32_t channelId, OnRenameFileCallback onR
     return SOFTBUS_TRANS_UDP_CHANNEL_NOT_FOUND;
 }
 
-int32_t TransSetUdpChannelTos(int32_t channelId)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSetUdpChannelTos(int32_t channelId)
 {
     if (g_udpChannelMgr == NULL) {
         TRANS_LOGE(TRANS_SDK, "udp channel manager hasn't init.");

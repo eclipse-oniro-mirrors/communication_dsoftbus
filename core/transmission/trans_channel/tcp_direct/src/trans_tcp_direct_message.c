@@ -23,9 +23,9 @@
 #include "anonymizer.h"
 #include "auth_interface.h"
 #include "bus_center_manager.h"
-#include "g_enhance_auth_func_pack.h"
-#include "g_enhance_lnn_func_pack.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_auth_func.h"
+#include "g_enhance_lnn_func.h"
+#include "g_enhance_trans_func.h"
 #include "legacy/softbus_hisysevt_transreporter.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_lane_link.h"
@@ -38,11 +38,11 @@
 #include "softbus_adapter_thread.h"
 #include "softbus_adapter_timer.h"
 #include "softbus_app_info.h"
+#include "softbus_def.h"
 #include "softbus_error_code.h"
 #include "softbus_feature_config.h"
 #include "softbus_json_utils.h"
 #include "softbus_message_open_channel.h"
-#include "softbus_def.h"
 #include "softbus_socket.h"
 #include "softbus_tcp_socket.h"
 #include "softbus_utils.h"
@@ -52,6 +52,7 @@
 #include "trans_event.h"
 #include "trans_lane_manager.h"
 #include "trans_log.h"
+#include "trans_multipath_manager.h"
 #include "trans_session_manager.h"
 #include "trans_tcp_direct_callback.h"
 #include "trans_tcp_direct_listener.h"
@@ -188,7 +189,7 @@ void TransSrvDataListDeinit(void)
     g_tcpSrvDataList = NULL;
 }
 
-SOFTBUS_VISIBILITY int32_t TransSrvAddDataBufNode(int32_t channelId, int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransSrvAddDataBufNode(int32_t channelId, int32_t fd)
 {
 #define MAX_DATA_BUF 4096
     DataBuf *node = (DataBuf *)SoftBusCalloc(sizeof(DataBuf));
@@ -370,7 +371,8 @@ static int32_t TransSrvGetSeqAndFlagsByChannelId(uint64_t *seq, uint32_t *flags,
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransTdcPostBytes(int32_t channelId, TdcPacketHead *packetHead, const char *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransTdcPostBytes(
+    int32_t channelId, TdcPacketHead *packetHead, const char *data)
 {
     if (data == NULL || packetHead == NULL || packetHead->dataLen == 0) {
         TRANS_LOGE(TRANS_BYTES, "Invalid para.");
@@ -419,8 +421,9 @@ SOFTBUS_VISIBILITY int32_t TransTdcPostBytes(int32_t channelId, TdcPacketHead *p
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t TransTdcPostExternalBytes(int32_t channelId, TdcExternalPacketHead *packetHead, const char *data)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransTdcPostExternalBytes(
+    int32_t channelId, TdcExternalPacketHead *packetHead,
+    const char *data)
 {
     if (data == NULL || packetHead == NULL || packetHead->dataLen == 0) {
         TRANS_LOGE(TRANS_BYTES, "Invalid para.");
@@ -500,6 +503,9 @@ static void GetChannelInfoFromConn(ChannelInfo *info, SessionConn *conn, int32_t
     info->isLowLatency = conn->appInfo.isLowLatency;
     info->fdProtocol = conn->appInfo.fdProtocol;
     info->pkgName = conn->appInfo.myData.pkgName;
+    info->enableMultipath = conn->appInfo.enableMultipath;
+    info->isMultiNeg = conn->appInfo.isMultiNeg;
+    info->linkedChannelId = conn->appInfo.linkedChannelId;
     if (conn->appInfo.myData.tokenType > ACCESS_TOKEN_TYPE_HAP && conn->serverSide) {
         info->peerUserId = conn->appInfo.peerData.userId;
         info->peerTokenId = conn->appInfo.peerData.tokenId;
@@ -578,6 +584,13 @@ static void ClearAppInfoSessionKey(AppInfo *appInfo)
     (void)memset_s(appInfo->sinkSessionKey, sizeof(appInfo->sinkSessionKey), 0, sizeof(appInfo->sinkSessionKey));
 }
 
+static void TryOpenMultipathSecondChannel(const ChannelInfo *info)
+{
+    if (!info->isServer && info->enableMultipath && TransMultipathNeedReallocSecondLane(info->channelId)) {
+        TransMultipathOpenSecondChannel(info->channelId, info->laneId, false);
+    }
+}
+
 static int32_t NotifyChannelOpened(int32_t channelId)
 {
     SessionConn conn;
@@ -625,6 +638,7 @@ static int32_t NotifyChannelOpened(int32_t channelId)
     TransGetLaneIdByChannelId(channelId, &info.laneId);
     info.isSupportTlv = GetCapabilityBit(conn.appInfo.channelCapability, TRANS_CAPABILITY_TLV_OFFSET);
     ret = TransTdcOnChannelOpened(pkgName, pid, conn.appInfo.myData.sessionName, &info);
+    TryOpenMultipathSecondChannel(&info);
     ClearAppInfoSessionKey(&conn.appInfo);
     conn.status = TCP_DIRECT_CHANNEL_STATUS_CONNECTED;
     SetSessionConnStatusById(channelId, conn.status);
@@ -1244,6 +1258,17 @@ static int32_t OpenDataBusRequest(int32_t channelId, uint32_t flags, uint64_t se
     TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d, flags=%{public}d, seq=%{public}" PRIu64, channelId, flags, seq);
     SessionConn *conn = GetSessionConnFromDataBusRequest(channelId, request, flags);
     TRANS_CHECK_AND_RETURN_RET_LOGE(conn != NULL, SOFTBUS_INVALID_PARAM, TRANS_CTRL, "conn is null");
+    if (conn->appInfo.linkedChannelId > 0) {
+        int32_t localChannelId = INVALID_CHANNEL_ID;
+        if (TransGetTcpChannelByPeerId(conn->appInfo.linkedChannelId, &localChannelId) == SOFTBUS_OK) {
+            TRANS_LOGI(TRANS_CTRL, "linkedChannelId %{public}d -> local %{public}d",
+                conn->appInfo.linkedChannelId, localChannelId);
+            conn->appInfo.linkedChannelId = localChannelId;
+        } else {
+            TRANS_LOGE(TRANS_CTRL, "get linked channel failed. linkedChannelId=%{public}d",
+                conn->appInfo.linkedChannelId);
+        }
+    }
     int32_t ret = VerifyAuthMetaPermission(channelId, conn, flags);
     if (ret != SOFTBUS_OK) {
         ReleaseSessionConn(conn);
@@ -1256,7 +1281,9 @@ static int32_t OpenDataBusRequest(int32_t channelId, uint32_t flags, uint64_t se
     ReportTransEventExtra(&extra, channelId, conn, &nodeInfo, peerUuid);
     char errDesc[MAX_ERRDESC_LEN] = { 0 };
     int32_t errCode = TransTdcFillAppInfoAndNotifyChannel(&conn->appInfo, channelId, errDesc);
-    if (errCode != SOFTBUS_OK) {
+    if (errCode == SOFTBUS_OK) {
+        (void)TransSetTcpChannelPeerId(channelId, (int32_t)conn->appInfo.peerData.channelId);
+    } else {
         if (OpenDataBusRequestError(channelId, seq, errDesc, errCode, flags) != SOFTBUS_OK) {
             TRANS_LOGE(TRANS_CTRL, "OpenDataBusRequestError error");
         }
@@ -1431,6 +1458,11 @@ static int32_t ProcessExternalReceivedData(int32_t channelId)
     uint8_t *data = NULL;
     uint32_t dataLen = 0;
 
+    if (((flags & FLAG_EXTERNAL_DEVICE) == 0) || ((flags & FLAG_AUTH_META) == 0)) {
+        TRANS_LOGE(TRANS_CTRL, "srv process recv data: invalid flags=%{public}d.", flags);
+        (void)SoftBusMutexUnlock(&g_tcpSrvDataList->lock);
+        return SOFTBUS_TRANS_UNPACK_PACKAGE_HEAD_FAILED;
+    }
     TRANS_LOGI(TRANS_CTRL, "recv external tdc packet. channelId=%{public}d, flags=%{public}d, seq=%{public}" PRIu64,
         channelId, flags, seq);
     if (DecryptExternalMessage(channelId, pktHead, pktData, &data, &dataLen) != SOFTBUS_OK) {
@@ -1994,7 +2026,7 @@ static int32_t TransCheckTdcOpenBlock(
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransDealTdcChannelOpenResult(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransDealTdcChannelOpenResult(
     int32_t channelId, int32_t openResult, const AccessInfo *accessInfo, pid_t callingPid)
 {
     SessionConn conn = { 0 };

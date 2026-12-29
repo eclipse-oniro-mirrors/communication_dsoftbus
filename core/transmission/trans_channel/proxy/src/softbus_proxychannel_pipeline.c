@@ -22,7 +22,6 @@
 #include "common_list.h"
 #include "conn_log.h"
 #include "g_enhance_conn_func.h"
-#include "g_enhance_conn_func_pack.h"
 #include "lnn_lane_interface.h"
 #include "message_handler.h"
 #include "softbus_adapter_mem.h"
@@ -120,7 +119,7 @@ static void TransProxyPipelineFreeMessage(SoftBusMessage *msg)
     SoftBusFree(msg);
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyReuseByChannelId(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransProxyReuseByChannelId(int32_t channelId)
 {
     TRANS_LOGD(TRANS_CTRL, "enter.");
     TRANS_CHECK_AND_RETURN_RET_LOGW(SoftBusMutexLock(&g_manager.channels->lock) == SOFTBUS_OK,
@@ -136,7 +135,7 @@ SOFTBUS_VISIBILITY int32_t TransProxyReuseByChannelId(int32_t channelId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyPipelineGenRequestId(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransProxyPipelineGenRequestId(void)
 {
     static int32_t requestIdGenerator = 0;
     TRANS_CHECK_AND_RETURN_RET_LOGW(SoftBusMutexLock(&g_manager.channels->lock) == SOFTBUS_OK,
@@ -146,8 +145,8 @@ SOFTBUS_VISIBILITY int32_t TransProxyPipelineGenRequestId(void)
     return retValue;
 }
 
-SOFTBUS_VISIBILITY
-int32_t TransProxyPipelineRegisterListener(TransProxyPipelineMsgType type, const ITransProxyPipelineListener *listener)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransProxyPipelineRegisterListener(
+    TransProxyPipelineMsgType type, const ITransProxyPipelineListener *listener)
 {
     TRANS_LOGD(TRANS_CTRL, "enter.");
     TRANS_CHECK_AND_RETURN_RET_LOGW(type == MSG_TYPE_P2P_NEGO || type == MSG_TYPE_IP_PORT_EXCHANGE,
@@ -230,7 +229,7 @@ static struct SoftBusMessage *CreateOpenChannelMessage(int32_t requestId)
     return msg;
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyPipelineOpenChannel(int32_t requestId, const char *networkId,
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransProxyPipelineOpenChannel(int32_t requestId, const char *networkId,
     const TransProxyPipelineChannelOption *option, const ITransProxyPipelineCallback *callback)
 {
     TRANS_LOGD(TRANS_CTRL, "enter.");
@@ -268,7 +267,7 @@ SOFTBUS_VISIBILITY int32_t TransProxyPipelineOpenChannel(int32_t requestId, cons
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyPipelineSendMessage(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransProxyPipelineSendMessage(
     int32_t channelId, const uint8_t *data, uint32_t dataLen, TransProxyPipelineMsgType type)
 {
     TRANS_LOGD(TRANS_CTRL, "enter.");
@@ -294,7 +293,7 @@ SOFTBUS_VISIBILITY int32_t TransProxyPipelineSendMessage(
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyPipelineGetChannelIdByNetworkId(const char *networkId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransProxyPipelineGetChannelIdByNetworkId(const char *networkId)
 {
     TRANS_LOGD(TRANS_CTRL, "enter.");
     if (!IsValidStringSafe(networkId, NETWORK_ID_BUF_LEN)) {
@@ -343,7 +342,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t TransProxyPipelineGetUuidByChannelId(int32_t chann
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyPipelineCloseChannel(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransProxyPipelineCloseChannel(int32_t channelId)
 {
     TRANS_LOGI(TRANS_CTRL, "enter.");
     TRANS_CHECK_AND_RETURN_RET_LOGW(SoftBusMutexLock(&g_manager.channels->lock) == SOFTBUS_OK,
@@ -366,7 +365,7 @@ SOFTBUS_VISIBILITY int32_t TransProxyPipelineCloseChannel(int32_t channelId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransProxyPipelineCloseChannelDelay(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransProxyPipelineCloseChannelDelay(int32_t channelId)
 {
 #define DELAY_CLOSE_CHANNEL_MS 3000
     TRANS_LOGD(TRANS_CTRL, "enter.");

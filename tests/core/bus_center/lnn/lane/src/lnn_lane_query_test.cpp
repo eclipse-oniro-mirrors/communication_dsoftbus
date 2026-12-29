@@ -58,26 +58,32 @@ void LNNLaneQueryTest::TearDownTestCase(void)
 {
 }
 
-static int32_t PrejudgeAvailability(const char *remoteNetworkId, enum WifiDirectLinkType connectType)
+static int32_t PrejudgeAvailability(
+    const char *remoteNetworkId, enum WifiDirectLinkType connectType, int32_t deviceType)
 {
     (void)remoteNetworkId;
     (void)connectType;
+    (void)deviceType;
     GTEST_LOG_(INFO) << "PrejudgeAvailability Enter";
     return SOFTBUS_OK;
 }
 
-static int32_t PrejudgeAvailabilityForP2p(const char *remoteNetworkId, enum WifiDirectLinkType connectType)
+static int32_t PrejudgeAvailabilityForP2p(
+    const char *remoteNetworkId, enum WifiDirectLinkType connectType, int32_t deviceType)
 {
     (void)remoteNetworkId;
     (void)connectType;
+    (void)deviceType;
     GTEST_LOG_(INFO) << "PrejudgeAvailabilityForP2p Enter";
     return V1_ERROR_GC_CONNECTED_TO_ANOTHER_DEVICE;
 }
 
-static int32_t PrejudgeAvailabilityForHml(const char *remoteNetworkId, enum WifiDirectLinkType connectType)
+static int32_t PrejudgeAvailabilityForHml(
+    const char *remoteNetworkId, enum WifiDirectLinkType connectType, int32_t deviceType)
 {
     (void)remoteNetworkId;
     (void)connectType;
+    (void)deviceType;
     GTEST_LOG_(INFO) << "PrejudgeAvailabilityForHml Enter";
     return ERROR_LOCAL_THREE_VAP_CONFLICT;
 }

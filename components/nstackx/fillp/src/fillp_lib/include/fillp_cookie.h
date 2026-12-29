@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,7 +21,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-
 
 #define FILLP_KEYSIZE             32u
 /* Max allowed cookie lifetime is 20 seconds + what ever default configured bu user only */
@@ -49,11 +48,10 @@ typedef struct FillpCookieContentSt {
     FILLP_UINT32 remoteRecvCache; /* client recv from server cache, same as server send cache */
     /* Serever port number. local address is not required is enough to identify the serever uniquily */
     FILLP_UINT16 srcPort;
-    FILLP_UINT16 addressType; /* Address type */
+    FILLP_UINT16 addresType; /* Address type */
 
     struct sockaddr_in6 remoteSockIpv6Addr;
 } FillpCookieContent;
-
 
 typedef struct InnerfillpCookieContentCalculate {
     FILLP_UINT8 digest[FILLP_KEYSIZE];                            /* * HMAC-SHA256 Digest * */
@@ -71,7 +69,7 @@ typedef struct InnerfillpCookieContentCalculate {
     FILLP_UINT32 remoteRecvCache; /* client recv from server cache, same as server send cache */
     /* Serever port number. local address is not required is enough to identify the serever uniquily */
     FILLP_UINT16 srcPort;
-    FILLP_UINT16 addressType; /* Address type */
+    FILLP_UINT16 addresType; /* Address type */
 
     struct sockaddr_in6 remoteSockIpv6Addr;
     struct sockaddr_in6 localSockIpv6Addr;
@@ -87,10 +85,8 @@ typedef struct FillpMacInfoStruct {
 
 void FillpMacTimerExpire(FillpMacInfo *macInfo, FILLP_LLONG curTime);
 
-
 #ifdef __cplusplus
 }
 #endif
-
 
 #endif /* FILLP_COOKIE_H */

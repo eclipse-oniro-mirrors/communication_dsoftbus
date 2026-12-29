@@ -72,7 +72,8 @@ public:
     virtual int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen) = 0;
     virtual int32_t UpdateReqListLaneId(uint64_t oldLaneId, uint64_t newLaneId) = 0;
     virtual int32_t UpdateLaneBusinessInfoItem(uint64_t oldLaneId, uint64_t newLaneId) = 0;
-    virtual int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid) = 0;
+    virtual int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid,
+        const char *networkId) = 0;
     virtual uint64_t GenerateLaneId(const char *localUdid, const char *remoteUdid, LaneLinkType linkType) = 0;
     virtual int32_t RegHichainSaStatusListener(void) = 0;
     virtual int32_t UnRegHichainSaStatusListener(void) = 0;
@@ -80,6 +81,7 @@ public:
     virtual bool LnnIsNeedInterceptBroadcast(bool disableGlass) = 0;
     virtual int32_t LnnAsyncCallbackHelper(SoftBusLooper *looper, LnnAsyncCallbackFunc callback, void *para) = 0;
     virtual void RestartCoapDiscovery(void) = 0;
+    virtual bool IsAppLevelSameAccountTrusted(void) = 0;
     virtual void HbEnableDiscovery(void) = 0;
     virtual int32_t LnnGetNetworkIdByUdidHash(
         const uint8_t *udidHash, uint32_t udidHashLen, char *buf, uint32_t len, bool needOnline) = 0;
@@ -115,7 +117,7 @@ public:
     MOCK_METHOD2(GetAllForegroundAccountIds, int32_t(int32_t **, uint32_t *));
     MOCK_METHOD2(UpdateReqListLaneId, int32_t(uint64_t, uint64_t));
     MOCK_METHOD2(UpdateLaneBusinessInfoItem, int32_t(uint64_t, uint64_t));
-    MOCK_METHOD3(UpdateLaneResourceLaneId, int32_t(uint64_t, uint64_t, const char *));
+    MOCK_METHOD4(UpdateLaneResourceLaneId, int32_t(uint64_t, uint64_t, const char *, const char *));
     MOCK_METHOD3(GenerateLaneId, uint64_t(const char *, const char *, LaneLinkType));
     MOCK_METHOD0(RegHichainSaStatusListener, int32_t(void));
     MOCK_METHOD0(UnRegHichainSaStatusListener, int32_t(void));
@@ -123,6 +125,7 @@ public:
     MOCK_METHOD1(LnnIsNeedInterceptBroadcast, bool(bool));
     MOCK_METHOD3(LnnAsyncCallbackHelper, int32_t(SoftBusLooper *, LnnAsyncCallbackFunc, void *));
     MOCK_METHOD0(RestartCoapDiscovery, void(void));
+    MOCK_METHOD0(IsAppLevelSameAccountTrusted, bool(void));
     MOCK_METHOD0(HbEnableDiscovery, void(void));
     MOCK_METHOD5(LnnGetNetworkIdByUdidHash, int32_t(const uint8_t *, uint32_t, char *, uint32_t, bool));
 };

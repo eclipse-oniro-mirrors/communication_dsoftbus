@@ -28,8 +28,8 @@
 
 #include "access_control.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_lnn_func.h"
+#include "g_enhance_trans_func.h"
 #include "legacy/softbus_adapter_hitrace.h"
 #include "legacy/softbus_hisysevt_transreporter.h"
 #include "lnn_distributed_net_ledger.h"
@@ -161,7 +161,7 @@ SOFTBUS_SYMBOL_EXPORT void ReleaseProxyChannelId(int32_t channelId)
     SoftBusMutexUnlock(&g_myIdLock);
 }
 
-SOFTBUS_VISIBILITY int32_t GenerateChannelId(bool isTdcChannel)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GenerateChannelId(bool isTdcChannel)
 {
     return isTdcChannel ? GenerateTdcChannelId() : GenerateProxyChannelId();
 }
@@ -237,6 +237,7 @@ static SoftBusMessage *TransChannelResultCreateLoopMsg(int32_t what, uint64_t ar
 
 void TransCheckChannelOpenToLooperDelay(int32_t channelId, int32_t channelType, uint32_t delayTime)
 {
+    TRANS_CHECK_AND_RETURN_LOGE(g_channelResultHandler.looper != NULL, TRANS_MSG, "looper is null");
     SoftBusMessage *msg  = TransChannelResultCreateLoopMsg(LOOP_CHANNEL_OPEN_MSG, channelId, channelType, NULL);
     TRANS_CHECK_AND_RETURN_LOGE(msg != NULL, TRANS_MSG, "msg create failed");
 
@@ -253,8 +254,9 @@ static int32_t RemoveMessageDestroy(const SoftBusMessage *msg, void *data)
     return SOFTBUS_INVALID_PARAM;
 }
 
-SOFTBUS_VISIBILITY void TransCheckChannelOpenRemoveFromLooper(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void TransCheckChannelOpenRemoveFromLooper(int32_t channelId)
 {
+    TRANS_CHECK_AND_RETURN_LOGE(g_channelResultHandler.looper != NULL, TRANS_MSG, "looper is null");
     g_channelResultHandler.looper->RemoveMessageCustom(
         g_channelResultHandler.looper, &g_channelResultHandler, RemoveMessageDestroy, &channelId);
 }
@@ -430,17 +432,15 @@ int32_t TransMultipathInitFirstChannel(const SessionParam *param, AppInfo *appIn
         TRANS_LOGE(TRANS_CTRL, "add socket channel record failed, ret=%{public}d", ret);
         return ret;
     }
-    if (param->enableMultipath) {
-        ret = TransAddSessionParamBySessionId(param->sessionName, param->sessionId, param);
-        if (ret != SOFTBUS_OK) {
-            TRANS_LOGE(TRANS_CTRL, "add session param failed, ret=%{public}d", ret);
-            return ret;
-        }
+    ret = TransAddSessionParamBySessionId(param->sessionName, param->sessionId, param);
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_CTRL, "add session param failed, ret=%{public}d", ret);
+        return ret;
     }
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransOpenChannel(const SessionParam *param, TransInfo *transInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransOpenChannel(const SessionParam *param, TransInfo *transInfo)
 {
     SoftBusHitraceChainBegin("TransOpenChannel");
     int32_t ret = TransCheckBlockStatus(param, transInfo);
@@ -455,7 +455,7 @@ SOFTBUS_VISIBILITY int32_t TransOpenChannel(const SessionParam *param, TransInfo
         AnonymizeWrapper(tmpName), param->sessionId, param->actionId, param->isQosLane, param->isAsync);
     AnonymizeFree(tmpName);
     uint32_t laneHandle = INVALID_LANE_REQ_ID;
-    CoreSessionState state = CORE_SESSION_STATE_INIT;
+    CoreSessionState curState = CORE_SESSION_STATE_INIT;
     AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
     if (appInfo == NULL) {
         TRANS_LOGE(TRANS_CTRL, "calloc appInfo failed.");
@@ -531,11 +531,13 @@ SOFTBUS_VISIBILITY int32_t TransOpenChannel(const SessionParam *param, TransInfo
     FillAppInfo(appInfo, param, transInfo, &connInfo);
     TransOpenChannelSetModule(transInfo->channelType, &connOpt);
     TRANS_LOGI(TRANS_CTRL, "laneHandle=%{public}u, channelType=%{public}u", laneHandle, transInfo->channelType);
-    (void)TransGetSocketChannelStateBySession(param->sessionName, param->sessionId, &state);
-    if (state == CORE_SESSION_STATE_CANCELLING) {
+    ret = TransSetSocketChannelStateExpectCancelBySession(
+        param->sessionName, param->sessionId, CORE_SESSION_STATE_LAN_COMPLETE);
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGI(TRANS_CTRL, "socket cancelled or deleted before open channel, socket=%{public}d, ret=%{public}d",
+            param->sessionId, ret);
         goto EXIT_CANCEL;
     }
-    TransSetSocketChannelStateBySession(param->sessionName, param->sessionId, CORE_SESSION_STATE_LAN_COMPLETE);
     ret = TransOpenChannelProc((ChannelType)transInfo->channelType, appInfo, &connOpt, &(transInfo->channelId));
     (void)memset_s(appInfo->sessionKey, sizeof(appInfo->sessionKey), 0, sizeof(appInfo->sessionKey));
     (void)memset_s(appInfo->sinkSessionKey, sizeof(appInfo->sinkSessionKey), 0, sizeof(appInfo->sinkSessionKey));
@@ -543,6 +545,14 @@ SOFTBUS_VISIBILITY int32_t TransOpenChannel(const SessionParam *param, TransInfo
         SoftbusReportTransErrorEvt(SOFTBUS_TRANS_CREATE_CHANNEL_ERR);
         SoftbusRecordOpenSessionKpi(appInfo->myData.pkgName,
             appInfo->linkType, SOFTBUS_EVT_OPEN_SESSION_FAIL, GetSoftbusRecordTimeMillis() - appInfo->timeStart);
+        goto EXIT_ERR;
+    }
+    if (TransGetSocketChannelStateBySession(param->sessionName, param->sessionId, &curState) != SOFTBUS_OK ||
+        curState == CORE_SESSION_STATE_CANCELLING) {
+        TRANS_LOGW(TRANS_CTRL, "socket cancelled while opening channel, close it. socket=%{public}d",
+            param->sessionId);
+        (void)TransCloseChannel(NULL, transInfo->channelId, transInfo->channelType);
+        ret = SOFTBUS_TRANS_STOP_BIND_BY_CANCEL;
         goto EXIT_ERR;
     }
     if (TransMultipathUpdateChannel(
@@ -624,10 +634,10 @@ int32_t TransMultipathOpenSecondChannel(int32_t channelId, uint64_t laneId, bool
     param.isMultiNeg = true;
     int32_t ret = TransGetSessionParamByChannelId(channelId, &param);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "get session param is failed.");
+        TRANS_LOGE(TRANS_CTRL, "get session param failed");
         return ret;
     }
-    TRANS_LOGI(TRANS_CTRL, "server TransOpenChannelSecond, sessionId=%{public}d", param.sessionId);
+    TRANS_LOGI(TRANS_CTRL, "server, sessionId=%{public}d", param.sessionId);
     uint32_t laneHandle = INVALID_LANE_REQ_ID;
     AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
     if (appInfo == NULL) {
@@ -644,9 +654,9 @@ int32_t TransMultipathOpenSecondChannel(int32_t channelId, uint64_t laneId, bool
     appInfo->linkedChannelId = channelId;
     TRANS_LOGI(TRANS_CTRL, "linkedChannelId=%{public}d, channelId=%{public}d", appInfo->linkedChannelId, channelId);
     TransSetSocketChannelStateReserveBySession(param.sessionName, param.sessionId, CORE_SESSION_STATE_INIT);
-    ret = TransUpdateSocketChannelInfo(param.sessionName, param.sessionId, true);
+    ret = TransUpdateSocketChannelInfo(param.sessionName, param.sessionId);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "Add socket channel record failed");
+        TRANS_LOGE(TRANS_CTRL, "update socket channel info failed");
         goto EXIT_CLEAR;
     }
     TransOpenChannelSecondDFXEvent(&param, appInfo);
@@ -680,28 +690,28 @@ static AppInfo *GetAuthAppInfo(const char *mySessionName)
     appInfo->timeStart = GetSoftbusRecordTimeMillis();
     appInfo->isClient = true;
     if (TransGetUidAndPid(mySessionName, &appInfo->myData.uid, &appInfo->myData.pid) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo GetUidAndPid failed");
+        TRANS_LOGE(TRANS_CTRL, "GetUidAndPid failed");
         goto EXIT_ERR;
     }
     if (TransGetLocalDeviceId(mySessionName, appInfo) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo get deviceId failed");
+        TRANS_LOGE(TRANS_CTRL, "get deviceId failed");
         goto EXIT_ERR;
     }
     if (strcpy_s(appInfo->myData.sessionName, sizeof(appInfo->myData.sessionName), mySessionName) != EOK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo strcpy_s mySessionName failed");
+        TRANS_LOGE(TRANS_CTRL, "strcpy_s mySessionName failed");
         goto EXIT_ERR;
     }
     if (strcpy_s(appInfo->peerData.sessionName, sizeof(appInfo->peerData.sessionName), mySessionName) != EOK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo strcpy_s peerSessionName failed");
+        TRANS_LOGE(TRANS_CTRL, "strcpy_s peerSessionName failed");
         goto EXIT_ERR;
     }
     if (TransGetPkgNameBySessionName(mySessionName, appInfo->myData.pkgName, PKG_NAME_SIZE_MAX) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo get PkgName failed");
+        TRANS_LOGE(TRANS_CTRL, "get PkgName failed");
         goto EXIT_ERR;
     }
     if (TransCommonGetLocalConfig(appInfo->channelType, appInfo->businessType, &appInfo->myData.dataConfig) !=
         SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_CTRL, "GetAuthAppInfo get local data config failed");
+        TRANS_LOGE(TRANS_CTRL, "get local data config failed");
         goto EXIT_ERR;
     }
 
@@ -911,7 +921,7 @@ int32_t TransNotifyAuthSuccess(int32_t channelId, int32_t channelType)
     return TransNotifyAuthDataSuccess(channelId, &connOpt);
 }
 
-SOFTBUS_VISIBILITY int32_t TransReleaseUdpResources(int32_t channelId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransReleaseUdpResources(int32_t channelId)
 {
     TRANS_LOGI(TRANS_CTRL, "release Udp channel resources: channelId=%{public}d", channelId);
     NotifyQosChannelClosedPacked(channelId, CHANNEL_TYPE_UDP);
@@ -935,8 +945,8 @@ int32_t TransCloseChannelWithStatistics(int32_t channelId, int32_t channelType, 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransSendMsg(int32_t channelId, int32_t channelType, const void *data, uint32_t len,
-    int32_t msgType)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSendMsg(
+    int32_t channelId, int32_t channelType, const void *data, uint32_t len, int32_t msgType)
 {
     int32_t ret = SOFTBUS_OK;
     switch (channelType) {
@@ -971,7 +981,8 @@ void TransChannelDeathCallback(const char *pkgName, int32_t pid)
     TransAuthDeathCallback(pkgName, pid);
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetNameByChanId(const TransInfo *info, char *pkgName, char *sessionName,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetNameByChanId(
+    const TransInfo *info, char *pkgName, char *sessionName,
     uint16_t pkgLen, uint16_t sessionNameLen)
 {
     if (info == NULL || pkgName == NULL || sessionName == NULL) {
@@ -990,7 +1001,8 @@ SOFTBUS_VISIBILITY int32_t TransGetNameByChanId(const TransInfo *info, char *pkg
     }
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetAndComparePid(pid_t pid, int32_t channelId, int32_t channelType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetAndComparePid(
+    pid_t pid, int32_t channelId, int32_t channelType)
 {
     int32_t curChannelPid = 0;
     int32_t ret = SOFTBUS_OK;
@@ -1016,7 +1028,8 @@ SOFTBUS_VISIBILITY int32_t TransGetAndComparePid(pid_t pid, int32_t channelId, i
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetAndComparePidBySession(pid_t pid, const char *sessionName, int32_t sessionlId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetAndComparePidBySession(
+    pid_t pid, const char *sessionName, int32_t sessionlId)
 {
     pid_t curSessionPid;
     int32_t ret = TransGetPidFromSocketChannelInfoBySession(sessionName, sessionlId, &curSessionPid);
@@ -1031,7 +1044,8 @@ SOFTBUS_VISIBILITY int32_t TransGetAndComparePidBySession(pid_t pid, const char 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetAppInfoByChanId(int32_t channelId, int32_t channelType, AppInfo* appInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetAppInfoByChanId(
+    int32_t channelId, int32_t channelType, AppInfo* appInfo)
 {
     if (appInfo == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1050,7 +1064,8 @@ SOFTBUS_VISIBILITY int32_t TransGetAppInfoByChanId(int32_t channelId, int32_t ch
     }
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetConnByChanId(int32_t channelId, int32_t channelType, int32_t *connId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetConnByChanId(
+    int32_t channelId, int32_t channelType, int32_t *connId)
 {
     int32_t ret;
 
@@ -1073,7 +1088,7 @@ SOFTBUS_VISIBILITY int32_t TransGetConnByChanId(int32_t channelId, int32_t chann
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckAuthChannelIsExit(ConnectOption *connInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t CheckAuthChannelIsExit(ConnectOption *connInfo)
 {
     if (connInfo == NULL) {
         TRANS_LOGE(TRANS_CTRL, "invalid param");

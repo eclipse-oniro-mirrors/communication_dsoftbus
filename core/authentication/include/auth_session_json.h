@@ -34,6 +34,7 @@ int32_t UnpackDeviceIdJson(const char *msg, uint32_t len, AuthSessionInfo *info,
 bool GetUdidShortHash(const AuthSessionInfo *info, char *udidBuf, uint32_t bufLen);
 int32_t GetLocalUdidShortHash(char *localUdidHash);
 bool IsSameAccount(const char *accountHash);
+bool IsSameAccountByUserId(int32_t localUserId, const char *accountHash);
 #ifdef __cplusplus
 #if __cplusplus
 }

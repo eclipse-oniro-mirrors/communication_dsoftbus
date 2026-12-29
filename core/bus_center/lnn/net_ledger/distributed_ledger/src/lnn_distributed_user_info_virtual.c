@@ -34,17 +34,27 @@ SOFTBUS_VISIBILITY void LnnRemoveUserInfoNode(const char *udid)
     (void)udid;
 }
 
-int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid)
+int32_t LnnUpdateDistributedUserInfo(const UserInfo *userInfo, const char *udid, bool isCloudSync)
 {
     (void)userInfo;
     (void)udid;
+    (void)isCloudSync;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnFindUserByUserIdAndUdid(const char *udid, int32_t userId, UserInfo *userInfo)
+int32_t LnnSetUserOfflineByUdid(const char *udid, int32_t localUserId, int32_t peerUserId)
 {
     (void)udid;
-    (void)userId;
-    (void)userInfo;
+    (void)localUserId;
+    (void)peerUserId;
+    return SOFTBUS_NOT_IMPLEMENT;
+}
+
+int32_t LnnFindUserByBothUserIds(const char *udid, int32_t localUserId, int32_t peerUserId, UserInfo *outUserInfo)
+{
+    (void)udid;
+    (void)localUserId;
+    (void)peerUserId;
+    (void)outUserInfo;
     return SOFTBUS_NOT_IMPLEMENT;
 }

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -36,7 +36,7 @@ FillpLmGlobal g_fillpLmGlobal = {
     FILLP_DEBUG_ID_ALL,  /* logModules */
     FILLP_DBG_LVL_ERROR, /* debugLevel */
     FILLP_FALSE,         /* funcTrace */
-    FILLP_FALSE,         /* reserve */
+    FILLP_FALSE,         /* mgtMsgLog */
 #ifdef FILLP_64BIT_ALIGN
     FILLP_FALSE, /* padd */
 #endif
@@ -65,14 +65,6 @@ Access: Used to store system socket functions.
 Remarks:
 */
 FillpSysLibSockCallbackFuncSt g_fillpOsSocketLibFun;
-
-/*
-Description: System or APP other functions
-Value Range: None
-Access: Used to store APP other functions.
-Remarks:
-*/
-FillpAppCallbackFunc g_fillpAppCbkFun;
 
 #ifdef FILLP_LINUX
 
@@ -122,7 +114,7 @@ FILLP_INT SysSetThreadName(FILLP_CHAR *name, FILLP_UINT16 nameLen)
         FILLP_LOGERR("SysSetThreadName para invalid");
         return ERR_OK;
     }
-#if defined(FILLP_LINUX) && !defined(FILLP_MAC)
+#ifdef FILLP_LINUX
     (void)prctl(PR_SET_NAME, name);
     return ERR_OK;
 #else

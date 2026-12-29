@@ -28,8 +28,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGenerateHmacHash(
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t SoftBusAesCfbRootEncrypt(const AesInputData *inData, const EncryptKey *randomKey, EncryptKey *rootKey,
-    int32_t encMode, AesOutputData *outData)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusAesCfbRootEncrypt(const AesInputData *inData, const EncryptKey *randomKey,
+    EncryptKey *rootKey, int32_t encMode, AesOutputData *outData)
 {
     (void)inData;
     (void)randomKey;
@@ -59,8 +59,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusAesGcmEncrypt(
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t SoftBusEncryptDataByGcm128(AesGcm128CipherKey *cipherKey, const unsigned char *input, uint32_t inLen,
-    unsigned char *encryptData, uint32_t *encryptLen)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusEncryptDataByGcm128(AesGcm128CipherKey *cipherKey, const unsigned char *input,
+    uint32_t inLen, unsigned char *encryptData, uint32_t *encryptLen)
 {
     (void)cipherKey;
     (void)input;
@@ -70,8 +70,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusEncryptDataByGcm128(AesGcm128CipherKey *cip
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDecryptDataByGcm128(AesGcm128CipherKey *cipherKey, const unsigned char *input, uint32_t inLen,
-    unsigned char *decryptData, uint32_t *decryptLen)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDecryptDataByGcm128(AesGcm128CipherKey *cipherKey, const unsigned char *input,
+    uint32_t inLen, unsigned char *decryptData, uint32_t *decryptLen)
 {
     (void)cipherKey;
     (void)input;

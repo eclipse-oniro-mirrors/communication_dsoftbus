@@ -129,6 +129,7 @@ typedef enum {
     SRV_TYPE_COLLABORATION, // The service type is pc collaboration.
     SRV_TYPE_RAW,
     SRV_TYPE_PERCEPTION,
+    SRV_TYPE_HWDL,
     SRV_TYPE_BUTT,
 } BaseServiceType;
 
@@ -194,6 +195,7 @@ static const SrvTypeMap g_srvTypeMap[] = {
     {SRV_TYPE_COLLABORATION, (char *)"pcCollab"},
     {SRV_TYPE_RAW, (char *)"raw"},
     {SRV_TYPE_PERCEPTION, (char *)"perception"},
+    {SRV_TYPE_HWDL, (char *)"hwdlSrv"},
 };
 
 /**

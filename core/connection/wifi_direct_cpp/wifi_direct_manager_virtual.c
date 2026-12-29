@@ -49,10 +49,12 @@ static void RegisterStatusListener(struct WifiDirectStatusListener *listener)
     (void)listener;
 }
 
-static int32_t PrejudgeAvailability(const char *remoteNetworkId, enum WifiDirectLinkType connectType)
+static int32_t PrejudgeAvailability(
+    const char *remoteNetworkId, enum WifiDirectLinkType connectType, int32_t deviceType)
 {
     (void)remoteNetworkId;
     (void)connectType;
+    (void)deviceType;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
@@ -137,6 +139,13 @@ static void NotifyRoleChange(enum WifiDirectRole oldRole, enum WifiDirectRole ne
 }
 
 static bool IsNegotiateChannelNeeded(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
+{
+    (void)remoteNetworkId;
+    (void)linkType;
+    return false;
+}
+
+static bool HasReuseLink(const char *remoteNetworkId, enum WifiDirectLinkType linkType)
 {
     (void)remoteNetworkId;
     (void)linkType;
@@ -262,6 +271,8 @@ static struct WifiDirectManager g_manager = {
     .registerEnhanceManager = RegisterEnhanceManager,
     .notifyPtkSyncResult = NotifyPtkSyncResult,
     .notifyHmlState = NotifyHmlState,
+
+    .hasReuseLink = HasReuseLink,
 };
 
 struct WifiDirectManager *GetWifiDirectManager(void)

@@ -25,6 +25,7 @@ ohos_unittest("WifiDirectUtilsTest") {
   }
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_dfx_path/interface/include",
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/adapter/common/include",
@@ -58,6 +59,7 @@ ohos_unittest("WifiDirectUtilsTest") {
     "$dsoftbus_root_path/interfaces/kits/lnn/enhance",
     "$dsoftbus_root_path/interfaces/kits/transport",
     "$dsoftbus_root_path/tests/core/connection/wifi_direct_cpp",
+    "$dsoftbus_root_path/tests/core/connection/wifi_direct_cpp/utils",
     "$dsoftbus_root_path/tests/interface/enhance",
     "$wifi_direct_cpp_path",
     "$wifi_direct_cpp_path/adapter",
@@ -119,6 +121,7 @@ ohos_unittest("WifiDirectUtilsTest") {
     "$wifi_direct_cpp_path/wifi_direct_executor_factory.cpp",
     "$wifi_direct_cpp_path/wifi_direct_scheduler_factory.cpp",
     "wifi_direct_utils_test.cpp",
+    "wifi_direct_utils_test_part2.cpp",
   ]
   remove_configs = [
     "//build/config/compiler:no_rtti",
@@ -133,6 +136,9 @@ ohos_unittest("WifiDirectUtilsTest") {
     "-fexceptions",
     "-frtti",
   ]
+
+  ldflags = [ "-Wl,--version-script=" + rebase_path("WifiDirectUtilsTest.map") ]
+  inputs = [ "WifiDirectUtilsTest.map" ]
 
   deps = [
     "$dsoftbus_dfx_path:softbus_dfx",

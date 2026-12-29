@@ -54,7 +54,7 @@ struct WifiDirectManager {
         struct WifiDirectForceDisconnectInfo *info, struct WifiDirectDisconnectCallback *callback);
     int32_t (*forceDisconnectDeviceSync)(enum WifiDirectLinkType wifiDirectLinkType);
     void (*registerStatusListener)(struct WifiDirectStatusListener *listener);
-    int32_t (*prejudgeAvailability)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
+    int32_t (*prejudgeAvailability)(const char *remoteNetworkId, enum WifiDirectLinkType linkType, int32_t deviceType);
     bool (*isNoneLinkByType)(enum WifiDirectLinkType linkType);
 
     bool (*isNegotiateChannelNeeded)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
@@ -116,7 +116,9 @@ struct WifiDirectManager {
 
     bool (*isSoftbusCreateGo)(void);
     int32_t (*fastWakeUpByUuid)(const char *remoteUuid, WakeUpLevel level);
-    int32_t (*setEdcaParam)(int scene, int speedMode);
+    int32_t (*setEdcaParam)(int32_t scene, int32_t speedMode);
+
+    bool (*hasReuseLink)(const char *remoteNetworkId, enum WifiDirectLinkType linkType);
 };
 
 #ifdef __cplusplus

@@ -35,6 +35,7 @@ extern "C" {
 #define NSTACKX_MAX_HICOM_VERSION                 16
 #define NSTACKX_MAX_SERVICE_DATA_LEN              64
 #define NSTACKX_MAX_EXTEND_SERVICE_DATA_LEN       128
+#define NSTACKX_MAX_SERVICE_DATA_SEND_LEN         1000
 #ifndef NSTACKX_EXTEND_BUSINESSDATA
 #define NSTACKX_MAX_BUSINESS_DATA_LEN             1
 #else
@@ -194,6 +195,24 @@ typedef void (*NSTACKX_OnDeviceListChanged)(const NSTACKX_DeviceInfo *deviceList
 typedef void (*NSTACKX_OnMsgReceived)(const char *moduleName, const char *deviceId,
     const uint8_t *data, uint32_t len, const char *srcIp); /* Data receive callback type */
 
+/* Service data received from remote device through COAP service_data URI */
+typedef struct {
+    char srcip[NSTACKX_MAX_IP_STRING_LEN]; /* source ip string of remote device */
+    const uint8_t *msg;                    /* raw service data, valid during callback only */
+    uint32_t length;                       /* length of msg in bytes */
+} NSTACKX_ReportServiceData;
+
+/* Service data receive callback type */
+typedef void (*NSTACKX_OnServiceDataReceived)(const NSTACKX_ReportServiceData *data);
+
+/* Service data to be sent to remote device through COAP service_data URI */
+typedef struct {
+    char localNetworkName[NSTACKX_MAX_INTERFACE_NAME_LEN]; /* local network interface name */
+    char remoteIp[NSTACKX_MAX_IP_STRING_LEN];              /* remote ip string */
+    const uint8_t *msg;                                    /* raw service data */
+    uint32_t length;                                       /* length of msg in bytes */
+} NSTACKX_ServiceDataParam;
+
 /* DFinder message type list. */
 typedef enum {
     DFINDER_ON_TOO_BUSY = 1,
@@ -227,6 +246,7 @@ typedef struct {
     NSTACKX_OnMsgReceived onMsgReceived;
     NSTACKX_OnDFinderMsgReceived onDFinderMsgReceived;
     NSTACKX_OnNotificationReceived onNotificationReceived;
+    NSTACKX_OnServiceDataReceived onServiceDataReceived;
     uint32_t maxDeviceNum; // the size of the device list configured by the caller
 } NSTACKX_Parameter;
 

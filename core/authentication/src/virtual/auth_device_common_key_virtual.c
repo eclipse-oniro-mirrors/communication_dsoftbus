@@ -15,7 +15,6 @@
 
 #include "auth_device_common_key.h"
 #include "softbus_error_code.h"
-#include "softbus_def.h"
 
 SOFTBUS_SYMBOL_EXPORT void AuthLoadDeviceKey(void)
 {
@@ -64,8 +63,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t AuthFindLatestNormalizeKey(const char *udidHash, A
 }
 
 SOFTBUS_SYMBOL_EXPORT void AuthUpdateNormalizeKeyIndex(const char *udidHash, int64_t index, AuthLinkType type,
-    SessionKey *normalizedKey,
-    bool isServer)
+    SessionKey *normalizedKey, bool isServer)
 {
     (void)udidHash;
     (void)index;

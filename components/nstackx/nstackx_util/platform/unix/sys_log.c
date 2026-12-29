@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,11 +13,37 @@
  * limitations under the License.
  */
 
+#include <stdio.h>
+#include <time.h>
+
 #include "nstackx_log.h"
 #include "securec.h"
-#ifdef ENABLE_DFINDER_HILOG
-#include "hilog/log.h"
-#endif
+#define TIME_NANO_TO_MS(nano) ((nano) / 1000000)
+#define TIME_LEN 19
+static void LogTime(char *szTime, uint32_t len)
+{
+    int ret;
+    struct timespec stTime;
+    ret = clock_gettime(CLOCK_REALTIME, &stTime);
+    if (ret != 0) {
+        printf("clock_gettime failed\n");
+        (void)memset_s(szTime, len, 0, len);
+        return;
+    }
+
+    struct tm *ptm = localtime(&stTime.tv_sec);
+    if (ptm == NULL) {
+        printf("get local time failed\n");
+        (void)memset_s(szTime, len, 0, len);
+        return;
+    }
+    if (sprintf_s(szTime, len, "%02d-%02d %02d:%02d:%02d.%03d",
+        ptm->tm_mon + 1, ptm->tm_mday, ptm->tm_hour, ptm->tm_min, ptm->tm_sec, TIME_NANO_TO_MS(stTime.tv_nsec)) < 0) {
+        printf("sprintf failed\n");
+        (void)memset_s(szTime, len, 0, len);
+    }
+    return;
+}
 
 __attribute__((format(printf, 3, 4)))
 void PrintfImpl(const char *moduleName, uint32_t logLevel, const char *format, ...)
@@ -25,69 +51,20 @@ void PrintfImpl(const char *moduleName, uint32_t logLevel, const char *format, .
     va_list args;
 
     va_start(args, format);
-    printf("%u %s: ", logLevel, moduleName);
+    char szTime[TIME_LEN];
+    LogTime(szTime, TIME_LEN);
+    printf("%s %u %s: ", szTime, logLevel, moduleName);
     vprintf(format, args);
     va_end(args);
-}
 
-#ifdef ENABLE_DFINDER_HILOG
-#define LOG_PRINT_MAX_LEN 256
-static void HiLogPrintWrapper(const char *tag, uint32_t domain, const char *buf, uint32_t logLevel)
-{
-    LogLevel hiLogLevel = LOG_ERROR;
-    switch (logLevel) {
-        case NSTACKX_LOG_LEVEL_DEBUG:
-            hiLogLevel = LOG_DEBUG;
-            break;
-        case NSTACKX_LOG_LEVEL_INFO:
-            hiLogLevel = LOG_INFO;
-            break;
-        case NSTACKX_LOG_LEVEL_WARNING:
-            hiLogLevel = LOG_WARN;
-            break;
-        case NSTACKX_LOG_LEVEL_ERROR:
-            hiLogLevel = LOG_ERROR;
-            break;
-        case NSTACKX_LOG_LEVEL_FATAL:
-            hiLogLevel = LOG_FATAL;
-            break;
-        default:
-            break;
-    }
-    if (tag == NULL || strlen(tag) == 0) {
-        HiLogPrint(LOG_CORE, hiLogLevel, domain, NSTACKX_DEFAULT_TAG, "%{public}s", buf);
-    } else {
-        HiLogPrint(LOG_CORE, hiLogLevel, domain, tag, "%{public}s", buf);
-    }
-}
-
-__attribute__((format(printf, 5, 6))) void NstackxHiLogImpl(const char *tag,
-                                                            uint32_t domain,
-                                                            const char *moduleName,
-                                                            uint32_t logLevel,
-                                                            const char *format,
-                                                            ...)
-{
-    uint32_t ulPos;
-    char szStr[LOG_PRINT_MAX_LEN] = {0};
-    va_list args;
-    int32_t ret;
-
-    ret = sprintf_s(szStr, sizeof(szStr), "%u %s: ", logLevel, moduleName);
-    if (ret < 0) {
-        HILOG_ERROR(LOG_CORE, "[DISC]softbus log error");
-        return;
-    }
-    ulPos = strlen(szStr);
-    (void)memset_s(&args, sizeof(va_list), 0, sizeof(va_list));
     va_start(args, format);
-    ret = vsprintf_s(&szStr[ulPos], sizeof(szStr) - ulPos, format, args);
-    va_end(args);
-    if (ret < 0) {
-        HILOG_ERROR(LOG_CORE, "[DISC]softbus log len error");
-        return;
+    if (GetMemLogEnable()) {
+        char buf[LOG_BUF_LEN] = { 0 };
+        if (vsprintf_s(buf, LOG_BUF_LEN, format, args) < 0) {
+            va_end(args);
+            return;
+        }
+        AppendLog(buf, LOG_BUF_LEN);
     }
-    HiLogPrintWrapper(tag, domain, szStr, logLevel);
-    return;
+    va_end(args);
 }
-#endif

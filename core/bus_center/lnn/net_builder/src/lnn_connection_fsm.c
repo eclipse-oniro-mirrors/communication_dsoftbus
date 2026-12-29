@@ -22,7 +22,7 @@
 #include "auth_pre_link.h"
 #include "bus_center_manager.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_auth_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_connection_addr_utils.h"
 #include "lnn_connection_fsm_process.h"
@@ -184,7 +184,7 @@ static bool CheckStateMsgCommonArgs(const FsmStateMachine *fsm)
     return true;
 }
 
-SOFTBUS_VISIBILITY void GetLnnTriggerInfo(LnnTriggerInfo *triggerInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void GetLnnTriggerInfo(LnnTriggerInfo *triggerInfo)
 {
     if (triggerInfo == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -204,7 +204,7 @@ SOFTBUS_VISIBILITY void GetLnnTriggerInfo(LnnTriggerInfo *triggerInfo)
     (void)SoftBusMutexUnlock(&g_lnnTriggerInfoMutex);
 }
 
-SOFTBUS_VISIBILITY void DfxRecordTriggerTime(LnnTriggerReason reason, LnnEventLnnStage stage)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void DfxRecordTriggerTime(LnnTriggerReason reason, LnnEventLnnStage stage)
 {
     uint64_t timeStamp = 0;
     LnnEventExtra extra = {0};
@@ -249,7 +249,9 @@ static void OnlineTrustGroupProc(const char *udid)
         LNN_LOGW(LNN_BUILDER, "not nonAccount group relation, don't save deviceUdid");
         return;
     }
+#ifndef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     LnnInsertSpecificTrustedDevInfo(udid);
+#endif
 }
 
 static void ReportResult(const char *udid, ReportCategory report)
@@ -424,7 +426,7 @@ static void SetAssetSessionKeyByAuthInfo(NodeInfo *info, AuthHandle authHandle)
     UpdateDpAclParams aclParams = {
         .accountId = info->accountId,
         .deviceId = info->deviceInfo.deviceUdid,
-        .peerUserId = info->peerUserId,
+        .peerUserId = info->userId,
         .localUserId = info->localUserId
     };
     bool isNeedUpdateAclState = false;
@@ -568,7 +570,8 @@ static void SetLnnConnNodeInfo(
     }
     LNN_LOGI(LNN_BUILDER, "peer feature=%{public}" PRIu64 ", local=%{public}" PRIu64 "",
         connInfo->nodeInfo->feature, localFeature);
-    if (IsFeatureSupport(connInfo->nodeInfo->feature, BIT_BLE_SUPPORT_LP_HEARTBEAT) &&
+    if ((GetScreenState() == SOFTBUS_SCREEN_OFF ||
+        IsFeatureSupport(connInfo->nodeInfo->feature, BIT_BLE_SUPPORT_LP_HEARTBEAT)) &&
         IsFeatureSupport(localFeature, BIT_BLE_SUPPORT_LP_HEARTBEAT) && isNeedUpdateLp) {
         UpdateDeviceInfoToMlps(connInfo->nodeInfo->deviceInfo.deviceUdid);
     } else if (IsFeatureSupport(localFeature, BIT_BLE_SUPPORT_LP_MCU_CAPABILITY) && isNeedUpdateLp) {
@@ -1020,6 +1023,18 @@ static void NotifyJoinExtResultProcess(LnnConnectionFsm *connFsm, int32_t retCod
     NotifyStateForSession(&connFsm->connInfo.addr);
 }
 
+static void ProcessSameMetaNodeId(char *networkId)
+{
+    int32_t osType = UNKNOW_OS_TYPE;
+    if (AuthMetaGetOsTypeByMetaNodeIdPacked(networkId, &osType) != SOFTBUS_OK) {
+        return;
+    }
+    if (osType != OTHER_OS_TYPE) {
+        return;
+    }
+    LNN_LOGE(LNN_BUILDER, "other osType node online");
+}
+
 static bool IsRepeatDeviceId(NodeInfo *info)
 {
     if (info == NULL || (strlen(info->deviceInfo.deviceUdid) != UDID_BUF_LEN - 1) ||
@@ -1029,6 +1044,7 @@ static bool IsRepeatDeviceId(NodeInfo *info)
     }
     NodeInfo oldInfo;
     (void)memset_s(&oldInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    ProcessSameMetaNodeId(info->networkId);
     if (LnnGetRemoteNodeInfoById(info->networkId, CATEGORY_NETWORK_ID, &oldInfo) != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "device not found");
         return false;
@@ -1092,6 +1108,7 @@ static void CompleteJoinLNN(LnnConnectionFsm *connFsm, const char *networkId, in
     ReportLnnResultEvt(connFsm, retCode);
     if (retCode == SOFTBUS_OK && connInfo->nodeInfo != NULL) {
         SetLnnConnNodeInfo(connInfo, networkId, connFsm, retCode);
+        LnnUpdateDistributedUserInfoOnOnline(connInfo->nodeInfo);
         TryUpdateRawEnhanceP2p(connFsm);
     } else if (retCode != SOFTBUS_OK) {
         NotifyJoinResult(connFsm, networkId, retCode);
@@ -1124,6 +1141,7 @@ static void CompleteJoinLNN(LnnConnectionFsm *connFsm, const char *networkId, in
     connInfo->flag &= ~LNN_CONN_INFO_FLAG_JOIN_PASSIVE;
     if (retCode != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "join failed, ready clean, [id=%{public}u], retCode=%{public}d", connFsm->id, retCode);
+        DelAuthPreLinkById(connInfo->requestId);
         LnnRequestCleanConnFsm(connFsm->id);
         return;
     }
@@ -1148,6 +1166,9 @@ static bool UpdateLeaveToLedger(const LnnConnectionFsm *connFsm, const char *net
     }
     isMetaAuth = (info.AuthTypeValue & (1 << ONLINE_METANODE)) != 0;
     udid = LnnGetDeviceUdid(&info);
+    if (LnnHasDiscoveryType(&info, DISCOVERY_TYPE_BLE)) {
+        (void)LnnSetUserOfflineByUdid(udid, info.localUserId, info.userId);
+    }
     report = LnnSetNodeOffline(udid, connInfo->addr.type, (int32_t)connInfo->authHandle.authId);
     LnnGetLnnRelation(udid, CATEGORY_UDID, relation, CONNECTION_ADDR_MAX);
     LnnNotifyLnnRelationChanged(udid, connInfo->addr.type, relation[connInfo->addr.type], false);
@@ -1260,12 +1281,18 @@ static void TryCancelJoinProcedure(LnnConnectionFsm *connFsm)
     NotifyJoinExtResultProcess(connFsm, SOFTBUS_NETWORK_JOIN_CANCELED);
 }
 
-static void FilterRetrieveDeviceInfo(NodeInfo *info)
+static void FilterRetrieveDeviceInfo(NodeInfo *info, LnnConntionInfo *connInfo)
 {
     info->authChannelId[CONNECTION_ADDR_BLE][AUTH_AS_CLIENT_SIDE] = 0;
     info->authChannelId[CONNECTION_ADDR_BLE][AUTH_AS_SERVER_SIDE] = 0;
     info->AuthTypeValue = 0;
     info->localUserId = JudgeDeviceTypeAndGetOsAccountIds();
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (connInfo != NULL && connInfo->localUserId > 0) {
+        info->localUserId = connInfo->localUserId;
+        LNN_LOGI(LNN_BUILDER, "retrieve localUserId=%{public}d", connInfo->localUserId);
+    }
+#endif
     info->aclState = ACL_WRITE_DEFAULT;
     LnnSetWiFiIp(info, LOCAL_IPV6_STR, USB_IF);
     LnnSetWiFiIp(info, LOCAL_IP, WLAN_IF);
@@ -1339,7 +1366,7 @@ static int32_t BleDirectOnline(LnnConntionInfo *connInfo, AuthConnInfo *authConn
             LnnRecoveryBroadcastKey() == SOFTBUS_OK)) &&
             AuthRestoreAuthManager(udidHash, authConn, connInfo->requestId, deviceInfo,
             &authHandle.authId) == SOFTBUS_OK) {
-            FilterRetrieveDeviceInfo(deviceInfo);
+            FilterRetrieveDeviceInfo(deviceInfo, connInfo);
             LnnGetVerifyCallback()->onVerifyPassed(connInfo->requestId, authHandle, deviceInfo);
             return SOFTBUS_OK;
         }
@@ -1415,7 +1442,8 @@ static void CheckDeviceKeyByPreLinkNode(LnnConntionInfo *connInfo, AuthVerifyPar
     FillDeviceKeyId(authVerifyParam, &connInfo->addr.deviceKeyId);
 }
 
-static void SetAuthVerifyParam(AuthVerifyParam *authVerifyParam, uint32_t requestId)
+static void SetAuthVerifyParam(AuthVerifyParam *authVerifyParam, uint32_t requestId,
+    const LnnConntionInfo *connInfo)
 {
     authVerifyParam->isFastAuth = true;
     authVerifyParam->module = AUTH_MODULE_LNN;
@@ -1423,6 +1451,9 @@ static void SetAuthVerifyParam(AuthVerifyParam *authVerifyParam, uint32_t reques
     authVerifyParam->deviceKeyId.hasDeviceKeyId = false;
     authVerifyParam->deviceKeyId.localDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID;
     authVerifyParam->deviceKeyId.remoteDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID;
+    authVerifyParam->deviceTypeId = connInfo->addr.deviceTypeId;
+    authVerifyParam->peerUserId = connInfo->peerUserId;
+    authVerifyParam->localUserId = connInfo->localUserId;
 }
 
 static int32_t OnJoinLNN(LnnConnectionFsm *connFsm)
@@ -1440,8 +1471,7 @@ static int32_t OnJoinLNN(LnnConnectionFsm *connFsm)
     connInfo->requestId = AuthGenRequestId();
     AuthVerifyParam authVerifyParam;
     (void)memset_s(&authVerifyParam, sizeof(authVerifyParam), 0, sizeof(authVerifyParam));
-    SetAuthVerifyParam(&authVerifyParam, connInfo->requestId);
-    authVerifyParam.deviceTypeId = connFsm->connInfo.addr.deviceTypeId;
+    SetAuthVerifyParam(&authVerifyParam, connInfo->requestId, connInfo);
     if (connInfo->addr.type == CONNECTION_ADDR_SESSION) {
         rc = LnnConvertSessionAddrToAuthConnInfo(&connInfo->addr, &authConn);
         if (rc != SOFTBUS_OK) {
@@ -1461,7 +1491,6 @@ static int32_t OnJoinLNN(LnnConnectionFsm *connFsm)
     bool dupOk = false;
     CheckDupOk(connFsm, &deviceInfo, &dupOk);
     if (!connFsm->isNeedConnect && connInfo->addr.type == CONNECTION_ADDR_BLE) {
-        // go to online
         if (BleDirectOnline(connInfo, &authConn, &deviceInfo, dupOk) == SOFTBUS_OK) {
             return SOFTBUS_OK;
         }
@@ -1493,6 +1522,10 @@ static int32_t LnnFillConnInfo(LnnConntionInfo *connInfo)
     nodeInfo->authChannelId[connInfo->addr.type][isAuthServer ? AUTH_AS_SERVER_SIDE : AUTH_AS_CLIENT_SIDE] =
         (int32_t)connInfo->authHandle.authId;
     nodeInfo->relation[connInfo->addr.type]++;
+    if (strcpy_s(connInfo->peerNetworkId, sizeof(connInfo->peerNetworkId), nodeInfo->networkId) != EOK) {
+        LNN_LOGE(LNN_BUILDER, "fill networkId fail");
+        return SOFTBUS_STRCPY_ERR;
+    }
     int32_t ret = AuthGetVersion(connInfo->authHandle.authId, &version);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "fill version fail");
@@ -1513,10 +1546,6 @@ static int32_t LnnFillConnInfo(LnnConntionInfo *connInfo)
             return SOFTBUS_STRCPY_ERR;
         }
     }
-    if (strcpy_s(connInfo->peerNetworkId, sizeof(connInfo->peerNetworkId), nodeInfo->networkId) != EOK) {
-        LNN_LOGE(LNN_BUILDER, "fill networkId fail");
-        return SOFTBUS_STRCPY_ERR;
-    }
     return SOFTBUS_OK;
 }
 
@@ -1525,7 +1554,7 @@ static bool IsSupportFeatureByCapability(uint32_t feature, AuthCapability capaBi
     return ((feature & (1 << (uint32_t)capaBit)) != 0);
 }
 
-SOFTBUS_VISIBILITY bool CheckRemoteBasicInfoChanged(const NodeInfo *newNodeInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool CheckRemoteBasicInfoChanged(const NodeInfo *newNodeInfo)
 {
     if (newNodeInfo == NULL) {
         return false;
@@ -1581,8 +1610,8 @@ static void UpdateDeviceDeviceName(NodeInfo *nodeInfo, NodeInfo *remoteInfo)
     }
 }
 
-SOFTBUS_VISIBILITY
-int32_t ProcessBleOnline(NodeInfo *nodeInfo, const ConnectionAddr *connAddr, AuthCapability authCapability)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ProcessBleOnline(
+    NodeInfo *nodeInfo, const ConnectionAddr *connAddr, AuthCapability authCapability)
 {
     if (nodeInfo == NULL || connAddr == NULL) {
         LNN_LOGE(LNN_BUILDER, "nodeInfo or connAddr is null");
@@ -1832,7 +1861,8 @@ static bool IsNodeInfoChanged(const LnnConnectionFsm *connFsm, const NodeInfo *o
     return false;
 }
 
-SOFTBUS_VISIBILITY bool LnnIsNeedCleanConnectionFsm(const NodeInfo *nodeInfo, ConnectionAddrType type)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnIsNeedCleanConnectionFsm(
+    const NodeInfo *nodeInfo, ConnectionAddrType type)
 {
     if (nodeInfo == NULL) {
         LNN_LOGE(LNN_BUILDER, "nodeInfo is NULL");
@@ -2057,6 +2087,8 @@ static void OnForceJoinLNNInOnline(LnnConnectionFsm *connFsm)
         .deviceKeyId.hasDeviceKeyId = false, .deviceKeyId.localDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID,
         .deviceKeyId.remoteDeviceKeyId = AUTH_INVALID_DEVICEKEY_ID,
     };
+    authVerifyParam.peerUserId = connInfo->peerUserId;
+    authVerifyParam.localUserId = connInfo->localUserId;
     authVerifyParam.forceJoinInfo.isForceJoin = true;
     authVerifyParam.forceJoinInfo.addr = connInfo->addr;
     if (strcpy_s(authVerifyParam.forceJoinInfo.networkId, NETWORK_ID_BUF_LEN, connInfo->peerNetworkId) != EOK) {
@@ -2253,7 +2285,8 @@ static int32_t InitConnectionStateMachine(LnnConnectionFsm *connFsm)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY LnnConnectionFsm *LnnCreateConnectionFsm(const ConnectionAddr *target, const char *pkgName,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY LnnConnectionFsm *LnnCreateConnectionFsm(
+    const ConnectionAddr *target, const char *pkgName,
     bool isNeedConnect)
 {
     LnnConnectionFsm *connFsm = NULL;
@@ -2288,7 +2321,7 @@ SOFTBUS_VISIBILITY LnnConnectionFsm *LnnCreateConnectionFsm(const ConnectionAddr
     return connFsm;
 }
 
-SOFTBUS_VISIBILITY void LnnDestroyConnectionFsm(LnnConnectionFsm *connFsm)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDestroyConnectionFsm(LnnConnectionFsm *connFsm)
 {
     if (connFsm == NULL) {
         LNN_LOGE(LNN_BUILDER, "connFsm is null");
@@ -2307,7 +2340,7 @@ SOFTBUS_VISIBILITY void LnnDestroyConnectionFsm(LnnConnectionFsm *connFsm)
     SoftBusFree(connFsm);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartConnectionFsm(LnnConnectionFsm *connFsm)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartConnectionFsm(LnnConnectionFsm *connFsm)
 {
     if (connFsm == NULL) {
         LNN_LOGE(LNN_BUILDER, "connection fsm is null");
@@ -2322,7 +2355,8 @@ SOFTBUS_VISIBILITY int32_t LnnStartConnectionFsm(LnnConnectionFsm *connFsm)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopConnectionFsm(LnnConnectionFsm *connFsm, LnnConnectionFsmStopCallback callback)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStopConnectionFsm(
+    LnnConnectionFsm *connFsm, LnnConnectionFsmStopCallback callback)
 {
     if (connFsm == NULL || callback == NULL) {
         LNN_LOGE(LNN_BUILDER, "connection fsm or stop callback is null");
@@ -2337,7 +2371,8 @@ SOFTBUS_VISIBILITY int32_t LnnStopConnectionFsm(LnnConnectionFsm *connFsm, LnnCo
     return LnnFsmDeinit(&connFsm->fsm);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendJoinRequestToConnFsm(LnnConnectionFsm *connFsm, bool isForceJoin)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSendJoinRequestToConnFsm(
+    LnnConnectionFsm *connFsm, bool isForceJoin)
 {
     if (!CheckInterfaceCommonArgs(connFsm, true)) {
         LNN_LOGE(LNN_BUILDER, "connFsm is invalid");
@@ -2355,7 +2390,8 @@ SOFTBUS_VISIBILITY int32_t LnnSendJoinRequestToConnFsm(LnnConnectionFsm *connFsm
     return LnnFsmPostMessage(&connFsm->fsm, FSM_MSG_TYPE_JOIN_LNN, NULL);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendAuthResultMsgToConnFsm(LnnConnectionFsm *connFsm, int32_t retCode)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSendAuthResultMsgToConnFsm(
+    LnnConnectionFsm *connFsm, int32_t retCode)
 {
     int32_t *para = NULL;
 
@@ -2377,7 +2413,7 @@ SOFTBUS_VISIBILITY int32_t LnnSendAuthResultMsgToConnFsm(LnnConnectionFsm *connF
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendNotTrustedToConnFsm(LnnConnectionFsm *connFsm)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSendNotTrustedToConnFsm(LnnConnectionFsm *connFsm)
 {
     if (!CheckInterfaceCommonArgs(connFsm, true)) {
         LNN_LOGE(LNN_BUILDER, "connFsm is invalid");
@@ -2386,7 +2422,7 @@ SOFTBUS_VISIBILITY int32_t LnnSendNotTrustedToConnFsm(LnnConnectionFsm *connFsm)
     return LnnFsmPostMessage(&connFsm->fsm, FSM_MSG_TYPE_NOT_TRUSTED, NULL);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendDisconnectMsgToConnFsm(LnnConnectionFsm *connFsm)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSendDisconnectMsgToConnFsm(LnnConnectionFsm *connFsm)
 {
     if (!CheckInterfaceCommonArgs(connFsm, true)) {
         LNN_LOGE(LNN_BUILDER, "connFsm is invalid");
@@ -2395,7 +2431,7 @@ SOFTBUS_VISIBILITY int32_t LnnSendDisconnectMsgToConnFsm(LnnConnectionFsm *connF
     return LnnFsmPostMessage(&connFsm->fsm, FSM_MSG_TYPE_DISCONNECT, NULL);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendLeaveRequestToConnFsm(LnnConnectionFsm *connFsm)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSendLeaveRequestToConnFsm(LnnConnectionFsm *connFsm)
 {
     if (!CheckInterfaceCommonArgs(connFsm, true)) {
         LNN_LOGE(LNN_BUILDER, "connFsm is invalid");
@@ -2404,7 +2440,7 @@ SOFTBUS_VISIBILITY int32_t LnnSendLeaveRequestToConnFsm(LnnConnectionFsm *connFs
     return LnnFsmPostMessage(&connFsm->fsm, FSM_MSG_TYPE_LEAVE_LNN, NULL);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendSyncOfflineFinishToConnFsm(LnnConnectionFsm *connFsm)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSendSyncOfflineFinishToConnFsm(LnnConnectionFsm *connFsm)
 {
     if (!CheckInterfaceCommonArgs(connFsm, true)) {
         LNN_LOGE(LNN_BUILDER, "connFsm is invalid");
@@ -2413,7 +2449,7 @@ SOFTBUS_VISIBILITY int32_t LnnSendSyncOfflineFinishToConnFsm(LnnConnectionFsm *c
     return LnnFsmPostMessage(&connFsm->fsm, FSM_MSG_TYPE_SYNC_OFFLINE_DONE, NULL);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendNewNetworkOnlineToConnFsm(LnnConnectionFsm *connFsm)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSendNewNetworkOnlineToConnFsm(LnnConnectionFsm *connFsm)
 {
     if (!CheckInterfaceCommonArgs(connFsm, true)) {
         LNN_LOGE(LNN_BUILDER, "connFsm is invalid");

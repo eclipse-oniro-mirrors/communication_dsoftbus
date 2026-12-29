@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,16 +21,11 @@
 extern "C" {
 #endif
 
-
 /******************************************************************************
     Function       : FillpMacTimerExpire
-
     Description    : This function initializes mac key peroiodically
-
     Input          : NONE
-
     Output         : NONE
-
     Return         : NONE
 ******************************************************************************/
 void FillpMacTimerExpire(
@@ -46,7 +41,6 @@ void FillpMacTimerExpire(
 
     macInfo->switchOverTime = (FILLP_ULLONG)curTime;
 }
-
 
 #ifdef __cplusplus
 }

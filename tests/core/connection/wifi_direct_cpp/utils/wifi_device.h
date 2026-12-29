@@ -16,30 +16,5 @@
 #ifndef WIFI_DEVICE_MOCK_H
 #define WIFI_DEVICE_MOCK_H
 
-#include <gmock/gmock.h>
-#include <gtest/gtest.h>
-
-#include "wifi_errcode.h"
-
-namespace OHOS::Wifi {
-struct WifiLinkedInfo {
-    int chload;
-};
-
-class WifiDevice {
-public:
-    WifiDevice() = default;
-    ~WifiDevice() = default;
-    static std::shared_ptr<WifiDevice> GetInstance(int systemAbilityId)
-    {
-        if (instance_ == nullptr) {
-            instance_ = std::make_shared<WifiDevice>();
-        }
-        return instance_;
-    }
-    MOCK_METHOD(ErrCode, GetLinkedInfo, (WifiLinkedInfo &));
-
-    static inline std::shared_ptr<WifiDevice> instance_;
-};
-} // namespace OHOS::Wifi
-#endif
+#include "inner_api/wifi_device.h"
+#endif // WIFI_DEVICE_MOCK_H

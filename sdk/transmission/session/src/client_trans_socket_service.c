@@ -54,7 +54,7 @@ static int32_t CheckSocketInfoIsValid(const SocketInfo *info)
     }
 #ifndef DSOFTBUS_FEATURE_TRANS_FILE
     if (info->dataType == DATA_TYPE_FILE) {
-        TRANS_LOGE(TRANS_SDK, "file not support, trans_file feature disabled");
+        TRANS_LOGE(TRANS_SDK, "file not supported, trans_file feature disabled");
         return SOFTBUS_FUNC_NOT_SUPPORT;
     }
 #endif
@@ -244,7 +244,7 @@ int32_t Socket(SocketInfo info)
 
 int32_t Listen(int32_t socket, const QosTV qos[], uint32_t qosCount, const ISocketListener *listener)
 {
-    TRANS_LOGD(TRANS_SDK, "Listen: socket=%{public}d", socket);
+    TRANS_LOGD(TRANS_SDK, "socket=%{public}d", socket);
     return ClientListen(socket, qos, qosCount, listener);
 }
 
@@ -268,7 +268,7 @@ static int32_t StartBindWaitTimer(int32_t socket, const QosTV qos[], uint32_t qo
 
 int32_t Bind(int32_t socket, const QosTV qos[], uint32_t qosCount, const ISocketListener *listener)
 {
-    TRANS_LOGI(TRANS_SDK, "Bind: socket=%{public}d", socket);
+    TRANS_LOGI(TRANS_SDK, "socket=%{public}d", socket);
     int32_t ret = StartBindWaitTimer(socket, qos, qosCount);
     if (ret == SOFTBUS_ALREADY_TRIGGERED) {
         TRANS_LOGW(TRANS_SDK, "already success, socket=%{public}d", socket);
@@ -303,7 +303,7 @@ int32_t BindAsync(int32_t socket, const QosTV qos[], uint32_t qosCount, const IS
 
     ret = ClientBind(socket, qos, qosCount, listener, true);
     if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "BindAsync fail, stop timer, ret=%{public}d, socket=%{public}d", ret, socket);
+        TRANS_LOGE(TRANS_SDK, "bind failed, stop timer, ret=%{public}d, socket=%{public}d", ret, socket);
         (void)ClientHandleBindWaitTimer(socket, 0, TIMER_ACTION_STOP);
         (void)SetSessionStateBySessionId(socket, SESSION_STATE_INIT, 0);
     }
@@ -331,7 +331,7 @@ int32_t EvaluateQos(const char *peerNetworkId, TransDataType dataType, const Qos
 
 int32_t GetMtuSize(int32_t socket, uint32_t *mtuSize)
 {
-    TRANS_LOGI(TRANS_SDK, "GetMtuSize: socket=%{public}d", socket);
+    TRANS_LOGI(TRANS_SDK, "socket=%{public}d", socket);
     return GetSocketMtuSize(socket, mtuSize);
 }
 
@@ -370,7 +370,7 @@ static int32_t CheckSocketOptParam(OptLevel level, OptType optType, void *optVal
 static int32_t ClientCheckFuncPointer(void *func)
 {
     if (func == NULL) {
-        TRANS_LOGE(TRANS_SDK, "enhance func not register");
+        TRANS_LOGE(TRANS_SDK, "enhance func not registered");
         return SOFTBUS_FUNC_NOT_REGISTER;
     }
     return SOFTBUS_OK;
@@ -484,7 +484,7 @@ static int32_t WriteAcessInfoToBuf(uint8_t *buf, uint32_t bufLen, char *sessionN
 int32_t SetAccessInfo(int32_t socket, SocketAccessInfo accessInfo)
 {
 #define WRITE_BUF_PARAM_NUM 5 // tokenId + userId + 2 * string info len
-    TRANS_LOGI(TRANS_SDK, "SetAccessInfo: socket=%{public}d", socket);
+    TRANS_LOGI(TRANS_SDK, "socket=%{public}d", socket);
     if (accessInfo.extraAccessInfo == NULL || accessInfo.userId < 0) {
         TRANS_LOGE(TRANS_SDK, "accessInfo param invalid, socket=%{public}d.", socket);
         return SOFTBUS_INVALID_PARAM;
@@ -500,7 +500,7 @@ int32_t SetAccessInfo(int32_t socket, SocketAccessInfo accessInfo)
     uint32_t bufLen = sizeof(int32_t) * WRITE_BUF_PARAM_NUM + extraInfoLen + strlen(sessionName) + 1;
     uint8_t *buf = (uint8_t *)SoftBusCalloc(bufLen);
     if (buf == NULL) {
-        TRANS_LOGE(TRANS_SDK, "malloc buf failed, socket=%{public}d.", socket);
+        TRANS_LOGE(TRANS_SDK, "calloc buf failed, socket=%{public}d.", socket);
         return SOFTBUS_MALLOC_ERR;
     }
     ret = WriteAcessInfoToBuf(buf, bufLen, sessionName, &accessInfo);

@@ -286,13 +286,7 @@ static void FileSendErrorEvent(UdpChannel *udpChannel, FileListener *fileListene
         fileListener->sendListener.OnFileTransError(sessionId);
     }
     TRANS_LOGI(TRANS_SDK, "OnFile send error. msgType=%{public}d", msgType);
-    UdpChannel reserveChannel;
-    (void)memset_s(&reserveChannel, sizeof(UdpChannel), 0, sizeof(UdpChannel));
-    if (TransGetReserveUdpChannelByFileId(udpChannel->dfileId, &reserveChannel) == SOFTBUS_OK) {
-        TRANS_LOGI(TRANS_SDK, "close reserve channel, channelId=%{public}d", reserveChannel.channelId);
-        TransOnUdpChannelClosed(reserveChannel.channelId, SHUTDOWN_REASON_SEND_FILE_ERR);
-    }
-    TransOnUdpChannelClosed(udpChannel->channelId, SHUTDOWN_REASON_SEND_FILE_ERR);
+    TransCloseUdpChannelByFileId(udpChannel->dfileId, SHUTDOWN_REASON_SEND_FILE_ERR);
 }
 
 static void NotifySendRate(UdpChannel *udpChannel, DFileMsgType msgType, const DFileMsg *msgData)
@@ -366,13 +360,6 @@ static void FileSendListenerEx(UdpChannel *udpChannel, DFileMsgType msgType, con
         NotifySendRate(udpChannel, msgType, msgData);
         return;
     }
-    if (msgType == DFILE_ON_MP_PATHNUM_CHANGE) {
-        LinkMediumType linkMediumType = ConvertDFileLinkToLinkMedium(msgData->pathNumChange.linkType);
-        enum SoftBusMPErrNo reason = ConvertOnEventReason(
-            msgData->pathNumChange.changeType, msgData->pathNumChange.linkType);
-        TransMultipathOnEvent(udpChannel->channelId, msgData->pathNumChange.changeType, linkMediumType, reason);
-        return;
-    }
     (void)g_udpChannelMgrCb->OnIdleTimeoutReset(sessionId);
     if (fileListener.socketSendCallback != NULL) {
         NotifySocketSendResult(sessionId, msgType, msgData, &fileListener);
@@ -397,6 +384,15 @@ static void FileSendListener(int32_t dfileId, DFileMsgType msgType, const DFileM
         SocketAccessInfo accessInfo = { 0 };
         g_udpChannelMgrCb->OnUdpChannelOpened(udpChannel.channelId, &accessInfo);
         TRANS_LOGI(TRANS_SDK, "dfile connect success, dfileId=%{public}d, type=%{public}d", dfileId, msgType);
+        return;
+    }
+    if (msgType == DFILE_ON_MP_PATHNUM_CHANGE) {
+        (void)TransSetUdpChannelEnableByFileId(dfileId);
+        LinkMediumType linkMediumType = ConvertDFileLinkToLinkMedium(msgData->pathNumChange.linkType);
+        enum SoftBusMPErrNo reason =
+            ConvertOnEventReason(msgData->pathNumChange.changeType, msgData->pathNumChange.linkType);
+        TransMultipathOnEvent(
+            udpChannel.channelId, CHANNEL_TYPE_UDP, msgData->pathNumChange.changeType, linkMediumType, reason);
         return;
     }
 
@@ -507,13 +503,7 @@ static void FileRecvErrorEvent(UdpChannel *udpChannel, FileListener *fileListene
         fileListener->recvListener.OnFileTransError(sessionId);
     }
     TRANS_LOGI(TRANS_SDK, "OnFile recv error. msgType=%{public}d", msgType);
-    UdpChannel reserveChannel;
-    (void)memset_s(&reserveChannel, sizeof(UdpChannel), 0, sizeof(UdpChannel));
-    if (TransGetReserveUdpChannelByFileId(udpChannel->dfileId, &reserveChannel) == SOFTBUS_OK) {
-        TRANS_LOGI(TRANS_SDK, "close reserve channel, channelId=%{public}d", reserveChannel.channelId);
-        TransOnUdpChannelClosed(reserveChannel.channelId, SHUTDOWN_REASON_RECV_FILE_ERR);
-    }
-    TransOnUdpChannelClosed(udpChannel->channelId, SHUTDOWN_REASON_RECV_FILE_ERR);
+    TransCloseUdpChannelByFileId(udpChannel->dfileId, SHUTDOWN_REASON_RECV_FILE_ERR);
 }
 
 static void FileReceiveListener(int32_t dfileId, DFileMsgType msgType, const DFileMsg *msgData)
@@ -550,9 +540,10 @@ static void FileReceiveListener(int32_t dfileId, DFileMsgType msgType, const DFi
     }
     if (msgType == DFILE_ON_MP_PATHNUM_CHANGE) {
         LinkMediumType linkMediumType = ConvertDFileLinkToLinkMedium(msgData->pathNumChange.linkType);
-        enum SoftBusMPErrNo reason = ConvertOnEventReason(
-            msgData->pathNumChange.changeType, msgData->pathNumChange.linkType);
-        TransMultipathOnEvent(udpChannel.channelId, msgData->pathNumChange.changeType, linkMediumType, reason);
+        enum SoftBusMPErrNo reason =
+            ConvertOnEventReason(msgData->pathNumChange.changeType, msgData->pathNumChange.linkType);
+        TransMultipathOnEvent(
+            udpChannel.channelId, CHANNEL_TYPE_UDP, msgData->pathNumChange.changeType, linkMediumType, reason);
         return;
     }
     int32_t sessionId = -1;
@@ -623,6 +614,22 @@ static void RenameHook(DFileRenamePara *renamePara)
     TRANS_LOGD(TRANS_FILE, "default rename hook.");
 }
 
+static void SaveAddrInfoFromChannel(const ChannelInfo *channel, const char *ip, int32_t port)
+{
+    if (channel == NULL || ip == NULL) {
+        TRANS_LOGE(TRANS_FILE, "invalid param");
+        return;
+    }
+    NSTACKX_SessionParaMpV2 para[1] = {};
+    struct sockaddr_storage addrStorage = {};
+    para[0].addr = (struct sockaddr_in *)&addrStorage;
+    if (FillDFileParam(ip, port, channel->linkType, para) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_FILE, "fill dfile param failed, channelId=%{public}d", channel->channelId);
+        return;
+    }
+    (void)SaveAddrInfo(channel->channelId, &addrStorage, para[0].addrLen);
+}
+
 static int32_t TransServerStartDFile(
     const ChannelInfo *channel, bool *isAddMultipath, int32_t *filePort, uint32_t capabilityValue)
 {
@@ -635,7 +642,9 @@ static int32_t TransServerStartDFile(
     }
 
     if (!channel->isMultiNeg) {
-        return StartNStackXDFileServerV2(channel, FileReceiveListener, filePort, capabilityValue);
+        int32_t fileSession = StartNStackXDFileServerV2(channel, FileReceiveListener, filePort, capabilityValue);
+        SaveAddrInfoFromChannel(channel, channel->myIp, *filePort);
+        return fileSession;
     }
     *isAddMultipath = true;
     UdpChannel udpChannel;
@@ -667,7 +676,9 @@ static int32_t TransClientStartDFile(const ChannelInfo *channel)
     }
 
     if (!channel->isMultiNeg) {
-        return StartNStackXDFileClientV2(channel, DEFAULT_KEY_LENGTH, FileSendListener);
+        int32_t fileSession = StartNStackXDFileClientV2(channel, DEFAULT_KEY_LENGTH, FileSendListener);
+        SaveAddrInfoFromChannel(channel, channel->peerIp, channel->peerPort);
+        return fileSession;
     }
 
     UdpChannel udpChannel;

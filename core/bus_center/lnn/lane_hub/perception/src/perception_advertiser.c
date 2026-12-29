@@ -19,7 +19,7 @@
 
 #include "broadcast_scheduler.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_log.h"
 #include "message_handler.h"
 #include "perception_const.h"

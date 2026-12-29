@@ -19,12 +19,15 @@
 #include "lnn_trans_lane.h"
 
 #include "softbus_error_code.h"
+#include "softbus_def.h"
 
-int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid)
+SOFTBUS_SYMBOL_EXPORT int32_t UpdateLaneResourceLaneId(uint64_t oldLaneId, uint64_t newLaneId, const char *peerUdid,
+    const char *networkId)
 {
     (void)oldLaneId;
     (void)newLaneId;
     (void)peerUdid;
+    (void)networkId;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
@@ -40,14 +43,14 @@ void LaneUpdateP2pAddressByIp(const char *ipAddr, const char *networkId)
     (void)networkId;
 }
 
-int32_t UpdateLaneBusinessInfoItem(uint64_t oldLaneId, uint64_t newLaneId)
+SOFTBUS_SYMBOL_EXPORT int32_t UpdateLaneBusinessInfoItem(uint64_t oldLaneId, uint64_t newLaneId)
 {
     (void)oldLaneId;
     (void)newLaneId;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t UpdateReqListLaneId(uint64_t oldLaneId, uint64_t newLaneId)
+SOFTBUS_SYMBOL_EXPORT int32_t UpdateReqListLaneId(uint64_t oldLaneId, uint64_t newLaneId)
 {
     (void)oldLaneId;
     (void)newLaneId;

@@ -87,7 +87,7 @@ int CheckGattsStatus(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int SoftBusGattsAddService(SoftBusBtUuid srvcUuid, bool isPrimary, int number)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int SoftBusGattsAddService(SoftBusBtUuid srvcUuid, bool isPrimary, int number)
 {
     if ((srvcUuid.uuidLen == 0) || (srvcUuid.uuid == NULL) || (number <= 0)) {
         CONN_LOGE(CONN_BLE, "invalid param");
@@ -109,8 +109,8 @@ SOFTBUS_VISIBILITY int SoftBusGattsAddService(SoftBusBtUuid srvcUuid, bool isPri
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int SoftBusGattsAddCharacteristic(int srvcHandle, SoftBusBtUuid characUuid, int properties,
-    int permissions)
+SOFTBUS_SYMBOL_EXPORT int SoftBusGattsAddCharacteristic(
+    int srvcHandle, SoftBusBtUuid characUuid, int properties, int permissions)
 {
     if ((characUuid.uuidLen == 0) || (characUuid.uuid == NULL)) {
         CONN_LOGE(CONN_BLE, "invalid param");
@@ -166,7 +166,7 @@ SOFTBUS_SYMBOL_EXPORT int SoftBusGattsStartService(int srvcHandle)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int SoftBusGattsStopService(int srvcHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int SoftBusGattsStopService(int srvcHandle)
 {
     if (CheckGattsStatus() != SOFTBUS_OK) {
         CONN_LOGE(CONN_BLE, "CheckGattsStatus err");
@@ -212,7 +212,7 @@ SOFTBUS_SYMBOL_EXPORT int SoftBusGattsConnect(SoftBusBtAddr btAddr)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int SoftBusGattsDisconnect(SoftBusBtAddr btAddr, int connId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int SoftBusGattsDisconnect(SoftBusBtAddr btAddr, int connId)
 {
     if (CheckGattsStatus() != SOFTBUS_OK) {
         CONN_LOGE(CONN_BLE, "CheckGattsStatus return err");
@@ -792,7 +792,8 @@ static void RemoveGattsManager(SoftBusBtUuid serviceUuid)
     (void)SoftBusMutexUnlock(&g_softBusGattsManager.lock);
 }
 
-SOFTBUS_VISIBILITY int SoftBusRegisterGattsCallbacks(SoftBusGattsCallback *callback, SoftBusBtUuid serviceUuid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int SoftBusRegisterGattsCallbacks(
+    SoftBusGattsCallback *callback, SoftBusBtUuid serviceUuid)
 {
     if (callback == NULL) {
         CONN_LOGE(CONN_BLE, "callback is null");

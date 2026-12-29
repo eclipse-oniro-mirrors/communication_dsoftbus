@@ -18,6 +18,10 @@
 
 #include "lnn_log.h"
 #include "lnn_net_ledger_mock.h"
+#include "lnn_distributed_net_ledger.h"
+#include "lnn_connection_addr_utils.h"
+#include "lnn_file_utils.h"
+#include "softbus_error_code.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
 

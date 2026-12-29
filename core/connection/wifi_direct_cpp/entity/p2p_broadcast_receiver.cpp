@@ -18,12 +18,13 @@
 #include "softbus_error_code.h"
 
 namespace OHOS::SoftBus {
-P2pBroadcast *P2pBroadcast::GetInstance()
+SOFTBUS_DEFAULT_USED_EXPORT P2pBroadcast *P2pBroadcast::GetInstance()
 {
     static P2pBroadcast instance;
     return &instance;
 }
 
+SOFTBUS_DEFAULT_USED_EXPORT
 int P2pBroadcast::RegisterBroadcastListener(const BroadcastReceiverAction *actions, size_t size,
     const std::string &name, ListenerPriority priority, BroadcastListener listener)
 {
@@ -41,6 +42,7 @@ int P2pBroadcast::RegisterBroadcastListener(const BroadcastReceiverAction *actio
     return SOFTBUS_OK;
 }
 
+SOFTBUS_DEFAULT_USED_EXPORT
 void P2pBroadcast::DispatchWorkHandler(BroadcastReceiverAction action, const BroadcastParam &param)
 {
     auto it = listenerMap_.find(action);

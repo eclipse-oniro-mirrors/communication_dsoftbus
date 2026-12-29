@@ -64,11 +64,60 @@ ohos_unittest("SoftbusClientEventManagerTest") {
   ]
 }
 
+ohos_unittest("SoftbusClientFrameManagerTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [ "softbus_client_frame_manager_test.cpp" ]
+
+  include_dirs = [
+    "$dsoftbus_root_path/core/common/include",
+    "$dsoftbus_root_path/core/frame/common/include",
+    "$dsoftbus_root_path/core/transmission/common/include",
+    "$dsoftbus_root_path/sdk/transmission/session/include",
+    "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/stream/libsoftbus_stream",
+    "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/stream/libsoftbus_stream/include",
+    "$dsoftbus_root_path/adapter/common/include",
+    "$dsoftbus_root_path/components/nstackx/fillp/include",
+    "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/stream/include",
+    "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/common/include",
+    "$dsoftbus_root_path/sdk/transmission/trans_channel/udp/stream/adaptor/include",
+    "$dsoftbus_root_path/sdk/frame/common/src",
+    "$dsoftbus_root_path/sdk/frame/common/include",
+    "$dsoftbus_root_path/interfaces/kits/common",
+    "$dsoftbus_root_path/sdk/bus_center/manager/include",
+    "$dsoftbus_root_path/interfaces/kits/connection",
+    "$dsoftbus_root_path/sdk/connection/ipc/include",
+  ]
+
+  deps = [
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
+    "$dsoftbus_root_path/sdk:softbus_client",
+    "$dsoftbus_root_path/tests/sdk:softbus_client_static",
+    "$dsoftbus_root_path/tests/sdk/common:softbus_access_token_test",
+  ]
+
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "c_utils:utils",
+    "googletest:gmock",
+    "googletest:gtest",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+  ]
+}
+
 group("unittest") {
   testonly = true
   deps = []
   deps += [
     # deps file
     ":SoftbusClientEventManagerTest",
+    ":SoftbusClientFrameManagerTest",
   ]
 }

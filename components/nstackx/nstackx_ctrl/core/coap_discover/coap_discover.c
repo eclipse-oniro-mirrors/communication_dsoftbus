@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -118,6 +118,45 @@ static int32_t CoapUriParse(const char *uriString, coap_uri_t *uriPtr)
 
     (void)memcpy_s(uriPtr, sizeof(coap_uri_t), &localUri, sizeof(coap_uri_t));
     return NSTACKX_EOK;
+}
+
+static int32_t CoapUriMatchSessionSrcIp(const char *remoteUrl, const coap_session_t *session)
+{
+    coap_uri_t uri;
+    char host[NSTACKX_MAX_IP_STRING_LEN] = {0};
+    union InetAddr uriAddr = {0};
+    const coap_address_t *srcAddr = NULL;
+    if (remoteUrl == NULL || session == NULL) {
+        return NSTACKX_EINVAL;
+    }
+    (void)memset_s(&uri, sizeof(uri), 0, sizeof(uri));
+    int32_t ret = CoapUriParse(remoteUrl, &uri);
+    if (ret != NSTACKX_EOK || (uri.host.length >= sizeof(host))) {
+        DFINDER_LOGE(TAG, "remote url host is invalid");
+        return NSTACKX_EFAILED;
+    }
+    ret = memcpy_s(host, sizeof(host), uri.host.s, uri.host.length);
+    if (ret != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "get uri host failed");
+        return NSTACKX_EFAILED;
+    }
+    srcAddr = coap_session_get_addr_remote(session);
+    if (srcAddr == NULL) {
+        DFINDER_LOGE(TAG, "get session remote addr failed");
+        return NSTACKX_EFAILED;
+    }
+    uint16_t af = srcAddr->addr.sa.sa_family;
+    size_t addrLen = (af == AF_INET) ? sizeof(uriAddr.in) : sizeof(uriAddr.in6);
+    ret = ((af == AF_INET || af == AF_INET6) && inet_pton(af, host, &uriAddr) == NSTACKX_TRUE) ?
+        NSTACKX_EOK : NSTACKX_EFAILED;
+    if (ret != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "convert remote url host to addr failed");
+        return NSTACKX_EFAILED;
+    }
+    const void *srcIp = (af == AF_INET) ? (const void *)&srcAddr->addr.sin.sin_addr :
+        (const void *)&srcAddr->addr.sin6.sin6_addr;
+    ret = (memcmp(&uriAddr, srcIp, addrLen) == NSTACKX_EOK) ? NSTACKX_EOK : NSTACKX_EFAILED;
+    return ret;
 }
 
 static coap_pdu_t *CoapPackToPdu(const CoapRequest *coapRequest, const coap_uri_t *uriPtr, coap_session_t *session)
@@ -373,6 +412,10 @@ static int32_t HndPostServiceDiscoverEx(coap_session_t *session, const coap_pdu_
     }
 
     if (HndPostServiceDiscoverInner(request, &remoteUrl, deviceInfo) != NSTACKX_EOK) {
+        goto L_ERR;
+    }
+    if (remoteUrl != NULL && CoapUriMatchSessionSrcIp(remoteUrl, session) != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "remote url ip does not match src ip of discover msg");
         goto L_ERR;
     }
     if (GetModeInfo() == PUBLISH_MODE_UPLINE || GetModeInfo() == PUBLISH_MODE_OFFLINE) {
@@ -655,6 +698,77 @@ static void HndPostServiceMsg(coap_resource_t *resource, coap_session_t *session
     const coap_pdu_t *request, const coap_string_t *query, coap_pdu_t *response)
 {
     if (HndPostServiceMsgEx(resource, session, request, query, response) != NSTACKX_EOK) {
+        IncStatistics(STATS_HANDLE_SERVICE_MSG_FAILED);
+    }
+}
+
+static int32_t HndPostServiceDataEx(coap_session_t *session,
+    const coap_pdu_t *request, coap_pdu_t *response)
+{
+    size_t size = 0;
+    const uint8_t *buf = NULL;
+    const void *addr = NULL;
+    const coap_address_t *remoteAddr = NULL;
+    int family = AF_UNSPEC;
+    char srcIp[NSTACKX_MAX_IP_STRING_LEN] = {0};
+    NSTACKX_ReportServiceData report;
+
+    if (coap_get_data(request, &size, &buf) == 0 || size == 0 || size > COAP_RXBUFFER_SIZE) {
+        DFINDER_LOGE(TAG, "invalid service data request, size: %zu", size);
+        return NSTACKX_EFAILED;
+    }
+    if (!RefreshMsgIdList(coap_pdu_get_mid(request))) {
+        DFINDER_LOGE(TAG, "repeated service data msg id");
+        return NSTACKX_EFAILED;
+    }
+    remoteAddr = coap_session_get_addr_remote(session);
+    if (remoteAddr == NULL) {
+        DFINDER_LOGE(TAG, "coap session get remote addr failed");
+        return NSTACKX_EFAILED;
+    }
+    family = remoteAddr->addr.sa.sa_family;
+    if (family == AF_INET) {
+        addr = &remoteAddr->addr.sin.sin_addr;
+    } else if (family == AF_INET6) {
+        addr = &remoteAddr->addr.sin6.sin6_addr;
+    } else {
+        DFINDER_LOGE(TAG, "unsupported remote addr family: %d", family);
+        return NSTACKX_EFAILED;
+    }
+    if (inet_ntop(family, addr, srcIp, sizeof(srcIp)) == NULL) {
+        DFINDER_LOGE(TAG, "convert remote addr to string failed");
+        return NSTACKX_EFAILED;
+    }
+
+    (void)memset_s(&report, sizeof(report), 0, sizeof(report));
+    if (strcpy_s(report.srcip, sizeof(report.srcip), srcIp) != EOK) {
+        DFINDER_LOGE(TAG, "copy source ip failed");
+        return NSTACKX_EFAILED;
+    }
+    report.msg = buf;
+    report.length = (uint32_t)size;
+    NotifyServiceDataReceived(&report);
+    coap_pdu_set_code(response, COAP_RESPONSE_CODE_CREATED);
+    return NSTACKX_EOK;
+}
+
+void HndPostServiceData(coap_resource_t *resource, coap_session_t *session,
+    const coap_pdu_t *request, const coap_string_t *query, coap_pdu_t *response)
+{
+    Coverity_Tainted_Set((void *)request);
+
+    (void)resource;
+    (void)query;
+#ifdef DFINDER_SUPPORT_SET_SCREEN_STATUS
+    if (request == NULL || response == NULL || !g_isScreenOn) {
+#else
+    if (request == NULL || response == NULL) {
+#endif
+        DFINDER_LOGD(TAG, "invalid params");
+        return;
+    }
+    DFINDER_LOGD("MYCOAP", "recv coap pdu mid: %d", coap_pdu_get_mid(request));
+    if (HndPostServiceDataEx(session, request, response) != NSTACKX_EOK) {
         IncStatistics(STATS_HANDLE_SERVICE_MSG_FAILED);
     }
 }
@@ -1037,6 +1151,27 @@ int32_t CoapSendServiceMsg(MsgCtx *msgCtx, const char *remoteIpStr, const struct
     return ret;
 }
 
+int32_t CoapSendServiceData(const char *localNetworkName, const char *remoteIp,
+    const uint8_t *msg, uint32_t length, uint8_t af)
+{
+    char uriBuffer[NSTACKX_MAX_URI_BUFFER_LENGTH] = {0};
+
+    if (msg == NULL || length == 0 || length > COAP_RXBUFFER_SIZE) {
+        DFINDER_LOGE(TAG, "invalid service data argument");
+        return NSTACKX_EINVAL;
+    }
+    CoapCtxType *ctx = LocalIfaceGetCoapCtx(af, localNetworkName);
+    if (ctx == NULL) {
+        DFINDER_LOGE(TAG, "can not find the local iface by name %s", localNetworkName);
+        return NSTACKX_EFAILED;
+    }
+    if (CoapSetUri(af, uriBuffer, sizeof(uriBuffer), remoteIp, COAP_SERVICE_DATA_URI) != NSTACKX_EOK) {
+        DFINDER_LOGE(TAG, "sprintf_s for coap service data uri failed");
+        return NSTACKX_EFAILED;
+    }
+    return CoapSendRequest(ctx, COAP_MESSAGE_CON, uriBuffer, (char *)msg, (size_t)length);
+}
+
 static void CoapRecvRecountTimerHandle(void *argument)
 {
     (void)argument;
@@ -1215,12 +1350,23 @@ int32_t CoapInitResources(coap_context_t *ctx)
     coap_resource_t *notification = coap_resource_init(coap_make_str_const(COAP_SERVICE_NOTIFICATION_URI), 0);
     if (notification == NULL) {
         DFINDER_LOGE(TAG, "coap_resource_init for service notification failed");
-        (void)coap_delete_resource(ctx, r);
         (void)coap_delete_resource(ctx, msg);
+        (void)coap_delete_resource(ctx, r);
         return NSTACKX_ENOMEM;
     }
     coap_register_request_handler(notification, COAP_REQUEST_POST, HndPostServiceNotification);
     coap_add_resource(ctx, notification);
+
+    coap_resource_t *serviceData = coap_resource_init(coap_make_str_const(COAP_SERVICE_DATA_URI), 0);
+    if (serviceData == NULL) {
+        DFINDER_LOGE(TAG, "coap_resource_init for service data failed");
+        (void)coap_delete_resource(ctx, notification);
+        (void)coap_delete_resource(ctx, msg);
+        (void)coap_delete_resource(ctx, r);
+        return NSTACKX_ENOMEM;
+    }
+    coap_register_request_handler(serviceData, COAP_REQUEST_POST, HndPostServiceData);
+    coap_add_resource(ctx, serviceData);
 
     return NSTACKX_EOK;
 }

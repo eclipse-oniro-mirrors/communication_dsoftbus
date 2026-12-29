@@ -46,6 +46,7 @@ public:
     virtual int32_t LnnEnableHeartbeatByType(LnnHeartbeatType type, bool isEnable) = 0;
     virtual int32_t LnnStopHeartbeatByType(LnnHeartbeatType type) = 0;
     virtual int32_t LnnHbStrategyInit(void) = 0;
+    virtual int32_t LnnStartNewHbStrategyFsm(void) = 0;
     virtual int32_t LnnUpdateSendInfoStrategy(LnnHeartbeatUpdateInfoType type) = 0;
     virtual int32_t LnnStopScreenChangeOfflineTiming(const char *networkId, ConnectionAddrType addrType) = 0;
     virtual int32_t LnnSetMediumParamBySpecificType(const LnnHeartbeatMediumParam *param) = 0;
@@ -92,6 +93,7 @@ public:
     MOCK_METHOD2(LnnEnableHeartbeatByType, int32_t(LnnHeartbeatType, bool));
     MOCK_METHOD1(LnnStopHeartbeatByType, int32_t(LnnHeartbeatType));
     MOCK_METHOD0(LnnHbStrategyInit, int32_t(void));
+    MOCK_METHOD0(LnnStartNewHbStrategyFsm, int32_t(void));
     MOCK_METHOD1(LnnUpdateSendInfoStrategy, int32_t(LnnHeartbeatUpdateInfoType));
     MOCK_METHOD2(LnnStopScreenChangeOfflineTiming, int32_t(const char *, ConnectionAddrType));
     MOCK_METHOD1(LnnSetMediumParamBySpecificType, int32_t(const LnnHeartbeatMediumParam *));

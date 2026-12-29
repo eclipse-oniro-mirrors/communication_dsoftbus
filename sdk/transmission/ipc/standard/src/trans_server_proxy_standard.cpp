@@ -52,7 +52,7 @@ static sptr<IRemoteObject> GetSystemAbility()
     }
     int32_t err = samgr->SendRequest(g_getSystemAbilityId, data, reply, option);
     if (err != SOFTBUS_OK) {
-        TRANS_LOGD(TRANS_SDK, "Get GetSystemAbility failed!");
+        TRANS_LOGD(TRANS_SDK, "send request failed");
         return nullptr;
     }
     return reply.ReadRemoteObject();
@@ -131,7 +131,7 @@ int32_t TransServerProxy::RemoveSessionServer(const char *pkgName, const char *s
         return SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED;
     }
     if (!data.WriteCString(sessionName)) {
-        TRANS_LOGE(TRANS_SDK, "session name failed!");
+        TRANS_LOGE(TRANS_SDK, "write session name failed!");
         return SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED;
     }
     if (!data.WriteUint64(timestamp)) {
@@ -179,7 +179,7 @@ int32_t TransServerProxy::ReleaseResources(int32_t channelId)
     }
     int32_t serverRet = 0;
     if (!reply.ReadInt32(serverRet)) {
-        TRANS_LOGE(TRANS_SDK, "failed to read serverRet failed");
+        TRANS_LOGE(TRANS_SDK, "read serverRet failed");
         return SOFTBUS_TRANS_PROXY_READINT_FAILED;
     }
     return SOFTBUS_OK;
@@ -436,6 +436,43 @@ int32_t TransServerProxy::CloseChannel(const char *sessionName, int32_t channelI
     return serverRet;
 }
 
+int32_t TransServerProxy::CloseChannelAsync(const char *sessionName, int32_t channelId,
+    int32_t channelType)
+{
+    sptr<IRemoteObject> remote = GetSystemAbility();
+    if (remote == nullptr) {
+        TRANS_LOGE(TRANS_SDK, "remote is nullptr!");
+        return SOFTBUS_TRANS_PROXY_REMOTE_NULL;
+    }
+    MessageParcel data;
+    if (!data.WriteInterfaceToken(GetDescriptor())) {
+        TRANS_LOGE(TRANS_SDK, "write InterfaceToken failed!");
+        return SOFTBUS_TRANS_PROXY_WRITETOKEN_FAILED;
+    }
+    if (!data.WriteInt32(channelId)) {
+        TRANS_LOGE(TRANS_SDK, "write channel id failed!");
+        return SOFTBUS_TRANS_PROXY_WRITEINT_FAILED;
+    }
+    if (!data.WriteInt32(channelType)) {
+        TRANS_LOGE(TRANS_SDK, "write channel type failed!");
+        return SOFTBUS_TRANS_PROXY_WRITEINT_FAILED;
+    }
+    if (channelType == CHANNEL_TYPE_UNDEFINED) {
+        if (!data.WriteCString(sessionName)) {
+            TRANS_LOGE(TRANS_SDK, "write session name failed!");
+            return SOFTBUS_TRANS_PROXY_WRITECSTRING_FAILED;
+        }
+    }
+    MessageParcel reply;
+    MessageOption option = { MessageOption::TF_ASYNC };
+    int32_t ret = remote->SendRequest(SERVER_CLOSE_CHANNEL, data, reply, option);
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "send request failed! ret=%{public}d", ret);
+        return ret;
+    }
+    return SOFTBUS_OK;
+}
+
 int32_t TransServerProxy::CloseChannelWithStatistics(int32_t channelId, int32_t channelType, uint64_t laneId,
     const void *dataInfo, uint32_t len)
 {
@@ -518,7 +555,7 @@ int32_t TransServerProxy::SendMessage(int32_t channelId, int32_t channelType, co
         return SOFTBUS_TRANS_PROXY_WRITERAWDATA_FAILED;
     }
     if (!data.WriteInt32(msgType)) {
-        TRANS_LOGE(TRANS_SDK, "wirte msgType failed!");
+        TRANS_LOGE(TRANS_SDK, "write msgType failed!");
         return SOFTBUS_TRANS_PROXY_WRITEINT_FAILED;
     }
 
@@ -909,7 +946,7 @@ int32_t TransServerProxy::GetSoftbusSpecObject(sptr<IRemoteObject> &object)
         return ret;
     }
     if (!reply.ReadInt32(ret)) {
-        TRANS_LOGE(TRANS_SDK, "send ret failed");
+        TRANS_LOGE(TRANS_SDK, "read ret failed");
         return SOFTBUS_TRANS_PROXY_READINT_FAILED;
     }
     if (ret == SOFTBUS_OK) {
@@ -1295,7 +1332,7 @@ int32_t TransServerProxy::GetProxyChannelState(int32_t uid, bool *isEnable)
     }
  
     if (!data.WriteInt32(uid)) {
-        TRANS_LOGE(TRANS_SDK, "[br_proxy] write channelId failed!");
+        TRANS_LOGE(TRANS_SDK, "[br_proxy] write uid failed!");
         return SOFTBUS_TRANS_PROXY_WRITEINT_FAILED;
     }
  

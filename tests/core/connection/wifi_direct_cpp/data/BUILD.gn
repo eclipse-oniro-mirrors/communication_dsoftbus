@@ -52,6 +52,7 @@ config("wifi_direct_include_dirs") {
     "$wifi_direct_cpp_path",
     "$wifi_direct_cpp_unit_path",
   ]
+  defines += [ "DSOFTBUS_TEST_BUILD" ]
 }
 
 ohos_unittest("LinkInfoTest") {
@@ -67,6 +68,7 @@ ohos_unittest("LinkInfoTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/dbinder",
     "$dsoftbus_root_path/core/frame/common/include",
@@ -124,6 +126,7 @@ ohos_unittest("NegotiateMessageTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/dbinder",
     "$dsoftbus_root_path/core/frame/common/include",
@@ -236,6 +239,7 @@ ohos_unittest("InnerLinkTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_root_path/core/frame/common/include",
     "$dsoftbus_root_path/interfaces/inner_kits/transport",
     "$dsoftbus_root_path/interfaces/kits/authentication/enhance",
@@ -290,6 +294,7 @@ ohos_unittest("LinkManagerTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/entity",
     "$dsoftbus_root_path/core/frame/common/include",
@@ -403,6 +408,7 @@ ohos_unittest("InterfaceInfoTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/dbinder",
     "$dsoftbus_root_path/core/frame/common/include",
@@ -518,6 +524,7 @@ ohos_unittest("InterfaceManagerTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/dbinder",
     "$dsoftbus_root_path/core/frame/common/include",
@@ -632,6 +639,7 @@ ohos_unittest("WifiConfigInfoTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/dbinder",
     "$dsoftbus_root_path/core/frame/common/include",
@@ -689,6 +697,7 @@ ohos_unittest("NegotiateMessageExtendedTest") {
   ]
 
   include_dirs = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_dfx_path/interface/include/form",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp/dbinder",
     "$dsoftbus_root_path/core/frame/common/include",

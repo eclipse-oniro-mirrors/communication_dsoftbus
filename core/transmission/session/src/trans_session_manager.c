@@ -16,7 +16,7 @@
 #include "trans_session_manager.h"
 
 #include "anonymizer.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_trans_func.h"
 #include "lnn_lane_link.h"
 #include "permission_entry.h"
 #include "securec.h"
@@ -306,8 +306,7 @@ void TransDelItemByPackageName(const char *pkgName, int32_t pid)
     TRANS_LOGI(TRANS_CTRL, "del pkgName=%{public}s", pkgName);
 }
 
-SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetPkgNameBySessionName(
-    const char *sessionName, char *pkgName, uint16_t len)
+SOFTBUS_VISIBILITY int32_t TransGetPkgNameBySessionName(const char *sessionName, char *pkgName, uint16_t len)
 {
     if (sessionName == NULL || pkgName == NULL || len == 0) {
         TRANS_LOGE(TRANS_CTRL, "param error");
@@ -344,7 +343,7 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetPkgNameBySessionName(
     return SOFTBUS_TRANS_SESSION_NAME_NO_EXIST;
 }
 
-SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetUidAndPid(const char *sessionName, int32_t *uid, int32_t *pid)
+SOFTBUS_VISIBILITY int32_t TransGetUidAndPid(const char *sessionName, int32_t *uid, int32_t *pid)
 {
     if (sessionName == NULL || (uid == NULL && pid == NULL)) {
         return SOFTBUS_INVALID_PARAM;
@@ -413,7 +412,7 @@ static int32_t TransListCopy(ListNode *sessionServerList)
         SessionServer *newPos = (SessionServer *)SoftBusCalloc(sizeof(SessionServer));
         if (newPos == NULL) {
             TransListDelete(sessionServerList);
-            TRANS_LOGE(TRANS_CTRL, "SoftBusMalloc failed");
+            TRANS_LOGE(TRANS_CTRL, "SoftBusCalloc failed");
             (void)SoftBusMutexUnlock(&g_sessionServerList->lock);
             return SOFTBUS_MALLOC_ERR;
         }

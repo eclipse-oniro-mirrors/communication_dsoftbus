@@ -16,9 +16,15 @@
 #include "comm_log.h"
 #include "trans_event.h"
 
+#ifndef DSOFTBUS_TEST_BUILD
+#define SOFTBUS_SYMBOL_EXPORT __attribute__((visibility("default"), used, noinline))
+#else
+#define SOFTBUS_SYMBOL_EXPORT
+#endif
 #include "softbus_event.h"
 
-void TransEventInner(int32_t scene, int32_t stage, const char *func, int32_t line, TransEventExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void TransEventInner(int32_t scene, int32_t stage, const char *func,
+    int32_t line, TransEventExtra *extra)
 {
     if (func == NULL ||extra == NULL) {
         COMM_LOGE(COMM_DFX, "func or extra is NUll");
@@ -35,8 +41,13 @@ void TransEventInner(int32_t scene, int32_t stage, const char *func, int32_t lin
     SoftbusEventInner(EVENT_MODULE_TRANS, &form);
 }
 
-void TransAlarmInner(int32_t scene, int32_t type, const char *func, int32_t line, TransAlarmExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void TransAlarmInner(int32_t scene, int32_t type, const char *func,
+    int32_t line, TransAlarmExtra *extra)
 {
+    if (func == NULL || extra == NULL) {
+        COMM_LOGE(COMM_DFX, "func or extra is NUll");
+        return;
+    }
     SoftbusEventForm form = {
         .eventName = (type == MANAGE_ALARM_TYPE) ? MANAGE_ALARM_EVENT_NAME : CONTROL_ALARM_EVENT_NAME,
         .scene = scene,
@@ -48,7 +59,7 @@ void TransAlarmInner(int32_t scene, int32_t type, const char *func, int32_t line
     SoftbusEventInner(EVENT_MODULE_TRANS_ALARM, &form);
 }
 
-void TransAuditInner(int32_t scene, const char *func, int32_t line, TransAuditExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void TransAuditInner(int32_t scene, const char *func, int32_t line, TransAuditExtra *extra)
 {
     if (func == NULL || extra == NULL) {
         COMM_LOGE(COMM_DFX, "func or extra is NUll");

@@ -76,18 +76,23 @@ int32_t TransUdpChannelSendFile(int32_t channelId, const char *sFileList[], cons
     return SOFTBUS_FUNC_NOT_SUPPORT;
 }
 
-int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
+SOFTBUS_SYMBOL_EXPORT int32_t TransGetUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
 {
     (void)dfileId;
     (void)udpChannel;
     return SOFTBUS_FUNC_NOT_SUPPORT;
 }
 
-int32_t TransGetReserveUdpChannelByFileId(int32_t dfileId, UdpChannel *udpChannel)
+int32_t TransSetUdpChannelEnableByFileId(int32_t dfileId)
 {
     (void)dfileId;
-    (void)udpChannel;
     return SOFTBUS_FUNC_NOT_SUPPORT;
+}
+
+void TransCloseUdpChannelByFileId(int32_t dfileId, ShutdownReason reason)
+{
+    (void)dfileId;
+    (void)reason;
 }
 
 void TransUdpDeleteFileListener(const char *sessionName)
@@ -144,21 +149,21 @@ int32_t TransOnUdpChannelBind(int32_t channelId, int32_t channelType)
     return SOFTBUS_FUNC_NOT_SUPPORT;
 }
 
-int32_t TransSetUdpChannelRenameHook(int32_t channelId, OnRenameFileCallback onRenameFile)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSetUdpChannelRenameHook(int32_t channelId, OnRenameFileCallback onRenameFile)
 {
     (void)channelId;
     (void)onRenameFile;
     return SOFTBUS_FUNC_NOT_SUPPORT;
 }
 
-int32_t TransUdpChannelSetStreamMultiLayer(int32_t channelId, const void *optValue)
+SOFTBUS_SYMBOL_EXPORT int32_t TransUdpChannelSetStreamMultiLayer(int32_t channelId, const void *optValue)
 {
     (void)channelId;
     (void)optValue;
     return SOFTBUS_FUNC_NOT_SUPPORT;
 }
 
-int32_t TransSetUdpChannelTos(int32_t channelId)
+SOFTBUS_SYMBOL_EXPORT int32_t TransSetUdpChannelTos(int32_t channelId)
 {
     (void)channelId;
     return SOFTBUS_FUNC_NOT_SUPPORT;

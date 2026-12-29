@@ -71,12 +71,13 @@ void TransPermissionDeinit(void)
     DeinitPermissionJson();
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitPermission(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitPermission(void)
 {
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckLnnPermission(const char *interfaceName, const char *processName)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SOFTBUS_SYMBOL_EXPORT int32_t CheckLnnPermission(const char *interfaceName,
+    const char *processName)
 {
     (void)interfaceName;
     (void)processName;
@@ -85,7 +86,7 @@ SOFTBUS_VISIBILITY int32_t CheckLnnPermission(const char *interfaceName, const c
 
 void LnnDeinitPermission(void) { }
 
-SOFTBUS_VISIBILITY int32_t CheckTransPermission(pid_t callingUid, pid_t callingPid,
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t CheckTransPermission(pid_t callingUid, pid_t callingPid,
     const char *pkgName, const char *sessionName, uint32_t actions)
 {
     int32_t permType = GetPermType(callingUid, callingPid, pkgName);
@@ -105,7 +106,8 @@ SOFTBUS_VISIBILITY int32_t CheckTransPermission(pid_t callingUid, pid_t callingP
     return SOFTBUS_PERMISSION_DENIED;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckTransSecLevel(const char *mySessionName, const char *peerSessionName)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t CheckTransSecLevel(
+    const char *mySessionName, const char *peerSessionName)
 {
     if (mySessionName == NULL || peerSessionName == NULL) {
         COMM_LOGI(COMM_PERM, "invalid param");

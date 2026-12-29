@@ -26,6 +26,7 @@
 #include "taihe/runtime.hpp"
 #include "link_enhance_utils_taihe.h"
 #include "softbus_connection.h"
+#include "general_client_connection.h"
 
 namespace Communication {
 namespace OHOS::Softbus {
@@ -506,6 +507,10 @@ private:
 {
     auto server = taihe::make_holder<ServerImpl,
        ::ohos::distributedsched::linkEnhance::Server>((const std::string) name);
+    if (GeneralIsEmulatorEnv()) {
+        ThrowEmulatorNotSupport();
+        return server;
+    }
     if (!CheckAccessToken()) {
         ThrowException(SOFTBUS_ACCESS_TOKEN_DENIED);
         return server;
@@ -539,6 +544,10 @@ private:
 {
     auto connection = taihe::make_holder<ConnectionImpl,
         ::ohos::distributedsched::linkEnhance::Connection>((const std::string)deviceId, (const std::string)name);
+    if (GeneralIsEmulatorEnv()) {
+        ThrowEmulatorNotSupport();
+        return connection;
+    }
     if (!CheckAccessToken()) {
         ThrowException(SOFTBUS_ACCESS_TOKEN_DENIED);
         return connection;

@@ -16,6 +16,7 @@
 #ifndef BR_PROXY_TAIHE_ERROR_CODE_H
 #define BR_PROXY_TAIHE_ERROR_CODE_H
 #include <stdint.h>
+#include "softbus_def.h"
 #include "softbus_error_code.h"
 
 #ifdef __cplusplus
@@ -25,6 +26,7 @@ extern "C" {
 typedef enum {
     COMMON_ACCESS_TOKEN_DENIED = 201,
     COMMON_INVALID_PARAM = 401,
+    NAPI_SOFTBUS_EMULATOR_NOT_SUPPORT = 804,
 
     NAPI_SOFTBUS_LINK_DISABLED = 32390001,
     NAPI_SOFTBUS_DEVICE_NOT_PAIRED = 32390002,
@@ -40,8 +42,8 @@ typedef enum {
     NAPI_SOFTBUS_UNKNOWN_ERR = 30200000,
 } SoftbusJsErrCode;
 
-const char *GetErrMsgByErrCode(int32_t errCode);
-int32_t NapiTransConvertErr(int32_t err);
+SOFTBUS_DEFAULT_USED_EXPORT const char *GetErrMsgByErrCode(int32_t errCode);
+SOFTBUS_DEFAULT_USED_EXPORT int32_t NapiTransConvertErr(int32_t err);
 
 #ifdef __cplusplus
 }

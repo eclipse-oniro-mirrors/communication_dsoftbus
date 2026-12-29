@@ -31,8 +31,8 @@
 #include "auth_session_message.h"
 #include "auth_tcp_connection.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
-#include "g_enhance_auth_func_pack.h"
+#include "g_enhance_auth_func.h"
+#include "g_enhance_lnn_func.h"
 #include "legacy/softbus_adapter_hitrace.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_distributed_net_ledger.h"
@@ -40,6 +40,7 @@
 #include "lnn_feature_capability.h"
 #include "lnn_heartbeat_ctrl.h"
 #include "lnn_local_net_ledger.h"
+#include "lnn_net_builder_struct.h"
 #include "lnn_ohos_account_adapter.h"
 #include "softbus_adapter_bt_common.h"
 #include "softbus_adapter_mem.h"
@@ -272,12 +273,8 @@ static int32_t FillSessionInfoModule(uint32_t requestId, AuthSessionInfo *info)
     return SOFTBUS_OK;
 }
 
-int32_t AuthFsmInit(AuthFsm *authFsm, AuthFsmParam *authFsmParam, const AuthConnInfo *connInfo)
+static void FillAuthFsmFromParam(AuthFsm *authFsm, const AuthFsmParam *authFsmParam, const AuthConnInfo *connInfo)
 {
-    if (authFsm == NULL || authFsmParam == NULL || connInfo == NULL) {
-        AUTH_LOGE(AUTH_FSM, "invalid param");
-        return SOFTBUS_INVALID_PARAM;
-    }
     authFsm->id = GetNextAuthFsmId();
     authFsm->authSeq = authFsmParam->authSeq;
     authFsm->info.requestId = authFsmParam->requestId;
@@ -290,6 +287,17 @@ int32_t AuthFsmInit(AuthFsm *authFsm, AuthFsmParam *authFsmParam, const AuthConn
     authFsm->info.idType = EXCHANGE_UDID;
     authFsm->info.isSupportDmDeviceKey = false;
     authFsm->info.deviceKeyId = authFsmParam->deviceKeyId;
+    authFsm->info.peerUserId = authFsmParam->peerUserId;
+    authFsm->info.localUserId = authFsmParam->localUserId;
+}
+
+int32_t AuthFsmInit(AuthFsm *authFsm, AuthFsmParam *authFsmParam, const AuthConnInfo *connInfo)
+{
+    if (authFsm == NULL || authFsmParam == NULL || connInfo == NULL) {
+        AUTH_LOGE(AUTH_FSM, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+    FillAuthFsmFromParam(authFsm, authFsmParam, connInfo);
     int32_t ret = FillSessionInfoModule(authFsmParam->requestId, &authFsm->info);
     if (ret != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "fill module fail");
@@ -342,8 +350,9 @@ static AuthFsm *CreateAuthFsm(AuthFsmParam *authFsmParam, const AuthConnInfo *co
     ListNodeInsert(&g_authFsmList, &authFsm->node);
     AUTH_LOGI(AUTH_FSM,
         "create auth fsm. authSeq=%{public}" PRId64 ", name=%{public}s, side=%{public}s, requestId=%{public}u, "
-        "" CONN_INFO, authFsm->authSeq, authFsm->fsmName, GetAuthSideStr(authFsmParam->isServer),
-        authFsmParam->requestId, CONN_DATA(authFsmParam->connId));
+        "" CONN_INFO ", peerUserId=%{public}d, localUserId=%{public}d", authFsm->authSeq, authFsm->fsmName,
+        GetAuthSideStr(authFsmParam->isServer), authFsmParam->requestId, CONN_DATA(authFsmParam->connId),
+        authFsm->info.peerUserId, authFsm->info.localUserId);
     return authFsm;
 }
 
@@ -371,6 +380,10 @@ static void DestroyAuthFsm(AuthFsm *authFsm)
     if (authFsm->info.externalUserIds != NULL) {
         cJSON_Delete(authFsm->info.externalUserIds);
         authFsm->info.externalUserIds = NULL;
+    }
+    if (authFsm->info.externalAccountInfo != NULL) {
+        cJSON_Delete(authFsm->info.externalAccountInfo);
+        authFsm->info.externalAccountInfo = NULL;
     }
     SoftBusFree(authFsm);
 }
@@ -563,15 +576,19 @@ static void UpdateDpAclSKId(AuthFsm *authFsm)
     UpdateDpAclParams aclParams = {
         .accountId = 0,
         .deviceId = info->udid,
-        .peerUserId = info->userId,
-        .localUserId = info->nodeInfo.localUserId
+        .peerUserId = info->peerUserId,
+        .localUserId = info->localUserId > 0 ? info->localUserId : JudgeDeviceTypeAndGetOsAccountIds()
     };
     bool isNeedUpdateDk = (info->nodeInfo.aclState == ACL_CAN_WRITE) &&
         IsSupportFeatureByCapaBit(info->nodeInfo.authCapacity, BIT_SUPPORT_USERKEY_NEGO);
-    AUTH_LOGI(AUTH_FSM, "judge insert user key aclState=%{public}d, authCapacity=%{public}d, userId=%{public}d",
-        info->nodeInfo.aclState, info->nodeInfo.authCapacity, info->nodeInfo.localUserId);
+    AUTH_LOGI(AUTH_FSM, "judge insert user key aclState=%{public}d, authCapacity=%{public}d, localUserId=%{public}d, "
+        "peerUserId=%{public}d",
+        info->nodeInfo.aclState, info->nodeInfo.authCapacity, aclParams.localUserId, aclParams.peerUserId);
     bool isNeedUpdateAclState = false;
-    if (info->authVersion <= AUTH_VERSION_V2) {
+
+    if (info->nodeInfo.aclState == ACL_CAN_WRITE_RELATED_APP) {
+        UpdateDpRelatedAppAcl(aclParams.deviceId, aclParams.peerUserId, info->credId);
+    } else if (info->authVersion <= AUTH_VERSION_V2) {
         UpdateDpSameAccount(&aclParams, sessionKey, isNeedUpdateDk,
             info->nodeInfo.aclState, &isNeedUpdateAclState);
     } else {
@@ -602,7 +619,7 @@ static void CompleteAuthSession(AuthFsm *authFsm, int32_t result)
     if (result == SOFTBUS_OK) {
         AuthManagerSetAuthFinished(authFsm->authSeq, &authFsm->info);
         UpdateDpAclSKId(authFsm);
-        LnnNotifyCommandToDmAuthPassed(authFsm->info.udid, authFsm->info.userId, authFsm->info.credId);
+        LnnNotifyCommandToDmAuthPassed(authFsm->info.udid, authFsm->info.peerUserId, authFsm->info.credId);
         if (authFsm->info.normalizedType == NORMALIZED_KEY_ERROR) {
             AUTH_LOGI(AUTH_FSM, "only hichain verify, save the device key");
             SaveDeviceKey(authFsm, AUTH_LINK_TYPE_NORMALIZED, authFsm->info.connInfo.type);
@@ -634,6 +651,7 @@ static void CompleteAuthSession(AuthFsm *authFsm, int32_t result)
             NotifyNormalizeRequestFail(authFsm->authSeq, result);
         }
         AuthManagerSetAuthFailed(authFsm->authSeq, &authFsm->info, result);
+        DelAuthPreLinkById(authFsm->info.requestId);
     }
 
     StopAuthFsm(authFsm);
@@ -1286,7 +1304,7 @@ static void HandleMsgAuthError(AuthFsm *authFsm, const MessagePara *para)
         authFsm->authSeq, result);
     if (result == HICHAIN_RETURN_NOT_TRUSTED) {
         AUTH_LOGE(AUTH_FSM, "device not has trust relation, begin to offline");
-        AuthDeviceNotTrust(authFsm->info.udid);
+        AuthDeviceNotTrust(authFsm->info.udid, authFsm->info.localUserId);
     }
     CompleteAuthSession(authFsm, result);
 }
@@ -1319,6 +1337,29 @@ static void TryFinishAuthSession(AuthFsm *authFsm)
     }
 }
 
+static bool IsCredNegoPeerUserIdConsistent(const AuthSessionInfo *info)
+{
+    if (info->normalizedType == NORMALIZED_SUPPORT || info->isSupportFastAuth) {
+        return true;
+    }
+    if (info->credNegoState == CRED_NEGO_STATE_COMPATIBLE || info->credTypeInfo == NULL) {
+        return true;
+    }
+    if (info->peerUserId == AUTH_INVALID_USER_ID || info->peerUserId <= 0) {
+        return true;
+    }
+    int32_t sinkUserId = 0;
+    if (!GetJsonObjectNumberItem(info->credTypeInfo, SINK_USERID, &sinkUserId)) {
+        return true;
+    }
+    if (sinkUserId != info->peerUserId) {
+        AUTH_LOGI(AUTH_FSM, "cred nego peerUserId inconsistent, sink=%{public}d, peer=%{public}d",
+            sinkUserId, info->peerUserId);
+        return false;
+    }
+    return true;
+}
+
 static void HandleMsgAuthFinish(AuthFsm *authFsm, MessagePara *para)
 {
     AclWriteState aclState = *((AclWriteState *)(para->data));
@@ -1328,6 +1369,9 @@ static void HandleMsgAuthFinish(AuthFsm *authFsm, MessagePara *para)
         "aclState=%{public}d",
         authFsm->authSeq, info->isNodeInfoReceived, info->isCloseAckReceived, aclState);
     info->isAuthFinished = true;
+    if (aclState == ACL_CAN_WRITE && !IsCredNegoPeerUserIdConsistent(info)) {
+        aclState = ACL_NEED_DELAY_CHECK_WITH_CAR;
+    }
     info->nodeInfo.aclState = aclState;
     TryFinishAuthSession(authFsm);
 }
@@ -1402,8 +1446,8 @@ static int32_t ProcessClientAuthState(AuthFsm *authFsm)
     }
     char *anonyUdid = NULL;
     Anonymize(authFsm->info.udid, &anonyUdid);
-    AUTH_LOGI(AUTH_FSM, "start auth send udid=%{public}s peerUserId=%{public}d", AnonymizeWrapper(anonyUdid),
-        authFsm->info.userId);
+    AUTH_LOGI(AUTH_FSM, "start auth send udid=%{public}s peerUserId=%{public}d, localUserId=%{public}d",
+        AnonymizeWrapper(anonyUdid), authFsm->info.peerUserId, authFsm->info.localUserId);
     AnonymizeFree(anonyUdid);
     if (strcpy_s(authParam.udid, UDID_BUF_LEN, authFsm->info.udid) != EOK ||
         strcpy_s(authParam.uid, MAX_ACCOUNT_HASH_LEN, authFsm->info.connInfo.peerUid) != EOK ||
@@ -1412,8 +1456,9 @@ static int32_t ProcessClientAuthState(AuthFsm *authFsm)
         return SOFTBUS_STRCPY_ERR;
     }
     authParam.cb = NULL;
-    authParam.peerUserId = authFsm->info.userId;
-    authParam.localUserId = JudgeDeviceTypeAndGetOsAccountIds();
+    authParam.peerUserId = authFsm->info.peerUserId;
+    authParam.localUserId =
+        authFsm->info.localUserId > 0 ? authFsm->info.localUserId : JudgeDeviceTypeAndGetOsAccountIds();
     if (authFsm->info.credNegoState != CRED_NEGO_STATE_COMPATIBLE) {
         if (authFsm->info.credTypeInfo == NULL ||
             !GetJsonObjectNumberItem(authFsm->info.credTypeInfo, SINK_USERID, &authParam.peerUserId) ||
@@ -1441,7 +1486,8 @@ static void GetCredTypeByCredId(AuthSessionInfo *info)
         AUTH_LOGE(AUTH_FSM, "get node info fail");
         return;
     }
-    info->isSameAccount = IsSameAccount(info->accountHash);
+    info->isSameAccount = (info->localUserId > 0) ? IsSameAccountByUserId(info->localUserId, info->accountHash) :
+        IsSameAccount(info->accountHash);
     char localUdidHash[SHA_256_HEX_HASH_LEN] = { 0 };
     if (GetLocalUdidShortHash(localUdidHash) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "get local udid short hash fail");
@@ -1449,18 +1495,21 @@ static void GetCredTypeByCredId(AuthSessionInfo *info)
     }
     char *udidShortHash = info->isSameAccount ? localUdidHash : info->udidShortHash;
     char *credList = NULL;
-    ret = AuthIdServiceQueryCredential(info->userId, udidShortHash, info->accountHash, info->isSameAccount, &credList);
+    ret = AuthIdServiceQueryCredential(
+        info->peerUserId, udidShortHash, info->accountHash, info->isSameAccount, &credList);
     if (ret != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "query credential fail");
         return;
     }
-    info->credId = IdServiceGetCredIdFromCredList(nodeInfo.localUserId, credList);
+    info->credId = IdServiceGetCredIdFromCredList(info->localUserId > 0 ? info->localUserId : nodeInfo.userId,
+        credList);
     if (info->credId == NULL) {
         AUTH_LOGE(AUTH_FSM, "get cred id fail");
         IdServiceDestroyCredentialList(&credList);
         return;
     }
-    if (IdServiceGetCredTypeByCredId(nodeInfo.localUserId, info->credId, &info->credIdType) != SOFTBUS_OK) {
+    if (IdServiceGetCredTypeByCredId(info->localUserId > 0 ? info->localUserId : nodeInfo.userId,
+        info->credId, &info->credIdType) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_FSM, "get cred id type fail");
     }
     IdServiceDestroyCredentialList(&credList);
@@ -1549,7 +1598,7 @@ static int32_t HandleCloseAckMessage(AuthFsm *authFsm, const AuthSessionInfo *in
 {
     if ((info->connInfo.type == AUTH_LINK_TYPE_BLE) && (SoftBusGetBrState() == BR_DISABLE) &&
         (info->nodeInfo.feature & 1 << BIT_SUPPORT_THREE_STATE) == 0) {
-        AUTH_LOGE(AUTH_FSM, "peer not support three state");
+        AUTH_LOGW(AUTH_FSM, "peer not support three state");
         CompleteAuthSession(authFsm, SOFTBUS_AUTH_NOT_SUPPORT_THREE_STATE);
         return SOFTBUS_NETWORK_NOT_SUPPORT;
     }
@@ -2034,6 +2083,8 @@ int32_t AuthSessionStartAuth(const AuthParam *authParam, const AuthConnInfo *con
     authFsmParam.connId = authParam->connId;
     authFsmParam.isServer = authParam->isServer;
     authFsmParam.deviceKeyId = *deviceKeyId;
+    authFsmParam.peerUserId = authParam->peerUserId == 0 ? AUTH_INVALID_USER_ID : authParam->peerUserId;
+    authFsmParam.localUserId = authParam->localUserId <= 0 ? AUTH_INVALID_USER_ID : authParam->localUserId;
     AuthFsm *authFsm =
         CreateAuthFsm(&authFsmParam, connInfo);
     if (authFsm == NULL) {

@@ -188,7 +188,7 @@ static void ShowAllSessionInfo(void)
     char *tmpName = NULL;
     LIST_FOR_EACH_ENTRY(serverNode, &(g_clientSessionServerList->list), ClientSessionServer, node) {
         Anonymize(serverNode->sessionName, &tmpName);
-        TRANS_LOGI(TRANS_SDK, "client session server is exist. count=%{public}d, sessionName=%{public}s",
+        TRANS_LOGI(TRANS_SDK, "client session server exists. count=%{public}d, sessionName=%{public}s",
             count, AnonymizeWrapper(tmpName));
         AnonymizeFree(tmpName);
         count++;
@@ -200,7 +200,7 @@ static void ShowAllSessionInfo(void)
         LIST_FOR_EACH_ENTRY(sessionNode, &(serverNode->sessionList), SessionInfo, node) {
             Anonymize(sessionNode->info.peerSessionName, &tmpPeerSessionName);
             TRANS_LOGI(TRANS_SDK,
-                "client session info is exist. sessionCount=%{public}d, peerSessionName=%{public}s, "
+                "client session info exists. sessionCount=%{public}d, peerSessionName=%{public}s, "
                 "channelId=%{public}d, channelType=%{public}d",
                 sessionCount, AnonymizeWrapper(tmpPeerSessionName), sessionNode->channelId, sessionNode->channelType);
             AnonymizeFree(tmpPeerSessionName);
@@ -209,7 +209,7 @@ static void ShowAllSessionInfo(void)
     }
 }
 
-int32_t GeneratePagingId(void)
+SOFTBUS_SYMBOL_EXPORT int32_t GeneratePagingId(void)
 {
     int32_t ret = LockClientSessionServerList();
     if (ret != SOFTBUS_OK) {
@@ -225,7 +225,7 @@ int32_t GeneratePagingId(void)
 int32_t GenerateSessionId(void)
 {
     if (g_sessionIdNum >= g_closingIdNum && g_sessionIdNum - g_closingIdNum >= MAX_SESSION_ID) {
-        TRANS_LOGE(TRANS_SDK, "sessionid num cross the line error");
+        TRANS_LOGE(TRANS_SDK, "sessionId num exceeds limit");
         return INVALID_SESSION_ID;
     }
     int32_t cnt = MAX_SESSION_ID + g_closingIdNum + 1;
@@ -246,7 +246,7 @@ int32_t GenerateSessionId(void)
     return id;
 }
 
-void DestroyPagingId(void)
+SOFTBUS_SYMBOL_EXPORT void DestroyPagingId(void)
 {
     int32_t ret = LockClientSessionServerList();
     if (ret != SOFTBUS_OK) {
@@ -377,7 +377,7 @@ static bool SocketServerIsExistAndUpdate(const char *sessionName)
     return false;
 }
 
-void SocketServerStateUpdate(const char *sessionName)
+SOFTBUS_SYMBOL_EXPORT void SocketServerStateUpdate(const char *sessionName)
 {
     if (sessionName == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -413,7 +413,7 @@ static void ShowClientSessionServer(void)
     LIST_FOR_EACH_ENTRY_SAFE(pos, tmp, &g_clientSessionServerList->list, ClientSessionServer, node) {
         Anonymize(pos->sessionName, &tmpName);
         TRANS_LOGE(TRANS_SDK,
-            "client session server is exist. count=%{public}d, sessionName=%{public}s",
+            "client session server exists. count=%{public}d, sessionName=%{public}s",
                 count, AnonymizeWrapper(tmpName));
         AnonymizeFree(tmpName);
         count++;
@@ -526,7 +526,7 @@ int32_t GetServerBySessionName(const char *sessionName, ClientSessionServer **se
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY bool IsContainServiceBySocket(int32_t socket)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsContainServiceBySocket(int32_t socket)
 {
     if (socket <= 0) {
         TRANS_LOGE(TRANS_SDK, "Invalid param");
@@ -629,7 +629,8 @@ int32_t ClientAddNewSession(const char *sessionName, SessionInfo *session)
     return SOFTBUS_OK;
 }
 
-int32_t ClientAddSession(const SessionParam *param, int32_t *sessionId, SessionEnableStatus *isEnabled)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientAddSession(
+    const SessionParam *param, int32_t *sessionId, SessionEnableStatus *isEnabled)
 {
     if (!IsValidSessionParam(param) || (sessionId == NULL) || (isEnabled == NULL)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -670,7 +671,7 @@ int32_t ClientAddSession(const SessionParam *param, int32_t *sessionId, SessionE
     return SOFTBUS_OK;
 }
 
-int32_t ClientAddAuthSession(const char *sessionName, int32_t *sessionId)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientAddAuthSession(const char *sessionName, int32_t *sessionId)
 {
     if (!IsValidStringSafe(sessionName, SESSION_NAME_SIZE_MAX) || (sessionId == NULL)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -722,7 +723,7 @@ int32_t ClientDeleteSessionServer(SoftBusSecType type, const char *sessionName)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientDeleteSession(int32_t sessionId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientDeleteSession(int32_t sessionId)
 {
     TRANS_LOGI(TRANS_SDK, "sessionId=%{public}d", sessionId);
     if (sessionId < 0) {
@@ -766,7 +767,8 @@ SOFTBUS_VISIBILITY int32_t ClientDeleteSession(int32_t sessionId)
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetSessionDataById(int32_t sessionId, char *data, uint16_t len, TransSessionKey key)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetSessionDataById(
+    int32_t sessionId, char *data, uint16_t len, TransSessionKey key)
 {
     if ((sessionId < 0) || (data == NULL) || (len == 0)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -855,7 +857,7 @@ int32_t ClientGetSessionIntegerDataById(int32_t sessionId, int32_t *data, TransS
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetChannelBySessionId(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientGetChannelBySessionId(
     int32_t sessionId, int32_t *channelId, int32_t *type, SessionEnableStatus *enableStatus)
 {
     if (sessionId < 0) {
@@ -941,7 +943,8 @@ int32_t ClientSetStatusClosingReserveBySocket(int32_t socket, bool isClosingRese
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientSetEnableStatusBySocket(int32_t socket, SessionEnableStatus enableStatus)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientSetEnableStatusBySocket(
+    int32_t socket, SessionEnableStatus enableStatus)
 {
     if (socket < 0) {
         TRANS_LOGE(TRANS_INIT, "invalid socket=%{public}d", socket);
@@ -997,7 +1000,8 @@ int32_t ClientGetDataTypeBySocket(int32_t socket, int32_t *dataType)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetChannelBusinessTypeBySessionId(int32_t sessionId, int32_t *businessType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetChannelBusinessTypeBySessionId(
+    int32_t sessionId, int32_t *businessType)
 {
     if ((sessionId < 0) || (businessType == NULL)) {
         return SOFTBUS_INVALID_PARAM;
@@ -1022,8 +1026,8 @@ SOFTBUS_VISIBILITY int32_t ClientGetChannelBusinessTypeBySessionId(int32_t sessi
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t GetSupportTlvAndNeedAckById(int32_t channelId, int32_t channelType, bool *supportTlv, bool *needAck)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetSupportTlvAndNeedAckById(int32_t channelId, int32_t channelType,
+    bool *supportTlv, bool *needAck)
 {
     if (channelId <= 0 || (supportTlv == NULL && needAck == NULL)) { // supportTlv and needAck is an optional param
         TRANS_LOGE(TRANS_SDK, "Invalid param");
@@ -1050,11 +1054,11 @@ int32_t GetSupportTlvAndNeedAckById(int32_t channelId, int32_t channelType, bool
         *needAck = sessionNode->needAck;
     }
     UnlockClientSessionServerList();
-    TRANS_LOGD(TRANS_SDK, "get support tlv or needAck success by channelId=%{public}d", channelId);
+    TRANS_LOGD(TRANS_SDK, "success, channelId=%{public}d", channelId);
     return SOFTBUS_OK;
 }
 
-int32_t ClientSetChannelBySessionId(int32_t sessionId, TransInfo *transInfo)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientSetChannelBySessionId(int32_t sessionId, TransInfo *transInfo)
 {
     if ((sessionId < 0) || (transInfo->channelId < 0)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -1076,7 +1080,7 @@ int32_t ClientSetChannelBySessionId(int32_t sessionId, TransInfo *transInfo)
     }
     sessionNode->channelId = transInfo->channelId;
     sessionNode->channelType = (ChannelType)transInfo->channelType;
-    TRANS_LOGI(TRANS_SDK, "Client set channel by sessionId success, sessionId=%{public}d, channelId=%{public}d, "
+    TRANS_LOGI(TRANS_SDK, "success, sessionId=%{public}d, channelId=%{public}d, "
         "channelType=%{public}d", sessionId, sessionNode->channelId, sessionNode->channelType);
 
     UnlockClientSessionServerList();
@@ -1153,8 +1157,8 @@ int32_t ClientGetSessionStateByChannelId(int32_t channelId, int32_t channelType,
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY
-int32_t ClientGetSessionIdByChannelId(int32_t channelId, int32_t channelType, int32_t *sessionId, bool isClosing)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientGetSessionIdByChannelId(int32_t channelId, int32_t channelType,
+    int32_t *sessionId, bool isClosing)
 {
     if ((channelId < 0) || (sessionId == NULL)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -1195,7 +1199,7 @@ int32_t ClientGetSessionIdByChannelId(int32_t channelId, int32_t channelType, in
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetSessionIdByChannelIdReserve(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientGetSessionIdByChannelIdReserve(
     int32_t channelIdReserve, int32_t channelTypeReserve, int32_t *sessionId, bool isClosingReserve)
 {
     if ((channelIdReserve < 0) || (sessionId == NULL)) {
@@ -1233,7 +1237,8 @@ SOFTBUS_VISIBILITY int32_t ClientGetSessionIdByChannelIdReserve(
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetSessionIsD2DByChannelId(int32_t channelId, int32_t channelType, bool *isD2D)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetSessionIsD2DByChannelId(
+    int32_t channelId, int32_t channelType, bool *isD2D)
 {
     if ((channelId < 0) || (isD2D == NULL)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -1251,7 +1256,9 @@ SOFTBUS_VISIBILITY int32_t ClientGetSessionIsD2DByChannelId(int32_t channelId, i
             continue;
         }
         LIST_FOR_EACH_ENTRY(sessionNode, &(serverNode->sessionList), SessionInfo, node) {
-            if (sessionNode->channelId == channelId && sessionNode->channelType == (ChannelType)channelType) {
+            if ((sessionNode->channelId == channelId && sessionNode->channelType == (ChannelType)channelType) ||
+                (sessionNode->channelIdReserve == channelId &&
+                sessionNode->channelTypeReserve == (ChannelType)channelType)) {
                 *isD2D = sessionNode->isD2D;
                 UnlockClientSessionServerList();
                 return SOFTBUS_OK;
@@ -1263,7 +1270,7 @@ SOFTBUS_VISIBILITY int32_t ClientGetSessionIsD2DByChannelId(int32_t channelId, i
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetSessionIsAsyncBySessionId(int32_t sessionId, bool *isAsync)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientGetSessionIsAsyncBySessionId(int32_t sessionId, bool *isAsync)
 {
     if ((sessionId < 0) || (isAsync == NULL)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -1296,7 +1303,8 @@ SOFTBUS_VISIBILITY int32_t ClientGetSessionIsAsyncBySessionId(int32_t sessionId,
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t GetIsAsyncAndTokenTypeBySessionId(int32_t sessionId, bool *isAsync, int32_t *tokenType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t GetIsAsyncAndTokenTypeBySessionId(
+    int32_t sessionId, bool *isAsync, int32_t *tokenType)
 {
     if ((sessionId < 0) || (isAsync == NULL) || (tokenType == NULL)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -1370,7 +1378,8 @@ int32_t ClientGetRouteTypeByChannelId(int32_t channelId, int32_t channelType, in
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetDataConfigByChannelId(int32_t channelId, int32_t channelType, uint32_t *dataConfig)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetDataConfigByChannelId(
+    int32_t channelId, int32_t channelType, uint32_t *dataConfig)
 {
     if ((channelId < 0) || (dataConfig == NULL)) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -1428,6 +1437,35 @@ static void ClientSetAuthSessionTimer(const ClientSessionServer *serverNode, Ses
     }
 }
 
+static int32_t FillSessionFromChannel(
+    SessionInfo *sessionNode, const ClientSessionServer *serverNode, const ChannelInfo *channel, int32_t *sessionId)
+{
+    sessionNode->peerPid = channel->peerPid;
+    sessionNode->peerUid = channel->peerUid;
+    sessionNode->isServer = channel->isServer;
+    sessionNode->enableStatus = ENABLE_STATUS_SUCCESS;
+    sessionNode->routeType = channel->routeType;
+    sessionNode->businessType = channel->businessType;
+    sessionNode->fileEncrypt = channel->fileEncrypt;
+    sessionNode->dataConfig = channel->dataConfig;
+    sessionNode->algorithm = channel->algorithm;
+    sessionNode->crc = channel->crc;
+    sessionNode->isEncrypt = channel->isEncrypt;
+    sessionNode->osType = channel->osType;
+    *sessionId = sessionNode->sessionId;
+    sessionNode->isSupportTlv = channel->isSupportTlv;
+    sessionNode->enableMultipath = channel->enableMultipath;
+    sessionNode->keyType = channel->keyType;
+    (void)TransMultipathMarkUpOnNode(sessionNode, channel->routeType);
+    if (channel->channelType == CHANNEL_TYPE_AUTH || !sessionNode->isEncrypt || channel->isD2D) {
+        ClientSetAuthSessionTimer(serverNode, sessionNode);
+        if (strcpy_s(sessionNode->info.peerDeviceId, DEVICE_ID_SIZE_MAX, channel->peerDeviceId) != EOK) {
+            return SOFTBUS_MEM_ERR;
+        }
+    }
+    return SOFTBUS_OK;
+}
+
 int32_t ClientEnableSessionByChannelId(const ChannelInfo *channel, int32_t *sessionId)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(
@@ -1448,59 +1486,13 @@ int32_t ClientEnableSessionByChannelId(const ChannelInfo *channel, int32_t *sess
         }
 
         LIST_FOR_EACH_ENTRY(sessionNode, &(serverNode->sessionList), SessionInfo, node) {
-            if ((sessionNode->channelId == channel->channelId) &&
-                (sessionNode->channelType == (ChannelType)(channel->channelType))) {
-                sessionNode->peerPid = channel->peerPid;
-                sessionNode->peerUid = channel->peerUid;
-                sessionNode->isServer = channel->isServer;
-                sessionNode->enableStatus = ENABLE_STATUS_SUCCESS;
-                sessionNode->routeType = channel->routeType;
-                sessionNode->businessType = channel->businessType;
-                sessionNode->fileEncrypt = channel->fileEncrypt;
-                sessionNode->dataConfig = channel->dataConfig;
-                sessionNode->algorithm = channel->algorithm;
-                sessionNode->crc = channel->crc;
-                sessionNode->isEncrypt = channel->isEncrypt;
-                sessionNode->osType = channel->osType;
-                *sessionId = sessionNode->sessionId;
-                sessionNode->isSupportTlv = channel->isSupportTlv;
-                sessionNode->enableMultipath = channel->enableMultipath;
-                sessionNode->keyType = channel->keyType;
-                if (channel->channelType == CHANNEL_TYPE_AUTH || !sessionNode->isEncrypt || channel->isD2D) {
-                    ClientSetAuthSessionTimer(serverNode, sessionNode);
-                    if (strcpy_s(sessionNode->info.peerDeviceId, DEVICE_ID_SIZE_MAX, channel->peerDeviceId) != EOK) {
-                        UnlockClientSessionServerList();
-                        return SOFTBUS_MEM_ERR;
-                    }
-                }
+            if ((sessionNode->channelId == channel->channelId &&
+                 sessionNode->channelType == (ChannelType)(channel->channelType)) ||
+                (sessionNode->channelIdReserve == channel->channelId &&
+                 sessionNode->channelTypeReserve == (ChannelType)(channel->channelType))) {
+                ret = FillSessionFromChannel(sessionNode, serverNode, channel, sessionId);
                 UnlockClientSessionServerList();
-                return SOFTBUS_OK;
-            } else if ((sessionNode->channelIdReserve == channel->channelId) &&
-                (sessionNode->channelTypeReserve == (ChannelType)(channel->channelType))) {
-                sessionNode->peerPid = channel->peerPid;
-                sessionNode->peerUid = channel->peerUid;
-                sessionNode->isServer = channel->isServer;
-                sessionNode->enableStatus = ENABLE_STATUS_SUCCESS;
-                sessionNode->routeType = channel->routeType;
-                sessionNode->businessType = channel->businessType;
-                sessionNode->fileEncrypt = channel->fileEncrypt;
-                sessionNode->dataConfig = channel->dataConfig;
-                sessionNode->algorithm = channel->algorithm;
-                sessionNode->crc = channel->crc;
-                sessionNode->isEncrypt = channel->isEncrypt;
-                sessionNode->osType = channel->osType;
-                *sessionId = sessionNode->sessionId;
-                sessionNode->isSupportTlv = channel->isSupportTlv;
-                sessionNode->enableMultipath = channel->enableMultipath;
-                if (channel->channelType == CHANNEL_TYPE_AUTH || !sessionNode->isEncrypt || channel->isD2D) {
-                    ClientSetAuthSessionTimer(serverNode, sessionNode);
-                    if (strcpy_s(sessionNode->info.peerDeviceId, DEVICE_ID_SIZE_MAX, channel->peerDeviceId) != EOK) {
-                        UnlockClientSessionServerList();
-                        return SOFTBUS_MEM_ERR;
-                    }
-                }
-                UnlockClientSessionServerList();
-                return SOFTBUS_OK;
+                return ret;
             }
         }
     }
@@ -1690,7 +1682,7 @@ void ClientTransOnLinkDown(const char *networkId, int32_t routeType)
     ListInit(&destroyList);
     LIST_FOR_EACH_ENTRY(serverNode, &(g_clientSessionServerList->list), ClientSessionServer, node) {
         if (strcmp(CAST_SESSION, serverNode->sessionName) == 0 && SoftBusCheckIsSystemService(tokenId)) {
-            TRANS_LOGD(TRANS_SDK, "cast plus sessionname is different");
+            TRANS_LOGD(TRANS_SDK, "cast plus session, skip destroy");
             continue;
         }
         DestroyClientSessionByNetworkId(serverNode, networkId, routeType, &destroyList);
@@ -1757,7 +1749,7 @@ void ClientCleanAllSessionWhenServerDeath(ListNode *sessionServerInfoList)
                 TRANS_LOGD(TRANS_SDK, "cannot delete socket for listening, socket=%{public}d", sessionNode->sessionId);
                 continue;
             }
-            DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, serverNode, NOT_MULTIPATH);
+            DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, serverNode, false);
             if (destroyNode == NULL) {
                 continue;
             }
@@ -1773,7 +1765,8 @@ void ClientCleanAllSessionWhenServerDeath(ListNode *sessionServerInfoList)
     TRANS_LOGI(TRANS_SDK, "client destroy session cnt=%{public}d.", destroyCnt);
 }
 
-int32_t ClientAddSocketServer(SoftBusSecType type, const char *pkgName, const char *sessionName, uint64_t *timestamp)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientAddSocketServer(
+    SoftBusSecType type, const char *pkgName, const char *sessionName, uint64_t *timestamp)
 {
     if (pkgName == NULL || sessionName == NULL || timestamp == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -1877,7 +1870,8 @@ static int32_t ClientCheckForkIsPossible(char *socketName, char *peerDeviceId)
     return SOFTBUS_OK;
 }
 
-int32_t ClientGetChannelIdAndTypeBySocketId(int32_t socketId, int32_t *type, int32_t *channelId, char *socketName)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientGetChannelIdAndTypeBySocketId(
+    int32_t socketId, int32_t *type, int32_t *channelId, char *socketName)
 {
     if (type == NULL || channelId == NULL || socketName == NULL) {
         TRANS_LOGE(TRANS_SDK, "Invalid param");
@@ -1942,7 +1936,7 @@ static SessionType SessionTypeConvert(BusinessType type)
     }
 }
 
-int32_t ClientForkSocketById(int32_t socketId, BusinessType type, int32_t *newSocketId)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientForkSocketById(int32_t socketId, BusinessType type, int32_t *newSocketId)
 {
     if (newSocketId == NULL) {
         TRANS_LOGE(TRANS_SDK, "newSocketId is null");
@@ -1976,7 +1970,7 @@ int32_t ClientForkSocketById(int32_t socketId, BusinessType type, int32_t *newSo
     if (strcpy_s(newSocket->info.peerDeviceId, DEVICE_ID_SIZE_MAX, sessionNode->info.peerDeviceId)) {
         SoftBusFree(newSocket);
         UnlockClientSessionServerList();
-        TRANS_LOGE(TRANS_SDK, "cpy deviceId failed. socketId=%{public}d", socketId);
+        TRANS_LOGE(TRANS_SDK, "copy deviceId failed. socketId=%{public}d", socketId);
         return SOFTBUS_STRCPY_ERR;
     }
     ret = ClientAddNewSession(serverNode->sessionName, newSocket);
@@ -2055,7 +2049,7 @@ static SessionInfo *GetSocketExistSession(const SessionParam *param, bool isEncy
     return NULL;
 }
 
-int32_t CreatePagingSession(const char *sessionName, int32_t businessType, int32_t socketId,
+SOFTBUS_SYMBOL_EXPORT int32_t CreatePagingSession(const char *sessionName, int32_t businessType, int32_t socketId,
     const ISocketListener *socketListener, bool isClient)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(
@@ -2197,18 +2191,66 @@ int32_t ClientSetListenerBySessionId(int32_t sessionId, const ISocketListener *l
     return SOFTBUS_OK;
 }
 
+typedef struct {
+    char sessionName[SESSION_NAME_SIZE_MAX];
+    char peerSessionName[SESSION_NAME_SIZE_MAX];
+    char peerDeviceId[DEVICE_ID_SIZE_MAX];
+    char groupId[GROUP_ID_SIZE_MAX];
+} IpcSessionInfoBuffer;
+
+static int32_t CopySessionInfoForIpc(SessionParam *param, const ClientSessionServer *serverNode,
+    const SessionInfo *sessionNode, IpcSessionInfoBuffer *buf)
+{
+    param->enableMultipath = sessionNode->enableMultipath;
+    param->cancelEncryptionBit = sessionNode->cancelEncryptionBit;
+    if (strcpy_s(buf->sessionName, sizeof(buf->sessionName), serverNode->sessionName) != EOK ||
+        strcpy_s(buf->peerSessionName, sizeof(buf->peerSessionName), sessionNode->info.peerSessionName) != EOK ||
+        strcpy_s(buf->peerDeviceId, sizeof(buf->peerDeviceId), sessionNode->info.peerDeviceId) != EOK ||
+        strcpy_s(buf->groupId, sizeof(buf->groupId), sessionNode->info.groupId) != EOK) {
+        return SOFTBUS_STRCPY_ERR;
+    }
+    param->sessionName = buf->sessionName;
+    param->peerSessionName = buf->peerSessionName;
+    param->peerDeviceId = buf->peerDeviceId;
+    param->groupId = buf->groupId;
+    return SOFTBUS_OK;
+}
+
+static int32_t CopyDfsSessionInfoForIpc(SessionParam *param, const ClientSessionServer *serverNode,
+    const SessionInfo *sessionNode, IpcSessionInfoBuffer *buf)
+{
+    if (strcpy_s(buf->sessionName, sizeof(buf->sessionName), serverNode->sessionName) != EOK ||
+        strcpy_s(buf->peerSessionName, sizeof(buf->peerSessionName), sessionNode->info.peerSessionName) != EOK ||
+        strcpy_s(buf->peerDeviceId, sizeof(buf->peerDeviceId), sessionNode->info.peerDeviceId) != EOK) {
+        return SOFTBUS_STRCPY_ERR;
+    }
+    param->sessionName = buf->sessionName;
+    param->peerSessionName = buf->peerSessionName;
+    param->peerDeviceId = buf->peerDeviceId;
+    return SOFTBUS_OK;
+}
+
+static int32_t SetSessionStateOpeningExpectCancel(int32_t sessionId)
+{
+    int32_t cancelErr = 0;
+    int32_t ret = SetSessionStateExpectCancelBySessionId(sessionId, SESSION_STATE_OPENING, &cancelErr);
+    if (ret == SOFTBUS_TRANS_STOP_BIND_BY_CANCEL) {
+        TRANS_LOGI(TRANS_SDK, "socket cancelled before open session. sessionId=%{public}d, err=%{public}d",
+            sessionId, cancelErr);
+        return cancelErr != 0 ? cancelErr : SOFTBUS_TRANS_STOP_BIND_BY_CANCEL;
+    }
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "set session state failed, maybe cancel, ret=%{public}d", ret);
+    }
+    return ret;
+}
+
 int32_t ClientIpcOpenSession(int32_t sessionId, const QosTV *qos, uint32_t qosCount, TransInfo *transInfo, bool isAsync)
 {
-    if (sessionId < 0 || transInfo == NULL) {
-        TRANS_LOGE(TRANS_SDK, "Invalid param");
-        return SOFTBUS_INVALID_PARAM;
-    }
-
+    TRANS_CHECK_AND_RETURN_RET_LOGE(sessionId >= 0 && transInfo != NULL, SOFTBUS_INVALID_PARAM,
+        TRANS_SDK, "Invalid param");
     int32_t ret = LockClientSessionServerList();
-    if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "lock failed");
-        return ret;
-    }
+    TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, TRANS_SDK, "lock failed");
 
     ClientSessionServer *serverNode = NULL;
     SessionInfo *sessionNode = NULL;
@@ -2220,13 +2262,20 @@ int32_t ClientIpcOpenSession(int32_t sessionId, const QosTV *qos, uint32_t qosCo
     ret = CheckBindSocketInfo(sessionNode);
     if (ret != SOFTBUS_OK) {
         UnlockClientSessionServerList();
-        TRANS_LOGE(TRANS_SDK, "check socekt info failed, ret=%{public}d", ret);
+        TRANS_LOGE(TRANS_SDK, "check socket info failed, ret=%{public}d", ret);
         return ret;
     }
 
     SessionAttribute tmpAttr = { 0 };
     SessionParam param = { 0 };
+    IpcSessionInfoBuffer buf;
     FillSessionParam(&param, &tmpAttr, serverNode, sessionNode);
+    ret = CopySessionInfoForIpc(&param, serverNode, sessionNode, &buf);
+    if (ret != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "copy session info failed. sessionId=%{public}d", sessionId);
+        return ret;
+    }
     UnlockClientSessionServerList();
 
     param.qosCount = qosCount;
@@ -2236,11 +2285,10 @@ int32_t ClientIpcOpenSession(int32_t sessionId, const QosTV *qos, uint32_t qosCo
     }
     param.isAsync = isAsync;
     param.sessionId = sessionId;
-    param.enableMultipath = sessionNode->enableMultipath;
-    param.cancelEncryptionBit = sessionNode->cancelEncryptionBit;
-    ret = SetSessionStateBySessionId(param.sessionId, SESSION_STATE_OPENING, 0);
-    TRANS_CHECK_AND_RETURN_RET_LOGE(
-        ret == SOFTBUS_OK, ret, TRANS_SDK, "set session state failed, maybe cancel, ret=%{public}d", ret);
+    ret = SetSessionStateOpeningExpectCancel(sessionId);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
     ret = ServerIpcOpenSession(&param, transInfo);
     if (ret != SOFTBUS_OK) {
         ClientConvertRetVal(sessionId, &ret);
@@ -2250,7 +2298,7 @@ int32_t ClientIpcOpenSession(int32_t sessionId, const QosTV *qos, uint32_t qosCo
     return SOFTBUS_OK;
 }
 
-int32_t ClientSetActionIdBySessionId(int32_t sessionId, uint32_t actionId)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientSetActionIdBySessionId(int32_t sessionId, uint32_t actionId)
 {
     if ((sessionId < 0) || actionId == 0) {
         TRANS_LOGE(TRANS_SDK, "Invalid param");
@@ -2283,7 +2331,8 @@ int32_t ClientSetActionIdBySessionId(int32_t sessionId, uint32_t actionId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientHandleBindWaitTimer(int32_t socket, uint32_t maxWaitTime, TimerAction action)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientHandleBindWaitTimer(
+    int32_t socket, uint32_t maxWaitTime, TimerAction action)
 {
     if (socket <= 0) {
         TRANS_LOGE(TRANS_SDK, "Invalid socket=%{public}d", socket);
@@ -2317,12 +2366,12 @@ SOFTBUS_VISIBILITY int32_t ClientHandleBindWaitTimer(int32_t socket, uint32_t ma
             (sessionNode->lifecycle.maxWaitTime == 0 && sessionNode->enableStatus == ENABLE_STATUS_SUCCESS);
         if (binding) {
             UnlockClientSessionServerList();
-            TRANS_LOGE(TRANS_SDK, "socket=%{public}d The socket is binding", socket);
+            TRANS_LOGE(TRANS_SDK, "socket=%{public}d is binding", socket);
             return SOFTBUS_TRANS_SOCKET_IN_USE;
         }
         if (bindSuccess) {
             UnlockClientSessionServerList();
-            TRANS_LOGW(TRANS_SDK, "socket=%{public}d The socket was bound successfully", socket);
+            TRANS_LOGW(TRANS_SDK, "socket=%{public}d already bound", socket);
             return SOFTBUS_ALREADY_TRIGGERED;
         }
     }
@@ -2367,16 +2416,10 @@ int32_t ClientSetSocketState(int32_t socket, uint32_t maxIdleTimeout, SessionRol
 
 int32_t ClientDfsIpcOpenSession(int32_t sessionId, TransInfo *transInfo)
 {
-    if (sessionId < 0 || transInfo == NULL) {
-        TRANS_LOGE(TRANS_SDK, "Invalid param");
-        return SOFTBUS_INVALID_PARAM;
-    }
-
+    TRANS_CHECK_AND_RETURN_RET_LOGE(sessionId >= 0 && transInfo != NULL, SOFTBUS_INVALID_PARAM,
+        TRANS_SDK, "Invalid param");
     int32_t ret = LockClientSessionServerList();
-    if (ret != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "lock failed");
-        return ret;
-    }
+    TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, TRANS_SDK, "lock failed");
 
     ClientSessionServer *serverNode = NULL;
     SessionInfo *sessionNode = NULL;
@@ -2388,20 +2431,27 @@ int32_t ClientDfsIpcOpenSession(int32_t sessionId, TransInfo *transInfo)
     ret = CheckBindSocketInfo(sessionNode);
     if (ret != SOFTBUS_OK) {
         UnlockClientSessionServerList();
-        TRANS_LOGE(TRANS_SDK, "check socekt info failed, ret=%{public}d", ret);
+        TRANS_LOGE(TRANS_SDK, "check socket info failed, ret=%{public}d", ret);
         return ret;
     }
 
-    SessionAttribute tmpAttr;
-    (void)memset_s(&tmpAttr, sizeof(SessionAttribute), 0, sizeof(SessionAttribute));
-    SessionParam param;
+    SessionAttribute tmpAttr = { 0 };
+    SessionParam param = { 0 };
+    IpcSessionInfoBuffer buf;
     FillDfsSocketParam(&param, &tmpAttr, serverNode, sessionNode);
+    ret = CopyDfsSessionInfoForIpc(&param, serverNode, sessionNode, &buf);
+    if (ret != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "copy session info failed. sessionId=%{public}d", sessionId);
+        return ret;
+    }
     UnlockClientSessionServerList();
 
     param.sessionId = sessionId;
-    ret = SetSessionStateBySessionId(param.sessionId, SESSION_STATE_OPENING, 0);
-    TRANS_CHECK_AND_RETURN_RET_LOGE(
-        ret == SOFTBUS_OK, ret, TRANS_SDK, "set session state failed, maybe cancel, ret=%{public}d", ret);
+    ret = SetSessionStateOpeningExpectCancel(sessionId);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
     ret = ServerIpcOpenSession(&param, transInfo);
     if (ret != SOFTBUS_OK) {
         ClientConvertRetVal(sessionId, &ret);
@@ -2454,8 +2504,8 @@ int32_t ClientGetSessionCallbackAdapterByName(const char *sessionName, SessionLi
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY
-int32_t ClientGetSessionCallbackAdapterById(int32_t sessionId, SessionListenerAdapter *callbackAdapter, bool *isServer)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetSessionCallbackAdapterById(
+    int32_t sessionId, SessionListenerAdapter *callbackAdapter, bool *isServer)
 {
     if (sessionId < 0 || callbackAdapter == NULL || isServer == NULL) {
         TRANS_LOGE(TRANS_SDK, "Invalid param");
@@ -2488,7 +2538,8 @@ int32_t ClientGetSessionCallbackAdapterById(int32_t sessionId, SessionListenerAd
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetPeerSocketInfoById(int32_t socket, PeerSocketInfo *peerSocketInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetPeerSocketInfoById(
+    int32_t socket, PeerSocketInfo *peerSocketInfo)
 {
     if (socket < 0 || peerSocketInfo == NULL) {
         TRANS_LOGE(TRANS_SDK, "Invalid param");
@@ -2524,7 +2575,8 @@ SOFTBUS_VISIBILITY int32_t ClientGetPeerSocketInfoById(int32_t socket, PeerSocke
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetServiceSocketInfoById(int32_t socket, ServiceSocketInfo *socketInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetServiceSocketInfoById(
+    int32_t socket, ServiceSocketInfo *socketInfo)
 {
     if (socket <= 0 || socketInfo == NULL) {
         TRANS_LOGE(TRANS_SDK, "Invalid param");
@@ -2608,7 +2660,7 @@ static void ClientTransAsyncSendBytesTimerProc(void)
     return TransAsyncSendBytesTimeoutProc();
 }
 
-SOFTBUS_VISIBILITY int32_t ClientResetIdleTimeoutById(int32_t sessionId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientResetIdleTimeoutById(int32_t sessionId)
 {
     if (sessionId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid sessionId");
@@ -2642,8 +2694,8 @@ SOFTBUS_VISIBILITY int32_t ClientResetIdleTimeoutById(int32_t sessionId)
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY
-int32_t ClientGetSessionNameByChannelId(int32_t channelId, int32_t channelType, char *sessionName, int32_t len)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetSessionNameByChannelId(
+    int32_t channelId, int32_t channelType, char *sessionName, int32_t len)
 {
     if (channelId < 0 || sessionName == NULL || len <= 0 || len > SESSION_NAME_SIZE_MAX) {
         TRANS_LOGW(TRANS_SDK, "Invalid param");
@@ -2813,7 +2865,8 @@ int32_t SetSessionInitInfoById(int32_t sessionId)
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-int32_t ClientTransSetChannelInfo(const char *sessionName, int32_t sessionId, int32_t channelId, int32_t channelType)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientTransSetChannelInfo(
+    const char *sessionName, int32_t sessionId, int32_t channelId, int32_t channelType)
 {
     if (sessionName == NULL || sessionId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid session info");
@@ -2822,7 +2875,7 @@ int32_t ClientTransSetChannelInfo(const char *sessionName, int32_t sessionId, in
     return TransMultipathSetChannel(sessionId, channelId, channelType);
 }
 
-SOFTBUS_VISIBILITY int32_t GetSocketLifecycleAndSessionNameBySessionId(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetSocketLifecycleAndSessionNameBySessionId(
     int32_t sessionId, char *sessionName, SocketLifecycleData *lifecycle)
 {
     if (sessionId <= 0 || lifecycle == NULL) {
@@ -2909,7 +2962,7 @@ void AbnormalDataLenAudit(int32_t sessionId, int32_t len)
     TRANS_EVENT(EVENT_SCENE_TRANS_SEND_DATA, EVENT_STAGE_ABNORMAL_DATA_SEND, extra);
 }
  
-SOFTBUS_VISIBILITY void SessionInfoReport(int32_t sessionId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void SessionInfoReport(int32_t sessionId)
 {
     if (sessionId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid sessionId =%{public}d", sessionId);
@@ -2941,7 +2994,7 @@ SOFTBUS_VISIBILITY void SessionInfoReport(int32_t sessionId)
     TRANS_EVENT(EVENT_SCENE_SESSION_INFO, EVENT_STAGE_GENERAL_SESSION_INFO, extra);
 }
  
-SOFTBUS_VISIBILITY int32_t SetStartTimestampBySessionId(int32_t sessionId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SetStartTimestampBySessionId(int32_t sessionId)
 {
     if (sessionId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid sessionId =%{public}d", sessionId);
@@ -2965,7 +3018,8 @@ SOFTBUS_VISIBILITY int32_t SetStartTimestampBySessionId(int32_t sessionId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SetSessionStateBySessionId(int32_t sessionId, SessionState sessionState, int32_t optional)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SetSessionStateBySessionId(
+    int32_t sessionId, SessionState sessionState, int32_t optional)
 {
     if (sessionId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid sessionId =%{public}d", sessionId);
@@ -2992,6 +3046,87 @@ SOFTBUS_VISIBILITY int32_t SetSessionStateBySessionId(int32_t sessionId, Session
     if (sessionState == SESSION_STATE_CANCELLING) {
         sessionNode->lifecycle.bindErrCode = optional;
     }
+    UnlockClientSessionServerList();
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_VISIBILITY int32_t SetSessionStateExpectCancelBySessionId(int32_t sessionId, SessionState sessionState,
+    int32_t *errCode)
+{
+    if (sessionId <= 0) {
+        TRANS_LOGE(TRANS_SDK, "invalid sessionId =%{public}d", sessionId);
+        return SOFTBUS_TRANS_INVALID_SESSION_ID;
+    }
+
+    int32_t ret = LockClientSessionServerList();
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "lock failed");
+        return ret;
+    }
+
+    ClientSessionServer *serverNode = NULL;
+    SessionInfo *sessionNode = NULL;
+    if (GetSessionById(sessionId, &serverNode, &sessionNode) != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "session not found. sessionId=%{public}d", sessionId);
+        return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
+    }
+
+    if (sessionNode->lifecycle.sessionState == SESSION_STATE_CANCELLING) {
+        TRANS_LOGI(TRANS_SDK, "socket is cancelling, keep state. socket=%{public}d, target=%{public}d",
+            sessionId, sessionState);
+        if (errCode != NULL) {
+            *errCode = sessionNode->lifecycle.bindErrCode;
+        }
+        UnlockClientSessionServerList();
+        return SOFTBUS_TRANS_STOP_BIND_BY_CANCEL;
+    }
+
+    TRANS_LOGI(TRANS_SDK, "socket state change:%{public}d -> %{public}d. socket=%{public}d",
+        sessionNode->lifecycle.sessionState, sessionState, sessionId);
+    sessionNode->lifecycle.sessionState = sessionState;
+    UnlockClientSessionServerList();
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_VISIBILITY int32_t CancelSessionStateBySessionId(int32_t sessionId, int32_t cancelReason,
+    SessionState *preState)
+{
+    if (sessionId <= 0) {
+        TRANS_LOGE(TRANS_SDK, "invalid sessionId =%{public}d", sessionId);
+        return SOFTBUS_TRANS_INVALID_SESSION_ID;
+    }
+
+    int32_t ret = LockClientSessionServerList();
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "lock failed");
+        return ret;
+    }
+
+    ClientSessionServer *serverNode = NULL;
+    SessionInfo *sessionNode = NULL;
+    if (GetSessionById(sessionId, &serverNode, &sessionNode) != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "session not found. sessionId=%{public}d", sessionId);
+        return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
+    }
+
+    if (sessionNode->lifecycle.sessionState == SESSION_STATE_CANCELLING) {
+        TRANS_LOGW(TRANS_SDK, "socket is already cancelling. socket=%{public}d", sessionId);
+        if (preState != NULL) {
+            *preState = SESSION_STATE_CANCELLING;
+        }
+        UnlockClientSessionServerList();
+        return SOFTBUS_TRANS_STOP_BIND_BY_CANCEL;
+    }
+
+    TRANS_LOGI(TRANS_SDK, "cancel socket state:%{public}d -> CANCELLING. socket=%{public}d, reason=%{public}d",
+        sessionNode->lifecycle.sessionState, sessionId, cancelReason);
+    if (preState != NULL) {
+        *preState = sessionNode->lifecycle.sessionState;
+    }
+    sessionNode->lifecycle.sessionState = SESSION_STATE_CANCELLING;
+    sessionNode->lifecycle.bindErrCode = cancelReason;
     UnlockClientSessionServerList();
     return SOFTBUS_OK;
 }
@@ -3025,7 +3160,7 @@ static int32_t CheckSessionEnableStatus(int32_t socket, SoftBusCond *callbackCon
         return ret;
     }
     UnlockClientSessionServerList();
-    TRANS_LOGI(TRANS_SDK, "socket=%{public}d is enable, ret=%{public}d", socket, ret);
+    TRANS_LOGI(TRANS_SDK, "socket=%{public}d is enabled, ret=%{public}d", socket, ret);
     return ret;
 }
 
@@ -3106,7 +3241,7 @@ static void TransWaitForBindReturn(int32_t socket)
     }
 }
 
-SOFTBUS_VISIBILITY int32_t ClientSignalSyncBind(int32_t socket, int32_t errCode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientSignalSyncBind(int32_t socket, int32_t errCode)
 {
     if (socket <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid param sessionId =%{public}d", socket);
@@ -3137,7 +3272,7 @@ SOFTBUS_VISIBILITY int32_t ClientSignalSyncBind(int32_t socket, int32_t errCode)
     ret = SoftBusCondSignal(&(sessionNode->lifecycle.callbackCond));
     if (ret != SOFTBUS_OK) {
         UnlockClientSessionServerList();
-        TRANS_LOGE(TRANS_SDK, "cond single failed, socket=%{public}d", socket);
+        TRANS_LOGE(TRANS_SDK, "cond signal failed, socket=%{public}d", socket);
         return ret;
     }
 
@@ -3154,14 +3289,14 @@ static int32_t ClientUpdateAuthSessionTimer(SessionInfo *sessionNode, int32_t se
         return SOFTBUS_OK;
     }
     if (sessionNode->lifecycle.maxWaitTime == 0) {
-        TRANS_LOGE(TRANS_SDK, "sessionId=%{public}d is not need update.", sessionId);
+        TRANS_LOGE(TRANS_SDK, "sessionId=%{public}d no need update.", sessionId);
         return SOFTBUS_NOT_NEED_UPDATE;
     }
     sessionNode->lifecycle.maxWaitTime = 0;
     return SOFTBUS_OK;
 }
 
-int32_t ClientCancelAuthSessionTimer(int32_t sessionId)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientCancelAuthSessionTimer(int32_t sessionId)
 {
     if (sessionId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid sessionId");
@@ -3195,7 +3330,7 @@ int32_t ClientCancelAuthSessionTimer(int32_t sessionId)
     return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetChannelOsTypeBySessionId(int32_t sessionId, int32_t *osType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientGetChannelOsTypeBySessionId(int32_t sessionId, int32_t *osType)
 {
     if ((sessionId < 0) || (osType == NULL)) {
         return SOFTBUS_INVALID_PARAM;
@@ -3237,7 +3372,8 @@ void ClientTransOnPrivilegeClose(const char *peerNetworkId)
     (void)ClientDestroySession(&destroyList, SHUTDOWN_REASON_PRIVILEGE_SHUTDOWN);
 }
 
-SOFTBUS_VISIBILITY int32_t ClientCacheQosEvent(int32_t socket, QoSEvent event, const QosTV *qos, uint32_t count)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientCacheQosEvent(
+    int32_t socket, QoSEvent event, const QosTV *qos, uint32_t count)
 {
     if (socket <= 0 || qos == NULL || count == 0) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3271,7 +3407,8 @@ SOFTBUS_VISIBILITY int32_t ClientCacheQosEvent(int32_t socket, QoSEvent event, c
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetCachedQosEventBySocket(int32_t socket, CachedQosEvent *cachedQosEvent)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t ClientGetCachedQosEventBySocket(
+    int32_t socket, CachedQosEvent *cachedQosEvent)
 {
     if (socket <= 0 || cachedQosEvent == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3399,7 +3536,7 @@ int32_t SetMaxIdleTimeBySocket(int32_t socket, uint32_t maxIdleTime)
         uint8_t *buf = (uint8_t *)SoftBusCalloc(bufLen);
         int32_t offSet = 0;
         if (buf == NULL) {
-            TRANS_LOGE(TRANS_SDK, "malloc buf failed, socket=%{public}d.", socket);
+            TRANS_LOGE(TRANS_SDK, "calloc buf failed, socket=%{public}d.", socket);
             return SOFTBUS_MALLOC_ERR;
         }
         ret = WriteInt32ToBuf(buf, bufLen, &offSet, channelId);
@@ -3505,7 +3642,7 @@ int32_t GetLogicalBandwidth(int32_t socket, int32_t *optValue, int32_t *optValue
     return SOFTBUS_OK;
 }
 
-int32_t ClientGetMultipath(int32_t socket, void *optValue)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientGetMultipath(int32_t socket, void *optValue)
 {
     if (socket <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3514,7 +3651,7 @@ int32_t ClientGetMultipath(int32_t socket, void *optValue)
     return TransMultipathGetEnabled(socket, (bool *)optValue);
 }
 
-int32_t ClientSetMultipath(int32_t socket, bool optValue)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientSetMultipath(int32_t socket, bool optValue)
 {
     if (socket <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3523,7 +3660,7 @@ int32_t ClientSetMultipath(int32_t socket, bool optValue)
     return TransMultipathSetEnabled(socket, optValue);
 }
 
-int32_t ClientSetMultipathPolicy(int32_t socket, const void *optValue)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientSetMultipathPolicy(int32_t socket, const void *optValue)
 {
     if (optValue == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3543,7 +3680,7 @@ bool IsRawAuthSession(const char *sessionName)
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientGetSessionNameBySessionId(int32_t sessionId, char *sessionName)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientGetSessionNameBySessionId(int32_t sessionId, char *sessionName)
 {
     if (sessionId < 0 || sessionName == NULL) {
         TRANS_LOGE(TRANS_SDK, "Invalid param");
@@ -3580,7 +3717,7 @@ SOFTBUS_VISIBILITY int32_t ClientGetSessionNameBySessionId(int32_t sessionId, ch
     return SOFTBUS_NOT_FIND;
 }
 
-int32_t ClientSetLowLatencyBySocket(int32_t socket)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientSetLowLatencyBySocket(int32_t socket)
 {
     if (socket <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3635,7 +3772,7 @@ int32_t ClientGetChannelBusinessTypeByChannelId(int32_t channelId, int32_t *busi
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t ClientCheckIsD2DBySessionId(int32_t sessionId, bool *isD2D)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientCheckIsD2DBySessionId(int32_t sessionId, bool *isD2D)
 {
     if ((sessionId < 0) || (isD2D == NULL)) {
         return SOFTBUS_INVALID_PARAM;
@@ -3660,7 +3797,7 @@ SOFTBUS_VISIBILITY int32_t ClientCheckIsD2DBySessionId(int32_t sessionId, bool *
     return SOFTBUS_OK;
 }
 
-int32_t ClientGetSessionTypeBySocket(int32_t socket, int32_t *sessionType)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientGetSessionTypeBySocket(int32_t socket, int32_t *sessionType)
 {
     if (socket < 0 || sessionType == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3683,7 +3820,7 @@ int32_t ClientGetSessionTypeBySocket(int32_t socket, int32_t *sessionType)
     return SOFTBUS_OK;
 }
 
-int32_t ClientSetFLTos(int32_t socket, TransFlowInfo *flowInfo)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientSetFLTos(int32_t socket, TransFlowInfo *flowInfo)
 {
     if (socket < 0 || flowInfo == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3735,7 +3872,8 @@ int32_t GetChannelTypeBySessionId(int32_t sessionId, int32_t channelId, int32_t 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckChannelIsReserveByChannelId(int32_t sessionId, int32_t channelId, int32_t *useType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t CheckChannelIsReserveByChannelId(
+    int32_t sessionId, int32_t channelId, int32_t *useType)
 {
     if (useType == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3758,7 +3896,7 @@ int32_t SaveAddrInfo(int32_t channelId, struct sockaddr_storage *addr, socklen_t
     return TransSetUdpChannelExtraInfo(channelId, addr, addrLen);
 }
 
-int32_t ClientCancelEncryption(int32_t socket, const LinkMediumType type)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientCancelEncryption(int32_t socket, const LinkMediumType type)
 {
     if (socket <= 0 || type <= LINK_TYPE_UNKNOWN || type >= LINK_MEDIUM_TYPE_MAX) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -3777,7 +3915,7 @@ int32_t ClientCancelEncryption(int32_t socket, const LinkMediumType type)
         TRANS_LOGE(TRANS_SDK, "socket not found. socket=%{public}d", socket);
         return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
     }
-    TRANS_LOGE(TRANS_SDK, "CancelEncryption succ. socket=%{public}d", socket);
+    TRANS_LOGE(TRANS_SDK, "success, socket=%{public}d", socket);
     sessionNode->cancelEncryptionBit |= 1 << type;
     UnlockClientSessionServerList();
     return ret;
@@ -3981,12 +4119,12 @@ static bool IsSessionMatchedByServiceId(const SessionInfo *session, const int64_
         return false;
     }
     if (!CheckNameContainServiceId(session->info.peerSessionName)) {
-        TRANS_LOGE(TRANS_SDK, "sessionname not contain serviceId");
+        TRANS_LOGE(TRANS_SDK, "peerSessionName not contain serviceId");
         return false;
     }
     int64_t peerServiceId = 0;
     if (!SplitToGetServiceId(session->info.peerSessionName, &peerServiceId)) {
-        TRANS_LOGE(TRANS_SDK, "split sessionname fail");
+        TRANS_LOGE(TRANS_SDK, "split peerSessionName failed");
         return false;
     }
     for (int32_t i = 0; i < serviceIdCount; i++) {

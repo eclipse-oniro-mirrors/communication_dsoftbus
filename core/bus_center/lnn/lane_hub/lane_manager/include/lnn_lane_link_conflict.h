@@ -30,6 +30,10 @@ void DeinitLaneLinkConflict(void);
 LinkConflictType GetConflictTypeWithErrcode(int32_t conflictErrcode);
 int32_t AddLinkConflictInfo(const LinkConflictInfo *inputInfo);
 int32_t DelLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType);
+int32_t RemoveDevIdFromLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
+    const char *device);
+int32_t FindLinkConflictInfo(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
+    LinkConflictInfo *outputInfo);
 int32_t FindLinkConflictInfoByDevId(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType,
     LinkConflictInfo *outputInfo);
 void RemoveConflictInfoTimelinessMsg(const DevIdentifyInfo *inputInfo, LinkConflictType conflictType);

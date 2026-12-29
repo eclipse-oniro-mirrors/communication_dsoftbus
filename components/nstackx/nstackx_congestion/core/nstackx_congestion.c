@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -14,12 +14,11 @@
  */
 
 #include "nstackx_congestion.h"
-#include "sys_congestion.h"
 #include "nstackx_error.h"
 #include "nstackx_log.h"
 #include "nstackx_util.h"
-#include "nstackx_dev.h"
 #include "securec.h"
+#include "sys_congestion.h"
 
 #define TAG "nStackXCongestion"
 #define WIFI_THETA_ACCURACY 1000
@@ -300,4 +299,61 @@ int32_t GetConngestSendRateDMsg(const char *devName, uint32_t speedTX, uint32_t 
     } else {
         return GetWlanConngestSendRateDMsg(speedTX, speedRX, sendRateResult, mtu);
     }
+}
+
+#ifdef ABM_SWITCH
+uint32_t GetCurrentTxRate(uint32_t is160MHzSupported, uint8_t socketIndex, WifiStationInfo *rxWifiStationInfo)
+{
+    if (is160MHzSupported) {
+        return MAX_160M_NEGOTIATION_RATE;
+    } else {
+        return rxWifiStationInfo->txRate > g_txWifiStationInfo[socketIndex].txRate ?
+        rxWifiStationInfo->txRate : g_txWifiStationInfo[socketIndex].txRate;
+    }
+}
+#endif
+
+static bool IsWirelessDevice(const char *devName)
+{
+    uint32_t p2pNameLen = (uint32_t)strlen(P2P_DEV_NAME_PRE);
+    uint32_t wlanNameLen = (uint32_t)strlen(WLAN_DEV_NAME_PRE);
+    uint32_t devNameLen = (uint32_t)strlen(devName);
+    if (devNameLen >= p2pNameLen && memcmp(devName, P2P_DEV_NAME_PRE, p2pNameLen) == 0) {
+        return true;
+    } else if (devNameLen >= wlanNameLen && memcmp(devName, WLAN_DEV_NAME_PRE, wlanNameLen) == 0) {
+        return true;
+    }
+    return false;
+}
+
+static bool IsEthDevice(const char *devName)
+{
+    uint32_t ethNameLen = (uint32_t)strlen(ETH_DEV_NAME_PRE);
+    uint32_t devNameLen = (uint32_t)strlen(devName);
+    if (devNameLen >= ethNameLen && memcmp(devName, ETH_DEV_NAME_PRE, ethNameLen) == 0) {
+        return true;
+    }
+    return false;
+}
+
+int32_t GetInterfaceLinkSpeed(const char *devName, uint32_t *speed)
+{
+    WifiStationInfo wifiInfo;
+    EthInfo ethInfo;
+    int32_t ret;
+
+    if (IsWirelessDevice(devName)) {
+        ret = GetWifiInfo(devName, &wifiInfo);
+        if (ret != NSTACKX_EOK) {
+            return ret;
+        }
+        *speed = wifiInfo.txRate;
+    } else if (IsEthDevice(devName)) {
+        ret = GetEthInfo(devName, &ethInfo);
+        if (ret != NSTACKX_EOK) {
+            return ret;
+        }
+        *speed = ethInfo.txRate;
+    }
+    return NSTACKX_EOK;
 }

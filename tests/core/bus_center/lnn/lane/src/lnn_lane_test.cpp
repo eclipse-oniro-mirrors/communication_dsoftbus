@@ -267,10 +267,12 @@ static void CreateAllocInfoForAllocTest(LaneTransType transType, uint32_t minBW,
     allocInfo->qosRequire.minLaneLatency = minLaneLatency;
 }
 
-static int32_t PrejudgeAvailability(const char *remoteNetworkId, enum WifiDirectLinkType connectType)
+static int32_t PrejudgeAvailability(
+    const char *remoteNetworkId, enum WifiDirectLinkType connectType, int32_t deviceType)
 {
     (void)remoteNetworkId;
     (void)connectType;
+    (void)deviceType;
     GTEST_LOG_(INFO) << "PrejudgeAvailability Enter";
     return SOFTBUS_OK;
 }

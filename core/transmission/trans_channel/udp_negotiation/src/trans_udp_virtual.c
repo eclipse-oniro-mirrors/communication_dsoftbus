@@ -73,7 +73,8 @@ void TransUdpDeathCallback(const char *pkgName, int32_t pid)
     return;
 }
 
-int32_t NotifyUdpQosEvent(const AppInfo *info, int32_t eventId, int32_t tvCount, const QosTv *tvList)
+SOFTBUS_SYMBOL_EXPORT int32_t NotifyUdpQosEvent(
+    const AppInfo *info, int32_t eventId, int32_t tvCount, const QosTv *tvList)
 {
     (void)info;
     (void)eventId;

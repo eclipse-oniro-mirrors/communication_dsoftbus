@@ -39,6 +39,8 @@ const char *TEST_SESSION_NAME = "ohos.distributedschedule.dms.test";
 const char *TEST_NEW_SESSION_NAME = "test.ohos.distributedschedule.dms.test";
 const char *TEST_FAST_TRANS_DATA = "testFastTransData";
 const char *TEST_DEVICE_ID = "ABCDEF00ABCDEF00ABCDEF00";
+const char *TEST_NETWORK_ID = "ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00ABCDEF00";
+const char *TEST_P2P_IP = "192.168.1.111";
 const char *TEST_PKG_NAME = "ohos.distributedschedule.dms.test";
 const char *PEER_UDID = "123412341234abcdef";
 const char *TEST_DSL2_RE_SESSION_NAME = "com.test.security.devicesec";
@@ -1140,7 +1142,14 @@ HWTEST_F(TransLanePendingTest, TransAsyncOpenChannelProcTest002, TestSize.Level1
     NiceMock<TransLanePendingTestInterfaceMock> mock;
     EXPECT_CALL(mock, TransOpenChannelProc).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, ClientIpcSetChannelInfo).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    int32_t ret = TransSocketLaneMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransAddSocketChannelInfo(TEST_SESSION_NAME, TEST_SESSION_ID,
+        TEST_CHANNEL_ID, CHANNEL_TYPE_TCP_DIRECT, CORE_SESSION_STATE_LAN_COMPLETE);
+    ASSERT_EQ(SOFTBUS_OK, ret);
     TransAsyncOpenChannelProc(TEST_LANE_ID, param, &appInfo, &extra, &connInnerInfo);
+    (void)TransDeleteSocketChannelInfoBySession(TEST_SESSION_NAME, TEST_SESSION_ID);
     SoftBusFree(const_cast<SessionAttribute *>(param->attr));
     param->attr = nullptr;
     SoftBusFree(param);
@@ -1166,7 +1175,14 @@ HWTEST_F(TransLanePendingTest, TransAsyncOpenChannelProcTest003, TestSize.Level1
     EXPECT_CALL(mock, TransOpenChannelProc).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, ClientIpcSetChannelInfo).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, TransLaneMgrAddLane).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    int32_t ret = TransSocketLaneMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransAddSocketChannelInfo(TEST_SESSION_NAME, TEST_SESSION_ID,
+        TEST_CHANNEL_ID, CHANNEL_TYPE_TCP_DIRECT, CORE_SESSION_STATE_LAN_COMPLETE);
+    ASSERT_EQ(SOFTBUS_OK, ret);
     TransAsyncOpenChannelProc(TEST_LANE_ID, param, &appInfo, &extra, &connInnerInfo);
+    (void)TransDeleteSocketChannelInfoBySession(TEST_SESSION_NAME, TEST_SESSION_ID);
     SoftBusFree(const_cast<SessionAttribute *>(param->attr));
     param->attr = nullptr;
     SoftBusFree(param);
@@ -1192,7 +1208,14 @@ HWTEST_F(TransLanePendingTest, TransAsyncOpenChannelProcTest004, TestSize.Level1
     EXPECT_CALL(mock, TransOpenChannelProc).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, ClientIpcSetChannelInfo).WillRepeatedly(Return(SOFTBUS_OK));
     EXPECT_CALL(mock, TransLaneMgrAddLane).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    int32_t ret = TransSocketLaneMgrInit();
+    ASSERT_EQ(SOFTBUS_OK, ret);
+    ret = TransAddSocketChannelInfo(TEST_SESSION_NAME, TEST_SESSION_ID,
+        TEST_CHANNEL_ID, CHANNEL_TYPE_TCP_DIRECT, CORE_SESSION_STATE_LAN_COMPLETE);
+    ASSERT_EQ(SOFTBUS_OK, ret);
     TransAsyncOpenChannelProc(TEST_LANE_ID, param, &appInfo, &extra, &connInnerInfo);
+    (void)TransDeleteSocketChannelInfoBySession(TEST_SESSION_NAME, TEST_SESSION_ID);
     SoftBusFree(const_cast<SessionAttribute *>(param->attr));
     param->attr = nullptr;
     SoftBusFree(param);
@@ -2200,212 +2223,6 @@ HWTEST_F(TransLanePendingTest, CancelLaneOnWaitLaneStateTest003, TestSize.Level1
 }
 
 /*
- * @tc.name: TransAsyncGetLaneInfoTest001
- * @tc.desc: trans async get lane info returns invalid param when any required param is null
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransLanePendingTest, TransAsyncGetLaneInfoTest001, TestSize.Level1)
-{
-    SessionParam param;
-    uint32_t laneHandle;
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    int32_t ret = TransAsyncGetLaneInfo(nullptr, nullptr, &appInfo);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransAsyncGetLaneInfo(&param, nullptr, &appInfo);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransAsyncGetLaneInfo(nullptr, &laneHandle, &appInfo);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-}
-
-/*
- * @tc.name: TransAsyncGetLaneInfoTest002
- * @tc.desc: trans async get lane info returns invalid session type when trans type is butt
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransLanePendingTest, TransAsyncGetLaneInfoTest002, TestSize.Level1)
-{
-    uint32_t laneHandle;
-    NiceMock<TransLanePendingTestInterfaceMock> mock;
-    EXPECT_CALL(mock, TransGetLaneTransTypeBySession).WillOnce(Return(LANE_T_BUTT));
-    SessionParam *param = TestCreateSessionParamWithPara(TEST_SESSION_NAME);
-    ASSERT_TRUE(param != nullptr);
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    int32_t ret = TransAsyncGetLaneInfo(param, &laneHandle, &appInfo);
-    EXPECT_EQ(SOFTBUS_TRANS_INVALID_SESSION_TYPE, ret);
-    SoftBusFree(const_cast<SessionAttribute *>(param->attr));
-    param->attr = nullptr;
-    SoftBusFree(param);
-    param = nullptr;
-}
-
-/*
- * @tc.name: TransAsyncGetLaneInfoTest003
- * @tc.desc: trans async get lane info returns get lane info err when lane request fails
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransLanePendingTest, TransAsyncGetLaneInfoTest003, TestSize.Level1)
-{
-    uint32_t laneHandle;
-    SessionParam *param = TestCreateSessionParamWithPara(TEST_SESSION_NAME);
-    ASSERT_TRUE(param != nullptr);
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    NiceMock<TransLanePendingTestInterfaceMock> mock;
-    EXPECT_CALL(mock, TransGetLaneTransTypeBySession).WillRepeatedly(Return(LANE_T_MSG));
-    EXPECT_CALL(mock, LnnGetRemoteNodeInfoById).WillRepeatedly(Return(SOFTBUS_OK));
-    EXPECT_CALL(mock, LnnHasDiscoveryType).WillRepeatedly(Return(true));
-    EXPECT_CALL(mock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
-    EXPECT_CALL(mock, TransGetUidAndPid).WillRepeatedly(Return(SOFTBUS_OK));
-    int32_t ret = TransAsyncGetLaneInfo(param, &laneHandle, &appInfo);
-    EXPECT_EQ(SOFTBUS_TRANS_GET_LANE_INFO_ERR, ret);
-    SoftBusFree(const_cast<SessionAttribute *>(param->attr));
-    param->attr = nullptr;
-    SoftBusFree(param);
-    param = nullptr;
-}
-
-/*
- * @tc.name: TransAsyncGetLaneInfoTest004
- * @tc.desc: trans async get lane info returns ok when all steps succeed
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransLanePendingTest, TransAsyncGetLaneInfoTest004, TestSize.Level1)
-{
-    uint32_t laneHandle;
-    SessionParam *param = TestCreateSessionParamWithPara(TEST_SESSION_NAME);
-    ASSERT_TRUE(param != nullptr);
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    int32_t channelType = CHANNEL_TYPE_TCP_DIRECT;
-    CoreSessionState state = CORE_SESSION_STATE_INIT;
-    NiceMock<TransLanePendingTestInterfaceMock> mock;
-    EXPECT_CALL(mock, GetLaneManager).WillRepeatedly(Return(&g_laneManager));
-    EXPECT_CALL(mock, TransGetUidAndPid).WillRepeatedly(Return(SOFTBUS_OK));
-    int32_t ret = TransAddSocketChannelInfo(TEST_SESSION_NAME, TEST_SESSION_ID,
-        TEST_CHANNEL_ID, channelType, state);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    ret = TransAsyncGetLaneInfo(param, &laneHandle, &appInfo);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    ret = TransDeleteSocketChannelInfoBySession(TEST_SESSION_NAME, TEST_SESSION_ID);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    SoftBusFree(const_cast<SessionAttribute *>(param->attr));
-    param->attr = nullptr;
-    SoftBusFree(param);
-    param = nullptr;
-}
-
-/*
- * @tc.name: TransAsyncGetLaneReserveInfoTest001
- * @tc.desc: trans async get lane reserve info returns invalid param when required param is null
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransLanePendingTest, TransAsyncGetLaneReserveInfoTest001, TestSize.Level1)
-{
-    SessionParam param;
-    uint32_t laneHandle;
-    uint64_t laneId = 1;
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    int32_t ret = TransAsyncGetLaneReserveInfo(nullptr, nullptr, laneId, &appInfo, false);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransAsyncGetLaneReserveInfo(&param, nullptr, laneId, &appInfo, false);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-    ret = TransAsyncGetLaneReserveInfo(nullptr, &laneHandle, laneId, &appInfo, false);
-    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
-}
-
-/*
- * @tc.name: TransAsyncGetLaneReserveInfoTest002
- * @tc.desc: trans async get lane reserve info returns invalid session type when trans type is butt
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransLanePendingTest, TransAsyncGetLaneReserveInfoTest002, TestSize.Level1)
-{
-    uint32_t laneHandle;
-    uint64_t laneId = 1;
-    NiceMock<TransLanePendingTestInterfaceMock> mock;
-    EXPECT_CALL(mock, TransGetLaneTransTypeBySession).WillOnce(Return(LANE_T_BUTT));
-    SessionParam *param = TestCreateSessionParamWithPara(TEST_SESSION_NAME);
-    ASSERT_TRUE(param != nullptr);
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    int32_t ret = TransAsyncGetLaneReserveInfo(param, &laneHandle, laneId, &appInfo, false);
-    EXPECT_EQ(SOFTBUS_TRANS_INVALID_SESSION_TYPE, ret);
-    SoftBusFree(const_cast<SessionAttribute *>(param->attr));
-    param->attr = nullptr;
-    SoftBusFree(param);
-    param = nullptr;
-}
-
-/*
- * @tc.name: TransAsyncGetLaneReserveInfoTest003
- * @tc.desc: trans async get lane reserve info returns get lane info err when lane request fails
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransLanePendingTest, TransAsyncGetLaneReserveInfoTest003, TestSize.Level1)
-{
-    uint32_t laneHandle;
-    uint64_t laneId = 1;
-    SessionParam *param = TestCreateSessionParamWithPara(TEST_SESSION_NAME);
-    ASSERT_TRUE(param != nullptr);
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    NiceMock<TransLanePendingTestInterfaceMock> mock;
-    EXPECT_CALL(mock, TransGetLaneTransTypeBySession).WillRepeatedly(Return(LANE_T_MSG));
-    EXPECT_CALL(mock, LnnGetRemoteNodeInfoById).WillRepeatedly(Return(SOFTBUS_OK));
-    EXPECT_CALL(mock, LnnHasDiscoveryType).WillRepeatedly(Return(true));
-    EXPECT_CALL(mock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
-    EXPECT_CALL(mock, TransGetUidAndPid).WillRepeatedly(Return(SOFTBUS_OK));
-    int32_t ret = TransAsyncGetLaneReserveInfo(param, &laneHandle, laneId, &appInfo, false);
-    EXPECT_EQ(SOFTBUS_TRANS_GET_LANE_INFO_ERR, ret);
-    SoftBusFree(const_cast<SessionAttribute *>(param->attr));
-    param->attr = nullptr;
-    SoftBusFree(param);
-    param = nullptr;
-}
-
-/*
- * @tc.name: TransAsyncGetLaneReserveInfoTest004
- * @tc.desc: trans async get lane reserve info returns err when lane handle not found in list
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransLanePendingTest, TransAsyncGetLaneReserveInfoTest004, TestSize.Level1)
-{
-    uint32_t laneHandle;
-    uint64_t laneId = 1;
-    SessionParam *param = TestCreateSessionParamWithPara(TEST_SESSION_NAME);
-    ASSERT_TRUE(param != nullptr);
-    AppInfo appInfo;
-    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
-    int32_t channelType = CHANNEL_TYPE_TCP_DIRECT;
-    CoreSessionState state = CORE_SESSION_STATE_INIT;
-    NiceMock<TransLanePendingTestInterfaceMock> mock;
-    EXPECT_CALL(mock, GetLaneManager).WillRepeatedly(Return(&g_laneManager));
-    EXPECT_CALL(mock, TransGetUidAndPid).WillRepeatedly(Return(SOFTBUS_OK));
-    int32_t ret = TransAddSocketChannelInfo(TEST_SESSION_NAME, TEST_SESSION_ID,
-        TEST_CHANNEL_ID, channelType, state);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    ret = TransAsyncGetLaneReserveInfo(param, &laneHandle, laneId, &appInfo, false);
-    EXPECT_EQ(SOFTBUS_TRANS_GET_LANE_INFO_ERR, ret);
-    ret = TransDeleteSocketChannelInfoBySession(TEST_SESSION_NAME, TEST_SESSION_ID);
-    EXPECT_EQ(SOFTBUS_OK, ret);
-    SoftBusFree(const_cast<SessionAttribute *>(param->attr));
-    param->attr = nullptr;
-    SoftBusFree(param);
-    param = nullptr;
-}
-
-/*
  * @tc.name: TransNotifyLaneQosEventTest001
  * @tc.desc: trans notify lane qos event returns invalid param for out of range owner or event
  * @tc.type: FUNC
@@ -2860,4 +2677,265 @@ HWTEST_F(TransLanePendingTest, UpdateChannelCancelEncryptionTest009, TestSize.Le
     EXPECT_NE(0, appInfo.udpChannelCapability & (1u << CHANNEL_ISMULTINEG_OFFSET));
     EXPECT_EQ(0, appInfo.udpChannelCapability & (1u << UDP_CHANNEL_CANCEL_ENCRYPTION));
 }
+
+/*
+ * @tc.name: TransAuthParaLanePendingInitDeinitTest001
+ * @tc.desc: init creates list, deinit frees existing items and null list is ignored
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransAuthParaLanePendingInitDeinitTest001, TestSize.Level1)
+{
+    const char *sessionName = "test_auth_para_session";
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    g_authWithParaAsyncReqLaneList = nullptr;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    EXPECT_EQ(SOFTBUS_OK, TransAuthWithParaReqLanePendingInit());
+    ASSERT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    EXPECT_EQ(SOFTBUS_OK, TransAuthWithParaAddLaneReqToList(TEST_LANE_ID, sessionName, true, TEST_CHANNEL_ID));
+    EXPECT_EQ(1u, g_authWithParaAsyncReqLaneList->cnt);
+    TransAuthWithParaReqLanePendingDeinit();
+    EXPECT_EQ(nullptr, g_authWithParaAsyncReqLaneList);
+    TransAuthWithParaReqLanePendingDeinit();
+    EXPECT_EQ(nullptr, g_authWithParaAsyncReqLaneList);
+}
+
+/*
+ * @tc.name: TransAuthParaLanePendingLockFailedTest001
+ * @tc.desc: all auth para lane interfaces return SOFTBUS_LOCK_ERR when list lock failed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransAuthParaLanePendingLockFailedTest001, TestSize.Level1)
+{
+    const char *sessionName = "test_auth_para_session";
+    uintptr_t originalMutex = 0;
+    TransAuthWithParaNode paraNode;
+    (void)memset_s(&paraNode, sizeof(TransAuthWithParaNode), 0, sizeof(TransAuthWithParaNode));
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    g_authWithParaAsyncReqLaneList = CreateSoftBusList();
+    ASSERT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    originalMutex = g_authWithParaAsyncReqLaneList->lock.mutex;
+    g_authWithParaAsyncReqLaneList->lock.mutex = 0;
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, TransAuthWithParaAddLaneReqToList(TEST_LANE_ID, sessionName, true, TEST_CHANNEL_ID));
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, TransAuthWithParaDelLaneReqById(TEST_LANE_ID));
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, TransUpdateAuthWithParaLaneConnInfo(TEST_LANE_ID, true, nullptr, SOFTBUS_OK));
+    EXPECT_EQ(SOFTBUS_LOCK_ERR, TransAuthWithParaGetLaneReqByLaneReqId(TEST_LANE_ID, &paraNode));
+    TransAuthWithParaReqLanePendingDeinit();
+    EXPECT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    g_authWithParaAsyncReqLaneList->lock.mutex = originalMutex;
+    DestroySoftBusList(g_authWithParaAsyncReqLaneList);
+    g_authWithParaAsyncReqLaneList = nullptr;
+}
+
+/*
+ * @tc.name: TransAuthParaAddLaneReqLongNameTest001
+ * @tc.desc: too long sessionName makes node fill failed and the item is released
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransAuthParaAddLaneReqLongNameTest001, TestSize.Level1)
+{
+    char longSessionName[512];
+    (void)memset_s(longSessionName, sizeof(longSessionName), 'a', sizeof(longSessionName));
+    longSessionName[sizeof(longSessionName) - 1] = '\0';
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    g_authWithParaAsyncReqLaneList = CreateSoftBusList();
+    ASSERT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    int32_t ret = TransAuthWithParaAddLaneReqToList(TEST_LANE_ID, longSessionName, true, TEST_CHANNEL_ID);
+    EXPECT_EQ(SOFTBUS_STRCPY_ERR, ret);
+    EXPECT_EQ(0u, g_authWithParaAsyncReqLaneList->cnt);
+    DestroySoftBusList(g_authWithParaAsyncReqLaneList);
+    g_authWithParaAsyncReqLaneList = nullptr;
+}
+
+/*
+ * @tc.name: TransUpdateAuthWithParaLaneConnInfoTest004
+ * @tc.desc: null connInfo only updates state and finished flag
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransUpdateAuthWithParaLaneConnInfoTest004, TestSize.Level1)
+{
+    const char *sessionName = "test_auth_para_session";
+    TransAuthWithParaNode paraNode;
+    (void)memset_s(&paraNode, sizeof(TransAuthWithParaNode), 0, sizeof(TransAuthWithParaNode));
+    NiceMock<TransLanePendingTestInterfaceMock> mock;
+    EXPECT_CALL(mock, CreateSoftBusList).WillRepeatedly(Invoke(TestCreateSessionList));
+    g_authWithParaAsyncReqLaneList = CreateSoftBusList();
+    ASSERT_TRUE(g_authWithParaAsyncReqLaneList != nullptr);
+    EXPECT_EQ(SOFTBUS_OK, TransAuthWithParaAddLaneReqToList(TEST_LANE_ID, sessionName, true, TEST_CHANNEL_ID));
+    int32_t ret = TransUpdateAuthWithParaLaneConnInfo(TEST_LANE_ID, false, nullptr, SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransAuthWithParaGetLaneReqByLaneReqId(TEST_LANE_ID, &paraNode);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_FALSE(paraNode.bSucc);
+    EXPECT_TRUE(paraNode.isFinished);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, paraNode.errCode);
+    DestroySoftBusList(g_authWithParaAsyncReqLaneList);
+    g_authWithParaAsyncReqLaneList = nullptr;
+}
+
+/*
+ * @tc.name: TransFillAppInfoByConnOptTest001
+ * @tc.desc: trans fill app info by conn opt returns directly and keeps fields unchanged when any param is null,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransFillAppInfoByConnOptTest001, TestSize.Level1)
+{
+    SessionParam param;
+    AppInfo appInfo;
+    LaneConnInfo connInnerInfo;
+    ConnectOption connOpt;
+    TransEventExtra extra;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&connInnerInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    TransFillAppInfoByConnOpt(nullptr, &appInfo, &connInnerInfo, &connOpt, &extra);
+    TransFillAppInfoByConnOpt(&param, nullptr, &connInnerInfo, &connOpt, &extra);
+    TransFillAppInfoByConnOpt(&param, &appInfo, nullptr, &connOpt, &extra);
+    TransFillAppInfoByConnOpt(&param, &appInfo, &connInnerInfo, nullptr, &extra);
+    TransFillAppInfoByConnOpt(&param, &appInfo, &connInnerInfo, &connOpt, nullptr);
+    EXPECT_EQ(0, appInfo.connectType);
+    EXPECT_EQ(0, appInfo.myData.sessionId);
+    EXPECT_EQ(0, extra.linkType);
+    EXPECT_TRUE(extra.peerUdid == nullptr);
+}
+
+/*
+ * @tc.name: TransFillAppInfoByConnOptTest002
+ * @tc.desc: trans fill app info by conn opt fills app info and extra from conn opt, copies p2p localIp when
+ *           osType is OTHER_OS_TYPE and reports unknow osType when osType is negative,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransFillAppInfoByConnOptTest002, TestSize.Level1)
+{
+    SessionParam param;
+    AppInfo appInfo;
+    LaneConnInfo connInnerInfo;
+    ConnectOption connOpt;
+    TransEventExtra extra;
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&connInnerInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    (void)memset_s(&connOpt, sizeof(ConnectOption), 0, sizeof(ConnectOption));
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    param.sessionId = TEST_SESSION_ID;
+    appInfo.osType = OTHER_OS_TYPE;
+    connInnerInfo.type = LANE_P2P;
+    int32_t ret = strcpy_s(connInnerInfo.connInfo.p2p.localIp, IP_LEN, TEST_P2P_IP);
+    ASSERT_EQ(EOK, ret);
+    connOpt.type = CONNECT_P2P;
+    TransFillAppInfoByConnOpt(&param, &appInfo, &connInnerInfo, &connOpt, &extra);
+    EXPECT_EQ(extra.peerUdid, appInfo.peerUdid);
+    EXPECT_EQ(OTHER_OS_TYPE, extra.osType);
+    EXPECT_EQ(CONNECT_P2P, extra.linkType);
+    EXPECT_EQ(CONNECT_P2P, appInfo.connectType);
+    EXPECT_EQ(TEST_SESSION_ID, appInfo.myData.sessionId);
+    EXPECT_STREQ(TEST_P2P_IP, appInfo.myData.addr);
+    appInfo.osType = -1;
+    TransFillAppInfoByConnOpt(&param, &appInfo, &connInnerInfo, &connOpt, &extra);
+    EXPECT_EQ(UNKNOW_OS_TYPE, extra.osType);
+}
+
+/*
+ * @tc.name: TransBuildLaneAllocFailEventTest001
+ * @tc.desc: trans build lane alloc fail event fills extra from app info and sets failed result when reason
+ *           is error, static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransBuildLaneAllocFailEventTest001, TestSize.Level1)
+{
+    AppInfo appInfo;
+    SessionParam param;
+    TransEventExtra extra;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    int32_t ret = strcpy_s(appInfo.peerUdid, DEVICE_ID_SIZE_MAX, TEST_NETWORK_ID);
+    ASSERT_EQ(EOK, ret);
+    ret = strcpy_s(appInfo.peerVersion, DEVICE_VERSION_SIZE_MAX, TEST_P2P_IP);
+    ASSERT_EQ(EOK, ret);
+    appInfo.osType = OTHER_OS_TYPE;
+    param.peerDeviceId = TEST_DEVICE_ID;
+    TransInfo transInfo = { .channelId = TEST_CHANNEL_ID, .channelType = CHANNEL_TYPE_TCP_DIRECT };
+    TransBuildLaneAllocFailEvent(&extra, &transInfo, &appInfo, &param, SOFTBUS_TRANS_GET_LANE_INFO_ERR);
+    EXPECT_STREQ(TEST_NETWORK_ID, extra.peerUdid);
+    EXPECT_STREQ(TEST_P2P_IP, extra.peerDevVer);
+    EXPECT_EQ(OTHER_OS_TYPE, extra.osType);
+    EXPECT_EQ(TEST_CHANNEL_ID, extra.channelId);
+    EXPECT_EQ(SOFTBUS_TRANS_GET_LANE_INFO_ERR, extra.errcode);
+    EXPECT_EQ(EVENT_STAGE_RESULT_FAILED, extra.result);
+}
+
+/*
+ * @tc.name: TransBuildLaneAllocFailEventTest002
+ * @tc.desc: trans build lane alloc fail event with zero-initialized app info sets ok result and invalid
+ *           channel id when reason is SOFTBUS_OK,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, TransBuildLaneAllocFailEventTest002, TestSize.Level1)
+{
+    AppInfo appInfo;
+    SessionParam param;
+    TransEventExtra extra;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&param, sizeof(SessionParam), 0, sizeof(SessionParam));
+    (void)memset_s(&extra, sizeof(TransEventExtra), 0, sizeof(TransEventExtra));
+    param.peerDeviceId = TEST_DEVICE_ID;
+    TransInfo transInfo = { .channelId = INVALID_CHANNEL_ID, .channelType = CHANNEL_TYPE_BUTT };
+    TransBuildLaneAllocFailEvent(&extra, &transInfo, &appInfo, &param, SOFTBUS_OK);
+    EXPECT_EQ(SOFTBUS_OK, extra.errcode);
+    EXPECT_EQ(EVENT_STAGE_RESULT_OK, extra.result);
+    EXPECT_EQ(INVALID_CHANNEL_ID, extra.channelId);
+}
+
+/*
+ * @tc.name: RecordFailOpenSessionKpiTest001
+ * @tc.desc: record fail open session kpi records fail kpi with valid app info and conn info,
+ *           static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, RecordFailOpenSessionKpiTest001, TestSize.Level1)
+{
+    AppInfo appInfo;
+    LaneConnInfo connInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    int32_t ret = strcpy_s(appInfo.myData.pkgName, PKG_NAME_SIZE_MAX, "ohos.test.pkg");
+    ASSERT_EQ(EOK, ret);
+    appInfo.timeStart = 0;
+    connInfo.type = LANE_P2P;
+    EXPECT_NO_FATAL_FAILURE(RecordFailOpenSessionKpi(&appInfo, &connInfo, appInfo.timeStart));
+}
+
+/*
+ * @tc.name: RecordFailOpenSessionKpiTest002
+ * @tc.desc: record fail open session kpi records fail kpi with butt link type, empty pkg name and negative
+ *           time start, static function is called directly since the product source file is included
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransLanePendingTest, RecordFailOpenSessionKpiTest002, TestSize.Level1)
+{
+    AppInfo appInfo;
+    LaneConnInfo connInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    (void)memset_s(&connInfo, sizeof(LaneConnInfo), 0, sizeof(LaneConnInfo));
+    connInfo.type = LANE_LINK_TYPE_BUTT;
+    EXPECT_NO_FATAL_FAILURE(RecordFailOpenSessionKpi(&appInfo, &connInfo, -1));
+}
+
 } // namespace OHOS

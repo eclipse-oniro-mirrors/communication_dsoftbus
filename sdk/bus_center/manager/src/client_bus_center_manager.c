@@ -773,6 +773,23 @@ void BusCenterClientDeinit(void)
     BusCenterServerProxyDeInit();
 }
 
+void BusCenterCleanAllRequestWhenServerDeath(void)
+{
+    if (!g_busCenterClient.isInit) {
+        LNN_LOGE(LNN_STATE, "buscenter client not init");
+        return;
+    }
+    if (SoftBusMutexLock(&g_busCenterClient.lock) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "lock in server death clean");
+        return;
+    }
+    ClearJoinLNNList();
+    ClearLeaveLNNList();
+    if (SoftBusMutexUnlock(&g_busCenterClient.lock) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "unlock in server death clean");
+    }
+}
+
 int32_t BusCenterClientInit(void)
 {
     if (SoftbusGetConfig(SOFTBUS_INT_MAX_NODE_STATE_CB_CNT,

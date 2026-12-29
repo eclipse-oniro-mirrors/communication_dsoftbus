@@ -21,7 +21,6 @@
 
 #include "bus_center_manager.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_data_cloud_sync.h"
 #include "lnn_heartbeat_utils.h"
@@ -195,6 +194,7 @@ static int32_t ProcessSingleUser(int32_t userId, int32_t mainScreenUserId, const
     uint64_t displayId = (userId == mainScreenUserId) ? MAIN_SCREEN_USER_TYPE : OTHER_SCREEN_USER_TYPE;
     UserInfo userInfo = {
         .userId = userId,
+        .localUserId = userId,
         .accountId = accountId,
         .displayId = displayId,
         .updateTimestamp = SoftBusGetSysTimeMs()

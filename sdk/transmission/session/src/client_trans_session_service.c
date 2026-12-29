@@ -228,7 +228,7 @@ static void PrintSessionName(const char *mySessionName, const char *peerSessionN
     char *tmpPeerName = NULL;
     Anonymize(mySessionName, &tmpMyName);
     Anonymize(peerSessionName, &tmpPeerName);
-    TRANS_LOGI(TRANS_SDK, "OpenSession: mySessionName=%{public}s, peerSessionName=%{public}s",
+    TRANS_LOGI(TRANS_SDK, "mySessionName=%{public}s, peerSessionName=%{public}s",
         AnonymizeWrapper(tmpMyName), AnonymizeWrapper(tmpPeerName));
     AnonymizeFree(tmpMyName);
     AnonymizeFree(tmpPeerName);
@@ -499,7 +499,7 @@ static int32_t CheckSessionIsOpened(int32_t sessionId, bool isCancelCheck)
             return SOFTBUS_TRANS_SESSION_GET_CHANNEL_FAILED;
         }
         if (enableStatus == ENABLE_STATUS_SUCCESS) {
-            TRANS_LOGD(TRANS_SDK, "session is enable");
+            TRANS_LOGD(TRANS_SDK, "session is enabled");
             return SOFTBUS_OK;
         }
 
@@ -589,7 +589,7 @@ void CloseSession(int32_t sessionId)
         return;
     }
     AddSessionStateClosing();
-    ret = ClientTransCloseChannel(channelId, type, sessionId);
+    ret = ClientTransCloseChannel(channelId, type, sessionId, false);
     if (ret != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_SDK, "close channel err: ret=%{public}d, channelId=%{public}d, channelType=%{public}d",
             ret, channelId, type);
@@ -602,7 +602,7 @@ void CloseSession(int32_t sessionId)
     TRANS_LOGD(TRANS_SDK, "ok");
 }
 
-int32_t GetMySessionName(int32_t sessionId, char *sessionName, unsigned int len)
+SOFTBUS_SYMBOL_EXPORT int32_t GetMySessionName(int32_t sessionId, char *sessionName, unsigned int len)
 {
     if (!IsValidSessionId(sessionId) || (sessionName == NULL) || (len > SESSION_NAME_SIZE_MAX)) {
         TRANS_LOGE(TRANS_SDK, "invalid param");
@@ -658,11 +658,11 @@ int32_t SetFileReceiveListener(const char *pkgName, const char *sessionName,
 {
     if (!IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX) || !IsValidStringSafe(sessionName, SESSION_NAME_SIZE_MAX) ||
         !IsValidFileReceivePath(rootDir) || (recvListener == NULL)) {
-        TRANS_LOGW(TRANS_SDK, "set file receive listener invalid param");
+        TRANS_LOGW(TRANS_SDK, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
     if (InitSoftBus(pkgName) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "set file receive listener init softbus client error");
+        TRANS_LOGE(TRANS_SDK, "init softbus client error");
         return SOFTBUS_TRANS_SESSION_ADDPKG_FAILED;
     }
     char *tmpName = NULL;
@@ -676,11 +676,11 @@ int32_t SetFileSendListener(const char *pkgName, const char *sessionName, const 
 {
     if (!IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX) || !IsValidStringSafe(sessionName, SESSION_NAME_SIZE_MAX) ||
         sendListener == NULL) {
-        TRANS_LOGW(TRANS_SDK, "set file send listener invalid param");
+        TRANS_LOGW(TRANS_SDK, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
     if (InitSoftBus(pkgName) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SDK, "set file send listener init softbus client error");
+        TRANS_LOGE(TRANS_SDK, "init softbus client error");
         return SOFTBUS_TRANS_SESSION_ADDPKG_FAILED;
     }
     char *tmpName = NULL;
@@ -765,7 +765,7 @@ int32_t DisableSessionListener(int32_t sessionId)
 int32_t QosReport(int32_t sessionId, int32_t appType, int32_t quality)
 {
     if (quality != QOS_IMPROVE && quality != QOS_RECOVER) {
-        TRANS_LOGW(TRANS_SDK, "qos report invalid param");
+        TRANS_LOGW(TRANS_SDK, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
 
@@ -1125,9 +1125,9 @@ static int32_t CheckSessionCancelState(int32_t socket)
         if (ret != SOFTBUS_OK) {
             TRANS_LOGE(TRANS_SDK, "get channel by socket=%{public}d failed, ret=%{public}d", socket, ret);
         }
-        ret = ClientTransCloseChannel(channelId, type, socket);
+        ret = ClientTransCloseChannel(channelId, type, socket, false);
         if (ret != SOFTBUS_OK) {
-            TRANS_LOGE(TRANS_SDK, "close channel err: ret=%{public}d, channelId=%{public}d, channeType=%{public}d", ret,
+            TRANS_LOGE(TRANS_SDK, "close channel err: ret=%{public}d, channelId=%{public}d, channelType=%{public}d", ret,
                 channelId, type);
         }
         return lifecycle.bindErrCode;
@@ -1154,8 +1154,8 @@ static int32_t SocketCheckAndSetSessionState(int32_t socket)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-int32_t ClientBind(int32_t socket, const QosTV qos[], uint32_t qosCount, const ISocketListener *listener, bool isAsync)
+SOFTBUS_VISIBILITY int32_t ClientBind(int32_t socket, const QosTV qos[], uint32_t qosCount,
+    const ISocketListener *listener, bool isAsync)
 {
     if (!IsValidSessionId(socket) || !IsValidSocketListener(listener, false) ||
         !IsValidAsyncBindSocketListener(listener, isAsync) || !IsValidQosInfo(qos, qosCount)) {
@@ -1200,7 +1200,7 @@ int32_t ClientBind(int32_t socket, const QosTV qos[], uint32_t qosCount, const I
         ret = ClientWaitSyncBind(socket);
         TRANS_CHECK_AND_RETURN_RET_LOGE(
             ret == SOFTBUS_OK, ret, TRANS_SDK, "ClientWaitSyncBind err, ret=%{public}d", ret);
-        (void)SetSessionStateBySessionId(socket, SESSION_STATE_CALLBACK_FINISHED, 0);
+        (void)SetSessionStateExpectCancelBySessionId(socket, SESSION_STATE_CALLBACK_FINISHED, NULL);
     }
     ret = ClientSetSocketState(socket, maxIdleTimeout, SESSION_ROLE_CLIENT);
     TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, TRANS_SDK, "set session role failed, ret=%{public}d", ret);
@@ -1260,14 +1260,19 @@ void ClientShutdown(int32_t socket, int32_t cancelReason)
         TRANS_LOGE(TRANS_SDK, "get socket state failed, socket=%{public}d failed, ret=%{public}d", socket, ret);
         return;
     }
-    if (lifecycle.sessionState == SESSION_STATE_CANCELLING) {
+    SessionState preState = SESSION_STATE_INIT;
+    ret = CancelSessionStateBySessionId(socket, cancelReason, &preState);
+    if (ret == SOFTBUS_TRANS_STOP_BIND_BY_CANCEL) {
         TRANS_LOGW(TRANS_SDK, "This socket already in cancelling state. socket=%{public}d", socket);
         return;
     }
-    SetSessionStateBySessionId(socket, SESSION_STATE_CANCELLING, cancelReason);
-    if (lifecycle.sessionState == SESSION_STATE_INIT) {
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "cancel socket state failed, socket=%{public}d, ret=%{public}d", socket, ret);
+        return;
+    }
+    if (preState == SESSION_STATE_INIT) {
         TRANS_LOGI(TRANS_SDK, "This socket state is init, socket=%{public}d", socket);
-    } else if (lifecycle.sessionState == SESSION_STATE_OPENING) {
+    } else if (preState == SESSION_STATE_OPENING) {
         TRANS_LOGI(TRANS_SDK, "This socket state is opening, socket=%{public}d", socket);
         int32_t ret = ServerIpcCloseChannel(sessioName, socket, CHANNEL_TYPE_UNDEFINED);
         if (ret != SOFTBUS_OK) {
@@ -1277,9 +1282,9 @@ void ClientShutdown(int32_t socket, int32_t cancelReason)
         if (ret != SOFTBUS_OK) {
             TRANS_LOGE(TRANS_SDK, "sync signal bind failed, ret=%{public}d, socket=%{public}d", ret, socket);
         }
-    } else if (lifecycle.sessionState == SESSION_STATE_OPENED ||
-        lifecycle.sessionState == SESSION_STATE_CALLBACK_FINISHED) {
-        if (lifecycle.sessionState == SESSION_STATE_OPENED) {
+    } else if (preState == SESSION_STATE_OPENED ||
+        preState == SESSION_STATE_CALLBACK_FINISHED) {
+        if (preState == SESSION_STATE_OPENED) {
             TRANS_LOGI(TRANS_SDK, "This socket state is opened, socket=%{public}d", socket);
             CheckSessionIsOpened(socket, true);
         }
@@ -1300,12 +1305,12 @@ void ClientShutdown(int32_t socket, int32_t cancelReason)
         } else {
             AddSessionStateClosing();
         }
-        ret = ClientTransCloseChannel(channelId, type, socket);
+        ret = ClientTransCloseChannel(channelId, type, socket, false);
         if (ret != SOFTBUS_OK) {
-            TRANS_LOGE(TRANS_SDK, "close channel err: ret=%{public}d, channelId=%{public}d, channeType=%{public}d", ret,
+            TRANS_LOGE(TRANS_SDK, "close channel err: ret=%{public}d, channelId=%{public}d, channelType=%{public}d", ret,
                 channelId, type);
         }
-        if (lifecycle.sessionState == SESSION_STATE_OPENED) {
+        if (preState == SESSION_STATE_OPENED) {
             (void)ClientSignalSyncBind(socket, cancelReason);
         }
     }
@@ -1377,7 +1382,13 @@ int32_t ClientDfsBind(int32_t socket, const ISocketListener *listener)
     ret = ClientSetChannelBySessionId(socket, &transInfo);
     TRANS_CHECK_AND_RETURN_RET_LOGE(
         ret == SOFTBUS_OK, ret, TRANS_SDK, "set channel by socket=%{public}d failed, ret=%{public}d", socket, ret);
-    ret = SetSessionStateBySessionId(socket, SESSION_STATE_OPENED, 0);
+    int32_t cancelErr = 0;
+    ret = SetSessionStateExpectCancelBySessionId(socket, SESSION_STATE_OPENED, &cancelErr);
+    if (ret == SOFTBUS_TRANS_STOP_BIND_BY_CANCEL) {
+        TRANS_LOGW(TRANS_SDK, "socket cancelled before set opened, socket=%{public}d, err=%{public}d",
+            socket, cancelErr);
+        return cancelErr != 0 ? cancelErr : SOFTBUS_TRANS_STOP_BIND_BY_CANCEL;
+    }
     TRANS_CHECK_AND_RETURN_RET_LOGE(
         ret == SOFTBUS_OK, ret, TRANS_SDK, "set session state failed socket=%{public}d, ret=%{public}d", socket, ret);
     ret = ClientWaitSyncBind(socket);

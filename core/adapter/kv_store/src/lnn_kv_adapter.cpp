@@ -19,7 +19,6 @@
 #include "anonymizer.h"
 #include "datetime_ex.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "lnn_log.h"
 #include "softbus_init_common.h"
 

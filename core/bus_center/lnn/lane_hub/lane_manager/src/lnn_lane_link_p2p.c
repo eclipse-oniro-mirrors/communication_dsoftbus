@@ -18,14 +18,13 @@
 #include "anonymizer.h"
 #include "auth_manager.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_feature_capability.h"
 #include "lnn_lane_communication_capability.h"
 #include "lnn_lane_dfx.h"
 #include "lnn_lane_link_ledger.h"
-#include "lnn_lane_link_wifi_direct.h"
 #include "lnn_select_rule.h"
 #include "lnn_trans_free_lane.h"
 #include "lnn_trans_lane.h"
@@ -250,7 +249,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t CheckIsAuthSessionServer(const char *peerIp, bool 
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t RemoveAuthSessionServer(const char *peerIp)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RemoveAuthSessionServer(const char *peerIp)
 {
     if (peerIp == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -935,7 +934,7 @@ static void NotifyLinkFail(AsyncResultType type, uint32_t requestId, int32_t rea
     }
 }
 
-void NotifyLinkFailForForceDown(uint32_t requestId, int32_t reason)
+SOFTBUS_VISIBILITY void NotifyLinkFailForForceDown(uint32_t requestId, int32_t reason)
 {
     NotifyLinkFail(ASYNC_RESULT_P2P, requestId, reason);
 }
@@ -1135,12 +1134,14 @@ static int32_t CreateWDLinkInfo(uint32_t p2pRequestId, const struct WifiDirectLi
     if (ret != SOFTBUS_OK) {
         return ret;
     }
+    if (strcpy_s(linkInfo->networkId, NETWORK_ID_BUF_LEN, reqInfo.laneRequestInfo.networkId) != EOK) {
+        LNN_LOGE(LNN_LANE, "strcpy networkId failed");
+    }
     if (LnnGetRemoteStrInfo(reqInfo.laneRequestInfo.networkId, STRING_KEY_DEV_UDID,
         linkInfo->peerUdid, UDID_BUF_LEN) != SOFTBUS_OK) {
         LNN_LOGE(LNN_LANE, "get udid error");
         isRaw = true;
     }
-
     if (isRaw) {
         return CreateRawWifiDirectInfo(link, linkInfo, &reqInfo);
     } else {
@@ -1531,27 +1532,6 @@ static void HandleGuideChannelAsyncFail(AsyncResultType type, uint32_t requestId
     HandleGuideChannelRetry(laneReqId, linkType, authType, reason);
 }
 
-static int32_t HandleWifiDirectConflict(uint32_t p2pRequestId, LinkConflictType conflictType)
-{
-    P2pLinkReqList reqInfo;
-    (void)memset_s(&reqInfo, sizeof(P2pLinkReqList), 0, sizeof(P2pLinkReqList));
-    if (GetP2pLinkReqByReqId(ASYNC_RESULT_P2P, p2pRequestId, &reqInfo) != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LANE, "get p2pLinkReq fail, type=%{public}d, requestId=%{public}u",
-            ASYNC_RESULT_P2P, p2pRequestId);
-        return SOFTBUS_LANE_NOT_FOUND;
-    }
-    if (conflictType == CONFLICT_THREE_VAP && reqInfo.laneRequestInfo.isVirtualLink) {
-        LNN_LOGE(LNN_LANE, "no need force disconnect");
-        return SOFTBUS_LANE_CHECK_CONFLICT_FAIL;
-    }
-    int32_t ret = HandleForceDownWifiDirect(reqInfo.laneRequestInfo.networkId, conflictType, p2pRequestId);
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGE(LNN_LANE, "force disconnect wifidirect fail, reason=%{public}d", ret);
-        return ret;
-    }
-    return SOFTBUS_OK;
-}
-
 static void HandleActionTriggerError(uint32_t p2pRequestId)
 {
     P2pLinkReqList reqInfo;
@@ -1721,16 +1701,6 @@ static void OnWifiDirectConnectFailure(uint32_t p2pRequestId, int32_t reason)
     if (IsGuideChannelRetryErrcode(p2pRequestId, reason)) {
         LNN_LOGI(LNN_LANE, "guide channel retry, requestId=%{public}u, reason=%{public}d", p2pRequestId, reason);
         HandleGuideChannelAsyncFail(ASYNC_RESULT_P2P, p2pRequestId, reason);
-        return;
-    }
-    LinkConflictType conflictType = GetConflictTypeWithErrcode(reason);
-    if (conflictType == CONFLICT_THREE_VAP || conflictType == CONFLICT_ROLE ||
-        conflictType == CONFLICT_LINK_NUM_LIMITED) {
-        int32_t ret = HandleWifiDirectConflict(p2pRequestId, conflictType);
-        if (ret != SOFTBUS_OK) {
-            LNN_LOGE(LNN_LANE, "handle wifideirect conflict fail, reason=%{public}d", ret);
-            NotifyLinkFail(ASYNC_RESULT_P2P, p2pRequestId, reason);
-        }
         return;
     }
     if (IsStartWifiDirectReconnect(p2pRequestId, reason)) {
@@ -2353,6 +2323,12 @@ static void TryConcurrencyToConn(const LinkRequest *request, uint32_t laneLinkRe
             wifiDirectInfo->requestId) != SOFTBUS_OK) {
             LNN_LOGE(LNN_LANE, "pre link update reuse link lane req id fail");
         }
+        return;
+    }
+    if (IsServiceIdPreLinkByActionIdPacked(request->actionAddr)) {
+        wifiDirectInfo->connectType = WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML;
+        wifiDirectInfo->ipAddrType = IPV4;
+        LNN_LOGI(LNN_LANE, "serviceId is pre link by actionId, actionAddr=%{public}u", request->actionAddr);
     }
 }
 
@@ -2785,7 +2761,7 @@ static void GuideChannelSelect(SoftBusMessage *msg)
     }
 }
 
-void RecycleP2pLinkedReqByLinkType(const char *peerNetworkId, LaneLinkType linkType)
+SOFTBUS_VISIBILITY void RecycleP2pLinkedReqByLinkType(const char *peerNetworkId, LaneLinkType linkType)
 {
     if (peerNetworkId == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param");
@@ -2932,7 +2908,7 @@ static int32_t GenerateWifiDirectInfo(const P2pLinkReqList *reqInfo, struct Wifi
     return SOFTBUS_OK;
 }
 
-int32_t WifiDirectReconnectDevice(uint32_t p2pRequestId)
+SOFTBUS_VISIBILITY int32_t WifiDirectReconnectDevice(uint32_t p2pRequestId)
 {
     P2pLinkReqList reqInfo;
     (void)memset_s(&reqInfo, sizeof(P2pLinkReqList), 0, sizeof(P2pLinkReqList));
@@ -3093,7 +3069,8 @@ static void DumpHmlPreferChannel(const LinkRequest *request)
     LNN_LOGI(LNN_LANE, "[HML]prefer channel=%{public}d", preferChannel);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnConnectP2p(const LinkRequest *request, uint32_t laneReqId, const LaneLinkCb *callback)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnConnectP2p(
+    const LinkRequest *request, uint32_t laneReqId, const LaneLinkCb *callback)
 {
     if (request == NULL || callback == NULL) {
         LNN_LOGE(LNN_LANE, "invalid null request or callback");
@@ -3134,7 +3111,7 @@ static void DelP2pLinkedByLinkId(int32_t linkId)
     LinkUnlock();
 }
 
-SOFTBUS_VISIBILITY void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
 {
     if (g_p2pLinkedList == NULL) {
         LNN_LOGE(LNN_LANE, "lane link p2p not init, disconn request ignore");
@@ -3173,7 +3150,7 @@ SOFTBUS_VISIBILITY void LnnDisconnectP2pWithoutLnn(uint32_t laneReqId)
     DelP2pLinkedByLinkId(linkId);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnDisconnectP2p(const char *networkId, uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnDisconnectP2p(const char *networkId, uint32_t laneReqId)
 {
     if (networkId == NULL || g_p2pLinkedList == NULL || g_p2pLinkList == NULL) {
         LNN_LOGE(LNN_LANE, "invalid param or not init");
@@ -3298,13 +3275,13 @@ static void LnnDestroyWifiDirectInfo(void)
     (void)SoftBusMutexDestroy(&g_rawLinkLock);
 }
 
-SOFTBUS_VISIBILITY void LnnDestroyP2p(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDestroyP2p(void)
 {
     LnnDestroyP2pLinkInfo();
     LnnDestroyWifiDirectInfo();
 }
 
-SOFTBUS_VISIBILITY void LnnCancelWifiDirect(uint32_t laneReqId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnCancelWifiDirect(uint32_t laneReqId)
 {
     if (LinkLock() != 0) {
         LNN_LOGE(LNN_LANE, "link lock fail");

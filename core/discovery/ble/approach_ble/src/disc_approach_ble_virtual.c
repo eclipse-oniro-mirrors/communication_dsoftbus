@@ -102,7 +102,7 @@ static DiscoveryBleDispatcherInterface g_approachBleInterface = {
     .mediumInterface = &g_discApproachFuncInterface,
 };
 
-DiscoveryBleDispatcherInterface *DiscApproachBleInit(DiscInnerCallback *discInnerCb)
+SOFTBUS_SYMBOL_EXPORT DiscoveryBleDispatcherInterface *DiscApproachBleInit(DiscInnerCallback *discInnerCb)
 {
     (void)discInnerCb;
     return &g_approachBleInterface;

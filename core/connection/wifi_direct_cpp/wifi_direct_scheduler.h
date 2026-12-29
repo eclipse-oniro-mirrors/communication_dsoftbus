@@ -31,10 +31,11 @@
 #include "wifi_direct_executor_factory.h"
 #include "wifi_direct_types.h"
 #include "wifi_direct_executor_manager.h"
+#include "softbus_def.h"
 
 namespace OHOS::SoftBus {
 class WifiDirectSchedulerFactory;
-class WifiDirectScheduler {
+class SOFTBUS_DEFAULT_EXPORT WifiDirectScheduler {
 public:
     virtual ~WifiDirectScheduler() = default;
 
@@ -79,7 +80,7 @@ public:
             CONN_LOGE(CONN_WIFI_DIRECT, "get processor fail");
             return;
         }
-        executor = WifiDirectExecutorFactory::GetInstance().NewExecutor(remoteDeviceId, *this, processor, false);
+        executor = WifiDirectExecutorFactory::GetInstance().NewExecutor(remoteDeviceId, *this, processor, false, false);
         if (executor == nullptr) {
             return;
         }

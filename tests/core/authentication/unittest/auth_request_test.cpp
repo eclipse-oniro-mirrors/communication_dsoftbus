@@ -43,12 +43,15 @@ static bool g_onConnOpenFailedCalled = false;
 static uint32_t g_callbackRequestId = 0;
 static int32_t g_callbackResult = 0;
 static int64_t g_callbackAuthId = 0;
+static uint32_t g_callbackAuthType = 0;
+static const NodeInfo *g_callbackNodeInfo = nullptr;
 
 static void OnVerifyPassed(uint32_t requestId, AuthHandle authHandle, const NodeInfo *info)
 {
     g_onVerifyPassedCalled = true;
     g_callbackRequestId = requestId;
     g_callbackAuthId = authHandle.authId;
+    g_callbackNodeInfo = info;
 }
 
 static void OnVerifyFailed(uint32_t requestId, int32_t reason)
@@ -63,6 +66,7 @@ static void OnConnOpened(uint32_t requestId, AuthHandle authHandle)
     g_onConnOpenedCalled = true;
     g_callbackRequestId = requestId;
     g_callbackAuthId = authHandle.authId;
+    g_callbackAuthType = authHandle.type;
 }
 
 static void OnConnOpenFailed(uint32_t requestId, int32_t reason)
@@ -109,6 +113,8 @@ static void ResetCallbackFlags()
     g_callbackRequestId = 0;
     g_callbackResult = 0;
     g_callbackAuthId = 0;
+    g_callbackAuthType = 0;
+    g_callbackNodeInfo = nullptr;
 }
 
 static AuthVerifyCallback CreateVerifyCallback()
@@ -522,6 +528,119 @@ HWTEST_F(AuthRequestTest, ADD_AUTH_REQUEST_TEST_006, TestSize.Level2)
 }
 
 /*
+ * @tc.name:ADD_AUTH_REQUEST_TEST_007
+ * @tc.desc: Verify AddAuthRequest moves stale request to waitNotifyList and notifies
+ *           it through onConnOpenFailed when connCb is valid.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthRequestTest, ADD_AUTH_REQUEST_TEST_007, TestSize.Level1)
+{
+    /* Insert a stale request whose addTime is far earlier than AUTH_REQUEST_TIMTOUR */
+    AuthRequest *staleItem = CreateAuthRequest(TEST_REQUEST_ID2, REQUEST_TYPE_CONNECT, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(staleItem != nullptr);
+    staleItem->addTime = 0;
+    ListTailInsert(&g_authRequestList, &staleItem->node);
+
+    AuthRequest request;
+    (void)memset_s(&request, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    request.requestId = TEST_REQUEST_ID1;
+    request.type = REQUEST_TYPE_CONNECT;
+    request.connCb = CreateConnCallback();
+    request.verifyCb = CreateVerifyCallback();
+    FillBleConnInfo(request.connInfo);
+
+    ResetCallbackFlags();
+    uint32_t ret = AddAuthRequest(&request);
+    EXPECT_GE(ret, 1);
+    EXPECT_TRUE(g_onConnOpenFailedCalled);
+    EXPECT_FALSE(g_onVerifyFailedCalled);
+    EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID2);
+    EXPECT_EQ(g_callbackResult, SOFTBUS_AUTH_CONN_FAIL);
+
+    AuthRequest getReq;
+    (void)memset_s(&getReq, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    EXPECT_EQ(GetAuthRequest(TEST_REQUEST_ID2, &getReq), SOFTBUS_NOT_FIND);
+    EXPECT_EQ(GetAuthRequest(TEST_REQUEST_ID1, &getReq), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name:ADD_AUTH_REQUEST_TEST_008
+ * @tc.desc: Verify AddAuthRequest notifies stale request through onVerifyFailed
+ *           when connCb is invalid but verifyCb is valid.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthRequestTest, ADD_AUTH_REQUEST_TEST_008, TestSize.Level1)
+{
+    AuthRequest *staleItem = CreateAuthRequest(TEST_REQUEST_ID2, REQUEST_TYPE_CONNECT, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(staleItem != nullptr);
+    /* Make connCb invalid so verifyCb is used instead */
+    (void)memset_s(&staleItem->connCb, sizeof(AuthConnCallback), 0, sizeof(AuthConnCallback));
+    staleItem->addTime = 0;
+    ListTailInsert(&g_authRequestList, &staleItem->node);
+
+    AuthRequest request;
+    (void)memset_s(&request, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    request.requestId = TEST_REQUEST_ID1;
+    request.type = REQUEST_TYPE_CONNECT;
+    request.connCb = CreateConnCallback();
+    request.verifyCb = CreateVerifyCallback();
+    FillBleConnInfo(request.connInfo);
+
+    ResetCallbackFlags();
+    uint32_t ret = AddAuthRequest(&request);
+    EXPECT_GE(ret, 1);
+    EXPECT_FALSE(g_onConnOpenFailedCalled);
+    EXPECT_TRUE(g_onVerifyFailedCalled);
+    EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID2);
+    EXPECT_EQ(g_callbackResult, SOFTBUS_AUTH_CONN_FAIL);
+
+    AuthRequest getReq;
+    (void)memset_s(&getReq, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    EXPECT_EQ(GetAuthRequest(TEST_REQUEST_ID2, &getReq), SOFTBUS_NOT_FIND);
+}
+
+/*
+ * @tc.name:ADD_AUTH_REQUEST_TEST_009
+ * @tc.desc: Verify AddAuthRequest frees stale request without any callback
+ *           when both connCb and verifyCb are invalid.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthRequestTest, ADD_AUTH_REQUEST_TEST_009, TestSize.Level2)
+{
+    AuthRequest *staleItem = CreateAuthRequest(TEST_REQUEST_ID2, REQUEST_TYPE_CONNECT, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(staleItem != nullptr);
+    /* Make both callbacks invalid */
+    (void)memset_s(&staleItem->connCb, sizeof(AuthConnCallback), 0, sizeof(AuthConnCallback));
+    (void)memset_s(&staleItem->verifyCb, sizeof(AuthVerifyCallback), 0, sizeof(AuthVerifyCallback));
+    staleItem->addTime = 0;
+    ListTailInsert(&g_authRequestList, &staleItem->node);
+
+    AuthRequest request;
+    (void)memset_s(&request, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    request.requestId = TEST_REQUEST_ID1;
+    request.type = REQUEST_TYPE_CONNECT;
+    request.connCb = CreateConnCallback();
+    request.verifyCb = CreateVerifyCallback();
+    FillBleConnInfo(request.connInfo);
+
+    ResetCallbackFlags();
+    uint32_t ret = AddAuthRequest(&request);
+    EXPECT_GE(ret, 1);
+    EXPECT_FALSE(g_onConnOpenFailedCalled);
+    EXPECT_FALSE(g_onVerifyFailedCalled);
+
+    AuthRequest getReq;
+    (void)memset_s(&getReq, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    EXPECT_EQ(GetAuthRequest(TEST_REQUEST_ID2, &getReq), SOFTBUS_NOT_FIND);
+}
+
+/*
  * @tc.name:GET_AUTH_REQUEST_API_TEST_001
  * @tc.desc: Verify GetAuthRequest returns SOFTBUS_INVALID_PARAM when request is nullptr.
  * @tc.type: FUNC
@@ -792,6 +911,35 @@ HWTEST_F(AuthRequestTest, FIND_AUTH_REQUEST_BY_CONN_INFO_TEST_006, TestSize.Leve
 }
 
 /*
+ * @tc.name:FIND_AUTH_REQUEST_BY_CONN_INFO_TEST_007
+ * @tc.desc: Verify FindAuthRequestByConnInfo skips non-VERIFY requests and returns
+ *           SOFTBUS_OK with matched request copied out.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthRequestTest, FIND_AUTH_REQUEST_BY_CONN_INFO_TEST_007, TestSize.Level1)
+{
+    /* Non-VERIFY request should be skipped by the traversal */
+    AuthRequest *reconnectItem = CreateAuthRequest(TEST_REQUEST_ID2, REQUEST_TYPE_RECONNECT, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(reconnectItem != nullptr);
+    ListTailInsert(&g_authRequestList, &reconnectItem->node);
+    AuthRequest *verifyItem = CreateAuthRequest(TEST_REQUEST_ID1, REQUEST_TYPE_VERIFY, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(verifyItem != nullptr);
+    ListTailInsert(&g_authRequestList, &verifyItem->node);
+
+    AuthConnInfo connInfo;
+    FillBleConnInfo(connInfo);
+    AuthRequest request;
+    (void)memset_s(&request, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    int32_t ret = FindAuthRequestByConnInfo(&connInfo, &request);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(request.requestId, TEST_REQUEST_ID1);
+    EXPECT_EQ(request.type, REQUEST_TYPE_VERIFY);
+    EXPECT_EQ(request.connInfo.type, AUTH_LINK_TYPE_BLE);
+}
+
+/*
  * @tc.name:FIND_AND_DEL_AUTH_REQUEST_TEST_001
  * @tc.desc: Verify FindAndDelAuthRequestByConnInfo returns SOFTBUS_INVALID_PARAM when connInfo is nullptr.
  * @tc.type: FUNC
@@ -863,6 +1011,76 @@ HWTEST_F(AuthRequestTest, FIND_AND_DEL_AUTH_REQUEST_TEST_005, TestSize.Level2)
     EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
     EXPECT_TRUE(g_onVerifyFailedCalled);
     EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID2);
+}
+
+/*
+ * @tc.name:FIND_AND_DEL_AUTH_REQUEST_TEST_006
+ * @tc.desc: Verify FindAndDelAuthRequestByConnInfo deletes request without any callback
+ *           when both connCb and verifyCb are invalid.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthRequestTest, FIND_AND_DEL_AUTH_REQUEST_TEST_006, TestSize.Level2)
+{
+    AuthRequest *item = CreateAuthRequest(TEST_REQUEST_ID2, REQUEST_TYPE_VERIFY, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(item != nullptr);
+    /* Make both callbacks invalid */
+    (void)memset_s(&item->connCb, sizeof(AuthConnCallback), 0, sizeof(AuthConnCallback));
+    (void)memset_s(&item->verifyCb, sizeof(AuthVerifyCallback), 0, sizeof(AuthVerifyCallback));
+    ListTailInsert(&g_authRequestList, &item->node);
+
+    AuthConnInfo connInfo;
+    FillBleConnInfo(connInfo);
+    ResetCallbackFlags();
+    int32_t ret = FindAndDelAuthRequestByConnInfo(TEST_REQUEST_ID1, &connInfo);
+    EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
+    EXPECT_FALSE(g_onConnOpenFailedCalled);
+    EXPECT_FALSE(g_onVerifyFailedCalled);
+
+    AuthRequest getReq;
+    (void)memset_s(&getReq, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    EXPECT_EQ(GetAuthRequest(TEST_REQUEST_ID2, &getReq), SOFTBUS_NOT_FIND);
+}
+
+/*
+ * @tc.name:FIND_AND_DEL_AUTH_REQUEST_TEST_007
+ * @tc.desc: Verify FindAndDelAuthRequestByConnInfo handles mixed requests: deletes the
+ *           matched requestId silently and notifies the others through callbacks.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthRequestTest, FIND_AND_DEL_AUTH_REQUEST_TEST_007, TestSize.Level2)
+{
+    /* requestId matches, should be deleted without callback */
+    AuthRequest *matchItem = CreateAuthRequest(TEST_REQUEST_ID1, REQUEST_TYPE_CONNECT, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(matchItem != nullptr);
+    ListTailInsert(&g_authRequestList, &matchItem->node);
+    /* requestId differs, connCb valid, should trigger onConnOpenFailed */
+    AuthRequest *connCbItem = CreateAuthRequest(TEST_REQUEST_ID2, REQUEST_TYPE_CONNECT, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(connCbItem != nullptr);
+    ListTailInsert(&g_authRequestList, &connCbItem->node);
+    /* requestId differs, only verifyCb valid, should trigger onVerifyFailed */
+    AuthRequest *verifyCbItem = CreateAuthRequest(TEST_REQUEST_ID3, REQUEST_TYPE_CONNECT, AUTH_LINK_TYPE_BLE);
+    ASSERT_TRUE(verifyCbItem != nullptr);
+    (void)memset_s(&verifyCbItem->connCb, sizeof(AuthConnCallback), 0, sizeof(AuthConnCallback));
+    ListTailInsert(&g_authRequestList, &verifyCbItem->node);
+
+    AuthConnInfo connInfo;
+    FillBleConnInfo(connInfo);
+    ResetCallbackFlags();
+    int32_t ret = FindAndDelAuthRequestByConnInfo(TEST_REQUEST_ID1, &connInfo);
+    EXPECT_EQ(ret, SOFTBUS_NOT_FIND);
+    EXPECT_TRUE(g_onConnOpenFailedCalled);
+    EXPECT_TRUE(g_onVerifyFailedCalled);
+    EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID3);
+
+    AuthRequest getReq;
+    (void)memset_s(&getReq, sizeof(AuthRequest), 0, sizeof(AuthRequest));
+    EXPECT_EQ(GetAuthRequest(TEST_REQUEST_ID1, &getReq), SOFTBUS_NOT_FIND);
+    EXPECT_EQ(GetAuthRequest(TEST_REQUEST_ID2, &getReq), SOFTBUS_NOT_FIND);
+    EXPECT_EQ(GetAuthRequest(TEST_REQUEST_ID3, &getReq), SOFTBUS_NOT_FIND);
 }
 
 /*
@@ -1179,6 +1397,42 @@ HWTEST_F(AuthRequestTest, PERFORM_VERIFY_CALLBACK_TEST_008, TestSize.Level2)
 }
 
 /*
+ * @tc.name:PERFORM_VERIFY_CALLBACK_TEST_009
+ * @tc.desc: Verify PerformVerifyCallback calls onVerifyPassed with node info when result
+ *           is SOFTBUS_OK and calls onVerifyFailed when result is not SOFTBUS_OK.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthRequestTest, PERFORM_VERIFY_CALLBACK_TEST_009, TestSize.Level1)
+{
+    NodeInfo info;
+    (void)memset_s(&info, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    AuthRequest *item = CreateAuthRequest(TEST_REQUEST_ID1, REQUEST_TYPE_VERIFY, AUTH_LINK_TYPE_WIFI);
+    ASSERT_TRUE(item != nullptr);
+    ListTailInsert(&g_authRequestList, &item->node);
+
+    AuthHandle handle;
+    handle.authId = TEST_AUTH_ID;
+    handle.type = AUTH_LINK_TYPE_WIFI;
+
+    ResetCallbackFlags();
+    EXPECT_NO_FATAL_FAILURE(PerformVerifyCallback(TEST_REQUEST_ID1, SOFTBUS_OK, handle, &info));
+    EXPECT_TRUE(g_onVerifyPassedCalled);
+    EXPECT_FALSE(g_onVerifyFailedCalled);
+    EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID1);
+    EXPECT_EQ(g_callbackAuthId, TEST_AUTH_ID);
+    EXPECT_EQ(g_callbackNodeInfo, &info);
+
+    ResetCallbackFlags();
+    EXPECT_NO_FATAL_FAILURE(PerformVerifyCallback(TEST_REQUEST_ID1, SOFTBUS_AUTH_CONN_FAIL, handle, &info));
+    EXPECT_FALSE(g_onVerifyPassedCalled);
+    EXPECT_TRUE(g_onVerifyFailedCalled);
+    EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID1);
+    EXPECT_EQ(g_callbackResult, SOFTBUS_AUTH_CONN_FAIL);
+}
+
+/*
  * @tc.name:PERFORM_CONN_CALLBACK_TEST_001
  * @tc.desc: Verify PerformAuthConnCallback returns early when requestId not found.
  * @tc.type: FUNC
@@ -1292,6 +1546,36 @@ HWTEST_F(AuthRequestTest, PERFORM_CONN_CALLBACK_TEST_006, TestSize.Level2)
     EXPECT_NO_FATAL_FAILURE(PerformAuthConnCallback(TEST_REQUEST_ID3, SOFTBUS_AUTH_CONN_FAIL, TEST_AUTH_ID));
     EXPECT_TRUE(g_onConnOpenFailedCalled);
     EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID3);
+}
+
+/*
+ * @tc.name:PERFORM_CONN_CALLBACK_TEST_007
+ * @tc.desc: Verify PerformAuthConnCallback calls onConnOpened with authHandle built from
+ *           request connInfo when result is SOFTBUS_OK and calls onConnOpenFailed otherwise.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthRequestTest, PERFORM_CONN_CALLBACK_TEST_007, TestSize.Level1)
+{
+    AuthRequest *item = CreateAuthRequest(TEST_REQUEST_ID1, REQUEST_TYPE_CONNECT, AUTH_LINK_TYPE_WIFI);
+    ASSERT_TRUE(item != nullptr);
+    ListTailInsert(&g_authRequestList, &item->node);
+
+    ResetCallbackFlags();
+    EXPECT_NO_FATAL_FAILURE(PerformAuthConnCallback(TEST_REQUEST_ID1, SOFTBUS_OK, TEST_AUTH_ID2));
+    EXPECT_TRUE(g_onConnOpenedCalled);
+    EXPECT_FALSE(g_onConnOpenFailedCalled);
+    EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID1);
+    EXPECT_EQ(g_callbackAuthId, TEST_AUTH_ID2);
+    EXPECT_EQ(g_callbackAuthType, AUTH_LINK_TYPE_WIFI);
+
+    ResetCallbackFlags();
+    EXPECT_NO_FATAL_FAILURE(PerformAuthConnCallback(TEST_REQUEST_ID1, SOFTBUS_AUTH_CONN_FAIL, TEST_AUTH_ID2));
+    EXPECT_FALSE(g_onConnOpenedCalled);
+    EXPECT_TRUE(g_onConnOpenFailedCalled);
+    EXPECT_EQ(g_callbackRequestId, TEST_REQUEST_ID1);
+    EXPECT_EQ(g_callbackResult, SOFTBUS_AUTH_CONN_FAIL);
 }
 
 /*

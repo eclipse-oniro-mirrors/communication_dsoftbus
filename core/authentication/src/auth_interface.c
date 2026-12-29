@@ -28,8 +28,9 @@
 #include "auth_manager.h"
 #include "auth_uk_manager.h"
 #include "bus_center_manager.h"
-#include "g_enhance_auth_func_pack.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_auth_func.h"
+#include "g_enhance_lnn_func.h"
+#include "lnn_device_info_struct.h"
 #include "lnn_decision_db.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_feature_capability.h"
@@ -40,6 +41,7 @@
 #include "softbus_def.h"
 
 #define SHORT_ACCOUNT_HASH_LEN 2
+#define DEFAULT_USER_ID "0"
 
 typedef struct {
     int32_t module;
@@ -97,7 +99,7 @@ static ModuleListener g_moduleListener[] = {
     },
 };
 
-SOFTBUS_VISIBILITY int32_t RegAuthTransListener(int32_t module, const AuthTransListener *listener)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RegAuthTransListener(int32_t module, const AuthTransListener *listener)
 {
     AUTH_LOGI(AUTH_CONN, "Trans: add listener, module=%{public}d", module);
     if (listener == NULL || listener->onDataReceived == NULL) {
@@ -116,7 +118,7 @@ SOFTBUS_VISIBILITY int32_t RegAuthTransListener(int32_t module, const AuthTransL
     return SOFTBUS_AUTH_LISTENER_MODULE_INVALID;
 }
 
-SOFTBUS_VISIBILITY void UnregAuthTransListener(int32_t module)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void UnregAuthTransListener(int32_t module)
 {
     AUTH_LOGI(AUTH_CONN, "Trans: remove listener, module=%{public}d", module);
     for (uint32_t i = 0; i < sizeof(g_moduleListener) / sizeof(ModuleListener); i++) {
@@ -129,7 +131,7 @@ SOFTBUS_VISIBILITY void UnregAuthTransListener(int32_t module)
     }
 }
 
-SOFTBUS_VISIBILITY bool IsSupportFeatureByCapaBit(uint32_t feature, AuthCapability capaBit)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsSupportFeatureByCapaBit(uint32_t feature, AuthCapability capaBit)
 {
     return ((feature & (1 << (uint32_t)capaBit)) != 0);
 }
@@ -188,7 +190,8 @@ static int32_t CheckSessionKeyAvailable(SessionKeyList *list, AuthLinkType type)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthCheckSessionKeyValidByConnInfo(const char *networkId, const AuthConnInfo *connInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthCheckSessionKeyValidByConnInfo(
+    const char *networkId, const AuthConnInfo *connInfo)
 {
     if (networkId == NULL || connInfo == NULL) {
         AUTH_LOGE(AUTH_CONN, "param is null");
@@ -263,8 +266,8 @@ int32_t AuthCheckSessionKeyValidByAuthHandle(const AuthHandle *authHandle)
     return ret;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthOpenConn(const AuthConnInfo *info, uint32_t requestId, const AuthConnCallback *callback, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthOpenConn(const AuthConnInfo *info, uint32_t requestId,
+    const AuthConnCallback *callback, bool isMeta)
 {
     if (info == NULL || callback == NULL) {
         AUTH_LOGE(AUTH_CONN, "info or callback is null");
@@ -276,7 +279,8 @@ int32_t AuthOpenConn(const AuthConnInfo *info, uint32_t requestId, const AuthCon
     return AuthDeviceOpenConn(info, requestId, callback);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthOpenConnWithOtherOsType(const AuthConnInfo *info, const char *networkId,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthOpenConnWithOtherOsType(
+    const AuthConnInfo *info, const char *networkId,
     uint32_t requestId, const AuthConnCallback *callback)
 {
     if (info == NULL || networkId == NULL || callback == NULL) {
@@ -286,7 +290,7 @@ SOFTBUS_VISIBILITY int32_t AuthOpenConnWithOtherOsType(const AuthConnInfo *info,
     return AuthMetaOpenConnWithOtherOsTypePacked(info, networkId, requestId, callback);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthPostTransData(AuthHandle authHandle, const AuthTransData *dataInfo)
 {
     if (authHandle.type < AUTH_LINK_TYPE_WIFI || authHandle.type >= AUTH_LINK_TYPE_MAX) {
         AUTH_LOGE(AUTH_CONN, "authHandle type error");
@@ -300,7 +304,7 @@ SOFTBUS_VISIBILITY int32_t AuthPostTransData(AuthHandle authHandle, const AuthTr
     return AuthMetaPostTransDataPacked(authHandle.authId, dataInfo);
 }
 
-SOFTBUS_VISIBILITY void AuthCloseConn(AuthHandle authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthCloseConn(AuthHandle authHandle)
 {
     if (authHandle.type < AUTH_LINK_TYPE_WIFI || authHandle.type >= AUTH_LINK_TYPE_MAX) {
         AUTH_LOGE(AUTH_CONN, "authHandle type error");
@@ -315,7 +319,7 @@ SOFTBUS_VISIBILITY void AuthCloseConn(AuthHandle authHandle)
     AuthMetaCloseConnPacked(authHandle.authId);
 }
 
-SOFTBUS_VISIBILITY void AuthRemoveAuthManagerByAuthHandle(AuthHandle authHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthRemoveAuthManagerByAuthHandle(AuthHandle authHandle)
 {
     if (authHandle.type < AUTH_LINK_TYPE_WIFI || authHandle.type >= AUTH_LINK_TYPE_MAX) {
         AUTH_LOGE(AUTH_CONN, "authHandle type error");
@@ -324,8 +328,8 @@ SOFTBUS_VISIBILITY void AuthRemoveAuthManagerByAuthHandle(AuthHandle authHandle)
     RemoveAuthManagerByAuthId(authHandle);
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthGetPreferConnInfo(const char *uuid, const char *networkId, AuthConnInfo *connInfo, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetPreferConnInfo(const char *uuid, const char *networkId,
+    AuthConnInfo *connInfo, bool isMeta)
 {
     if (isMeta) {
         return AuthMetaGetPreferConnInfoPacked(networkId, connInfo);
@@ -341,7 +345,8 @@ int32_t AuthGetPreferConnInfoWithoutSle(const char *uuid, const char *networkId,
     return AuthDeviceGetPreferConnInfoWithoutSle(uuid, connInfo);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetConnInfoByType(const char *uuid, AuthLinkType type, AuthConnInfo *connInfo,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetConnInfoByType(
+    const char *uuid, AuthLinkType type, AuthConnInfo *connInfo,
     bool isMeta)
 {
     if (isMeta) {
@@ -350,7 +355,7 @@ SOFTBUS_VISIBILITY int32_t AuthGetConnInfoByType(const char *uuid, AuthLinkType 
     return AuthDeviceGetConnInfoByType(uuid, type, connInfo);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetConnInfoBySide(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetConnInfoBySide(
     const char *uuid, const char *networkId, AuthConnInfo *connInfo, bool isMeta, bool isClient)
 {
     if (isMeta) {
@@ -359,7 +364,8 @@ SOFTBUS_VISIBILITY int32_t AuthGetConnInfoBySide(
     return AuthDeviceGetPreferConnInfo(uuid, connInfo);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetP2pConnInfo(const char *uuid, AuthConnInfo *connInfo, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetP2pConnInfo(
+    const char *uuid, AuthConnInfo *connInfo, bool isMeta)
 {
     if (isMeta) {
         return AUTH_INVALID_ID;
@@ -367,7 +373,8 @@ SOFTBUS_VISIBILITY int32_t AuthGetP2pConnInfo(const char *uuid, AuthConnInfo *co
     return AuthDeviceGetP2pConnInfo(uuid, connInfo);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetUsbConnInfo(const char *uuid, AuthConnInfo *connInfo, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetUsbConnInfo(
+    const char *uuid, AuthConnInfo *connInfo, bool isMeta)
 {
     if (isMeta) {
         return AUTH_INVALID_ID;
@@ -375,7 +382,8 @@ SOFTBUS_VISIBILITY int32_t AuthGetUsbConnInfo(const char *uuid, AuthConnInfo *co
     return AuthDeviceGetUsbConnInfo(uuid, connInfo);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetHmlConnInfo(const char *uuid, AuthConnInfo *connInfo, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetHmlConnInfo(
+    const char *uuid, AuthConnInfo *connInfo, bool isMeta)
 {
     if (isMeta) {
         return AUTH_INVALID_ID;
@@ -384,7 +392,8 @@ SOFTBUS_VISIBILITY int32_t AuthGetHmlConnInfo(const char *uuid, AuthConnInfo *co
 }
 
 /* for ProxyChannel & P2P TcpDirectchannel */
-SOFTBUS_VISIBILITY void AuthGetLatestIdByUuid(const char *uuid, AuthLinkType type, bool isMeta, AuthHandle *authHandle)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void AuthGetLatestIdByUuid(
+    const char *uuid, AuthLinkType type, bool isMeta, AuthHandle *authHandle)
 {
     if (authHandle == NULL) {
         AUTH_LOGE(AUTH_CONN, "authHandle is null");
@@ -397,7 +406,8 @@ SOFTBUS_VISIBILITY void AuthGetLatestIdByUuid(const char *uuid, AuthLinkType typ
     AuthDeviceGetLatestIdByUuid(uuid, type, authHandle);
 }
 
-SOFTBUS_VISIBILITY int64_t AuthGetIdByConnInfo(const AuthConnInfo *connInfo, bool isServer, bool isMeta)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int64_t AuthGetIdByConnInfo(
+    const AuthConnInfo *connInfo, bool isServer, bool isMeta)
 {
     if (isMeta) {
         return AuthMetaGetIdByConnInfoPacked(connInfo, isServer);
@@ -413,13 +423,13 @@ int64_t AuthGetIdByUuid(const char *uuid, AuthLinkType type, bool isServer, bool
     return AuthDeviceGetIdByUuid(uuid, type, isServer);
 }
 
-SOFTBUS_VISIBILITY int64_t AuthGetIdByIp(const char *ip)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int64_t AuthGetIdByIp(const char *ip)
 {
     return AuthMetaGetIdByIpPacked(ip);
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthGetAuthHandleByIndex(const AuthConnInfo *connInfo, bool isServer, int32_t index, AuthHandle *authHandle)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthGetAuthHandleByIndex(const AuthConnInfo *connInfo, bool isServer,
+    int32_t index, AuthHandle *authHandle)
 {
     if (connInfo == NULL || authHandle == NULL) {
         AUTH_LOGE(AUTH_CONN, "param is null");
@@ -558,7 +568,7 @@ static int32_t AuthDirectOnlineWithoutSessionKey(AuthSessionInfo *info, AuthDevi
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthRestoreAuthManager(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthRestoreAuthManager(
     const char *udidHash, const AuthConnInfo *connInfo, uint32_t requestId, NodeInfo *nodeInfo, int64_t *authId)
 {
     if (udidHash == NULL || connInfo == NULL || nodeInfo == NULL || authId == NULL) {
@@ -602,8 +612,8 @@ SOFTBUS_VISIBILITY int32_t AuthRestoreAuthManager(
     return ret;
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthEncrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLen, uint8_t *outData, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthEncrypt(
+    AuthHandle *authHandle, const uint8_t *inData, uint32_t inLen, uint8_t *outData, uint32_t *outLen)
 {
     if (authHandle == NULL) {
         AUTH_LOGE(AUTH_KEY, "authHandle is null");
@@ -617,8 +627,8 @@ int32_t AuthEncrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLe
     return AuthMetaEncryptPacked(authHandle->authId, inData, inLen, outData, outLen);
 }
 
-SOFTBUS_VISIBILITY
-int32_t AuthDecrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLen, uint8_t *outData, uint32_t *outLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t AuthDecrypt(
+    AuthHandle *authHandle, const uint8_t *inData, uint32_t inLen, uint8_t *outData, uint32_t *outLen)
 {
     if (authHandle == NULL) {
         AUTH_LOGE(AUTH_KEY, "authHandle is null");
@@ -632,7 +642,7 @@ int32_t AuthDecrypt(AuthHandle *authHandle, const uint8_t *inData, uint32_t inLe
     return AuthMetaDecryptPacked(authHandle->authId, inData, inLen, outData, outLen);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthSetP2pMac(int64_t authId, const char *p2pMac)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthSetP2pMac(int64_t authId, const char *p2pMac)
 {
     AuthManager *auth = GetAuthManagerByAuthId(authId);
     if (auth != NULL) {
@@ -642,7 +652,7 @@ SOFTBUS_VISIBILITY int32_t AuthSetP2pMac(int64_t authId, const char *p2pMac)
     return AuthMetaSetP2pMacPacked(authId, p2pMac);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetConnInfo(AuthHandle authHandle, AuthConnInfo *connInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetConnInfo(AuthHandle authHandle, AuthConnInfo *connInfo)
 {
     if (authHandle.type < AUTH_LINK_TYPE_WIFI || authHandle.type >= AUTH_LINK_TYPE_MAX) {
         AUTH_LOGE(AUTH_CONN, "authHandle type error");
@@ -656,7 +666,7 @@ SOFTBUS_VISIBILITY int32_t AuthGetConnInfo(AuthHandle authHandle, AuthConnInfo *
     return AuthMetaGetConnInfoPacked(authHandle.authId, connInfo);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetDeviceUuid(int64_t authId, char *uuid, uint16_t size)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetDeviceUuid(int64_t authId, char *uuid, uint16_t size)
 {
     AuthManager *auth = GetAuthManagerByAuthId(authId);
     if (auth != NULL) {
@@ -666,12 +676,12 @@ SOFTBUS_VISIBILITY int32_t AuthGetDeviceUuid(int64_t authId, char *uuid, uint16_
     return AuthMetaGetDeviceUuidPacked(authId, uuid, size);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetVersion(int64_t authId, SoftBusVersion *version)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetVersion(int64_t authId, SoftBusVersion *version)
 {
     return AuthDeviceGetVersion(authId, version);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetServerSide(int64_t authId, bool *isServer)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetServerSide(int64_t authId, bool *isServer)
 {
     AuthManager *auth = GetAuthManagerByAuthId(authId);
     if (auth != NULL) {
@@ -681,7 +691,7 @@ SOFTBUS_VISIBILITY int32_t AuthGetServerSide(int64_t authId, bool *isServer)
     return AuthMetaGetServerSidePacked(authId, isServer);
 }
 
-SOFTBUS_VISIBILITY int32_t AuthGetMetaType(int64_t authId, bool *isMetaAuth)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthGetMetaType(int64_t authId, bool *isMetaAuth)
 {
     if (isMetaAuth == NULL) {
         AUTH_LOGW(AUTH_CONN, "invalid param");
@@ -711,7 +721,44 @@ uint32_t AuthGetGroupType(const char *udid, const char *uuid)
     return type;
 }
 
-SOFTBUS_SYMBOL_EXPORT bool AuthIsPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint)
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+static bool IsMultiForegroundSameAccountDevice(uint8_t *remoteAccountHash)
+{
+    int32_t *userIds = NULL;
+    uint32_t userIdsLen = 0;
+    uint8_t defaultAccountHash[SHA_256_HASH_LEN] = {0};
+    if (SoftBusGenerateStrHash((const unsigned char *)DEFAULT_USER_ID, strlen(DEFAULT_USER_ID),
+        (unsigned char *)defaultAccountHash) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "generate default str hash fail");
+        return false;
+    }
+    if (GetAllForegroundAccountIds(&userIds, &userIdsLen) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_STATE, "get all foreground userId fail");
+        return false;
+    }
+    for (uint32_t idx = 0; idx < userIdsLen; idx++) {
+        int32_t localUserId = userIds[idx];
+        int64_t accountId = 0;
+        uint8_t accountHash[SHA_256_HASH_LEN] = {0};
+        if (LnnGetAccountIdByUserId(localUserId, &accountId, accountHash, SHA_256_HASH_LEN) != SOFTBUS_OK ||
+            accountId <= 0) {
+            LNN_LOGW(LNN_LEDGER, "userId=%{public}d has invalid accountId", localUserId);
+            continue;
+        }
+        if (memcmp(accountHash, remoteAccountHash, SHORT_ACCOUNT_HASH_LEN) == 0 &&
+            memcmp(accountHash, defaultAccountHash, SHA_256_HASH_LEN) != 0) {
+            AUTH_LOGI(AUTH_HICHAIN, "account is same, continue verify progress. account=%{public}02X%{public}02X",
+                remoteAccountHash[0], remoteAccountHash[1]);
+            SoftBusFree(userIds);
+            return true;
+        }
+    }
+    SoftBusFree(userIds);
+    return false;
+}
+#endif
+
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool AuthIsPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint)
 {
     uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
     DeviceInfo defaultInfo;
@@ -733,18 +780,62 @@ SOFTBUS_SYMBOL_EXPORT bool AuthIsPotentialTrusted(const DeviceInfo *device, bool
         AUTH_LOGE(AUTH_HICHAIN, "get local accountHash fail");
         return false;
     }
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    if (IsMultiForegroundSameAccountDevice(device->accountHash)) {
+        AUTH_LOGD(AUTH_HICHAIN, "multi foreground account is same, continue verify. account=%{public}02X%{public}02X",
+            device->accountHash[0], device->accountHash[1]);
+        return true;
+    }
+#else
     if (memcmp(localAccountHash, device->accountHash, SHORT_ACCOUNT_HASH_LEN) == 0 && !LnnIsDefaultOhosAccount()) {
         AUTH_LOGD(AUTH_HICHAIN, "account is same, continue verify progress. account=%{public}02X%{public}02X",
             device->accountHash[0], device->accountHash[1]);
         return true;
     }
-    if (IdServiceIsPotentialTrustedDevice(device->devId, device->accountHash, false) ||
+#endif
+    if (IsAppLevelSameAccountTrusted()||
+        IdServiceIsPotentialTrustedDevice(device->devId, device->accountHash, false) ||
         IsPotentialTrustedDevice(ID_TYPE_DEVID, device->devId, false, isOnlyPointToPoint) ||
         IsPotentialTrustedDeviceDp(device->devId, isOnlyPointToPoint)) {
         AUTH_LOGI(AUTH_HICHAIN, "device is potential trusted, continue verify progress");
         return true;
     }
 
+    return false;
+}
+
+bool AuthIsCarPeerMultiUserPotentialTrusted(const DeviceInfo *device, bool isOnlyPointToPoint)
+{
+    uint8_t localAccountHash[SHA_256_HASH_LEN] = { 0 };
+    DeviceInfo defaultInfo;
+    (void)memset_s(&defaultInfo, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+
+    if (device == NULL) {
+        AUTH_LOGE(AUTH_HICHAIN, "device is null");
+        return false;
+    }
+    if (memcmp(device->devId, defaultInfo.devId, SHA_256_HASH_LEN) == 0) {
+        AUTH_LOGW(AUTH_HICHAIN, "car peer multiUser devId is empty");
+        return false;
+    }
+    if (memcmp(device->accountHash, defaultInfo.accountHash, SHORT_ACCOUNT_HASH_LEN) == 0) {
+        AUTH_LOGW(AUTH_HICHAIN, "car peer multiUser accountHash is empty, reject");
+        return false;
+    }
+    if (LnnGetLocalByteInfo(BYTE_KEY_ACCOUNT_HASH, localAccountHash, SHA_256_HASH_LEN) != SOFTBUS_OK) {
+        AUTH_LOGE(AUTH_HICHAIN, "car peer multiUser get local accountHash fail");
+        return false;
+    }
+    if (memcmp(localAccountHash, device->accountHash, SHORT_ACCOUNT_HASH_LEN) == 0 && !LnnIsDefaultOhosAccount()) {
+        AUTH_LOGI(AUTH_HICHAIN, "car peer multiUser default account is same, continue verify");
+        return true;
+    }
+    if (IdServiceIsPotentialTrustedDevice(device->devId, device->accountHash, false) ||
+        IsPotentialTrustedDevice(ID_TYPE_DEVID, device->devId, false, isOnlyPointToPoint) ||
+        IsPotentialTrustedDeviceDp(device->devId, isOnlyPointToPoint)) {
+        AUTH_LOGI(AUTH_HICHAIN, "car peer multiUser device is potential trusted");
+        return true;
+    }
     return false;
 }
 
@@ -776,12 +867,13 @@ bool AuthHasSameAccountGroup(void)
     return false;
 }
 
-SOFTBUS_VISIBILITY TrustedReturnType AuthHasTrustedRelation(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT TrustedReturnType AuthHasTrustedRelation(void)
 {
     uint32_t num = 0;
     char *udidArray = NULL;
 
-    if (LnnGetTrustedDevInfo(&udidArray, &num) != SOFTBUS_OK) {
+    int32_t ret = LnnGetTrustedDevInfo(&udidArray, &num);
+    if (ret != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_CONN, "auth get trusted dev info fail");
         return TRUSTED_RELATION_IGNORE;
     }
@@ -796,7 +888,7 @@ bool IsAuthHasTrustedRelation(void)
     return hasTrustedRelation;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthCheckMetaExist(const AuthConnInfo *connInfo, bool *isExist)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthCheckMetaExist(const AuthConnInfo *connInfo, bool *isExist)
 {
     if (connInfo == NULL || isExist == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");
@@ -806,7 +898,7 @@ SOFTBUS_VISIBILITY int32_t AuthCheckMetaExist(const AuthConnInfo *connInfo, bool
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool IsSameAccountId(int64_t accountId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsSameAccountId(int64_t accountId)
 {
     int64_t localAccountId = 0;
     int32_t ret = LnnGetLocalNum64Info(NUM_KEY_ACCOUNT_LONG, &localAccountId);
@@ -821,7 +913,7 @@ SOFTBUS_VISIBILITY bool IsSameAccountId(int64_t accountId)
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t AuthInit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t AuthInit(void)
 {
     AuthTransCallback callBack = {
         .onDataReceived = NotifyTransDataReceived,
@@ -856,7 +948,7 @@ SOFTBUS_VISIBILITY int32_t AuthInit(void)
     return AuthMetaInitPacked(&callBack);
 }
 
-SOFTBUS_VISIBILITY void AuthDeinit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void AuthDeinit(void)
 {
     AuthDeviceDeinit();
     CustomizedSecurityProtocolDeinitPacked();
@@ -871,7 +963,7 @@ void AuthServerDeathCallback(const char *pkgName, int32_t pid)
     ClearMetaNodeRequestByPidPacked(pkgName, pid);
 }
 
-SOFTBUS_VISIBILITY int32_t GetAuthManagerType(int64_t authId, bool *isMeta)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t GetAuthManagerType(int64_t authId, bool *isMeta)
 {
     if (isMeta == NULL) {
         AUTH_LOGE(AUTH_CONN, "invalid param");

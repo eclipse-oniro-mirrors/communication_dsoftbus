@@ -22,6 +22,11 @@
 #include <wchar.h>
 
 #include "comm_log.h"
+#ifndef DSOFTBUS_TEST_BUILD
+#define SOFTBUS_SYMBOL_EXPORT __attribute__((visibility("default"), used, noinline))
+#else
+#define SOFTBUS_SYMBOL_EXPORT
+#endif
 #include "softbus_error_code.h"
 
 #define COMMON_STRING_MAX_LEN 128
@@ -466,7 +471,7 @@ static int32_t AnonymizeDeviceNameInner(const char *str, char **anonymized)
     return ret;
 }
 
-void Anonymize(const char *plainStr, char **anonymizedStr)
+SOFTBUS_SYMBOL_EXPORT void Anonymize(const char *plainStr, char **anonymizedStr)
 {
     COMM_CHECK_AND_RETURN_LOGE(anonymizedStr != NULL, COMM_DFX, "anonymizedStr is null");
 
@@ -479,7 +484,7 @@ void Anonymize(const char *plainStr, char **anonymizedStr)
     }
 }
 
-void AnonymizeFree(char *anonymizedStr)
+SOFTBUS_SYMBOL_EXPORT void AnonymizeFree(char *anonymizedStr)
 {
     if (anonymizedStr == NULL) {
         return;
@@ -487,12 +492,12 @@ void AnonymizeFree(char *anonymizedStr)
     free(anonymizedStr);
 }
 
-const char *AnonymizeWrapper(const char *anonymizedStr)
+SOFTBUS_SYMBOL_EXPORT const char *AnonymizeWrapper(const char *anonymizedStr)
 {
     return anonymizedStr ? anonymizedStr : "NULL";
 }
 
-void AnonymizeDeviceName(const char *plainStr, char **anonymizedStr)
+SOFTBUS_SYMBOL_EXPORT void AnonymizeDeviceName(const char *plainStr, char **anonymizedStr)
 {
     COMM_CHECK_AND_RETURN_LOGE(anonymizedStr != NULL, COMM_DFX, "anonymizedStr is null");
 

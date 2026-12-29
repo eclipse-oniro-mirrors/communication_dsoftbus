@@ -12,87 +12,59 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #ifndef G_ENHANCE_CONN_FUNC_H
 #define G_ENHANCE_CONN_FUNC_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "softbus_adapter_ble_conflict_struct.h"
+#include "softbus_common.h"
 #include "softbus_conn_ble_connection_struct.h"
 #include "softbus_conn_interface_struct.h"
-#include "stdint.h"
-#include "stdbool.h"
-#include "softbus_common.h"
-#include "softbus_adapter_ble_conflict_struct.h"
+#include "softbus_conn_manager.h"
 #include "softbus_conn_manager_struct.h"
+
+/* Wrapper prototypes need C linkage in C++ TUs; spelled per declaration so that
+ * no #include of the table header happens inside an extern "C" block. */
+#ifdef __cplusplus
+#define ENHANCE_FUNC_PROTO(ret, sym, params) extern "C" ret sym params
+#else
+#define ENHANCE_FUNC_PROTO(ret, sym, params) ret sym params
+#endif
+
+/* typedefs, struct members and wrapper prototypes are generated from
+ * g_enhance_conn_func_table.h (single source of truth). */
+#define CONN_ENHANCE_FUNC(member, sym, ret, params, args, fb)        typedef ret(*sym##Func) params
+#define CONN_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb) typedef ret(*sym##Func) params
+#include "g_enhance_conn_func_table.h"
+#undef CONN_ENHANCE_FUNC_MANUAL
+#undef CONN_ENHANCE_FUNC
+#undef G_ENHANCE_CONN_FUNC_TABLE_H
+
+typedef struct TagConnEnhanceFuncList {
+#define CONN_ENHANCE_FUNC(member, sym, ret, params, args, fb)        sym##Func member
+#define CONN_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb) sym##Func member
+#include "g_enhance_conn_func_table.h"
+#undef CONN_ENHANCE_FUNC_MANUAL
+#undef CONN_ENHANCE_FUNC
+#undef G_ENHANCE_CONN_FUNC_TABLE_H
+} ConnEnhanceFuncList;
+
+/* Wrapper prototypes are generated from g_enhance_conn_func_table.h;
+ * manual wrappers are declared below. The empty MANUAL expansion leaves a bare
+ * row-terminating semicolon per manual row (an empty declaration). */
+#define CONN_ENHANCE_FUNC(member, sym, ret, params, args, fb) ENHANCE_FUNC_PROTO(ret, sym##Packed, params)
+#define CONN_ENHANCE_FUNC_MANUAL(member, sym, ret, params, args, fb)
+#include "g_enhance_conn_func_table.h"
+#undef CONN_ENHANCE_FUNC_MANUAL
+#undef CONN_ENHANCE_FUNC
+#undef G_ENHANCE_CONN_FUNC_TABLE_H
+#undef ENHANCE_FUNC_PROTO
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-typedef int32_t (*ConnCocClientConnectFunc)(ConnBleConnection *connection);
-typedef int32_t (*ConnCocClientDisconnectFunc)(ConnBleConnection *connection, bool ignore1, bool ignore2);
-typedef int32_t (*ConnCocClientSendFunc)(ConnBleConnection *connection, const uint8_t *data,
-    uint32_t dataLen, int32_t module);
-typedef int32_t (*ConnCocClientUpdatePriorityFunc)(ConnBleConnection *connection, ConnectBlePriority priority);
-typedef int32_t (*ConnCocServerStartServiceFunc)(void);
-typedef int32_t (*ConnCocServerStopServiceFunc)(void);
-typedef int32_t (*ConnCocServerSendFunc)(ConnBleConnection *connection, const uint8_t *data,
-    uint32_t dataLen, int32_t module);
-typedef int32_t (*ConnCocServerDisconnectFunc)(ConnBleConnection *connection);
-typedef int32_t (*ConnCocServerConnectFunc)(ConnBleConnection *connection);
-typedef int32_t (*ConnCocInitClientModuleFunc)(SoftBusLooper *looper, const ConnBleClientEventListener *cListener);
-typedef int32_t (*ConnCocInitServerModuleFunc)(SoftBusLooper *looper, const ConnBleServerEventListener *sListener);
-
-typedef int32_t (*ConnBleDirectConnectDeviceFunc)(
-    const ConnectOption *option, uint32_t requestId, const ConnectResult *result);
-typedef bool (*ConnBleDirectIsEnableFunc)(BleProtocolType protocol);
-typedef int32_t (*ConnExtInitFunc)(void);
-
-typedef void (*ConnCoapStopServerListenFunc)(void);
-typedef int32_t (*ConnCoapStartServerListenFunc)(void);
-typedef void (*SoftbusBleConflictRegisterListenerFunc)(SoftBusBleConflictListener *listener);
-typedef void (*SoftbusBleConflictNotifyDateReceiveFunc)(int32_t underlayerHandle, const uint8_t *data,
-    uint32_t dataLen);
-typedef void (*SoftbusBleConflictNotifyDisconnectFunc)(const char *addr, const char *udid);
-typedef void (*SoftbusBleConflictNotifyConnectResultFunc)(uint32_t requestId, int32_t underlayerHandle, bool status);
-typedef ConnectFuncInterface *(*ConnSleInitFunc)(const ConnectCallback *callback);
-typedef int32_t (*ConnDirectConnectDeviceFunc)(
-    const ConnectOption *option, uint32_t reqId, const ConnectResult* result);
-typedef int32_t (*ConnPagingConnectInitFunc)(void);
-
-typedef struct TagConnEnhanceFuncList {
-    // Coc
-    ConnCocClientConnectFunc connCocClientConnect;
-    ConnCocClientDisconnectFunc connCocClientDisconnect;
-    ConnCocClientSendFunc connCocClientSend;
-    ConnCocClientUpdatePriorityFunc connCocClientUpdatePriority;
-    ConnCocServerStartServiceFunc connCocServerStartService;
-    ConnCocServerStopServiceFunc connCocServerStopService;
-    ConnCocServerSendFunc connCocServerSend;
-    ConnCocServerDisconnectFunc connCocServerDisconnect;
-    ConnCocServerConnectFunc connCocServerConnect;
-    ConnCocInitClientModuleFunc connCocInitClientModule;
-    ConnCocInitServerModuleFunc connCocInitServerModule;
-
-    // ble_direct
-    ConnBleDirectConnectDeviceFunc connBleDirectConnectDevice;
-    ConnBleDirectIsEnableFunc connBleDirectIsEnable;
-    ConnExtInitFunc connExtInit;
-    ConnDirectConnectDeviceFunc connDirectConnectDevice;
-
-    // coap
-    ConnCoapStopServerListenFunc connCoapStopServerListen;
-    ConnCoapStartServerListenFunc connCoapStartServerListen;
-    // adapter
-    SoftbusBleConflictRegisterListenerFunc softbusBleConflictRegisterListener;
-    SoftbusBleConflictNotifyDateReceiveFunc softbusBleConflictNotifyDateReceive;
-    SoftbusBleConflictNotifyDisconnectFunc softbusBleConflictNotifyDisconnect;
-    SoftbusBleConflictNotifyConnectResultFunc softbusBleConflictNotifyConnectResult;
-
-    //paging
-    ConnPagingConnectInitFunc connPagingConnectInit;
-    // sle
-    ConnSleInitFunc connSleInit;
-} ConnEnhanceFuncList;
 
 ConnEnhanceFuncList *ConnEnhanceFuncListGet(void);
 int32_t ConnRegisterEnhanceFunc(void *soHandle);
@@ -101,4 +73,4 @@ int32_t ConnRegisterEnhanceFunc(void *soHandle);
 }
 #endif
 
-#endif
+#endif /* G_ENHANCE_CONN_FUNC_H */

@@ -18,7 +18,7 @@
 #include "auth_deviceprofile.h"
 #include "bus_center_event.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_connection_addr_utils.h"
 #include "lnn_connection_fsm.h"
 #include "lnn_deviceinfo_to_profile.h"
@@ -349,7 +349,7 @@ static void GetSessionKeyByAuthHandle(const DeviceVerifyPassMsgPara *msgPara, Au
     UpdateDpAclParams aclParams = {
         .accountId = msgPara->nodeInfo->accountId,
         .deviceId = msgPara->nodeInfo->deviceInfo.deviceUdid,
-        .peerUserId = msgPara->nodeInfo->peerUserId,
+        .peerUserId = msgPara->nodeInfo->userId,
         .localUserId = msgPara->nodeInfo->localUserId
     };
     bool isNeedUpdateAclState = false;
@@ -426,6 +426,7 @@ static int32_t ProcessDeviceVerifyPass(const void *para)
         if (LnnUpdateNodeInfo(msgPara->nodeInfo, msgPara->addr.type) != SOFTBUS_OK) {
             LNN_LOGE(LNN_BUILDER, "LnnUpdateNodeInfo failed");
         }
+        LnnUpdateDistributedUserInfoOnOnline(msgPara->nodeInfo);
         TryTriggerSparkGroupBuild(msgPara);
         GetSessionKeyByAuthHandle(msgPara, msgPara->authHandle);
         LNN_LOGI(LNN_BUILDER, "fsmId=%{public}u connection fsm exist, ignore VerifyPass authId=%{public}" PRId64,
@@ -747,9 +748,10 @@ static int32_t ProcessLeaveSpecific(const void *para)
     int32_t rc;
     bool deviceLeave = false;
     LIST_FOR_EACH_ENTRY(item, &LnnGetNetBuilder()->fsmList, LnnConnectionFsm, node) {
-        if (strcmp(item->connInfo.peerNetworkId, msgPara->networkId) != 0 ||
-            (item->connInfo.addr.type != msgPara->addrType &&
-            msgPara->addrType != CONNECTION_ADDR_MAX)) {
+        bool isAddrTypeMatched = (msgPara->addrType == CONNECTION_ADDR_MAX) ||
+            (item->connInfo.addr.type == msgPara->addrType) ||
+            (item->connInfo.addr.type == CONNECTION_ADDR_ETH && msgPara->addrType == CONNECTION_ADDR_WLAN);
+        if (strcmp(item->connInfo.peerNetworkId, msgPara->networkId) != 0 || !isAddrTypeMatched) {
             continue;
         }
         deviceLeave = true;

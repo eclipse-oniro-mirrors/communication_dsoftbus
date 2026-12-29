@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -28,6 +28,8 @@ extern "C" {
 
 #define MAX_WIFI_NEGO_RATE 2500
 
+#define MAX_160M_NEGOTIATION_RATE 2401
+
 typedef struct _WifiRateInfo {
     uint32_t rateBitrate;
     uint32_t rateWidth;
@@ -45,6 +47,11 @@ typedef struct _RamInfo {
     uint32_t availableRam;
     uint32_t totalRam;
 } RamInfo;
+
+typedef struct {
+    uint32_t txRate;
+    uint32_t rxRate;
+} EthInfo;
 
 typedef enum {
     ROOT_QUEUE = -1,        /* ROOT queueu */
@@ -82,6 +89,12 @@ NSTACKX_EXPORT int32_t GetConngestSendRateDMsg(const char *devName, uint32_t spe
 /* init and clean */
 NSTACKX_EXPORT int32_t CongModuleInit(void);
 NSTACKX_EXPORT void CongModuleClean(void);
+NSTACKX_EXPORT uint32_t GetCurrentTxRate(uint32_t is160MHzSupported, uint8_t socketIndex,
+    WifiStationInfo *rxWifiStationInfo);
+NSTACKX_EXPORT int32_t GetUsedQdiscLen(const char *devName, int32_t protocol, int32_t *len);
+NSTACKX_EXPORT int32_t GetTotalQdiscLen(const char *devName);
+
+NSTACKX_EXPORT int32_t GetInterfaceLinkSpeed(const char *devName, uint32_t *speed);
 
 #ifdef __cplusplus
 }

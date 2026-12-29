@@ -44,7 +44,7 @@ int32_t LnnPostSendEndMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatSendEndData
 }
 
 int32_t LnnPostSendBeginMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatType type, bool wakeupFlag,
-    const LnnProcessSendOnceMsgPara *msgPara, uint64_t delayMillis)
+    LnnProcessSendOnceMsgPara *msgPara, uint64_t delayMillis)
 {
     return HeartBeatFSMStrategyInterfaceInstance()->LnnPostSendBeginMsgToHbFsm(
         hbFsm, type, wakeupFlag, msgPara, delayMillis);
@@ -130,6 +130,21 @@ int32_t LnnPostStopMsgToHbFsm(LnnHeartbeatFsm *hbFsm, LnnHeartbeatType type)
 int32_t LnnStopHeartbeatFsm(LnnHeartbeatFsm *hbFsm)
 {
     return HeartBeatFSMStrategyInterfaceInstance()->LnnStopHeartbeatFsm(hbFsm);
+}
+
+void LnnDestroyHeartbeatFsm(LnnHeartbeatFsm *hbFsm)
+{
+    return HeartBeatFSMStrategyInterfaceInstance()->LnnDestroyHeartbeatFsm(hbFsm);
+}
+
+int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId)
+{
+    return HeartBeatFSMStrategyInterfaceInstance()->LnnHbChannelSetUserId(channel, userId);
+}
+
+bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel)
+{
+    return HeartBeatFSMStrategyInterfaceInstance()->LnnHbChannelIsEnabled(channel);
 }
 
 void LnnRemoveSendEndMsg(LnnHeartbeatFsm *hbFsm, LnnProcessSendOnceMsgPara *msgPara, bool wakeupFlag, bool *isRemoved)

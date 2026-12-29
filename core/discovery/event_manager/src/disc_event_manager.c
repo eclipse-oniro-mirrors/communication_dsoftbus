@@ -16,7 +16,7 @@
 #include "disc_event_manager.h"
 #include "disc_log.h"
 #include "disc_manager.h"
-#include "g_enhance_disc_func_pack.h"
+#include "g_enhance_disc_func.h"
 #include "softbus_error_code.h"
 
 int32_t DiscEventManagerInit(void)
@@ -52,7 +52,7 @@ void DiscEventManagerDeinit(void)
     DiscVLinkBleEventDeinitPacked();
     DiscTouchBleEventDeinitPacked();
     DiscOopBleEventDeinitPacked();
-    DiscPcCollaborationEventDeinitPacked();
+    DiscPcCollaborationEventDeInitPacked();
     DiscShareNfcEventDeinitPacked();
     DiscConstraintEventDeInit();
 }

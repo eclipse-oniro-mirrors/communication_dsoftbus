@@ -561,6 +561,33 @@ HWTEST_F(AuthTcpConnectionTest, IS_EXIST_AUTH_TCP_CONN_FD_ITEM_BY_COON_ID_TEST_0
 }
 
 /*
+ * @tc.name: IS_EXIST_META_AUTH_TCP_CONN_FD_ITEM_WITHOUT_LOCK_TEST_001
+ * @tc.desc: is exist FdItem test.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthTcpConnectionTest, IS_EXIST_META_AUTH_TCP_CONN_FD_ITEM_WITHOUT_LOCK_TEST_001, TestSize.Level1)
+{
+    int32_t fd = 1;
+    bool ret = IsExistAuthTcpConnFdItemByConnId(fd);
+    EXPECT_FALSE(ret);
+    ret = IsExistMetaAuthFdItemWithoutLock(fd);
+    EXPECT_FALSE(ret);
+    int32_t result = AuthTcpConnFdLockInit();
+    EXPECT_EQ(result, SOFTBUS_OK);
+    ret = IsExistAuthTcpConnFdItemByConnId(fd);
+    EXPECT_FALSE(ret);
+    result = AddAuthTcpConnFdItem(fd, AUTH_RAW_P2P_SERVER);
+    EXPECT_EQ(result, SOFTBUS_OK);
+    ret = IsExistAuthTcpConnFdItemByConnId(fd);
+    EXPECT_TRUE(ret);
+    ret = IsExistMetaAuthFdItemWithoutLock(fd);
+    EXPECT_TRUE(ret);
+    DeleteAuthTcpConnFdItemByConnId(fd);
+    AuthTcpConnFdLockDeinit();
+}
+
+/*
  * @tc.name: PROCESS_SOCKET_OUT_EVENT_TEST_001
  * @tc.desc: process socket out event test
  * @tc.type: FUNC

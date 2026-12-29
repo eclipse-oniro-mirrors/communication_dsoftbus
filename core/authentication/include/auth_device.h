@@ -38,7 +38,7 @@ int32_t AuthDeviceGetConnInfo(AuthHandle authHandle, AuthConnInfo *connInfo);
 int32_t AuthDeviceGetServerSide(int64_t authId, bool *isServer);
 int32_t AuthDeviceGetDeviceUuid(int64_t authId, char *uuid, uint16_t size);
 int32_t AuthDeviceGetVersion(int64_t authId, SoftBusVersion *version);
-void AuthDeviceNotTrust(const char *udid);
+void AuthDeviceNotTrust(const char *udid, int32_t localUserId);
 int32_t AuthDirectOnlineCreateAuthManager(int64_t authSeq, const AuthSessionInfo *info);
 int32_t AuthDeviceOpenConn(const AuthConnInfo *info, uint32_t requestId, const AuthConnCallback *callback);
 void AuthDeviceCloseConn(AuthHandle authHandle);

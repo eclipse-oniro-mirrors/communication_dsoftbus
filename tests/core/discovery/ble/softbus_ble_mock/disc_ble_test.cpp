@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include <atomic>
 #include <fstream>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -23,6 +24,7 @@
 #include "disc_ble.h"
 #include "disc_ble_utils.h"
 #include "disc_log.h"
+#include "g_enhance_disc_func.h"
 #include "message_handler.h"
 #include "securec.h"
 #include "softbus_error_code.h"
@@ -95,7 +97,7 @@ static SubscribeOption GetSubscribeOptionForCastPlus()
     return option;
 }
 
-static SubscribeOption GetSubscribeOptionForCastPlusGetHandle(const std::string custData)
+static SubscribeOption GetSubscribeOptionForCastPlusGetHandle(const std::string &custData)
 {
     SubscribeOption option {};
     option.freq = LOW;
@@ -302,6 +304,156 @@ HWTEST_F(DiscBleTest, StartActiveDiscovery003, TestSize.Level1)
     DISC_LOGI(DISC_TEST, "StartActiveDiscovery003 end ----");
 }
 
+static constexpr int32_t HML_TEST_DEVICE_TYPE = 7;
+static constexpr int32_t HML_TEST_CHANNEL_ID = 3;
+static constexpr int32_t START_ACTION_WAIT_MS = 1000;
+static std::atomic<bool> g_startActionCalled = false;
+static std::atomic<int32_t> g_capturedDevice = -1;
+static std::atomic<int32_t> g_capturedChannel = -1;
+
+static int32_t CaptureStartActionPreLinkOk(int32_t device, int32_t channel)
+{
+    if (device == 0 && channel == 0) {
+        return SOFTBUS_OK;
+    }
+    if (!g_startActionCalled) {
+        g_startActionCalled = true;
+        g_capturedDevice = device;
+        g_capturedChannel = channel;
+    }
+    return SOFTBUS_OK;
+}
+
+static int32_t CaptureStartActionPreLinkErr(int32_t device, int32_t channel)
+{
+    if (device == 0 && channel == 0) {
+        return SOFTBUS_INVALID_PARAM;
+    }
+    if (!g_startActionCalled) {
+        g_startActionCalled = true;
+        g_capturedDevice = device;
+        g_capturedChannel = channel;
+    }
+    return SOFTBUS_INVALID_PARAM;
+}
+
+static void ResetStartActionCapture()
+{
+    g_startActionCalled = false;
+    g_capturedDevice = -1;
+    g_capturedChannel = -1;
+}
+
+/*
+ * @tc.name: StartActiveDiscoveryHmlActionParam001
+ * @tc.desc: start active discovery with HML preLinkType and deviceType/channelId in capabilityData,
+ *           verify the action start param is passed to the registered enhance function
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, StartActiveDiscoveryHmlActionParam001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryHmlActionParam001 begin ----");
+    NiceMock<BleMock> bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    BleMock::TurnOnBt();
+
+    ResetStartActionCapture();
+    DiscEnhanceFuncList *enhanceList = DiscEnhanceFuncListGet();
+    ASSERT_NE(enhanceList, nullptr);
+    enhanceList->distDiscoveryStartActionPreLink = CaptureStartActionPreLinkOk;
+
+    std::string capData = R"({"castPlus":"1122","extCustData":"1122","preLinkType":"HML",)"
+        R"("deviceType":7,"channelId":3})";
+    SubscribeOption option = GetSubscribeOptionForCastPlusGetHandle(capData);
+    EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_OK);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(START_ACTION_WAIT_MS));
+    EXPECT_TRUE(g_startActionCalled.load());
+    EXPECT_EQ(g_capturedDevice.load(), HML_TEST_DEVICE_TYPE);
+    EXPECT_EQ(g_capturedChannel.load(), HML_TEST_CHANNEL_ID);
+
+    EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+    enhanceList->distDiscoveryStartActionPreLink = nullptr;
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryHmlActionParam001 end ----");
+}
+
+/*
+ * @tc.name: StartActiveDiscoveryPreLinkNotHml001
+ * @tc.desc: start active discovery with non-HML preLinkType, action pre-link should not be started
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, StartActiveDiscoveryPreLinkNotHml001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryPreLinkNotHml001 begin ----");
+    NiceMock<BleMock> bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    BleMock::TurnOnBt();
+
+    ResetStartActionCapture();
+    DiscEnhanceFuncList *enhanceList = DiscEnhanceFuncListGet();
+    ASSERT_NE(enhanceList, nullptr);
+    enhanceList->distDiscoveryStartActionPreLink = CaptureStartActionPreLinkOk;
+
+    std::string capData = R"({"castPlus":"1122","extCustData":"1122","preLinkType":"P2P"})";
+    SubscribeOption option = GetSubscribeOptionForCastPlusGetHandle(capData);
+    EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_OK);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(START_ACTION_WAIT_MS));
+    EXPECT_FALSE(g_startActionCalled.load());
+
+    EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+    enhanceList->distDiscoveryStartActionPreLink = nullptr;
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryPreLinkNotHml001 end ----");
+}
+
+/*
+ * @tc.name: StartActiveDiscoveryHmlStubErr001
+ * @tc.desc: start active discovery with HML preLinkType while the registered enhance function
+ *           returns an error, process should not crash
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, StartActiveDiscoveryHmlStubErr001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryHmlStubErr001 begin ----");
+    NiceMock<BleMock> bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    BleMock::TurnOnBt();
+
+    ResetStartActionCapture();
+    DiscEnhanceFuncList *enhanceList = DiscEnhanceFuncListGet();
+    ASSERT_NE(enhanceList, nullptr);
+    enhanceList->distDiscoveryStartActionPreLink = CaptureStartActionPreLinkErr;
+
+    std::string capData = R"({"castPlus":"1122","extCustData":"1122","preLinkType":"HML",)"
+        R"("deviceType":7,"channelId":3})";
+    SubscribeOption option = GetSubscribeOptionForCastPlusGetHandle(capData);
+    EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_OK);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(START_ACTION_WAIT_MS));
+    EXPECT_TRUE(g_startActionCalled.load());
+    EXPECT_EQ(g_capturedDevice.load(), HML_TEST_DEVICE_TYPE);
+    EXPECT_EQ(g_capturedChannel.load(), HML_TEST_CHANNEL_ID);
+
+    EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+    enhanceList->distDiscoveryStartActionPreLink = nullptr;
+    DISC_LOGI(DISC_TEST, "StartActiveDiscoveryHmlStubErr001 end ----");
+}
+
 /*
  * @tc.name: UpdateLocalDeviceInfo001
  * @tc.desc: update local device info
@@ -470,6 +622,55 @@ HWTEST_F(DiscBleTest, StartActivePublish001, TestSize.Level1)
     EXPECT_EQ(bleMock.GetAsyncAdvertiseResult(), true);
 
     DISC_LOGI(DISC_TEST, "StartActivePublish001 end ----");
+}
+
+/*
+ * @tc.name: StartActivePublishWithOversizedCapData001
+ * @tc.desc: start active publish with oversized capabilityData fails without residue
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, StartActivePublishWithOversizedCapData001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "StartActivePublishWithOversizedCapData001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    // clean up the castplus publish left running by StartActivePublish001 so
+    // this case starts from a known clean state
+    PublishOption cleanOption = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->Unpublish(&cleanOption), SOFTBUS_OK);
+    BleMock::WaitForBleMockSafeDestruction();
+
+    // capabilityData longer than MAX_CAPABILITYDATA_LEN makes the prepare copy fail,
+    // the registration must fail cleanly and no advertising should start
+    PublishOption badOption = GetPublishOptionForCastPlus();
+    std::string oversizedData(MAX_CAPABILITYDATA_LEN + 1, 'x');
+    badOption.capabilityData = reinterpret_cast<uint8_t *>(oversizedData.data());
+    badOption.dataLen = oversizedData.length();
+    EXPECT_NE(g_interface->mediumInterface->Publish(&badOption), SOFTBUS_OK);
+    EXPECT_EQ(bleMock.GetAsyncAdvertiseResult(), false);
+
+    // no residue: a subsequent valid publish registers and advertises normally
+    PublishOption validOption = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->Publish(&validOption), SOFTBUS_OK);
+    EXPECT_EQ(bleMock.GetAsyncAdvertiseResult(), true);
+
+    // register the same capability again without unregistering first:
+    // the second registration reuses the capability slot (count 1->2, old buffer replaced)
+    EXPECT_EQ(g_interface->mediumInterface->Publish(&validOption), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    // clean teardown: two registrations need two unregistrations to release the capability
+    EXPECT_EQ(g_interface->mediumInterface->Unpublish(&validOption), SOFTBUS_OK);
+    EXPECT_EQ(g_interface->mediumInterface->Unpublish(&validOption), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    BleMock::WaitForBleMockSafeDestruction();
+
+    DISC_LOGI(DISC_TEST, "StartActivePublishWithOversizedCapData001 end ----");
 }
 
 /*
@@ -2078,5 +2279,194 @@ HWTEST_F(DiscBleTest, DiscBleDeInit001, TestSize.Level1)
     DiscSoftBusBleDeinit();
     EXPECT_EQ(BleMock::IsDeInitSuccess(), true);
     DISC_LOGI(DISC_TEST, "DiscBleDeInit001 end ----");
+}
+
+/*
+ * @tc.name: BtStateOffPublish001
+ * @tc.desc: publish/subscribe while bluetooth is off should return SOFTBUS_BLUETOOTH_OFF
+ * @tc.type: FUNC
+ * @tc.require: ProcessBleDiscFunc bluetooth off branch
+ */
+HWTEST_F(DiscBleTest, BtStateOffPublish001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "BtStateOffPublish001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    PublishOption option = GetPublishOptionForCastPlus();
+    int32_t ret = g_interface->mediumInterface->Publish(&option);
+    EXPECT_EQ(ret, SOFTBUS_BLUETOOTH_OFF);
+
+    SubscribeOption subscribeOption = GetSubscribeOptionForCastPlus();
+    ret = g_interface->mediumInterface->StartAdvertise(&subscribeOption);
+    EXPECT_EQ(ret, SOFTBUS_BLUETOOTH_OFF);
+
+    BleMock::TurnOnBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "BtStateOffPublish001 end ----");
+}
+
+static bool CopyAdvPacket(uint8_t *dst, uint32_t dstLen, const uint8_t *src, uint32_t srcLen)
+{
+    if (dst == nullptr || src == nullptr || srcLen == 0 || srcLen > dstLen) {
+        return false;
+    }
+    if (memset_s(dst, dstLen, 0, dstLen) != EOK || memcpy_s(dst, dstLen, src, srcLen) != EOK) {
+        return false;
+    }
+    return true;
+}
+
+static bool SetAdvPacketByte(uint8_t *dst, uint32_t dstLen, uint32_t pos, uint8_t value)
+{
+    if (dst == nullptr || pos >= dstLen) {
+        return false;
+    }
+    dst[pos] = value;
+    return true;
+}
+
+/*
+ * @tc.name: HeartBitConPacket001
+ * @tc.desc: con packet with heart bit flag should be discarded silently
+ * @tc.type: FUNC
+ * @tc.require: ProcessDistributePacket heart bit branch
+ */
+HWTEST_F(DiscBleTest, HeartBitConPacket001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "HeartBitConPacket001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    uint8_t advData[sizeof(BleMock::activeDiscoveryAdvData)];
+    ASSERT_TRUE(CopyAdvPacket(advData, sizeof(advData), BleMock::activeDiscoveryAdvData,
+        sizeof(BleMock::activeDiscoveryAdvData)));
+    ASSERT_TRUE(SetAdvPacketByte(advData, sizeof(advData), 2, 0xB0));
+    ASSERT_NE(BleMock::scanListener, nullptr);
+    ASSERT_NE(BleMock::scanListener->OnReportScanDataCallback, nullptr);
+    BroadcastReportInfo reportInfo = {};
+    reportInfo.packet.bcData.id = SERVICE_UUID;
+    reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+    reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+    reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+    reportInfo.packet.bcData.payload = advData;
+    reportInfo.packet.bcData.payloadLen = sizeof(advData);
+    reportInfo.packet.rspData.payload = BleMock::activeDiscoveryRspData;
+    reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activeDiscoveryRspData);
+    DiscBleTest::g_foundDeviceInfo = DeviceInfo {};
+    BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo);
+    /* the heart bit packet is discarded and no device is reported */
+    EXPECT_EQ(DiscBleTest::g_foundDeviceInfo.devId[0], '\0');
+
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "HeartBitConPacket001 end ----");
+}
+
+/*
+ * @tc.name: IgnoreOtherBusinessPacket001
+ * @tc.desc: packet whose business byte is not distribute business should be ignored
+ * @tc.type: FUNC
+ * @tc.require: BleScanResultCallback ignore other business branch
+ */
+HWTEST_F(DiscBleTest, IgnoreOtherBusinessPacket001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "IgnoreOtherBusinessPacket001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    uint8_t advData[sizeof(BleMock::activePublishAdvData)];
+    ASSERT_TRUE(CopyAdvPacket(advData, sizeof(advData), BleMock::activePublishAdvData,
+        sizeof(BleMock::activePublishAdvData)));
+    ASSERT_TRUE(SetAdvPacketByte(advData, sizeof(advData), 1, 0x99));
+    ASSERT_NE(BleMock::scanListener, nullptr);
+    ASSERT_NE(BleMock::scanListener->OnReportScanDataCallback, nullptr);
+    BroadcastReportInfo reportInfo = {};
+    reportInfo.packet.bcData.id = SERVICE_UUID;
+    reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+    reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+    reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+    reportInfo.packet.bcData.payload = advData;
+    reportInfo.packet.bcData.payloadLen = sizeof(advData);
+    reportInfo.packet.rspData.payload = BleMock::activePublishRspData;
+    reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activePublishRspData);
+    DiscBleTest::g_foundDeviceInfo = DeviceInfo {};
+    BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo);
+    /* other business packets are ignored and no device is reported */
+    EXPECT_EQ(DiscBleTest::g_foundDeviceInfo.devId[0], '\0');
+
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "IgnoreOtherBusinessPacket001 end ----");
+}
+
+/*
+ * @tc.name: ScanListenerIdMismatch001
+ * @tc.desc: scan callback with mismatched listener id should be rejected
+ * @tc.type: FUNC
+ * @tc.require: BleScanResultCallback listener id mismatch branch
+ */
+HWTEST_F(DiscBleTest, ScanListenerIdMismatch001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "ScanListenerIdMismatch001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    ASSERT_NE(BleMock::scanListener, nullptr);
+    ASSERT_NE(BleMock::scanListener->OnReportScanDataCallback, nullptr);
+    BroadcastReportInfo reportInfo = {};
+    reportInfo.packet.bcData.id = SERVICE_UUID;
+    reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+    reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+    reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+    reportInfo.packet.bcData.payload = BleMock::activePublishAdvData;
+    reportInfo.packet.bcData.payloadLen = sizeof(BleMock::activePublishAdvData);
+    reportInfo.packet.rspData.payload = BleMock::activePublishRspData;
+    reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activePublishRspData);
+    DiscBleTest::g_foundDeviceInfo = DeviceInfo {};
+    BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID + 1, &reportInfo);
+    /* a mismatched listener id is rejected and no device is reported */
+    EXPECT_EQ(DiscBleTest::g_foundDeviceInfo.devId[0], '\0');
+
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "ScanListenerIdMismatch001 end ----");
 }
 } // namespace OHOS

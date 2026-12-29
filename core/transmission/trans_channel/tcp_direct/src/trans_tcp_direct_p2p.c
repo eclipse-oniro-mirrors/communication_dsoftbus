@@ -21,9 +21,9 @@
 #include "auth_interface.h"
 #include "bus_center_event.h"
 #include "bus_center_manager.h"
-#include "g_enhance_auth_func_pack.h"
-#include "g_enhance_lnn_func_pack.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_auth_func.h"
+#include "g_enhance_lnn_func.h"
+#include "g_enhance_trans_func.h"
 #include "legacy/softbus_adapter_hitrace.h"
 #include "lnn_bus_center_ipc.h"
 #include "lnn_distributed_net_ledger.h"
@@ -1451,6 +1451,7 @@ static int32_t BuildSessionConn(const AppInfo *appInfo, SessionConn **conn)
     }
     (*conn)->appInfo.fastTransData = NULL;
     (*conn)->appInfo.fastTransDataSize = 0;
+    (*conn)->appInfo.myData.channelId = (*conn)->channelId;
     return SOFTBUS_OK;
 }
 
@@ -1556,6 +1557,9 @@ static void TransStopP2pListenerHandle(const LnnEventBasicInfo *info)
     }
     LnnHaLeaveMetaNodeEvent *leaveInfo = (LnnHaLeaveMetaNodeEvent *)info;
     StopP2pListenerByRemoteUuid(leaveInfo->metaNodeId);
+    if (strlen(leaveInfo->uuid) != 0) {
+        StopP2pListenerByRemoteUuid(leaveInfo->uuid);
+    }
 }
 
 int32_t P2pDirectChannelInit(void)

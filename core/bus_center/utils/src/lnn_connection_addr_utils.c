@@ -29,7 +29,8 @@
 
 static __thread char g_printAddr[LNN_MAX_PRINT_ADDR_LEN] = { 0 };
 
-SOFTBUS_VISIBILITY bool LnnIsSameConnectionAddr(const ConnectionAddr *addr1, const ConnectionAddr *addr2, bool isShort)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnIsSameConnectionAddr(
+    const ConnectionAddr *addr1, const ConnectionAddr *addr2, bool isShort)
 {
     if (addr1 == NULL || addr2 == NULL) {
         LNN_LOGD(LNN_STATE, "addr1 or addr2 is null");
@@ -64,7 +65,7 @@ SOFTBUS_VISIBILITY bool LnnIsSameConnectionAddr(const ConnectionAddr *addr1, con
     return false;
 }
 
-SOFTBUS_VISIBILITY bool LnnConvertAddrToOption(const ConnectionAddr *addr, ConnectOption *option)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnConvertAddrToOption(const ConnectionAddr *addr, ConnectOption *option)
 {
     if (addr == NULL || option == NULL) {
         LNN_LOGW(LNN_STATE, "addr or option is null");
@@ -157,7 +158,7 @@ bool LnnConvertOptionToAddr(ConnectionAddr *addr, const ConnectOption *option,
     return false;
 }
 
-SOFTBUS_VISIBILITY DiscoveryType LnnConvAddrTypeToDiscType(ConnectionAddrType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT DiscoveryType LnnConvAddrTypeToDiscType(ConnectionAddrType type)
 {
     if (type == CONNECTION_ADDR_WLAN || type == CONNECTION_ADDR_ETH) {
         return DISCOVERY_TYPE_WIFI;
@@ -176,7 +177,7 @@ SOFTBUS_VISIBILITY DiscoveryType LnnConvAddrTypeToDiscType(ConnectionAddrType ty
     }
 }
 
-SOFTBUS_VISIBILITY ConnectionAddrType LnnDiscTypeToConnAddrType(DiscoveryType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT ConnectionAddrType LnnDiscTypeToConnAddrType(DiscoveryType type)
 {
     switch (type) {
         case DISCOVERY_TYPE_WIFI:
@@ -215,7 +216,8 @@ static bool ConvertAddrToAuthConnInfoForSession(const ConnectionAddr *addr, Auth
     return true;
 }
 
-SOFTBUS_VISIBILITY bool LnnConvertAddrToAuthConnInfo(const ConnectionAddr *addr, AuthConnInfo *connInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnConvertAddrToAuthConnInfo(
+    const ConnectionAddr *addr, AuthConnInfo *connInfo)
 {
     if (addr == NULL || connInfo == NULL) {
         LNN_LOGW(LNN_STATE, "addr or connInfo is null");
@@ -258,7 +260,8 @@ SOFTBUS_VISIBILITY bool LnnConvertAddrToAuthConnInfo(const ConnectionAddr *addr,
     return false;
 }
 
-SOFTBUS_VISIBILITY bool LnnConvertAuthConnInfoToAddr(ConnectionAddr *addr, const AuthConnInfo *connInfo,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool LnnConvertAuthConnInfoToAddr(
+    ConnectionAddr *addr, const AuthConnInfo *connInfo,
     ConnectionAddrType hintType)
 {
     if (addr == NULL || connInfo == NULL) {
@@ -347,7 +350,7 @@ bool LnnIsConnectionAddrInvalid(const ConnectionAddr *addr)
     return false;
 }
 
-SOFTBUS_VISIBILITY const char *LnnPrintConnectionAddr(const ConnectionAddr *addr)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT const char *LnnPrintConnectionAddr(const ConnectionAddr *addr)
 {
     int32_t ret = 0;
     char *anonyIp = NULL;

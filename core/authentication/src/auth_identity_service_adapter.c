@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -27,14 +27,17 @@
 #include "softbus_adapter_json.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_def.h"
+#include "auth_session_json.h"
+#include "lnn_network_manager.h"
+
+#define HC_ISSUER_APP_ACCOUNT 2
+#define HC_CRED_TYPE_RELATED_ACCOUNT 1
+#define HC_PROOF_TYPE_PSK 2
 
 #define FIELD_AUTHORIZED_SCOPE "authorizedScope"
 #define AUTH_APPID "softbus_auth"
 #define SCOPE_USER 2
 #define INT32_T_TO_STRING_MAX_LEN 21
-#define HC_ISSUER_APP_ACCOUNT 2
-#define HC_CRED_TYPE_RELATED_ACCOUNT 1
-#define HC_PROOF_TYPE_PSK 2
 
 static char *IdServiceGenerateQueryParam(const char *udidHash, const char *accountHash, bool isSameAccount)
 {
@@ -64,7 +67,20 @@ static char *IdServiceGenerateQueryParam(const char *udidHash, const char *accou
     return data;
 }
 
-static char *IdServiceGenerateQueryParamByCredType(int32_t peerUserId, const char *udidHash, SoftbusCredType credType)
+static bool TryAddPeerAccountId(cJSON *msg, const char *peerAccountId)
+{
+    if (peerAccountId == NULL || peerAccountId[0] == '\0') {
+        return true;
+    }
+    if (!AddStringToJsonObject(msg, FIELD_USER_ID, peerAccountId)) {
+        AUTH_LOGE(AUTH_HICHAIN, "add peerAccountId fail");
+        return false;
+    }
+    return true;
+}
+
+static char *IdServiceGenerateQueryParamByCredType(int32_t peerUserId, const char *udidHash,
+    SoftbusCredType credType, const char *peerAccountId)
 {
     char peerUserIdString[INT32_T_TO_STRING_MAX_LEN] = {0};
     if (sprintf_s(peerUserIdString, INT32_T_TO_STRING_MAX_LEN, "%d", peerUserId) == -1) {
@@ -95,14 +111,14 @@ static char *IdServiceGenerateQueryParamByCredType(int32_t peerUserId, const cha
     }
     if (!AddStringToJsonObject(msg, FIELD_DEVICE_ID_HASH, udidHash) ||
         !AddNumberToJsonObject(msg, FIELD_CRED_TYPE, credType) ||
-        (credType == ACCOUNT_UNRELATED && !AddStringToJsonObject(msg, FIELD_PEER_USER_SPACE_ID, peerUserIdString))) {
+        (credType == ACCOUNT_UNRELATED && !AddStringToJsonObject(msg, FIELD_PEER_USER_SPACE_ID, peerUserIdString)) ||
+        !TryAddPeerAccountId(msg, peerAccountId)) {
         AUTH_LOGE(AUTH_HICHAIN, "add json object fail");
         cJSON_Delete(msg);
         return NULL;
     }
 
     AUTH_LOGD(AUTH_HICHAIN, "hichain identity service cred type=%{public}d", credType);
-
     char *data = cJSON_PrintUnformatted(msg);
     if (data == NULL) {
         AUTH_LOGE(AUTH_HICHAIN, "json transform unformatted fail");
@@ -120,6 +136,55 @@ static const CredManager *IdServiceGetCredMgrInstance()
     }
 
     return GetCredMgrInstance();
+}
+
+static bool IsAppLevelSameAccountCredId(int32_t userId, const char *credId)
+{
+    const CredManager *credManger = IdServiceGetCredMgrInstance();
+    AUTH_CHECK_AND_RETURN_RET_LOGE(credManger != NULL, SOFTBUS_AUTH_GET_CRED_INSTANCE_FAIL,
+        AUTH_HICHAIN, "hichain identity service not initialized");
+    char *credInfo = NULL;
+    int32_t ret = credManger->queryCredInfoByCredId(userId, credId, &credInfo);
+    if (ret != HC_SUCCESS) {
+        uint32_t authErrCode = 0;
+        (void)GetSoftbusHichainAuthErrorCode((uint32_t)ret, &authErrCode);
+        AUTH_LOGE(AUTH_HICHAIN,
+            "hichain identity service quere credential info fail, err=%{public}d, authErrCode=%{public}d",
+            ret, authErrCode);
+        return false;
+    }
+    cJSON *credInfoJson = CreateJsonObjectFromString(credInfo);
+    IdServiceDestroyCredentialList(&credInfo);
+    if (credInfoJson == NULL) {
+        AUTH_LOGE(AUTH_HICHAIN, "create json fail");
+        return false;
+    }
+    int32_t issuer = -1;
+    if (!GetJsonObjectInt32Item(credInfoJson, FIELD_ISSUER, &issuer)) {
+        AUTH_LOGE(AUTH_HICHAIN, "issuer not found");
+        cJSON_Delete(credInfoJson);
+        return false;
+    }
+    int32_t credType = -1;
+    if (!GetJsonObjectInt32Item(credInfoJson, FIELD_CRED_TYPE, &credType)) {
+        AUTH_LOGE(AUTH_HICHAIN, "cred type not found");
+        cJSON_Delete(credInfoJson);
+        return false;
+    }
+    int32_t proofType = -1;
+    if (!GetJsonObjectInt32Item(credInfoJson, FIELD_PROOF_TYPE, &proofType)) {
+        AUTH_LOGE(AUTH_HICHAIN, "proof type not found");
+        cJSON_Delete(credInfoJson);
+        return false;
+    }
+    cJSON_Delete(credInfoJson);
+    AUTH_LOGI(AUTH_HICHAIN, "issuer:%{public}d, credType:%{public}d, proofType:%{public}d",
+        issuer, credType, proofType);
+    if (issuer == HC_ISSUER_APP_ACCOUNT &&
+        credType == HC_CRED_TYPE_RELATED_ACCOUNT && proofType == HC_PROOF_TYPE_PSK) {
+        return true;
+    }
+    return false;
 }
 
 static const CredAuthManager *IdServiceGetCredAuthInstance()
@@ -192,8 +257,7 @@ static int32_t QueryCredentialFailedLog(int32_t errorRet)
 }
 
 SOFTBUS_VISIBILITY int32_t AuthIdServiceQueryCredential(int32_t peerUserId, const char *udidHash,
-    const char *accountidHash,
-    bool isSameAccount, char **credList)
+    const char *accountidHash, bool isSameAccount, char **credList)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(udidHash != NULL && accountidHash != NULL && credList != NULL,
         SOFTBUS_INVALID_PARAM, AUTH_HICHAIN, "invalid param");
@@ -202,7 +266,7 @@ SOFTBUS_VISIBILITY int32_t AuthIdServiceQueryCredential(int32_t peerUserId, cons
         AUTH_HICHAIN, "hichain identity service not initialized");
     int32_t localUserId = JudgeDeviceTypeAndGetOsAccountIds();
     if (isSameAccount) {
-        char *authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, ACCOUNT_RELATED);
+        char *authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, ACCOUNT_RELATED, NULL);
         AUTH_CHECK_AND_RETURN_RET_LOGE(authParams != NULL, SOFTBUS_CREATE_JSON_ERR,
             AUTH_HICHAIN, "hichain identity service generate query parameter fail");
         int32_t ret = credManger->queryCredentialByParams(localUserId, authParams, credList);
@@ -213,7 +277,7 @@ SOFTBUS_VISIBILITY int32_t AuthIdServiceQueryCredential(int32_t peerUserId, cons
         return SOFTBUS_OK;
     }
 
-    char *authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, ACCOUNT_RELATED_APP);
+    char *authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, ACCOUNT_RELATED_APP, NULL);
     AUTH_CHECK_AND_RETURN_RET_LOGE(authParams != NULL, SOFTBUS_CREATE_JSON_ERR,
         AUTH_HICHAIN, "hichain identity service generate query parameter fail");
     int32_t ret = credManger->queryCredentialByParams(localUserId, authParams, credList);
@@ -221,7 +285,7 @@ SOFTBUS_VISIBILITY int32_t AuthIdServiceQueryCredential(int32_t peerUserId, cons
     if (ret != HC_SUCCESS || IsInvalidCredList(*credList)) {
         IdServiceDestroyCredentialList(credList);
         *credList = NULL;
-        authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, ACCOUNT_SHARED);
+        authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, ACCOUNT_SHARED, NULL);
         AUTH_CHECK_AND_RETURN_RET_LOGE(authParams != NULL, SOFTBUS_CREATE_JSON_ERR,
             AUTH_HICHAIN, "hichain identity service generate query parameter fail");
 
@@ -231,7 +295,7 @@ SOFTBUS_VISIBILITY int32_t AuthIdServiceQueryCredential(int32_t peerUserId, cons
     if (ret != HC_SUCCESS || IsInvalidCredList(*credList)) {
         IdServiceDestroyCredentialList(credList);
         *credList = NULL;
-        authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, ACCOUNT_UNRELATED);
+        authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, ACCOUNT_UNRELATED, NULL);
         AUTH_CHECK_AND_RETURN_RET_LOGE(authParams != NULL, SOFTBUS_CREATE_JSON_ERR,
             AUTH_HICHAIN, "hichain identity service generate query parameter fail");
         ret = credManger->queryCredentialByParams(localUserId, authParams, credList);
@@ -244,13 +308,14 @@ SOFTBUS_VISIBILITY int32_t AuthIdServiceQueryCredential(int32_t peerUserId, cons
 }
 
 SOFTBUS_VISIBILITY char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType,
-    const char *udidHash)
+    const char *udidHash, const char *peerAccountId)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(udidHash != NULL, NULL, AUTH_HICHAIN, "invalid param");
     const CredManager *credManager = IdServiceGetCredMgrInstance();
     AUTH_CHECK_AND_RETURN_RET_LOGE(credManager != NULL, NULL,
         AUTH_HICHAIN, "hichain identity service not initialized");
-    char *authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, (SoftbusCredType)credType);
+    char *authParams = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash,
+        (SoftbusCredType)credType, peerAccountId);
     AUTH_CHECK_AND_RETURN_RET_LOGE(authParams != NULL, NULL,
         AUTH_HICHAIN, "hichain identity service generate query parameter fail");
     AUTH_LOGI(AUTH_HICHAIN, "get credId by localUserId=%{public}d, peerUserId=%{public}d and credType=%{public}d",
@@ -350,7 +415,7 @@ int32_t IdServiceGetCredTypeByCredId(int32_t userId, const char *credId, int32_t
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY char *IdServiceGetCredIdFromCredList(int32_t userId, const char *credList)
+char *IdServiceGetCredIdFromCredList(int32_t userId, const char *credList)
 {
     if (credList == NULL) {
         AUTH_LOGE(AUTH_HICHAIN, "parameter is null");
@@ -532,8 +597,8 @@ static int32_t GetCredInfoByUserIdAndCredId(int32_t userId, const char *credId, 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY
-bool IdServiceIsPotentialTrustedDevice(const char *shortUdidHash, const char *shortAccountIdHash, bool isSameAccount)
+SOFTBUS_VISIBILITY bool IdServiceIsPotentialTrustedDevice(const char *shortUdidHash, const char *shortAccountIdHash,
+    bool isSameAccount)
 {
     if (shortUdidHash == NULL || shortAccountIdHash == NULL) {
         AUTH_LOGE(AUTH_HICHAIN, "invalid param");
@@ -575,13 +640,19 @@ static bool IsLocalCredInfo(const char *udid)
     return strcmp(udid, localUdid) == 0;
 }
 
-static void IdServiceHandleCredAdd(const char *credInfo)
+static void IdServiceHandleCredAdd(const char *credId, const char *credInfo)
 {
     SoftBusCredInfo info;
     (void)memset_s(&info, sizeof(SoftBusCredInfo), 0, sizeof(SoftBusCredInfo));
     int32_t localDevTypeId = 0;
     if (GetCredInfoFromJson(credInfo, &info) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_HICHAIN, "get credential info from json fail");
+        return;
+    }
+    int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
+    if (IsAppLevelSameAccountCredId(userId, credId)) {
+        AUTH_LOGI(AUTH_HICHAIN, "midea cred add");
+        RestartCoapDiscovery();
         return;
     }
     if (IsLocalCredInfo(info.udid)) {
@@ -593,11 +664,13 @@ static void IdServiceHandleCredAdd(const char *credInfo)
         AUTH_LOGI(AUTH_HICHAIN, "id service not start heartbeat");
         return;
     }
+#ifndef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
     if (LnnInsertSpecificTrustedDevInfo(info.udid) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_HICHAIN, "id service insert trust info fail");
         return;
     }
     LnnHbOnTrustedRelationIncreased(info.credIdType == ACCOUNT_SHARED ? AUTH_SHARE : AUTH_PEER_TO_PEER_GROUP);
+#endif
 }
 
 static int32_t IdServiceQueryCredentialByUdid(int32_t userId, const char *udid, char **credList)
@@ -641,7 +714,7 @@ static void OnCredAdd(const char *credId, const char *credInfo)
         AUTH_LOGE(AUTH_HICHAIN, "id service invalid param");
         return;
     }
-    IdServiceHandleCredAdd(credInfo);
+    IdServiceHandleCredAdd(credId, credInfo);
 }
 
 static void OnCredDelete(const char *credId, const char *credInfo)
@@ -658,7 +731,7 @@ static void OnCredUpdate(const char *credId, const char *credInfo)
         AUTH_LOGE(AUTH_HICHAIN, "id service invalid param");
         return;
     }
-    IdServiceHandleCredAdd(credInfo);
+    IdServiceHandleCredAdd(credId, credInfo);
 }
 
 static CredChangeListener g_regCredChangeListener = {
@@ -742,4 +815,43 @@ void IdServiceUnRegCredMgr(void)
         credManager->unregisterChangeListener(AUTH_APPID) != SOFTBUS_OK) {
         AUTH_LOGE(AUTH_HICHAIN, "id service reg cred change fail");
     }
+}
+
+bool IsAppLevelSameAccountTrusted(void)
+{
+    const CredManager *credManger = IdServiceGetCredMgrInstance();
+    if (credManger == NULL) {
+        AUTH_LOGE(AUTH_HICHAIN, "hichain identity service not initialized");
+        return false;
+    }
+    int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
+    char localUdidHash[SHA_256_HEX_HASH_LEN] = { 0 };
+    if (GetLocalUdidShortHash(localUdidHash) != SOFTBUS_OK) {
+        AUTH_LOGE(AUTH_FSM, "get local udid short hash fail");
+        return false;
+    }
+    char *authParams = IdServiceGenerateQueryParamByCredType(userId, localUdidHash, ACCOUNT_RELATED_APP, NULL);
+    if (authParams == NULL) {
+        AUTH_LOGE(AUTH_HICHAIN, "hichain identity service generate query parameter fail");
+        return false;
+    }
+    char *credList = NULL;
+    int32_t ret = credManger->queryCredentialByParams(userId, authParams, &credList);
+    cJSON_free(authParams);
+    if (ret != HC_SUCCESS) {
+        IdServiceDestroyCredentialList(&credList);
+        uint32_t authErrCode = 0;
+        (void)GetSoftbusHichainAuthErrorCode((uint32_t)ret, &authErrCode);
+        AUTH_LOGE(AUTH_HICHAIN,
+            "hichain identity service query credential list fail err=%{public}d, authErrCode=%{public}d",
+            ret, authErrCode);
+        return false;
+    }
+    if (IsInvalidCredList(credList)) {
+        IdServiceDestroyCredentialList(&credList);
+        AUTH_LOGE(AUTH_HICHAIN, "not found midea cred");
+        return false;
+    }
+    IdServiceDestroyCredentialList(&credList);
+    return true;
 }

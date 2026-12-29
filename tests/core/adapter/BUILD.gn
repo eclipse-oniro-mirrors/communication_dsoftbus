@@ -17,6 +17,10 @@ import("../../../dsoftbus.gni")
 module_output_path = "dsoftbus/soft_bus/core"
 dsoftbus_root_path = "../../.."
 
+ability_adapter_support = is_standard_system &&
+  (!defined(global_parts_info) ||
+   defined(global_parts_info.resourceschedule_device_standby))
+
 ohos_unittest("LnnKVAdapterTest") {
   module_out_path = module_output_path
   sanitize = {
@@ -158,8 +162,15 @@ ohos_unittest("AdapterDsoftbusRsaCryptoTest") {
       "googletest:gtest_main",
       "hilog:libhilog",
       "huks:libhukssdk",
-      "openssl:libcrypto_shared",
     ]
+    if (dsoftbus_feature_encrypt == 1) {
+      external_deps += [ "openssl:libcrypto_shared" ]
+    } else if (dsoftbus_feature_encrypt == 2) {
+      external_deps += [
+        "openhitls:openhitls_bsl",
+        "openhitls:openhitls_crypto",
+      ]
+    }
   } else {
     external_deps = [
       "c_utils:utils",
@@ -412,6 +423,60 @@ ohos_unittest("LnnSaStatusMonitorTest") {
   }
 }
 
+ohos_unittest("LnnNetlinkMonitorTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "$dsoftbus_root_path/tests/core/adapter/unittest/lnn_netlink_monitor_mock.cpp",
+    "$dsoftbus_root_path/tests/core/adapter/unittest/lnn_netlink_monitor_test.cpp",
+  ]
+
+  include_dirs = [
+    "$dsoftbus_dfx_path/interface/include",
+    "$dsoftbus_dfx_path/interface/include/form",
+    "$dsoftbus_dfx_path/interface/include/legacy",
+    "$dsoftbus_root_path/adapter/common/bus_center/include",
+    "$dsoftbus_root_path/adapter/common/bus_center/network",
+    "$dsoftbus_root_path/adapter/common/include",
+    "$dsoftbus_root_path/adapter/common/include/OS_adapter_define/linux",
+    "$dsoftbus_root_path/adapter/common/net/wifi/include",
+    "$dsoftbus_root_path/core/bus_center/interface",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_buscenter/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
+    "$dsoftbus_root_path/core/bus_center/monitor/include",
+    "$dsoftbus_root_path/core/bus_center/service/include",
+    "$dsoftbus_root_path/core/common/include",
+    "$dsoftbus_root_path/core/connection/interface",
+    "$dsoftbus_root_path/core/connection/manager",
+    "$dsoftbus_root_path/core/discovery/interface",
+    "$dsoftbus_root_path/core/discovery/manager/include",
+    "$dsoftbus_root_path/interfaces/kits/adapter",
+    "$dsoftbus_root_path/interfaces/kits/bus_center",
+    "$dsoftbus_root_path/interfaces/kits/common",
+    "$dsoftbus_root_path/interfaces/kits/connect",
+    "$dsoftbus_root_path/interfaces/kits/disc",
+    "$dsoftbus_root_path/interfaces/kits/discovery",
+    "$dsoftbus_root_path/interfaces/kits/lnn",
+    "$dsoftbus_root_path/interfaces/inner_kits/lnn",
+    "$dsoftbus_root_path/tests/core/adapter/unittest",
+    "unittest",
+  ]
+
+  deps = [
+    "$dsoftbus_dfx_path:softbus_dfx",
+  ]
+
+  external_deps = [
+    "googletest:gmock",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+  ]
+}
+
 ohos_unittest("LnnUsbAdapterTest") {
   module_out_path = module_output_path
   sanitize = {
@@ -485,14 +550,96 @@ ohos_unittest("WrapperBrInterfaceTest") {
   deps += dsoftbus_log_label_deps
 }
 
+if (ability_adapter_support) {
+  ohos_unittest("AbilityAdapterTest") {
+    module_out_path = module_output_path
+    sanitize = {
+      cfi = true
+      cfi_cross_dso = true
+      debug = false
+    }
+    sources = [
+      "unittest/ability_adapter_test.cpp",
+    ]
+
+    include_dirs = [
+      "$dsoftbus_dfx_path/interface/include",
+      "$dsoftbus_root_path/core/bus_center/lnn/decision_center/adapter/ability_adapter",
+      "$dsoftbus_root_path/core/common/include",
+      "unittest",
+    ]
+
+    deps = [
+      "$dsoftbus_dfx_path:softbus_dfx",
+      "$dsoftbus_root_path/core/common:softbus_utils",
+      "$dsoftbus_root_path/core/frame:softbus_server_test",
+      "$dsoftbus_root_path/sdk:softbus_client",
+    ]
+    deps += dsoftbus_log_label_deps
+
+    external_deps = [
+      "ability_base:configuration",
+      "ability_runtime:ability_manager",
+      "ability_runtime:ability_start_options",
+      "ability_runtime:app_manager",
+      "ability_runtime:extension_manager",
+      "bounds_checking_function:libsec_static",
+      "c_utils:utils",
+      "googletest:gmock",
+      "googletest:gtest_main",
+      "hilog:libhilog",
+      "init:libbegetutil",
+      "ipc:ipc_single",
+      "samgr:samgr_proxy",
+    ]
+  }
+}
+
+ohos_unittest("DsoftbusOtherTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [ "unittest/bus_center_adapter_test.cpp" ]
+
+  include_dirs = [
+    "$dsoftbus_root_path/adapter/common/include",
+    "$dsoftbus_root_path/core/adapter/bus_center/include",
+    "$dsoftbus_root_path/core/common/include",
+    "$dsoftbus_root_path/interfaces/kits/common",
+  ]
+
+  deps = [
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
+    "$dsoftbus_root_path/sdk:softbus_client",
+  ]
+  deps += dsoftbus_log_label_deps
+
+  external_deps = [
+    "bounds_checking_function:libsec_static",
+    "c_utils:utils",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+  ]
+}
+
 group("unittest") {
   testonly = true
 
   deps = [
     ":AdapterDsoftbusRsaCryptoTest",
+    ":DsoftbusOtherTest",
     ":LNNKvStoreLaunchListenerTest",
+    ":LnnNetlinkMonitorTest",
     ":LnnSaStatusMonitorTest",
   ]
+  if (ability_adapter_support) {
+    deps += [ ":AbilityAdapterTest" ]
+  }
   if (support_jsapi) {
     deps += [ ":WrapperBrInterfaceTest" ]
   }

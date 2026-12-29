@@ -27,7 +27,7 @@
 #include "auth_session_message.h"
 #include "bus_center_manager.h"
 #include "device_profile_listener.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_decision_db.h"
 #include "lnn_distributed_net_ledger_common.h"
 #include "lnn_heartbeat_ctrl.h"
@@ -91,6 +91,10 @@ public:
     virtual int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len) = 0;
     virtual int32_t LnnGetLocalNumInfo(InfoKey key, int32_t *info) = 0;
     virtual int32_t LnnDeleteSpecificTrustedDevInfo(const char *udid) = 0;
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    virtual int32_t LnnDeleteSpecificTrustedDevInfoByUser(const char *udid, int32_t userId) = 0;
+    virtual int32_t LnnDeleteSpecificTrustedDevInfoAllUser(const char *udid) = 0;
+#endif
     virtual int32_t JudgeDeviceTypeAndGetOsAccountIds(void) = 0;
     virtual void LnnHbOnTrustedRelationIncreased(int32_t groupType) = 0;
     virtual void LnnHbOnTrustedRelationReduced(void) = 0;
@@ -159,6 +163,10 @@ public:
     MOCK_METHOD3(LnnGetLocalStrInfo, int32_t(InfoKey, char *, uint32_t));
     MOCK_METHOD2(LnnGetLocalNumInfo, int32_t(InfoKey, int32_t *));
     MOCK_METHOD1(LnnDeleteSpecificTrustedDevInfo, int32_t(const char *));
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+    MOCK_METHOD2(LnnDeleteSpecificTrustedDevInfoByUser, int32_t(const char *, int32_t));
+    MOCK_METHOD1(LnnDeleteSpecificTrustedDevInfoAllUser, int32_t(const char *));
+#endif
     MOCK_METHOD0(JudgeDeviceTypeAndGetOsAccountIds, int32_t(void));
     MOCK_METHOD1(LnnHbOnTrustedRelationIncreased, void(int32_t));
     MOCK_METHOD0(LnnHbOnTrustedRelationReduced, void(void));

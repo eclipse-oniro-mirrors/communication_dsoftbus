@@ -20,8 +20,8 @@
 #include "anonymizer.h"
 #include "bus_center_decision_center.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_lnn_func.h"
+#include "g_enhance_trans_func.h"
 #include "lnn_bus_center_ipc.h"
 #include "lnn_connId_callback_manager.h"
 #include "lnn_distributed_net_ledger.h"
@@ -440,7 +440,7 @@ static void NotifyEvent(const LnnEventBasicInfo *info)
     SoftBusFree(handlesArray);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyDeviceVerified(const char *udid)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyDeviceVerified(const char *udid)
 {
     (void)udid;
     LNN_LOGI(LNN_EVENT, "exist device joining LNN, remove networkId update event");
@@ -470,7 +470,7 @@ static uint64_t GetNetworkIdUpdateTime()
     return delayTime;
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyOnlineState(bool isOnline, NodeBasicInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyOnlineState(bool isOnline, NodeBasicInfo *info)
 {
     LnnOnlineStateEventInfo eventInfo;
 
@@ -525,7 +525,7 @@ void LnnNotifyMigrate(bool isOnline, NodeBasicInfo *info)
     NotifyEvent((LnnEventBasicInfo *)&eventInfo);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyBasicInfoChanged(NodeBasicInfo *info, NodeBasicInfoType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyBasicInfoChanged(NodeBasicInfo *info, NodeBasicInfoType type)
 {
     if (info == NULL) {
         LNN_LOGW(LNN_EVENT, "info = null");
@@ -550,12 +550,12 @@ SOFTBUS_SYMBOL_EXPORT void LnnNotifyNodeStatusChanged(NodeStatus *info, NodeStat
     (void)PostNotifyNodeStatusMessage(NOTIFY_NODE_STATUS_CHANGED, (uint64_t)type, info);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyLocalNetworkIdChanged(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyLocalNetworkIdChanged(void)
 {
     (void)PostNotifyMessageDelay(NOTIFY_LOCAL_NETWORKID_UPDATE, 0);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyStateForSession(char *udid, int32_t retCode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyStateForSession(char *udid, int32_t retCode)
 {
     if (udid == NULL) {
         LNN_LOGE(LNN_EVENT, "udid is null");
@@ -564,7 +564,8 @@ SOFTBUS_VISIBILITY void LnnNotifyStateForSession(char *udid, int32_t retCode)
     (void)PostNotifyMessageWithUdid(NOTIFY_STATE_SESSION, udid, retCode);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyDeviceTrustedChange(int32_t type, const char *msg, uint32_t msgLen)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyDeviceTrustedChange(
+    int32_t type, const char *msg, uint32_t msgLen)
 {
     if (msg == NULL || msgLen == 0) {
         LNN_LOGE(LNN_EVENT, "msg is null");
@@ -573,13 +574,14 @@ SOFTBUS_VISIBILITY void LnnNotifyDeviceTrustedChange(int32_t type, const char *m
     PostNotifyDeviceTrustedChangeMessage(NOTIFY_DEVICE_TRUSTED_CHANGED, type, msg, msgLen);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyHichainProofException(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyHichainProofException(
     const char *proofInfo, uint32_t proofLen, uint16_t deviceTypeId, int32_t errCode)
 {
     (void)LnnIpcNotifyHichainProofException(proofInfo, proofLen, deviceTypeId, errCode);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyJoinResult(ConnectionAddr *addr, const char *networkId, int32_t retCode)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyJoinResult(
+    ConnectionAddr *addr, const char *networkId, int32_t retCode)
 {
     if (addr == NULL) {
         LNN_LOGW(LNN_EVENT, "addr or networkId = null!");
@@ -589,7 +591,7 @@ SOFTBUS_VISIBILITY void LnnNotifyJoinResult(ConnectionAddr *addr, const char *ne
     LnnIpcNotifyJoinResult(addr, sizeof(ConnectionAddr), networkId, retCode);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyLeaveResult(const char *networkId, int32_t retCode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyLeaveResult(const char *networkId, int32_t retCode)
 {
     if (networkId == NULL) {
         LNN_LOGW(LNN_EVENT, "networkId = null");
@@ -599,7 +601,8 @@ SOFTBUS_VISIBILITY void LnnNotifyLeaveResult(const char *networkId, int32_t retC
     LnnIpcNotifyLeaveResult(networkId, retCode);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyLnnRelationChanged(const char *udid, ConnectionAddrType type, uint8_t relation,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyLnnRelationChanged(
+    const char *udid, ConnectionAddrType type, uint8_t relation,
     bool isJoin)
 {
     LnnRelationChanedEventInfo info;
@@ -612,7 +615,8 @@ SOFTBUS_VISIBILITY void LnnNotifyLnnRelationChanged(const char *udid, Connection
     NotifyEvent((LnnEventBasicInfo *)&info);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyTimeSyncResult(const char *pkgName, int32_t pid, const TimeSyncResultInfo *info,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyTimeSyncResult(
+    const char *pkgName, int32_t pid, const TimeSyncResultInfo *info,
     int32_t retCode)
 {
     if (pkgName == NULL || info == NULL) {
@@ -623,7 +627,7 @@ SOFTBUS_VISIBILITY void LnnNotifyTimeSyncResult(const char *pkgName, int32_t pid
     LnnIpcNotifyTimeSyncResult(pkgName, pid, info, sizeof(TimeSyncResultInfo), retCode);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyWlanStateChangeEvent(void *state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyWlanStateChangeEvent(void *state)
 {
     if (state == NULL) {
         LNN_LOGE(LNN_EVENT, "state is empty");
@@ -641,7 +645,7 @@ SOFTBUS_VISIBILITY void LnnNotifyWlanStateChangeEvent(void *state)
     SoftBusFree(wifiState);
 }
 
-void LnnNotifyScreenStateChangeEvent(SoftBusScreenState state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyScreenStateChangeEvent(SoftBusScreenState state)
 {
     if (state < SOFTBUS_SCREEN_ON || state >= SOFTBUS_SCREEN_UNKNOWN) {
         LNN_LOGE(LNN_EVENT, "bad state=%{public}d", state);
@@ -662,7 +666,7 @@ void LnnNotifyMultiScreenStateChangeEvent(SoftBusMultiScreenState state, int64_t
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyBtStateChangeEvent(void *state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyBtStateChangeEvent(void *state)
 {
     SoftBusBtState *btState = (SoftBusBtState *)state;
     if (*btState < SOFTBUS_BLE_TURN_ON || *btState >= SOFTBUS_BT_UNKNOWN) {
@@ -675,7 +679,7 @@ SOFTBUS_VISIBILITY void LnnNotifyBtStateChangeEvent(void *state)
     SoftBusFree(btState);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifySleStateChangeEvent(void *state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifySleStateChangeEvent(void *state)
 {
     if (state  == NULL) {
         LNN_LOGE(LNN_EVENT, "invalid state param");
@@ -731,7 +735,8 @@ void LnnNotifyDataShareStateChangeEvent(SoftBusDataShareState state)
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyAccountStateChangeEvent(SoftBusAccountState state, int32_t userId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyAccountStateChangeEvent(
+    SoftBusAccountState state, int32_t userId)
 {
     if (state < SOFTBUS_ACCOUNT_LOG_IN || state >= SOFTBUS_ACCOUNT_UNKNOWN) {
         LNN_LOGE(LNN_EVENT, "bad accountState=%{public}d", state);
@@ -838,7 +843,7 @@ void LnnNotifyNightModeStateChangeEvent(void *state)
     SoftBusFree(nightModeState);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyOOBEStateChangeEvent(SoftBusOOBEState state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyOOBEStateChangeEvent(SoftBusOOBEState state)
 {
     LNN_LOGI(LNN_EVENT, "notify OOBE state change");
     if (state < SOFTBUS_OOBE_RUNNING || state >= SOFTBUS_OOBE_UNKNOWN) {
@@ -849,7 +854,7 @@ SOFTBUS_VISIBILITY void LnnNotifyOOBEStateChangeEvent(SoftBusOOBEState state)
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyBtAclStateChangeEvent(const char *btMac, SoftBusBtAclState state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyBtAclStateChangeEvent(const char *btMac, SoftBusBtAclState state)
 {
     if (btMac == NULL) {
         LNN_LOGW(LNN_EVENT, "invalid btMac, state=%{public}d", state);
@@ -868,7 +873,7 @@ SOFTBUS_VISIBILITY void LnnNotifyBtAclStateChangeEvent(const char *btMac, SoftBu
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyAddressChangedEvent(const char *ifName)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyAddressChangedEvent(const char *ifName)
 {
     LnnMonitorAddressChangedEvent event = {.basic.event = LNN_EVENT_IP_ADDR_CHANGED, .ifName = {0}};
     if (ifName != NULL) {
@@ -881,7 +886,8 @@ SOFTBUS_VISIBILITY void LnnNotifyAddressChangedEvent(const char *ifName)
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyMasterNodeChanged(bool isMaster, const char *masterNodeUdid, int32_t weight)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyMasterNodeChanged(
+    bool isMaster, const char *masterNodeUdid, int32_t weight)
 {
     LnnMasterNodeChangedEvent event = {.basic.event = LNN_EVENT_NODE_MASTER_STATE_CHANGED,
         .isMasterNode = isMaster,
@@ -891,7 +897,8 @@ SOFTBUS_VISIBILITY void LnnNotifyMasterNodeChanged(bool isMaster, const char *ma
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyNodeAddressChanged(const char *addr, const char *networkId, bool isLocal)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyNodeAddressChanged(
+    const char *addr, const char *networkId, bool isLocal)
 {
     if (addr == NULL) {
         return;
@@ -913,7 +920,7 @@ SOFTBUS_VISIBILITY void LnnNotifyNodeAddressChanged(const char *addr, const char
     NotifyEvent((LnnEventBasicInfo *)&eventInfo);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyHBRepeat(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyHBRepeat(void)
 {
     LnnEventBasicInfo event;
     event.event = LNN_EVENT_NODE_HB_REPEAT_CYCLE;
@@ -921,7 +928,7 @@ SOFTBUS_VISIBILITY void LnnNotifyHBRepeat(void)
     NotifyEvent(&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyNetworkStateChanged(SoftBusNetworkState state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyNetworkStateChanged(SoftBusNetworkState state)
 {
     if (state < SOFTBUS_WIFI_NETWORKD_ENABLE || state >= SOFTBUS_NETWORKD_UNKNOWN) {
         LNN_LOGW(LNN_EVENT, "bad network state=%{public}d", state);
@@ -947,7 +954,8 @@ void LnnNotifyLpMcuUpdateHbInfo(int32_t type)
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifySingleOffLineEvent(const ConnectionAddr *addr, NodeBasicInfo *basicInfo)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifySingleOffLineEvent(
+    const ConnectionAddr *addr, NodeBasicInfo *basicInfo)
 {
     if (addr == NULL || basicInfo == NULL) {
         LNN_LOGW(LNN_EVENT, "addr or basicInfo is null");
@@ -973,7 +981,7 @@ SOFTBUS_VISIBILITY void LnnNotifySingleOffLineEvent(const ConnectionAddr *addr, 
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-void LnnNotifyLpReportEvent(SoftBusLpEventType type)
+SOFTBUS_SYMBOL_EXPORT void LnnNotifyLpReportEvent(SoftBusLpEventType type)
 {
     if (type < SOFTBUS_MSDP_MOVEMENT_AND_STATIONARY || type >= SOFTBUS_LP_EVENT_UNKNOWN) {
         LNN_LOGW(LNN_EVENT, "bad lp event type=%{public}d", type);
@@ -983,7 +991,7 @@ void LnnNotifyLpReportEvent(SoftBusLpEventType type)
     NotifyEvent((const LnnEventBasicInfo *) &event);
 }
 
-void LnnNotifyNetworkIdChangeEvent(const char *networkId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyNetworkIdChangeEvent(const char *networkId)
 {
     if (networkId == NULL) {
         LNN_LOGW(LNN_EVENT, "networkId is null");
@@ -1017,14 +1025,14 @@ SOFTBUS_SYMBOL_EXPORT void LnnNotifyHaLeaveMetaNodeEvent(const char *metaNodeId,
     NotifyEvent((LnnEventBasicInfo *)&eventInfo);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyConstraintStateChangeEvent(bool isConstraint)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyConstraintStateChangeEvent(bool isConstraint)
 {
     LnnConstraintChangeEvent event = {
         .basic.event = LNN_EVENT_CONSTRAINT_ENABLE, .isConstraint = isConstraint};
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyOnlineNetType(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyOnlineNetType(const char *networkId, ConnectionAddrType addrType)
 {
     if (networkId == NULL) {
         LNN_LOGW(LNN_EVENT, "networkId is null");
@@ -1042,7 +1050,7 @@ SOFTBUS_VISIBILITY void LnnNotifyOnlineNetType(const char *networkId, Connection
     NotifyEvent((LnnEventBasicInfo *)&eventInfo);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyDeviceInfoChanged(SoftBusDeviceInfoState state)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyDeviceInfoChanged(SoftBusDeviceInfoState state)
 {
     if (state < SOFTBUS_LOCAL_DEVICE_INFO_ACOUNT_CHANGED || state >= SOFTBUS_LOCAL_DEVICE_INFO_UNKNOWN) {
         LNN_LOGW(LNN_EVENT, "bad deviceInfo state=%{public}d", state);
@@ -1053,7 +1061,8 @@ SOFTBUS_VISIBILITY void LnnNotifyDeviceInfoChanged(SoftBusDeviceInfoState state)
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyNetlinkStateChangeEvent(NetManagerIfNameState state, const char *ifName)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void LnnNotifyNetlinkStateChangeEvent(
+    NetManagerIfNameState state, const char *ifName)
 {
     LNN_LOGD(LNN_EVENT, "notify net link state change");
     if (state < SOFTBUS_NETMANAGER_IFNAME_START || state >= SOFTBUS_NETMANAGER_IFNAME_UNKNOWN) {
@@ -1079,7 +1088,7 @@ void LnnNotifyWifiServiceStart(void *para)
     NotifyEvent((const LnnEventBasicInfo *)&event);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitBusCenterEvent(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitBusCenterEvent(void)
 {
     int32_t i;
     SoftBusLooper *looper = CreateNewLooper("Notify_Lp");
@@ -1100,7 +1109,7 @@ SOFTBUS_VISIBILITY int32_t LnnInitBusCenterEvent(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnDeinitBusCenterEvent(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDeinitBusCenterEvent(void)
 {
     if (g_notifyHandler.looper != NULL) {
         DestroyLooper(g_notifyHandler.looper);
@@ -1110,7 +1119,7 @@ SOFTBUS_VISIBILITY void LnnDeinitBusCenterEvent(void)
     SoftBusMutexDestroy(&g_eventCtrl.lock);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnRegisterEventHandler(LnnEventType event, LnnEventHandler handler)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnRegisterEventHandler(LnnEventType event, LnnEventHandler handler)
 {
     LnnEventHandlerItem *item = NULL;
 
@@ -1139,7 +1148,7 @@ SOFTBUS_VISIBILITY int32_t LnnRegisterEventHandler(LnnEventType event, LnnEventH
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnUnregisterEventHandler(LnnEventType event, LnnEventHandler handler)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnUnregisterEventHandler(LnnEventType event, LnnEventHandler handler)
 {
     LnnEventHandlerItem *item = NULL;
     LnnEventHandlerItem *next = NULL;
@@ -1165,7 +1174,7 @@ SOFTBUS_VISIBILITY void LnnUnregisterEventHandler(LnnEventType event, LnnEventHa
     (void)SoftBusMutexUnlock(&g_eventCtrl.lock);
 }
 
-SOFTBUS_VISIBILITY void LnnNotifyAddRawEnhanceP2pEvent(LnnNotifyRawEnhanceP2pEvent *event)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnNotifyAddRawEnhanceP2pEvent(LnnNotifyRawEnhanceP2pEvent *event)
 {
     if (event == NULL) {
         LNN_LOGE(LNN_EVENT, "event is null");
@@ -1174,7 +1183,7 @@ SOFTBUS_VISIBILITY void LnnNotifyAddRawEnhanceP2pEvent(LnnNotifyRawEnhanceP2pEve
     NotifyEvent((const LnnEventBasicInfo *)event);
 }
 
-void LnnNotifyVirLinkReportEvent(const uint8_t *data, uint32_t len)
+SOFTBUS_SYMBOL_EXPORT void LnnNotifyVirLinkReportEvent(const uint8_t *data, uint32_t len)
 {
     if (data == NULL || len == 0) {
         LNN_LOGW(LNN_EVENT, "bad virlink event data");
@@ -1195,8 +1204,18 @@ void LnnNotifyVirLinkReportEvent(const uint8_t *data, uint32_t len)
     SoftBusFree(dupData);
 }
 
-void LnnNotifyDmHookRegisteredEvent(void)
+SOFTBUS_SYMBOL_EXPORT void LnnNotifyDmHookRegisteredEvent(void)
 {
     LnnEventBasicInfo event = { .event = LNN_EVENT_DM_HOOK_REGISTERED };
     NotifyEvent(&event);
 }
+
+SOFTBUS_SYMBOL_EXPORT void LnnNotifyDeviceLockChanged(SoftBusDeviceLockState state)
+{
+    LnnDeviceLockChangedEvent event = {
+        .basic.event = LNN_EVENT_DEVICE_LOCK_CHANGED,
+        .state = state,
+    };
+    NotifyEvent((const LnnEventBasicInfo *)&event);
+}
+

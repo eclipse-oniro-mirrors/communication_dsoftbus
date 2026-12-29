@@ -108,7 +108,7 @@ HWTEST_F(DsoftbusOtherTest, GetCommonDevInfo003, TestSize.Level0)
     EXPECT_EQ(SOFTBUS_OK, ret);
 
     ret = GetCommonDevInfo(COMM_DEVICE_KEY_UDID, value, len);
-    EXPECT_EQ(SOFTBUS_NETWORK_GET_DEVICE_INFO_ERR, ret);
+    EXPECT_EQ(SOFTBUS_STRCPY_ERR, ret);
 }
 
 /*
@@ -126,7 +126,7 @@ HWTEST_F(DsoftbusOtherTest, GetCommonDevInfo004, TestSize.Level0)
     EXPECT_EQ(SOFTBUS_OK, ret);
 
     ret = GetCommonDevInfo(COMM_DEVICE_KEY_UDID, value, len);
-    EXPECT_EQ(SOFTBUS_NETWORK_GET_DEVICE_INFO_ERR, ret);
+    EXPECT_EQ(SOFTBUS_STRCPY_ERR, ret);
 }
 
 /*
@@ -140,6 +140,19 @@ HWTEST_F(DsoftbusOtherTest, GetCommonDevInfoTest005, TestSize.Level0)
     int32_t len = 10;
     int32_t ret = GetCommonDevInfo(COMM_DEVICE_KEY_DEVNAME, nullptr, len);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: GetCommonDevInfoBleMac001
+ * @tc.desc: Verify GetCommonDevInfo returns SOFTBUS_OK for BLE_MAC
+ * @tc.type: FUNC
+ * @tc.require: 1
+ */
+HWTEST_F(DsoftbusOtherTest, GetCommonDevInfoBleMac001, TestSize.Level0)
+{
+    char value[18] = { 0 };
+    int32_t ret = GetCommonDevInfo(COMM_DEVICE_KEY_BLE_MAC, value, 18);
+    EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
 /*

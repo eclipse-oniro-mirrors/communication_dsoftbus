@@ -464,8 +464,9 @@ int32_t BusCenterServerProxy::GetNodeKeyInfo(const char *pkgName, const char *ne
 int32_t BusCenterServerProxy::SetNodeKeyInfo(const char *pkgName, const char *networkId, int32_t key,
     unsigned char *buf, uint32_t len)
 {
-    if (pkgName == nullptr || networkId == nullptr || buf == nullptr) {
-        LNN_LOGE(LNN_EVENT, "params are nullptr");
+    if (pkgName == nullptr || networkId == nullptr || buf == nullptr || key < 0 || len == 0 ||
+        len > SERVICE_FIND_CAP_LEN) {
+        LNN_LOGE(LNN_EVENT, "param is invalid");
         return SOFTBUS_INVALID_PARAM;
     }
     sptr<IRemoteObject> remote = GetSystemAbility();

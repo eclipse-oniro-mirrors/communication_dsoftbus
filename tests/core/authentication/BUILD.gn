@@ -217,9 +217,7 @@ ohos_unittest("AuthEnhanceMockTest") {
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_map.c",
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_state_machine.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func_pack.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_command_dm_stub.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_connection_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_hichain_mock.cpp",
@@ -228,6 +226,7 @@ ohos_unittest("AuthEnhanceMockTest") {
     "unittest/auth_common_mock.cpp",
     "unittest/auth_net_ledger_mock.cpp",
     "unittest/auth_test_enhance.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   sources += [ "$dsoftbus_root_path/core/connection/wifi_direct_cpp/wifi_direct_manager_virtual.c" ]
@@ -354,9 +353,7 @@ ohos_unittest("AuthTestCallBackTest") {
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_map.c",
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_state_machine.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func_pack.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_command_dm_stub.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_connection_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_hichain_mock.cpp",
@@ -365,6 +362,7 @@ ohos_unittest("AuthTestCallBackTest") {
     "unittest/auth_common_mock.cpp",
     "unittest/auth_net_ledger_mock.cpp",
     "unittest/auth_test_mock.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   include_dirs = [
@@ -550,6 +548,7 @@ ohos_unittest("AuthOtherTest") {
     "$dsoftbus_root_path/core/bus_center/monitor/src/lnn_init_monitor.c",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_connection_mock.cpp",
     "unittest/auth_other_test.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
     "unittest/auth_tcp_connection_mock.cpp",
   ]
 
@@ -634,7 +633,10 @@ ohos_unittest("AuthTcpConnectionTest") {
     cfi_cross_dso = true
     debug = false
   }
-  sources = [ "unittest/auth_tcp_connection_test.cpp" ]
+  sources = [
+    "unittest/auth_tcp_connection_test.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
+  ]
 
   include_dirs = [
     "$dsoftbus_dfx_path/interface/include/form",
@@ -795,6 +797,7 @@ ohos_unittest("AuthHichainTest") {
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_hichain_mock.cpp",
     "unittest/auth_common_mock.cpp",
     "unittest/auth_hichain_test.cpp",
+    "unittest/auth_lnn_stubs.c",
     "unittest/auth_net_ledger_mock.cpp",
   ]
 
@@ -889,6 +892,82 @@ ohos_unittest("AuthDeviceProfileTest") {
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/include",
+    "$dsoftbus_root_path/core/bus_center/service/include",
+    "$dsoftbus_root_path/core/discovery/interface",
+    "$dsoftbus_root_path/core/discovery/manager/include",
+    "$dsoftbus_root_path/interfaces/kits",
+    "$dsoftbus_root_path/interfaces/kits/bus_center",
+    "unittest/common/",
+  ]
+
+  deps = [
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/dfx:softbus_dfx",
+    "$dsoftbus_root_path/tests/sdk/common:softbus_access_token_test",
+  ]
+
+  if (is_standard_system) {
+    external_deps = [
+      "bounds_checking_function:libsec_shared",
+      "cJSON:cjson",
+      "c_utils:utils",
+      "device_auth:deviceauth_sdk",
+      "googletest:gmock",
+      "googletest:gtest_main",
+      "hilog:libhilog",
+      "ipc:ipc_core",
+      "samgr:samgr_proxy",
+    ]
+    if (softbus_os_account) {
+      external_deps += [
+        "os_account:libaccountkits",
+        "os_account:os_account_innerkits",
+      ]
+    }
+    if (!defined(global_parts_info) ||
+        defined(global_parts_info.deviceprofile_device_info_manager)) {
+      external_deps += [
+        "device_info_manager:distributed_device_profile_common",
+        "device_info_manager:distributed_device_profile_sdk",
+      ]
+    }
+  } else {
+    external_deps = [
+      "bounds_checking_function:libsec_shared",
+      "cJSON:cjson",
+      "c_utils:utils",
+      "googletest:gmock",
+      "googletest:gtest_main",
+      "hilog:libhilog",
+      "ipc:ipc_core",
+    ]
+  }
+}
+
+ohos_unittest("AuthDeviceProfileExtraTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "unittest/auth_device_profile_extra_mock.cpp",
+    "unittest/auth_device_profile_extra_test.cpp",
+  ]
+
+  include_dirs = [
+    "$dsoftbus_root_path/core/adapter/bus_center/include",
+    "$dsoftbus_root_path/core/authentication/include",
+    "$dsoftbus_root_path/core/authentication/interface",
+    "$dsoftbus_root_path/core/authentication/src",
+    "$dsoftbus_root_path/core/bus_center/interface",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_builder/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/include",
+    "$dsoftbus_root_path/core/bus_center/service/include",
     "$dsoftbus_root_path/core/discovery/interface",
     "$dsoftbus_root_path/core/discovery/manager/include",
     "$dsoftbus_root_path/interfaces/kits",
@@ -943,17 +1022,11 @@ ohos_unittest("AuthDeviceProfileTest") {
 
 ohos_unittest("AuthSessionJsonTest") {
   module_out_path = module_output_path
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
+  ldflags = [ "-Wl,--allow-multiple-definition" ]
   sources = [
     "$dsoftbus_root_path/core/authentication/src/auth_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func_pack.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "unittest/auth_session_json_mock.cpp",
     "unittest/auth_session_json_test.cpp",
   ]
@@ -1000,6 +1073,7 @@ ohos_unittest("AuthSessionJsonTest") {
     "$dsoftbus_root_path/core/common:softbus_utils",
     "$dsoftbus_root_path/core/frame:softbus_server_test",
     "$dsoftbus_root_path/dfx:softbus_dfx",
+    "$dsoftbus_root_path/sdk:softbus_client",
     "$dsoftbus_root_path/tests/sdk/common:softbus_access_token_test",
   ]
 
@@ -1009,7 +1083,6 @@ ohos_unittest("AuthSessionJsonTest") {
       "cJSON:cjson",
       "c_utils:utils",
       "device_auth:deviceauth_sdk",
-      "dsoftbus:softbus_client",
       "googletest:gmock",
       "googletest:gtest_main",
       "hilog:libhilog",
@@ -1019,7 +1092,6 @@ ohos_unittest("AuthSessionJsonTest") {
       "bounds_checking_function:libsec_shared",
       "cJSON:cjson",
       "c_utils:utils",
-      "dsoftbus:softbus_client",
       "googletest:gmock",
       "googletest:gtest_main",
       "hilog:libhilog",
@@ -1157,6 +1229,7 @@ ohos_unittest("AuthManagerMockTest") {
   sources = [
     "$dsoftbus_root_path/tests/core/authentication/unittest/auth_manager_deps_mock.cpp",
     "$dsoftbus_root_path/tests/core/authentication/unittest/auth_manager_mock_test.cpp",
+    "unittest/auth_mgr_stubs.c",
   ]
 
   include_dirs = auth_manager_include
@@ -1202,6 +1275,7 @@ ohos_unittest("AuthSessionFsmTest") {
   sources = [
     "unittest/auth_session_fsm_mock.cpp",
     "unittest/auth_session_fsm_test.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   include_dirs = [
@@ -1465,7 +1539,9 @@ ohos_unittest("AuthHichainIdServiceTest") {
     "$dsoftbus_root_path/core/authentication/src",
     "$dsoftbus_root_path/core/bus_center/interface",
     "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/lane_manager/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_buscenter/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/decision_db/include",
     "$dsoftbus_root_path/core/bus_center/service/include",
@@ -1492,6 +1568,60 @@ ohos_unittest("AuthHichainIdServiceTest") {
   ]
 }
 
+ohos_unittest("AuthHichainSaMonitorTest") {
+  module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  sources = [
+    "unittest/auth_hichain_sa_monitor_mock.cpp",
+    "unittest/auth_hichain_system_ability_monitor_test.cpp",
+  ]
+
+  include_dirs = [
+    "$dsoftbus_dfx_path/interface/include/form",
+    "$dsoftbus_dfx_path/interface/include/legacy",
+    "$dsoftbus_root_path/core/adapter/bus_center/include",
+    "$dsoftbus_root_path/core/authentication/include",
+    "$dsoftbus_root_path/core/authentication/interface",
+    "$dsoftbus_root_path/core/authentication/src",
+    "$dsoftbus_root_path/core/bus_center/interface",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/lane_manager/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_builder/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_buscenter/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/decision_db/include",
+    "$dsoftbus_root_path/core/bus_center/service/include",
+    "$dsoftbus_root_path/core/bus_center/utils/include",
+    "$dsoftbus_root_path/core/discovery/interface",
+    "$dsoftbus_root_path/core/discovery/manager/include",
+    "$dsoftbus_root_path/interfaces/kits/bus_center",
+  ]
+
+  deps = [
+    "$dsoftbus_dfx_path:softbus_dfx",
+    "$dsoftbus_root_path/adapter:softbus_adapter",
+    "$dsoftbus_root_path/core/common:softbus_utils",
+  ]
+
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "cJSON:cjson",
+    "c_utils:utils",
+    "device_auth:deviceauth_sdk",
+    "googletest:gmock_main",
+    "googletest:gtest_main",
+    "hilog:libhilog",
+    "ipc:ipc_core",
+  ]
+  if (dsoftbus_feature_deps_samgr) {
+    external_deps += [ "samgr:samgr_proxy" ]
+  }
+}
+
 ohos_unittest("AuthSessionJsonMockTestExtra") {
   module_out_path = module_output_path
   sanitize = {
@@ -1500,11 +1630,13 @@ ohos_unittest("AuthSessionJsonMockTestExtra") {
     debug = false
   }
   sources = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_medium_mgr_virtual.c",
     "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "unittest/auth_session_json_deps_mock.cpp",
     "unittest/auth_session_json_mock_test_extra.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   include_dirs = [
@@ -1563,12 +1695,13 @@ ohos_unittest("AuthSessionJsonMockTest") {
     debug = false
   }
   sources = [
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_medium_mgr_virtual.c",
     "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_auth_func_pack.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "unittest/auth_session_json_deps_mock.cpp",
     "unittest/auth_session_json_mock_test.cpp",
+    "unittest/auth_lnn_minimal_stubs.c",
   ]
 
   include_dirs = [
@@ -1628,7 +1761,6 @@ ohos_unittest("AuthPreLinkTest") {
   }
   sources = [
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "unittest/auth_pre_link_mock.cpp",
     "unittest/auth_pre_link_test.cpp",
   ]
@@ -2122,6 +2254,7 @@ ohos_unittest("AuthIdentityServiceAdapterTest") {
     "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/include",
     "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/lane_manager/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/include",
+    "$dsoftbus_root_path/core/bus_center/lnn/net_buscenter/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/decision_db/include",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/include",
@@ -2324,6 +2457,7 @@ group("unittest") {
     ":AuthEnhanceMockTest",
     ":AuthHichainIdServiceTest",
     ":AuthHichainMockTest",
+    ":AuthHichainSaMonitorTest",
     ":AuthHichainTest",
     ":AuthIdentityServiceAdapterTest",
     ":AuthManagerMockTest",
@@ -2347,7 +2481,10 @@ group("unittest") {
     ":AuthUserCommonKeyTest",
   ]
   if (support_jsapi) {
-    deps += [ ":AuthDeviceProfileTest" ]
+    deps += [
+      ":AuthDeviceProfileExtraTest",
+      ":AuthDeviceProfileTest",
+    ]
   }
   if (!defined(global_parts_info) ||
       defined(global_parts_info.deviceprofile_device_info_manager)) {

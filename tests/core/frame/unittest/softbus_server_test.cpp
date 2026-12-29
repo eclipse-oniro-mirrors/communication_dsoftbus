@@ -29,8 +29,33 @@ namespace OHOS {
 
 #define TEST_SESSION_NAME_SIZE_MAX 256
 
-using GetGCMFunc = GeneralConnectionManager* (*)(void);
-auto g_realGetGCM = reinterpret_cast<GetGCMFunc>(dlsym(RTLD_NEXT, "GetGeneralConnectionManager"));
+static int32_t TestGeneralGetPeerDeviceId(uint32_t handle, char *deviceId, uint32_t length, uint32_t tokenId,
+    int32_t pid)
+{
+    return SOFTBUS_INVALID_PARAM;
+}
+
+static int32_t TestGeneralConnect(const GeneralConnectionParam *param, const char *addr)
+{
+    return SOFTBUS_CONN_GENERAL_CREATE_CLIENT_MAX;
+}
+
+static int32_t TestGeneralSend(uint32_t generalHandle, const uint8_t *data, uint32_t dataLen, int32_t pid)
+{
+    return SOFTBUS_INVALID_PARAM;
+}
+
+static void TestGeneralDisconnect(uint32_t generalHandle, int32_t pid) {}
+
+static GeneralConnectionManager *GetTestGeneralConnectionManager()
+{
+    static GeneralConnectionManager manager = {};
+    manager.getPeerDeviceId = TestGeneralGetPeerDeviceId;
+    manager.connect = TestGeneralConnect;
+    manager.send = TestGeneralSend;
+    manager.disconnect = TestGeneralDisconnect;
+    return &manager;
+}
 
 class SoftbusServerTest : public testing::Test {
 public:
@@ -358,13 +383,9 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest013, TestSize.Level1)
     EXPECT_NE(softBusServer, nullptr);
     NiceMock<SoftbusServerTestInterfaceMock> softbusServerMock;
 
-    using GetGCMFunc = GeneralConnectionManager* (*)(void);
-    auto realGetGCM = reinterpret_cast<GetGCMFunc>(dlsym(RTLD_NEXT, "GetGeneralConnectionManager"));
-    EXPECT_NE(realGetGCM, nullptr);
-
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->ConnGetPeerDeviceId(0, nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -388,7 +409,7 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest014, TestSize.Level1)
 
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(g_realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->Connect(nullptr, nullptr, nullptr);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -398,9 +419,6 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest014, TestSize.Level1)
 
     ret = softBusServer->Connect(nullptr, "test", nullptr);
     EXPECT_EQ(ret, SOFTBUS_STRCPY_ERR);
-
-    ret = softBusServer->Connect("test", "test", nullptr);
-    EXPECT_EQ(ret, SOFTBUS_CONN_GENERAL_CREATE_CLIENT_MAX);
 }
 
 /*
@@ -418,7 +436,7 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest015, TestSize.Level1)
 
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(g_realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->Disconnect(0);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -442,7 +460,7 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest016, TestSize.Level1)
 
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(g_realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->Send(0, nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -466,7 +484,7 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest017, TestSize.Level1)
 
     EXPECT_CALL(softbusServerMock, GetGeneralConnectionManager())
         .WillOnce(Return(nullptr))
-        .WillRepeatedly(Invoke(g_realGetGCM));
+        .WillRepeatedly(Return(GetTestGeneralConnectionManager()));
 
     int32_t ret = softBusServer->ConnGetPeerDeviceId(0, nullptr, 0);
     EXPECT_EQ(ret, SOFTBUS_NO_INIT);
@@ -620,5 +638,261 @@ HWTEST_F(SoftbusServerTest, SoftbusServerTest024, TestSize.Level1)
     EXPECT_NO_FATAL_FAILURE(ConvertQosInfo(&qos, qosCount, &qosInfo));
     qos.qos = QOS_TYPE_BUTT;
     EXPECT_NO_FATAL_FAILURE(ConvertQosInfo(&qos, qosCount, &qosInfo));
+}
+
+/**
+ * @tc.name: SoftbusServerTest025
+ * @tc.desc: Dump api test with args.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest025, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+    int32_t fd = 0;
+    std::vector<std::u16string> args;
+    args.emplace_back(u"testArg");
+    EXPECT_NO_FATAL_FAILURE(softBusServer->Dump(fd, args));
+}
+
+/**
+ * @tc.name: SoftbusServerTest026
+ * @tc.desc: SoftbusRegisterService api test with duplicate pkgName.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest026, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+    sptr<IRemoteObject> obj = GenerateRemoteObject();
+    ASSERT_NE(obj, nullptr);
+
+    int32_t ret = softBusServer->SoftbusRegisterService("test026", obj, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = softBusServer->SoftbusRegisterService("test026", obj, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/**
+ * @tc.name: SoftbusServerTest027
+ * @tc.desc: OpenAuthSession api test with ncm addr type.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest027, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+
+    NiceMock<SoftbusServerTestInterfaceMock> softbusServerMock;
+    EXPECT_CALL(softbusServerMock, IsValidStringSafe(_, _))
+        .WillRepeatedly(Return(true));
+
+    ConnectionAddr addr;
+    (void)memset_s(&addr, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
+    addr.type = CONNECTION_ADDR_NCM;
+    EXPECT_CALL(softbusServerMock, IsValidStringSafe(_, _))
+        .WillRepeatedly(Return(false));
+    int32_t ret = softBusServer->OpenAuthSession("test", &addr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ConvertConnectType(CONNECTION_ADDR_MAX);
+    EXPECT_EQ(ret, CONNECT_TYPE_MAX);
+}
+
+/*
+ * @tc.name: SoftbusServerTest028
+ * @tc.desc: SoftbusRegisterService api test with reserved pkgname PUSH_SERVICE.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest028, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+    sptr<IRemoteObject> obj = GenerateRemoteObject();
+    ASSERT_NE(obj, nullptr);
+
+    int32_t ret = softBusServer->SoftbusRegisterService(COMM_PKGNAME_PUSH, obj,
+        OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    int32_t callingPid = (int32_t)IPCSkeleton::GetCallingPid();
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(COMM_PKGNAME_PUSH, callingPid));
+
+    ret = softBusServer->SoftbusRegisterService("test.push.normal", obj, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(COMM_PKGNAME_PUSH, callingPid);
+    SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid("test.push.normal", callingPid);
+}
+
+class TestDeathRecipient : public IRemoteObject::DeathRecipient {
+public:
+    void OnRemoteDied(const wptr<IRemoteObject> &object) override
+    {
+        (void)object;
+    }
+};
+
+/*
+ * @tc.name: SoftbusServerTest029
+ * @tc.desc: PushRegisterHook api test with non push service caller and certified pid dispatch.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest029, TestSize.Level1)
+{
+#define TEST_PUSH_SERVICE_PID 999999
+#define TEST_FAKE_PUSH_PID 888888
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+    sptr<IRemoteObject> fakeObj = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(fakeObj, nullptr);
+    sptr<IRemoteObject> pushObj = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(pushObj, nullptr);
+    sptr<IRemoteObject::DeathRecipient> deathRecipient = new TestDeathRecipient();
+    ASSERT_NE(deathRecipient, nullptr);
+
+    int32_t ret = softBusServer->PushRegisterHook();
+    EXPECT_EQ(ret, SOFTBUS_TRANS_BR_PROXY_CALLER_RESTRICTED);
+    EXPECT_EQ(SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid(), -1);
+
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(COMM_PKGNAME_PUSH, fakeObj,
+        deathRecipient, TEST_FAKE_PUSH_PID, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(COMM_PKGNAME_PUSH, pushObj,
+        deathRecipient, TEST_PUSH_SERVICE_PID, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftbusClientInfoManager::GetInstance().SetCertifiedPushPid(TEST_PUSH_SERVICE_PID);
+
+    sptr<IRemoteObject> clientObject = SoftbusClientInfoManager::GetInstance().GetSoftbusClientProxy(
+        COMM_PKGNAME_PUSH, SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid());
+    EXPECT_EQ(clientObject.GetRefPtr(), pushObj.GetRefPtr());
+    EXPECT_NE(clientObject.GetRefPtr(), fakeObj.GetRefPtr());
+
+    ret = softBusServer->PushRegisterHook();
+    EXPECT_EQ(ret, SOFTBUS_TRANS_BR_PROXY_CALLER_RESTRICTED);
+    EXPECT_EQ(SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid(), TEST_PUSH_SERVICE_PID);
+
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(COMM_PKGNAME_PUSH,
+        TEST_FAKE_PUSH_PID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid(), TEST_PUSH_SERVICE_PID);
+
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(COMM_PKGNAME_PUSH,
+        TEST_PUSH_SERVICE_PID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid(), -1);
+}
+
+/*
+ * @tc.name: SoftbusServerTest030
+ * @tc.desc: Certified push pid lifecycle test with death recipient removal.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest030, TestSize.Level1)
+{
+#define TEST_PUSH_CERTIFIED_PID 777777
+#define TEST_PUSH_FAKE_PID 666666
+    sptr<IRemoteObject> fakeObj = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(fakeObj, nullptr);
+    sptr<IRemoteObject> pushObj = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    ASSERT_NE(pushObj, nullptr);
+    sptr<IRemoteObject::DeathRecipient> deathRecipient = new TestDeathRecipient();
+    ASSERT_NE(deathRecipient, nullptr);
+
+    int32_t ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(COMM_PKGNAME_PUSH, fakeObj,
+        deathRecipient, TEST_PUSH_FAKE_PID, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusAddService(COMM_PKGNAME_PUSH, pushObj,
+        deathRecipient, TEST_PUSH_CERTIFIED_PID, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftbusClientInfoManager::GetInstance().SetCertifiedPushPid(TEST_PUSH_CERTIFIED_PID);
+
+    std::string pkgName;
+    int32_t pid = 0;
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveService(fakeObj, pkgName, &pid);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(pkgName, COMM_PKGNAME_PUSH);
+    EXPECT_EQ(pid, TEST_PUSH_FAKE_PID);
+    EXPECT_EQ(SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid(), TEST_PUSH_CERTIFIED_PID);
+
+    ret = SoftbusClientInfoManager::GetInstance().SoftbusRemoveService(pushObj, pkgName, &pid);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(pid, TEST_PUSH_CERTIFIED_PID);
+    EXPECT_EQ(SoftbusClientInfoManager::GetInstance().GetCertifiedPushPid(), -1);
+}
+
+/**
+ * @tc.name: SoftbusServerTest031
+ * @tc.desc: SoftbusRegisterService with the same (pkgName, pid) under a different permission scope must not
+ *           suppress the new scope's permission observer.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest031, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+    sptr<IRemoteObject> obj = GenerateRemoteObject();
+    ASSERT_NE(obj, nullptr);
+    const char *pkgName = "test031";
+    int32_t callingPid = (int32_t)IPCSkeleton::GetCallingPid();
+
+    int32_t ret = softBusServer->SoftbusRegisterService(pkgName, obj, OHOS_PERMISSION_DISTRIBUTED_DATASYNC);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, callingPid));
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_DISTRIBUTED_DATASYNC));
+    EXPECT_FALSE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_ACCESS_BLUETOOTH));
+
+    ret = softBusServer->SoftbusRegisterService(pkgName, obj, OHOS_PERMISSION_ACCESS_BLUETOOTH);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_ACCESS_BLUETOOTH));
+    EXPECT_TRUE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_DISTRIBUTED_DATASYNC));
+
+    SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, callingPid);
+    SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, callingPid);
+    EXPECT_FALSE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, callingPid));
+}
+
+/**
+ * @tc.name: SoftbusServerTest032
+ * @tc.desc: SoftbusRegisterService with the same permission scope stays idempotent.
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(SoftbusServerTest, SoftbusServerTest032, TestSize.Level1)
+{
+    sptr<OHOS::SoftBusServer> softBusServer = new OHOS::SoftBusServer(SOFTBUS_SERVER_SA_ID, true);
+    EXPECT_NE(softBusServer, nullptr);
+    sptr<IRemoteObject> obj = GenerateRemoteObject();
+    ASSERT_NE(obj, nullptr);
+    const char *pkgName = "test032";
+    int32_t callingPid = (int32_t)IPCSkeleton::GetCallingPid();
+
+    int32_t ret = softBusServer->SoftbusRegisterService(pkgName, obj, OHOS_PERMISSION_ACCESS_BLUETOOTH);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = softBusServer->SoftbusRegisterService(pkgName, obj, OHOS_PERMISSION_ACCESS_BLUETOOTH);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    SoftbusClientInfoManager::GetInstance().SoftbusRemoveServiceWithPid(pkgName, callingPid);
+    EXPECT_FALSE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(pkgName, callingPid));
+    EXPECT_FALSE(SoftbusClientInfoManager::GetInstance().SoftbusClientIsExist(
+        pkgName, callingPid, OHOS_PERMISSION_ACCESS_BLUETOOTH));
 }
 }

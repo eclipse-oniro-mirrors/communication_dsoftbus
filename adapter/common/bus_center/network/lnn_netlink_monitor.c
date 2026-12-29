@@ -270,6 +270,7 @@ int32_t LnnInitNetlinkMonitorImpl(void)
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_BUILDER, "AddTrigger fail.");
         SoftBusSocketClose(sockFd);
+        g_netlinkFd = -1;
         return ret;
     }
     return SOFTBUS_OK;

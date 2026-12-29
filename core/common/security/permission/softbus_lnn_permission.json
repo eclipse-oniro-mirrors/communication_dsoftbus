@@ -85,7 +85,8 @@
       "car_distributed_engine",
       "wear_link_service",
       "device_manager",
-      "fusion_communication_framework"
+      "fusion_communication_framework",
+      "dmsdp_adapter"
     ]
   },
   {
@@ -96,7 +97,8 @@
       "car_distributed_engine",
       "wear_link_service",
       "device_manager",
-      "fusion_communication_framework"
+      "fusion_communication_framework",
+      "dmsdp_adapter"
     ]
   },
   {
@@ -286,6 +288,30 @@
     "INTERFACE_NAME": "EX_OBJ_CMD_GET_ACTION_ID_BY_SERVICE_ID",
     "PROCESS_NAME": [
       "device_manager"
+    ]
+  },
+  {
+    "INTERFACE_NAME": "EX_OBJ_CMD_ENABLE_DISCOVERY_POLICY",
+    "PROCESS_NAME": [
+      "CollaborationFwk"
+    ]
+  },
+  {
+    "INTERFACE_NAME": "EX_OBJ_CMD_SET_DISCOVERY_POLICY",
+    "PROCESS_NAME": [
+      "CollaborationFwk"
+    ]
+  },
+  {
+    "INTERFACE_NAME": "EX_OBJ_CMD_SUPPRESS_ACTION_LISTEN",
+    "PROCESS_NAME": [
+      "CollaborationFwk"
+    ]
+  },
+  {
+    "INTERFACE_NAME": "EX_OBJ_CMD_RESUME_ACTION_LISTEN",
+    "PROCESS_NAME": [
+      "CollaborationFwk"
     ]
   }
 ]

@@ -14,8 +14,9 @@
  */
 
 #include "lnn_linkwatch.h"
+#include "softbus_def.h"
 
-bool LnnIsLinkReady(const char *iface)
+SOFTBUS_SYMBOL_EXPORT bool LnnIsLinkReady(const char *iface)
 {
     (void)iface;
     return true;

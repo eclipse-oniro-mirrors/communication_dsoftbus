@@ -17,12 +17,13 @@
 
 #include <stdint.h>
 #include "lnn_usb_adapter_struct.h"
+#include "softbus_def.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-int32_t StartUsbNcmAdapter(int32_t mode);
+SOFTBUS_SYMBOL_EXPORT int32_t StartUsbNcmAdapter(int32_t mode);
 
 #ifdef __cplusplus
 }

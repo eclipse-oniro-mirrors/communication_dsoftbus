@@ -124,13 +124,27 @@ if (defined(ohos_lite)) {
     bus_center_core_adapter_inc +=
         [ "$dsoftbus_root_path/core/adapter/huks/include" ]
   } else if (dsoftbus_feature_encrypt == 1) {
-    bus_center_core_adapter_src +=
-        [ "$dsoftbus_root_path/core/adapter/huks/src/softbus_rsa_encrypt.c" ]
+    bus_center_core_adapter_src += [
+      "$dsoftbus_root_path/core/adapter/huks/src/softbus_rsa_encrypt.c",
+      "$dsoftbus_root_path/core/adapter/huks/src/softbus_rsa_encrypt_ossl.c",
+    ]
     bus_center_core_adapter_inc +=
         [ "$dsoftbus_root_path/core/adapter/huks/include" ]
     bus_center_core_adapter_external_deps += [
       "huks:libhukssdk",
       "openssl:libcrypto_shared",
+    ]
+  } else if (dsoftbus_feature_encrypt == 2) {
+    bus_center_core_adapter_src += [
+      "$dsoftbus_root_path/core/adapter/huks/src/softbus_rsa_encrypt.c",
+      "$dsoftbus_root_path/core/adapter/huks/src/softbus_rsa_encrypt_hitls.c",
+    ]
+    bus_center_core_adapter_inc +=
+        [ "$dsoftbus_root_path/core/adapter/huks/include" ]
+    bus_center_core_adapter_external_deps += [
+      "huks:libhukssdk",
+      "openhitls:openhitls_crypto",
+      "openhitls:openhitls_bsl",
     ]
   }
   if (dsoftbus_feature_lnn_usb_ncm && dsoftbus_feature_deps_usb_manager) {

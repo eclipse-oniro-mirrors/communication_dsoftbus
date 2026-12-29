@@ -55,6 +55,18 @@ int32_t ClientOnRefreshLNNResult(const char *pkgName, int32_t pid, int32_t refre
 
 namespace OHOS {
 
+static int32_t ScreenTestDeviceFound(const char *packageName, const DeviceInfo *device,
+    const InnerDeviceInfoAddtions *additions, int32_t subscribeId)
+{
+    (void)packageName;
+    (void)device;
+    (void)additions;
+    (void)subscribeId;
+    return SOFTBUS_OK;
+}
+
+static IServerDiscInnerCallback g_screenServerCb = { ScreenTestDeviceFound };
+
 class DiscManagerScreenTest : public testing::Test {
 public:
     static void SetUpTestCase()
@@ -306,5 +318,146 @@ HWTEST_F(DiscManagerScreenTest, DiscScreenRecover001, TestSize.Level1)
     DiscOnScreenStatusChanged(DISC_SCREEN_CENTER, true);
 
     DISC_LOGI(DISC_TEST, "DiscScreenRecover001 end ----");
+}
+
+/*
+ * @tc.name: DiscScreenOffActive001
+ * @tc.desc: screen off fully stops active discovery and publish entries
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerScreenTest, DiscScreenOffActive001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscScreenOffActive001 begin ----");
+
+    SubscribeInfo subInfo = {};
+    subInfo.subscribeId = 10;
+    subInfo.mode = DISCOVER_MODE_ACTIVE;
+    subInfo.medium = BLE;
+    subInfo.freq = LOW;
+    subInfo.capability = "osdCapability";
+    subInfo.capabilityData = nullptr;
+    subInfo.dataLen = 0;
+    EXPECT_EQ(DiscStartDiscovery("TestPackage", &subInfo, &g_screenServerCb, getpid()), SOFTBUS_OK);
+
+    PublishInfo pubInfo = {};
+    pubInfo.publishId = 11;
+    pubInfo.mode = DISCOVER_MODE_ACTIVE;
+    pubInfo.medium = BLE;
+    pubInfo.freq = LOW;
+    pubInfo.capability = "osdCapability";
+    pubInfo.capabilityData = nullptr;
+    pubInfo.dataLen = 0;
+    EXPECT_EQ(DiscPublishService("TestPackage", &pubInfo, getpid()), SOFTBUS_OK);
+
+    DiscOnScreenStatusChanged(DISC_SCREEN_CENTER, false);
+    DiscOnScreenStatusChanged(DISC_SCREEN_CENTER, true);
+
+    DISC_LOGI(DISC_TEST, "DiscScreenOffActive001 end ----");
+}
+
+/*
+ * @tc.name: DiscScreenOffBusinessB001
+ * @tc.desc: B business capability stops/rejects/recovers on all screens off
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerScreenTest, DiscScreenOffBusinessB001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscScreenOffBusinessB001 begin ----");
+
+    ConstraintMock constraintMock;
+    constraintMock.SetupStub();
+    EXPECT_CALL(constraintMock, LnnIsAllMultiScreenOff).WillRepeatedly(Return(true));
+
+    PublishInfo pubInfo = {};
+    pubInfo.publishId = 12;
+    pubInfo.mode = DISCOVER_MODE_PASSIVE;
+    pubInfo.medium = BLE;
+    pubInfo.freq = LOW;
+    pubInfo.capability = "castPlus";
+    pubInfo.capabilityData = nullptr;
+    pubInfo.dataLen = 0;
+    EXPECT_EQ(DiscPublishService("TestPackage", &pubInfo, getpid()), SOFTBUS_OK);
+
+    DiscOnScreenStatusChanged(1, false);
+    DiscOnScreenStatusChanged(2, false);
+
+    PublishInfo activePub = pubInfo;
+    activePub.publishId = 13;
+    activePub.mode = DISCOVER_MODE_ACTIVE;
+    EXPECT_EQ(DiscPublishService("TestPackage", &activePub, getpid()),
+        SOFTBUS_DISCOVER_MANAGER_SCREEN_OFF_REJECTED);
+
+    SubscribeInfo activeSub = {};
+    activeSub.subscribeId = 14;
+    activeSub.mode = DISCOVER_MODE_ACTIVE;
+    activeSub.medium = BLE;
+    activeSub.freq = LOW;
+    activeSub.capability = "castPlus";
+    activeSub.capabilityData = nullptr;
+    activeSub.dataLen = 0;
+    EXPECT_EQ(DiscStartDiscovery("TestPackage", &activeSub, &g_screenServerCb, getpid()),
+        SOFTBUS_DISCOVER_MANAGER_SCREEN_OFF_REJECTED);
+
+    SubscribeInfo passiveSub = activeSub;
+    passiveSub.subscribeId = 16;
+    passiveSub.mode = DISCOVER_MODE_PASSIVE;
+    EXPECT_EQ(DiscSubscribe(MODULE_LNN, &passiveSub), SOFTBUS_OK);
+
+    DiscOnScreenStatusChanged(1, true);
+
+    DISC_LOGI(DISC_TEST, "DiscScreenOffBusinessB001 end ----");
+}
+
+/*
+ * @tc.name: DiscScreenRecoverFail001
+ * @tc.desc: passive stop and recover with interface failure
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerScreenTest, DiscScreenRecoverFail001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscScreenRecoverFail001 begin ----");
+
+    PublishInfo pubInfo = {};
+    pubInfo.publishId = 15;
+    pubInfo.mode = DISCOVER_MODE_PASSIVE;
+    pubInfo.medium = BLE;
+    pubInfo.freq = LOW;
+    pubInfo.capability = "osdCapability";
+    pubInfo.capabilityData = nullptr;
+    pubInfo.dataLen = 0;
+    EXPECT_EQ(DiscPublishService("TestPackage", &pubInfo, getpid()), SOFTBUS_OK);
+
+    EXPECT_CALL(bleMock_, StopScan).WillRepeatedly(Return(SOFTBUS_DISCOVER_TEST_CASE_ERRCODE));
+    DiscOnScreenStatusChanged(DISC_SCREEN_CENTER, false);
+
+    EXPECT_CALL(bleMock_, StartScan).WillRepeatedly(Return(SOFTBUS_DISCOVER_TEST_CASE_ERRCODE));
+    DiscOnScreenStatusChanged(DISC_SCREEN_CENTER, true);
+
+    DISC_LOGI(DISC_TEST, "DiscScreenRecoverFail001 end ----");
+}
+
+/*
+ * @tc.name: DiscMultiScreenEvent001
+ * @tc.desc: multi screen state event handler dispatches screen status changes
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscManagerScreenTest, DiscMultiScreenEvent001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscMultiScreenEvent001 begin ----");
+
+    ConstraintMock constraintMock;
+    constraintMock.SetupStub();
+    EXPECT_EQ(DiscConstraintEventInit(), SOFTBUS_OK);
+    EXPECT_NO_FATAL_FAILURE(ConstraintMock::TriggerMultiScreenEvent(-1, true));
+    EXPECT_NO_FATAL_FAILURE(ConstraintMock::TriggerMultiScreenEvent(DISC_SCREEN_CENTER, false));
+    EXPECT_NO_FATAL_FAILURE(ConstraintMock::TriggerMultiScreenEvent(DISC_SCREEN_CENTER, true));
+    EXPECT_NO_FATAL_FAILURE(ConstraintMock::TriggerMultiScreenEvent(1, false));
+    DiscConstraintEventDeInit();
+
+    DISC_LOGI(DISC_TEST, "DiscMultiScreenEvent001 end ----");
 }
 } // namespace OHOS

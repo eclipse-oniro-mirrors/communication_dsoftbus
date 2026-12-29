@@ -15,6 +15,7 @@
 
 #include "gtest/gtest.h"
 #include <securec.h>
+#include <unistd.h>
 
 #include "trans_uk_manager.h"
 #include "trans_uk_manager_test_mock.h"
@@ -53,6 +54,46 @@ static void GenUkFailed(uint32_t requestId, int32_t reason)
 {
     (void)requestId;
     (void)reason;
+}
+
+static int32_t InvokeAuthGenUkSuccess(const AuthACLInfo *acl, uint32_t requestId, const AuthGenUkCallback *genCb)
+{
+    (void)acl;
+    if (genCb != nullptr && genCb->onGenSuccess != nullptr) {
+        genCb->onGenSuccess(requestId, 1);
+    }
+    return SOFTBUS_OK;
+}
+
+static int32_t InvokeAuthGenUkFailed(const AuthACLInfo *acl, uint32_t requestId, const AuthGenUkCallback *genCb)
+{
+    (void)acl;
+    if (genCb != nullptr && genCb->onGenFailed != nullptr) {
+        genCb->onGenFailed(requestId, SOFTBUS_INVALID_PARAM);
+    }
+    return SOFTBUS_OK;
+}
+
+static int32_t InvokeAuthGenUkSuccessAbnormal(
+    const AuthACLInfo *acl, uint32_t requestId, const AuthGenUkCallback *genCb)
+{
+    (void)acl;
+    if (genCb != nullptr && genCb->onGenSuccess != nullptr) {
+        genCb->onGenSuccess(requestId, -1);
+        genCb->onGenSuccess(UINT32_MAX, 0);
+    }
+    return SOFTBUS_OK;
+}
+
+static int32_t InvokeAuthGenUkFailedAbnormal(
+    const AuthACLInfo *acl, uint32_t requestId, const AuthGenUkCallback *genCb)
+{
+    (void)acl;
+    if (genCb != nullptr && genCb->onGenFailed != nullptr) {
+        genCb->onGenFailed(requestId, SOFTBUS_OK);
+        genCb->onGenFailed(UINT32_MAX, -1);
+    }
+    return SOFTBUS_OK;
 }
 
 /*
@@ -222,6 +263,134 @@ HWTEST_F(TransUkManagerTest, GetUkPolicyTest001, TestSize.Level1)
 }
 
 /*
+ * @tc.name: GetUkPolicyTest002
+ * @tc.desc: GetUkPolicy returns NO_NEED_UK when LnnGetRemoteNodeInfoById fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, GetUkPolicyTest002, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteNodeInfoById).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    int32_t ret = GetUkPolicy(&appInfo);
+    EXPECT_EQ(NO_NEED_UK, ret);
+}
+
+/*
+ * @tc.name: GetUkPolicyTest003
+ * @tc.desc: GetUkPolicy returns NO_NEED_UK when calling pid equals self pid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, GetUkPolicyTest003, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    nodeInfo.authCapacity = (1U << BIT_SUPPORT_USERKEY_NEGO);
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteNodeInfoById)
+        .WillRepeatedly(DoAll(SetArgPointee<2>(nodeInfo), Return(SOFTBUS_OK)));
+    appInfo.myData.pid = getpid();
+    int32_t ret = GetUkPolicy(&appInfo);
+    EXPECT_EQ(NO_NEED_UK, ret);
+}
+
+/*
+ * @tc.name: GetUkPolicyTest004
+ * @tc.desc: GetUkPolicy returns NO_NEED_UK when appType is APP_TYPE_AUTH.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, GetUkPolicyTest004, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    nodeInfo.authCapacity = (1U << BIT_SUPPORT_USERKEY_NEGO);
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteNodeInfoById)
+        .WillRepeatedly(DoAll(SetArgPointee<2>(nodeInfo), Return(SOFTBUS_OK)));
+    appInfo.appType = APP_TYPE_AUTH;
+    int32_t ret = GetUkPolicy(&appInfo);
+    EXPECT_EQ(NO_NEED_UK, ret);
+}
+
+/*
+ * @tc.name: GetUkPolicyTest005
+ * @tc.desc: GetUkPolicy returns NO_NEED_UK when appType is APP_TYPE_INNER.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, GetUkPolicyTest005, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    nodeInfo.authCapacity = (1U << BIT_SUPPORT_USERKEY_NEGO);
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteNodeInfoById)
+        .WillRepeatedly(DoAll(SetArgPointee<2>(nodeInfo), Return(SOFTBUS_OK)));
+    appInfo.appType = APP_TYPE_INNER;
+    int32_t ret = GetUkPolicy(&appInfo);
+    EXPECT_EQ(NO_NEED_UK, ret);
+}
+
+/*
+ * @tc.name: GetUkPolicyTest006
+ * @tc.desc: GetUkPolicy with normal app and invalid userId follows access token type branch.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, GetUkPolicyTest006, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    nodeInfo.authCapacity = (1U << BIT_SUPPORT_USERKEY_NEGO);
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteNodeInfoById)
+        .WillRepeatedly(DoAll(SetArgPointee<2>(nodeInfo), Return(SOFTBUS_OK)));
+    appInfo.appType = APP_TYPE_NORMAL;
+    appInfo.myData.userId = INVALID_USER_ID;
+    int32_t ret = GetUkPolicy(&appInfo);
+    int32_t tokenType = SoftBusGetAccessTokenType(appInfo.callingTokenId);
+    int32_t expected = (tokenType == ACCESS_TOKEN_TYPE_HAP) ? USE_NEGO_UK : NO_NEED_UK;
+    EXPECT_EQ(expected, ret);
+}
+
+/*
+ * @tc.name: GetUkPolicyTest007
+ * @tc.desc: GetUkPolicy with normal app and valid userId follows access token type branch.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, GetUkPolicyTest007, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    nodeInfo.authCapacity = (1U << BIT_SUPPORT_USERKEY_NEGO);
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteNodeInfoById)
+        .WillRepeatedly(DoAll(SetArgPointee<2>(nodeInfo), Return(SOFTBUS_OK)));
+    appInfo.appType = APP_TYPE_NORMAL;
+    appInfo.myData.userId = 100;
+    int32_t ret = GetUkPolicy(&appInfo);
+    int32_t tokenType = SoftBusGetAccessTokenType(appInfo.callingTokenId);
+    int32_t expected = (tokenType == ACCESS_TOKEN_TYPE_NATIVE || tokenType == ACCESS_TOKEN_TYPE_HAP ||
+        tokenType == ACCESS_TOKEN_TYPE_SHELL) ? USE_NEGO_UK : NO_NEED_UK;
+    EXPECT_EQ(expected, ret);
+}
+
+/*
  * @tc.name: IsValidUkInfoTest001
  * @tc.desc: IsValidUkInfo returns false for null input and true for valid ukIdInfo with both IDs set.
  * @tc.type: FUNC
@@ -259,19 +428,20 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest001, TestSize.Level0)
 
 /*
  * @tc.name: GetLocalAccountUidByUserIdTest002
- * @tc.desc: GetLocalAccountUidByUserId returns OK when LnnGetLocalStrInfo succeeds.
+ * @tc.desc: GetLocalAccountUidByUserId returns OK when GetOsAccountUidByUserId succeeds.
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest002, TestSize.Level0)
 {
-    TransLaneCommonTestInterfaceMock mock;
+    TransUkManagerTestInterfaceMock mock;
     char mockUid[] = "local_uid";
-    EXPECT_CALL(mock, LnnGetLocalStrInfo)
+    EXPECT_CALL(mock, GetOsAccountUidByUserId)
         .WillOnce(DoAll(
-            SetArrayArgument<1>(mockUid, mockUid + strlen(mockUid) + 1),
+            SetArrayArgument<0>(mockUid, mockUid + strlen(mockUid) + 1),
+            SetArgumentPointee<2>(static_cast<uint32_t>(strlen(mockUid))),
             Return(SOFTBUS_OK)));
-    uint32_t len = 10;
+    uint32_t len = 0;
     char id[10] = {0};
     int32_t result = GetLocalAccountUidByUserId(id, sizeof(id), &len, 1);
     EXPECT_EQ(result, SOFTBUS_OK);
@@ -281,7 +451,8 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest002, TestSize.Level0)
 
 /*
  * @tc.name: GetLocalAccountUidByUserIdTest003
- * @tc.desc: GetLocalAccountUidByUserId returns INVALID_PARAM when LnnGetLocalStrInfo returns STRCPY_ERR.
+ * @tc.desc: GetLocalAccountUidByUserId returns INVALID_PARAM when GetOsAccountUidByUserId fails
+ *          and idLen is too short for default uid.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -290,15 +461,16 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest003, TestSize.Level0)
     uint32_t len = 10;
     int32_t userId = 1;
     char id[10] = "test";
-    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
-    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillOnce(Return(SOFTBUS_STRCPY_ERR));
+    NiceMock<TransUkManagerTestInterfaceMock> ukMock;
+    EXPECT_CALL(ukMock, GetOsAccountUidByUserId)
+        .WillOnce(Return(SOFTBUS_NETWORK_GET_ACCOUNT_INFO_FAILED));
     int32_t result = GetLocalAccountUidByUserId(id, len, &len, userId);
     EXPECT_EQ(result, SOFTBUS_INVALID_PARAM);
 }
 
 /*
  * @tc.name: GetLocalAccountUidByUserIdTest004
- * @tc.desc: GetLocalAccountUidByUserId returns INVALID_PARAM when LnnGetLocalStrInfo returns NETWORK_NOT_FOUND
+ * @tc.desc: GetLocalAccountUidByUserId returns INVALID_PARAM when GetOsAccountUidByUserId fails
  *          and id buffer is too short for default uid.
  * @tc.type: FUNC
  * @tc.require:
@@ -309,8 +481,9 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest004, TestSize.Level1)
     char shortId[shortLen] = {0};
     uint32_t outLen = 0;
     int32_t testUserId = 1001;
-    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
-    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND));
+    NiceMock<TransUkManagerTestInterfaceMock> ukMock;
+    EXPECT_CALL(ukMock, GetOsAccountUidByUserId)
+        .WillOnce(Return(SOFTBUS_NETWORK_GET_ACCOUNT_INFO_FAILED));
     int32_t ret = GetLocalAccountUidByUserId(shortId, shortLen, &outLen, testUserId);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
     EXPECT_EQ(outLen, 0u);
@@ -318,7 +491,7 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest004, TestSize.Level1)
 
 /*
  * @tc.name: GetLocalAccountUidByUserIdTest005
- * @tc.desc: GetLocalAccountUidByUserId returns OK and ensures null termination when LnnGetLocalStrInfo fails
+ * @tc.desc: GetLocalAccountUidByUserId returns OK and ensures null termination when GetOsAccountUidByUserId fails
  *          with pre-filled id buffer of sufficient length.
  * @tc.type: FUNC
  * @tc.require:
@@ -330,11 +503,12 @@ HWTEST_F(TransUkManagerTest, GetLocalAccountUidByUserIdTest005, TestSize.Level1)
     (void)memset_s(badId, testLen, 'a', testLen - 1);
     uint32_t outLen = 0;
     int32_t testUserId = 1002;
-    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
-    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND));
+    NiceMock<TransUkManagerTestInterfaceMock> ukMock;
+    EXPECT_CALL(ukMock, GetOsAccountUidByUserId)
+        .WillOnce(Return(SOFTBUS_NETWORK_GET_ACCOUNT_INFO_FAILED));
     int32_t ret = GetLocalAccountUidByUserId(badId, testLen, &outLen, testUserId);
     EXPECT_EQ(ret, SOFTBUS_OK);
-    EXPECT_EQ(badId[testLen - 1], '\0');
+    EXPECT_EQ(badId[outLen], '\0');
 }
 
 /*
@@ -703,6 +877,60 @@ HWTEST_F(TransUkManagerTest, DecryptAndAddSinkSessionKeyTest009, TestSize.Level1
 }
 
 /*
+ * @tc.name: DecryptAndAddSinkSessionKeyTest010
+ * @tc.desc: DecryptAndAddSinkSessionKey triggers OnGenUkSuccess when find uk fails and gen uk succeeds.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, DecryptAndAddSinkSessionKeyTest010, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.channelCapability = 0xF;
+    NiceMock<TransUkManagerTestInterfaceMock> TransUkManagerMock;
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthFindUkIdByAclInfo).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(TransUkManagerMock, AuthGenUkIdByAclInfo).WillOnce(Invoke(InvokeAuthGenUkSuccess));
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_NE(json, nullptr);
+    bool result = AddStringToJsonObject(json, "SESSION_KEY", const_cast<char *>("TestData"));
+    EXPECT_TRUE(result);
+    int32_t ret = DecryptAndAddSinkSessionKey(json, &appInfo);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+    cJSON_Delete(json);
+}
+
+/*
+ * @tc.name: DecryptAndAddSinkSessionKeyTest011
+ * @tc.desc: DecryptAndAddSinkSessionKey triggers OnGenUkFailed when decrypt by uk fails.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, DecryptAndAddSinkSessionKeyTest011, TestSize.Level1)
+{
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.channelCapability = 0xF;
+    NiceMock<TransUkManagerTestInterfaceMock> TransUkManagerMock;
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthFindUkIdByAclInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, SoftBusBase64Decode).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthDecryptByUkId).WillRepeatedly(Return(SOFTBUS_DECRYPT_ERR));
+    EXPECT_CALL(TransUkManagerMock, AuthGenUkIdByAclInfo).WillOnce(Invoke(InvokeAuthGenUkFailed));
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_NE(json, nullptr);
+    bool result = AddStringToJsonObject(json, "SESSION_KEY", const_cast<char *>("TestData"));
+    EXPECT_TRUE(result);
+    int32_t ret = DecryptAndAddSinkSessionKey(json, &appInfo);
+    EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
+    cJSON_Delete(json);
+}
+
+/*
  * @tc.name: GetUserkeyIdByAClInfoTest001
  * @tc.desc: GetUserkeyIdByAClInfo returns INVALID_PARAM for null appInfo, null userKeyId, or null callback.
  * @tc.type: FUNC
@@ -844,5 +1072,105 @@ HWTEST_F(TransUkManagerTest, GetUserkeyIdByAClInfoTest006, TestSize.Level1)
     EXPECT_CALL(TransUkManagerMock, AuthFindUkIdByAclInfo).WillRepeatedly(Return(SOFTBUS_OK));
     int32_t ret = GetUserkeyIdByAClInfo(&appInfo, 0, 0, &userKeyId, &callBack);
     EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: TransUkRequestMgrRepeatedInitTest001
+ * @tc.desc: TransUkRequestMgrInit returns OK when the manager is already initialized.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, TransUkRequestMgrRepeatedInitTest001, TestSize.Level1)
+{
+    TransUkRequestMgrDeinit();
+    int32_t ret = TransUkRequestMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransUkRequestMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransUkRequestAddItem(100, 1, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    TransUkRequestMgrDeinit();
+    ret = TransUkRequestAddItem(100, 1, 1);
+    EXPECT_EQ(SOFTBUS_NO_INIT, ret);
+}
+
+/*
+ * @tc.name: DecryptAndAddSinkSessionKeyTest012
+ * @tc.desc: Triggers the static OnGenUkSuccess callback with abnormal ukId and requestId via mocked
+ *          AuthGenUkIdByAclInfo, callback must not crash and the uk request list must stay intact.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, DecryptAndAddSinkSessionKeyTest012, TestSize.Level1)
+{
+    int32_t ret = TransUkRequestMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransUkRequestAddItem(1, 1, 1);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.channelCapability = 0xF;
+    NiceMock<TransUkManagerTestInterfaceMock> TransUkManagerMock;
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthFindUkIdByAclInfo).WillRepeatedly(Return(SOFTBUS_NOT_FIND));
+    EXPECT_CALL(TransUkManagerMock, AuthGenUkIdByAclInfo).WillOnce(Invoke(InvokeAuthGenUkSuccessAbnormal));
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_NE(json, nullptr);
+    bool result = AddStringToJsonObject(json, "SESSION_KEY", const_cast<char *>("TestData"));
+    EXPECT_TRUE(result);
+    ret = DecryptAndAddSinkSessionKey(json, &appInfo);
+    EXPECT_EQ(SOFTBUS_NOT_FIND, ret);
+    cJSON_Delete(json);
+    UkRequestNode ukRequest;
+    (void)memset_s(&ukRequest, sizeof(UkRequestNode), 0, sizeof(UkRequestNode));
+    ret = TransUkRequestGetRequestInfoByRequestId(1, &ukRequest);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(1, ukRequest.channelId);
+    EXPECT_EQ(1, ukRequest.channelType);
+    TransUkRequestDeleteItem(1);
+    TransUkRequestMgrDeinit();
+}
+
+/*
+ * @tc.name: DecryptAndAddSinkSessionKeyTest013
+ * @tc.desc: Triggers the static OnGenUkFailed callback with abnormal reason and requestId via mocked
+ *          AuthGenUkIdByAclInfo, callback must not crash and the uk request list must stay intact.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransUkManagerTest, DecryptAndAddSinkSessionKeyTest013, TestSize.Level1)
+{
+    int32_t ret = TransUkRequestMgrInit();
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ret = TransUkRequestAddItem(2, 2, 2);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    AppInfo appInfo;
+    (void)memset_s(&appInfo, sizeof(AppInfo), 0, sizeof(AppInfo));
+    appInfo.channelCapability = 0xF;
+    NiceMock<TransUkManagerTestInterfaceMock> TransUkManagerMock;
+    NiceMock<TransLaneCommonTestInterfaceMock> transLaneCommonMock;
+    EXPECT_CALL(transLaneCommonMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(transLaneCommonMock, LnnGetLocalStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthFindUkIdByAclInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, SoftBusBase64Decode).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(TransUkManagerMock, AuthDecryptByUkId).WillRepeatedly(Return(SOFTBUS_DECRYPT_ERR));
+    EXPECT_CALL(TransUkManagerMock, AuthGenUkIdByAclInfo).WillOnce(Invoke(InvokeAuthGenUkFailedAbnormal));
+    cJSON *json = cJSON_CreateObject();
+    ASSERT_NE(json, nullptr);
+    bool result = AddStringToJsonObject(json, "SESSION_KEY", const_cast<char *>("TestData"));
+    EXPECT_TRUE(result);
+    ret = DecryptAndAddSinkSessionKey(json, &appInfo);
+    EXPECT_EQ(SOFTBUS_DECRYPT_ERR, ret);
+    cJSON_Delete(json);
+    UkRequestNode ukRequest;
+    (void)memset_s(&ukRequest, sizeof(UkRequestNode), 0, sizeof(UkRequestNode));
+    ret = TransUkRequestGetRequestInfoByRequestId(2, &ukRequest);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(2, ukRequest.channelId);
+    EXPECT_EQ(2, ukRequest.channelType);
+    TransUkRequestDeleteItem(2);
+    TransUkRequestMgrDeinit();
 }
 } // namespace OHOS

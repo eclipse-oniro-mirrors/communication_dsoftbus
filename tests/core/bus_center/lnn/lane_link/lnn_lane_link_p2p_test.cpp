@@ -18,7 +18,7 @@
 #include <securec.h>
 #include <thread>
 
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_lane_deps_mock.h"
 #include "lnn_lane_link_deps_mock.h"
 #include "lnn_lane_link_p2p.c"
@@ -52,6 +52,7 @@ constexpr int32_t LANE_REQUEST_ID = 0;
 constexpr uint32_t AUTH_REQUEST_ID = 1;
 constexpr uint32_t P2P_REQ_ID = 0;
 constexpr uint32_t NEW_P2P_REQ_ID = 1;
+constexpr uint32_t CREATE_WD_REQ_ID = 100;
 
 static SoftBusCond g_cond = {0};
 static SoftBusMutex g_lock = {0};
@@ -160,6 +161,19 @@ int32_t LnnSyncPtkFailed(const char *networkId)
     return SOFTBUS_INVALID_PARAM;
 }
 
+static void FillWdLinkReqNetworkId(uint32_t p2pRequestId, char fillChar)
+{
+    P2pLinkReqList *item = NULL;
+    LIST_FOR_EACH_ENTRY(item, g_p2pLinkList, P2pLinkReqList, node) {
+        if (item->p2pInfo.p2pRequestId == p2pRequestId) {
+            (void)memset_s(item->laneRequestInfo.networkId, sizeof(item->laneRequestInfo.networkId), fillChar,
+                sizeof(item->laneRequestInfo.networkId));
+            item->laneRequestInfo.isSupportIpv6 = false;
+            return;
+        }
+    }
+}
+
 static void OnLaneLinkFail(uint32_t reqId, int32_t reason, LaneLinkType linkType)
 {
     (void)linkType;
@@ -265,6 +279,48 @@ int32_t GetConcurrencyLaneReqIdByConnReqIdFail(uint32_t connReqId, uint32_t *lan
     return SOFTBUS_INVALID_PARAM;
 }
 
+int32_t GetConcurrencyLaneReqIdByActionIdOk(uint32_t actionId, uint32_t *laneReqId)
+{
+    (void)actionId;
+    (void)laneReqId;
+    return SOFTBUS_OK;
+}
+
+int32_t GetConcurrencyLaneReqIdByActionIdFail(uint32_t actionId, uint32_t *laneReqId)
+{
+    (void)actionId;
+    (void)laneReqId;
+    return SOFTBUS_INVALID_PARAM;
+}
+
+int32_t UpdateConcurrencyReuseLaneReqIdByActionIdTest(uint32_t actionId, uint32_t reuseLaneReqId, uint32_t connReqId)
+{
+    (void)actionId;
+    (void)reuseLaneReqId;
+    (void)connReqId;
+    return SOFTBUS_OK;
+}
+
+int32_t UpdateConcurrencyReuseLaneReqIdByActionIdFail(uint32_t actionId, uint32_t reuseLaneReqId, uint32_t connReqId)
+{
+    (void)actionId;
+    (void)reuseLaneReqId;
+    (void)connReqId;
+    return SOFTBUS_INVALID_PARAM;
+}
+
+bool IsServiceIdPreLinkByActionIdOk(uint32_t actionId)
+{
+    (void)actionId;
+    return true;
+}
+
+bool IsServiceIdPreLinkByActionIdFail(uint32_t actionId)
+{
+    (void)actionId;
+    return false;
+}
+
 static struct WifiDirectManager g_manager = {
     .isNegotiateChannelNeeded = nullptr,
     .getRequestId = GetRequestId,
@@ -323,6 +379,62 @@ HWTEST_F(LNNLaneLinkP2pTest, TRY_CONCURRENCY_PRE_LINK_CONN_TEST_001, TestSize.Le
     EXPECT_NO_FATAL_FAILURE(TryConcurrencyPreLinkConn(&request, LANEREQID, &connectInfo));
     funcList.updateConcurrencyReuseLaneReqIdByUdid = UpdateConcurrencyReuseLaneReqIdByUdidTest;
     EXPECT_NO_FATAL_FAILURE(TryConcurrencyPreLinkConn(&request, LANEREQID, &connectInfo));
+}
+
+/*
+ * @tc.name: TRY_CONCURRENCY_TO_CONN_TEST_001
+ * @tc.desc: TryConcurrencyToConn test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNLaneLinkP2pTest, TRY_CONCURRENCY_TO_CONN_TEST_001, TestSize.Level1)
+{
+    LinkRequest request;
+    (void)memset_s(&request, sizeof(LinkRequest), 0, sizeof(LinkRequest));
+    request.actionAddr = ACTION_ADDR;
+
+    WifiDirectConnectInfo connectInfo;
+    (void)memset_s(&connectInfo, sizeof(WifiDirectConnectInfo), 0, sizeof(WifiDirectConnectInfo));
+
+    LnnEnhanceFuncList funcList = { nullptr };
+    NiceMock<LaneLinkP2pDepsInterfaceMock> linkP2pMock;
+    EXPECT_CALL(linkP2pMock, LnnEnhanceFuncListGet).WillRepeatedly(Return(&funcList));
+
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV6);
+
+    funcList.getConcurrencyLaneReqIdByActionId = GetConcurrencyLaneReqIdByActionIdOk;
+    funcList.updateConcurrencyReuseLaneReqIdByActionId = UpdateConcurrencyReuseLaneReqIdByActionIdTest;
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV4);
+
+    funcList.updateConcurrencyReuseLaneReqIdByActionId = UpdateConcurrencyReuseLaneReqIdByActionIdFail;
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV4);
+
+    funcList.getConcurrencyLaneReqIdByActionId = GetConcurrencyLaneReqIdByActionIdFail;
+    funcList.isServiceIdPreLinkByActionId = IsServiceIdPreLinkByActionIdOk;
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_BLE_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV4);
+
+    funcList.isServiceIdPreLinkByActionId = IsServiceIdPreLinkByActionIdFail;
+    connectInfo.connectType = WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML;
+    connectInfo.ipAddrType = IPV6;
+    EXPECT_NO_FATAL_FAILURE(TryConcurrencyToConn(&request, LANEREQID, &connectInfo));
+    EXPECT_EQ(connectInfo.connectType, WIFI_DIRECT_CONNECT_TYPE_ACTION_TRIGGER_HML);
+    EXPECT_EQ(connectInfo.ipAddrType, IPV6);
 }
 
 /*
@@ -1150,6 +1262,97 @@ HWTEST_F(LNNLaneLinkP2pTest, CREATE_WD_LINK_INFO_TEST_001, TestSize.Level1)
 }
 
 /*
+* @tc.name: CREATE_WD_LINK_INFO_TEST_002
+* @tc.desc: CreateWDLinkInfo test networkId is copied to linkInfo when request networkId is not empty
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkP2pTest, CREATE_WD_LINK_INFO_TEST_002, TestSize.Level1)
+{
+    struct WifiDirectLink link;
+    (void)memset_s(&link, sizeof(struct WifiDirectLink), 0, sizeof(struct WifiDirectLink));
+    (void)strcpy_s(link.localIp, sizeof(link.localIp), "127.1.1.1");
+    (void)strcpy_s(link.remoteIp, sizeof(link.remoteIp), "127.1.1.2");
+    link.linkType = WIFI_DIRECT_LINK_TYPE_HML;
+    LaneLinkInfo linkInfo;
+    (void)memset_s(&linkInfo, sizeof(LaneLinkInfo), 0, sizeof(LaneLinkInfo));
+    LinkRequest request = {};
+    (void)strcpy_s(request.peerNetworkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID);
+    request.linkType = LANE_HML;
+    request.pid = ASYNCSUCC;
+    LaneLinkCb callback = {0};
+    int32_t ret = AddP2pLinkReqItem(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID, LANE_REQUEST_ID, &request, &callback);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_OK));
+    ret = CreateWDLinkInfo(CREATE_WD_REQ_ID, &link, &linkInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(linkInfo.type, LANE_HML);
+    EXPECT_STREQ(linkInfo.networkId, NODE_NETWORK_ID);
+    ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+* @tc.name: CREATE_WD_LINK_INFO_TEST_003
+* @tc.desc: CreateWDLinkInfo test with empty request networkId
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkP2pTest, CREATE_WD_LINK_INFO_TEST_003, TestSize.Level1)
+{
+    struct WifiDirectLink link;
+    (void)memset_s(&link, sizeof(struct WifiDirectLink), 0, sizeof(struct WifiDirectLink));
+    (void)strcpy_s(link.remoteIp, sizeof(link.remoteIp), "127.1.1.2");
+    link.linkType = WIFI_DIRECT_LINK_TYPE_HML;
+    LaneLinkInfo linkInfo;
+    (void)memset_s(&linkInfo, sizeof(LaneLinkInfo), 0, sizeof(LaneLinkInfo));
+    LinkRequest request = {};
+    request.linkType = LANE_HML;
+    request.pid = ASYNCSUCC;
+    LaneLinkCb callback = {0};
+    int32_t ret = AddP2pLinkReqItem(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID, LANE_REQUEST_ID, &request, &callback);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    ret = CreateWDLinkInfo(CREATE_WD_REQ_ID, &link, &linkInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(linkInfo.type, LANE_HML_RAW);
+    EXPECT_EQ(linkInfo.networkId[0], '\0');
+    ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+* @tc.name: CREATE_WD_LINK_INFO_TEST_004
+* @tc.desc: CreateWDLinkInfo test continue to build link info when copy networkId fails
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(LNNLaneLinkP2pTest, CREATE_WD_LINK_INFO_TEST_004, TestSize.Level1)
+{
+    struct WifiDirectLink link;
+    (void)memset_s(&link, sizeof(struct WifiDirectLink), 0, sizeof(struct WifiDirectLink));
+    link.linkType = WIFI_DIRECT_LINK_TYPE_P2P;
+    LaneLinkInfo linkInfo;
+    (void)memset_s(&linkInfo, sizeof(LaneLinkInfo), 0, sizeof(LaneLinkInfo));
+    LinkRequest request = {};
+    (void)strcpy_s(request.peerNetworkId, NETWORK_ID_BUF_LEN, NODE_NETWORK_ID);
+    request.linkType = LANE_P2P;
+    LaneLinkCb callback = {0};
+    int32_t ret = AddP2pLinkReqItem(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID, LANE_REQUEST_ID, &request, &callback);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    FillWdLinkReqNetworkId(CREATE_WD_REQ_ID, 'A');
+    NiceMock<LaneDepsInterfaceMock> linkMock;
+    EXPECT_CALL(linkMock, LnnGetRemoteStrInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+    ret = CreateWDLinkInfo(CREATE_WD_REQ_ID, &link, &linkInfo);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(linkInfo.type, LANE_HML_RAW);
+    ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, CREATE_WD_REQ_ID);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
 * @tc.name: NOTIFY_RAW_LINK_SUCC_TEST_001
 * @tc.desc: NotifyRawLinkSucc test
 * @tc.type: FUNC
@@ -1216,27 +1419,14 @@ HWTEST_F(LNNLaneLinkP2pTest, NOTIFY_RAW_LINK_CONNECT_SUCC_TEST_001, TestSize.Lev
 }
 
 /*
-* @tc.name: HANDLE_WIFI_DIRECT_CONFLICT_TEST_001
-* @tc.desc: HandleWifiDirectConflict test
+* @tc.name: POST_GUIDE_CHANNEL_SELECT_MESSAGE_TEST_001
+* @tc.desc: PostGuideChannelSelectMessage test
 * @tc.type: FUNC
 * @tc.require:
 */
-HWTEST_F(LNNLaneLinkP2pTest, HANDLE_WIFI_DIRECT_CONFLICT_TEST_001, TestSize.Level1)
+HWTEST_F(LNNLaneLinkP2pTest, POST_GUIDE_CHANNEL_SELECT_MESSAGE_TEST_001, TestSize.Level1)
 {
-    int32_t ret = HandleWifiDirectConflict(P2P_REQ_ID, CONFLICT_THREE_VAP);
-    EXPECT_EQ(ret, SOFTBUS_LANE_NOT_FOUND);
-    LinkRequest request = {
-        .isVirtualLink = true,
-    };
-    LaneLinkCb callback = {0};
-    uint32_t requestId = 0;
-    ret = AddP2pLinkReqItem(ASYNC_RESULT_P2P, requestId, LANE_REQUEST_ID, &request, &callback);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = HandleWifiDirectConflict(P2P_REQ_ID, CONFLICT_THREE_VAP);
-    EXPECT_EQ(ret, SOFTBUS_LANE_CHECK_CONFLICT_FAIL);
-    ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, requestId);
-    EXPECT_EQ(ret, SOFTBUS_OK);
-    ret = PostGuideChannelSelectMessage(LANE_REQUEST_ID, nullptr);
+    int32_t ret = PostGuideChannelSelectMessage(LANE_REQUEST_ID, nullptr);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
 
@@ -1775,8 +1965,6 @@ HWTEST_F(LNNLaneLinkP2pTest, ON_WIFI_DIRECT_CONNECT_FAILURE_TEST_002, TestSize.L
 
     NiceMock<LaneDepsInterfaceMock> linkMock;
     EXPECT_CALL(linkMock, AuthDeviceCheckConnInfo).WillRepeatedly(Return(false));
-    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
-    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_LINK_NUM_LIMITED));
     EXPECT_NO_FATAL_FAILURE(OnWifiDirectConnectFailure(P2P_REQ_ID, SOFTBUS_CONN_HV3_WAIT_CONNECTION_TIMEOUT));
 
     ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, P2P_REQ_ID);
@@ -1799,8 +1987,6 @@ HWTEST_F(LNNLaneLinkP2pTest, ON_WIFI_DIRECT_CONNECT_FAILURE_TEST_003, TestSize.L
 
     NiceMock<LaneDepsInterfaceMock> linkMock;
     EXPECT_CALL(linkMock, AuthDeviceCheckConnInfo).WillRepeatedly(Return(false));
-    NiceMock<LaneLinkDepsInterfaceMock> laneLinkMock;
-    EXPECT_CALL(laneLinkMock, GetConflictTypeWithErrcode).WillRepeatedly(Return(CONFLICT_ROLE));
     EXPECT_NO_FATAL_FAILURE(OnWifiDirectConnectFailure(P2P_REQ_ID, SOFTBUS_CONN_P2P_STA_SAME_MAC));
 
     ret = DelP2pLinkReqByReqId(ASYNC_RESULT_P2P, P2P_REQ_ID);

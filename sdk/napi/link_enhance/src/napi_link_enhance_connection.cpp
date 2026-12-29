@@ -22,6 +22,7 @@
 #include "softbus_adapter_mem.h"
 #include "softbus_connection.h"
 #include "softbus_error_code.h"
+#include "general_client_connection.h"
 
 namespace Communication {
 namespace OHOS::Softbus {
@@ -74,6 +75,10 @@ static napi_status CheckCreateConnectionParams(napi_env env, napi_callback_info 
 napi_value NapiLinkEnhanceConnection::Create(napi_env env, napi_callback_info info)
 {
     COMM_LOGD(COMM_SDK, "enter");
+    if (GeneralIsEmulatorEnv()) {
+        HandleSyncErr(env, LINK_ENHANCE_EMULATOR_NOT_SUPPORT);
+        return NapiGetUndefinedRet(env);
+    }
     if (!CheckAccessToken()) {
         HandleSyncErr(env, LINK_ENHANCE_PERMISSION_DENIED);
         return NapiGetUndefinedRet(env);

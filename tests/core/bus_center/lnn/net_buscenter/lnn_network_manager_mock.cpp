@@ -41,6 +41,16 @@ int32_t RegistIPProtocolManager(void)
     return GetNetworkManagerInterface()->RegistIPProtocolManager();
 }
 
+void AuthStopListening(AuthLinkType type)
+{
+    return GetNetworkManagerInterface()->AuthStopListening(type);
+}
+
+int32_t AuthStartListening(AuthLinkType type, const char *ip, int32_t port)
+{
+    return GetNetworkManagerInterface()->AuthStartListening(type, ip, port);
+}
+
 int32_t LnnInitPhysicalSubnetManager(void)
 {
     return GetNetworkManagerInterface()->LnnInitPhysicalSubnetManager();
@@ -109,9 +119,9 @@ void LnnUpdateOhosAccount(UpdateAccountReason reason)
     return GetNetworkManagerInterface()->LnnUpdateOhosAccount(reason);
 }
 
-void LnnOnOhosAccountLogout(void)
+void LnnOnOhosAccountLogout(int32_t userId)
 {
-    return GetNetworkManagerInterface()->LnnOnOhosAccountLogout();
+    return GetNetworkManagerInterface()->LnnOnOhosAccountLogout(userId);
 }
 
 int32_t LnnRegisterEventHandler(LnnEventType event, LnnEventHandler handler)

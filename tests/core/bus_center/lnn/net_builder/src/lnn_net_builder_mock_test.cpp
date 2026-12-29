@@ -314,8 +314,6 @@ HWTEST_F(LNNNetBuilderMockTest, NODE_INFO_SYNC_TEST_001, TestSize.Level1)
  */
 HWTEST_F(LNNNetBuilderMockTest, ON_DEVICE_NOT_TRUSTED_TEST_001, TestSize.Level1)
 {
-    LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
-    pfnLnnEnhanceFuncList->lnnSendNotTrustedInfo = LnnSendNotTrustedInfo;
     NiceMock<NetBuilderDepsInterfaceMock> NetBuilderMock;
     SoftBusLooper loop;
     EXPECT_CALL(NetBuilderMock, LnnGetOnlineStateById(_, _)).WillOnce(Return(false)).WillRepeatedly(Return(true));
@@ -2622,4 +2620,57 @@ HWTEST_F(LNNNetBuilderMockTest, ANALYSIS_JSON_PARSE_TEST_001, TestSize.Level1)
     ret = AnalysisJsonParse(msg, 1, nullptr);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
 }
+
+/*
+ * @tc.name: SYNC_ELECT_MESSAGE_TEST_001
+ * @tc.desc: SyncElectMessage test with IsNeedSyncElectMsg error and no ip networking
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetBuilderMockTest, SYNC_ELECT_MESSAGE_TEST_001, TestSize.Level1)
+{
+    NiceMock<NetBuilderDepsInterfaceMock> NetBuilderMock;
+    EXPECT_CALL(NetBuilderMock, LnnGetRemoteNodeInfoById(_, _, _)).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_EQ(SyncElectMessage(NODE_NETWORK_ID), SOFTBUS_OK);
+
+    EXPECT_CALL(NetBuilderMock, LnnGetRemoteNodeInfoById(_, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(NetBuilderMock, LnnHasDiscoveryType(_, _))
+        .WillOnce(Return(false))
+        .WillOnce(Return(true))
+        .WillRepeatedly(Return(false));
+    EXPECT_CALL(NetBuilderMock, LnnGetLocalStrInfo(_, _, _)).WillOnce(Return(SOFTBUS_INVALID_PARAM));
+    EXPECT_EQ(SyncElectMessage(NODE_NETWORK_ID), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(SyncElectMessage(NODE_NETWORK_ID), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: SYNC_ELECT_MESSAGE_TEST_002
+ * @tc.desc: SyncElectMessage test with local info and json pack error
+ * @tc.type: FUNC
+ * @tc.require:
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetBuilderMockTest, SYNC_ELECT_MESSAGE_TEST_002, TestSize.Level1)
+{
+    NiceMock<NetBuilderDepsInterfaceMock> NetBuilderMock;
+    EXPECT_CALL(NetBuilderMock, LnnGetRemoteNodeInfoById(_, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(NetBuilderMock, LnnHasDiscoveryType(_, _)).WillRepeatedly(Return(true));
+    EXPECT_CALL(NetBuilderMock, LnnGetLocalStrInfo(_, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(NetBuilderMock, LnnGetLocalNumInfo(_, _))
+        .WillOnce(Return(SOFTBUS_NETWORK_NOT_FOUND))
+        .WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_CALL(NetBuilderMock, AddStringToJsonObject(_, _, _))
+        .WillOnce(Return(false))
+        .WillRepeatedly(Return(true));
+    EXPECT_CALL(NetBuilderMock, AddNumberToJsonObject(_, _, _))
+        .WillOnce(Return(false))
+        .WillRepeatedly(Return(true));
+    EXPECT_CALL(NetBuilderMock, LnnSendSyncInfoMsg(_, _, _, _, _)).WillRepeatedly(Return(SOFTBUS_OK));
+    EXPECT_EQ(SyncElectMessage(NODE_NETWORK_ID), SOFTBUS_INVALID_PARAM);
+    EXPECT_EQ(SyncElectMessage(NODE_NETWORK_ID), SOFTBUS_ADD_INFO_TO_JSON_FAIL);
+    EXPECT_EQ(SyncElectMessage(NODE_NETWORK_ID), SOFTBUS_ADD_INFO_TO_JSON_FAIL);
+    EXPECT_EQ(SyncElectMessage(NODE_NETWORK_ID), SOFTBUS_OK);
+}
+
 } // namespace OHOS

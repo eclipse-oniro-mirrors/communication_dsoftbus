@@ -18,11 +18,14 @@
 #include <cstring>
 #include <fuzzer/FuzzedDataProvider.h>
 #include <securec.h>
+#include <cstdio>
+#include <cstdlib>
 
 #include "auth_common_struct.h"
 #include "auth_identity_service_adapter.c"
 #include "comm_log.h"
 #include "fuzz_environment.h"
+#include "lnn_local_net_ledger.h"
 
 #define CREATE_LIST_LEN 65
 
@@ -33,6 +36,7 @@ class TestEnv {
 public:
     TestEnv()
     {
+        (void)LnnInitLocalLedger();
         isInited_ = true;
     }
     ~TestEnv()
@@ -51,33 +55,116 @@ private:
 } // namespace
 namespace OHOS {
 
-void ProcessServiceGetCred(FuzzedDataProvider &provider, HiChainAuthParam &hiChainParam, SoftBusCredInfo &credInfo)
+void ProcessCredInfoAndQuery(FuzzedDataProvider &provider, HiChainAuthParam &hiChainParam, SoftBusCredInfo &credInfo)
 {
     IdServiceGenerateAuthParam(&hiChainParam);
+    IdServiceGenerateAuthParam(nullptr);
     IdServiceCopyCredId(hiChainParam.credId);
     int32_t credType = provider.ConsumeIntegral<int32_t>();
     IdServiceGetCredTypeByCredId(hiChainParam.peerUserId, hiChainParam.credId, &credType);
+    IdServiceGetCredTypeByCredId(hiChainParam.peerUserId, nullptr, &credType);
     string credList = provider.ConsumeRandomLengthString(CREATE_LIST_LEN);
     IdServiceGetCredIdFromCredList(hiChainParam.peerUserId, credList.c_str());
+    static const char *validCredIdList = "[\"B\",\"A\",\"C1\",\"C\"]";
+    IdServiceGetCredIdFromCredList(hiChainParam.peerUserId, validCredIdList);
+    IdServiceGetCredIdFromCredList(hiChainParam.peerUserId, nullptr);
     IsInvalidCredList(credList.c_str());
+    IsInvalidCredList(nullptr);
     string strCredInfo = provider.ConsumeRandomLengthString(CREATE_LIST_LEN);
     OnCredAdd(hiChainParam.credId, strCredInfo.c_str());
-    IdServiceHandleCredAdd(strCredInfo.c_str());
+    OnCredAdd(nullptr, nullptr);
+    OnCredDelete(hiChainParam.credId, strCredInfo.c_str());
+    OnCredDelete(nullptr, nullptr);
+    IdServiceHandleCredAdd(hiChainParam.credId, strCredInfo.c_str());
     IsLocalCredInfo(hiChainParam.udid);
     OnCredUpdate(hiChainParam.credId, strCredInfo.c_str());
+    OnCredUpdate(nullptr, nullptr);
     GetCredInfoFromJson(strCredInfo.c_str(), &credInfo);
+    static const char *validCredInfoJson =
+        "{\"credType\":3,\"subject\":1,\"deviceId\":\"deviceIdStub\",\"userId\":\"userIdStub\","
+        "\"authorizedScope\":2}";
+    GetCredInfoFromJson(validCredInfoJson, &credInfo);
+    GetCredInfoFromJson("{\"credType\":2", &credInfo);
     GetCredInfoByUserIdAndCredId(hiChainParam.peerUserId, hiChainParam.credId, &credInfo);
+    GetCredInfoByUserIdAndCredId(hiChainParam.peerUserId, nullptr, &credInfo);
+}
+
+void ProcessCredQueryParam(FuzzedDataProvider &provider, HiChainAuthParam &hiChainParam,
+    const string &shortUdidHash, const string &shortAccountIdHash)
+{
+    IdServiceIsPotentialTrustedDevice(shortUdidHash.c_str(), shortAccountIdHash.c_str(), true);
+    IdServiceIsPotentialTrustedDevice(nullptr, nullptr, false);
+    IdServiceIsPotentialTrustedDevice(shortUdidHash.c_str(), shortAccountIdHash.c_str(), false);
+    char *credListOut = nullptr;
+    AuthIdServiceQueryCredential(
+        hiChainParam.peerUserId, shortUdidHash.c_str(), shortAccountIdHash.c_str(), true, &credListOut);
+    IdServiceDestroyCredentialList(&credListOut);
+    credListOut = nullptr;
+    AuthIdServiceQueryCredential(
+        hiChainParam.peerUserId, shortUdidHash.c_str(), shortAccountIdHash.c_str(), false, &credListOut);
+    IdServiceDestroyCredentialList(&credListOut);
+    credListOut = nullptr;
+    AuthIdServiceQueryCredential(
+        hiChainParam.peerUserId, nullptr, nullptr, true, &credListOut);
+    IdServiceDestroyCredentialList(&credListOut);
+    credListOut = nullptr;
+    IdServiceQueryCredential(
+        hiChainParam.peerUserId, shortUdidHash.c_str(), shortAccountIdHash.c_str(), true, &credListOut);
+    IdServiceDestroyCredentialList(&credListOut);
+    credListOut = nullptr;
+    IdServiceQueryCredential(
+        hiChainParam.peerUserId, shortUdidHash.c_str(), shortAccountIdHash.c_str(), false, &credListOut);
+    IdServiceDestroyCredentialList(&credListOut);
+    credListOut = nullptr;
+    IdServiceGenerateQueryParam(shortUdidHash.c_str(), shortAccountIdHash.c_str(), true);
+    IdServiceGenerateQueryParam(shortUdidHash.c_str(), shortAccountIdHash.c_str(), false);
+    IdServiceGenerateQueryParam(nullptr, nullptr, true);
+}
+
+void ProcessCredTypeAndAuth(FuzzedDataProvider &provider, HiChainAuthParam &hiChainParam, SoftBusCredInfo &credInfo,
+    const string &shortUdidHash)
+{
+    int32_t peerUserId = provider.ConsumeIntegral<int32_t>();
+    int32_t credTypeEnum = provider.ConsumeIntegralInRange<int32_t>(ACCOUNT_RELATED, ACCOUNT_BUTT);
+    string peerAccountId = provider.ConsumeRandomLengthString(MAX_ACCOUNT_HASH_LEN);
+    IdServiceGenerateQueryParamByCredType(peerUserId, shortUdidHash.c_str(),
+        (SoftbusCredType)credTypeEnum, peerAccountId.c_str());
+    IdServiceGenerateQueryParamByCredType(peerUserId, shortUdidHash.c_str(),
+        (SoftbusCredType)credTypeEnum, nullptr);
+    QueryCredentialFailedLog(provider.ConsumeIntegral<int32_t>());
+    int32_t localUserId = provider.ConsumeIntegral<int32_t>();
+    IdServiceGetCredIdByCredType(localUserId, peerUserId, credTypeEnum,
+        shortUdidHash.c_str(), peerAccountId.c_str());
+    IdServiceGetCredIdByCredType(localUserId, peerUserId, credTypeEnum,
+        nullptr, peerAccountId.c_str());
+    IdServiceDestroyCredentialList(nullptr);
+    string udidForCredInfo = provider.ConsumeRandomLengthString(UDID_BUF_LEN);
+    IdServiceGetCredInfoByUdid(udidForCredInfo.c_str(), &credInfo);
+    IdServiceGetCredInfoByUdid(nullptr, &credInfo);
+    IdServiceGetCredInfoByUdid(udidForCredInfo.c_str(), nullptr);
+    string authParams = provider.ConsumeRandomLengthString(CREATE_LIST_LEN);
+    DeviceAuthCallback cb;
+    (void)memset_s(&cb, sizeof(DeviceAuthCallback), 0, sizeof(DeviceAuthCallback));
+    int64_t peerAuthReqId = static_cast<int64_t>(hiChainParam.peerUserId);
+    IdServiceAuthCredential(hiChainParam.peerUserId, peerAuthReqId,
+        authParams.c_str(), &cb);
+    IdServiceAuthCredential(hiChainParam.peerUserId, peerAuthReqId,
+        nullptr, &cb);
+    IdServiceAuthCredential(hiChainParam.peerUserId, peerAuthReqId,
+        authParams.c_str(), nullptr);
+    vector<uint8_t> credData = provider.ConsumeRemainingBytes<uint8_t>();
+    IdServiceProcessCredData(peerAuthReqId, credData.data(), credData.size(), &cb);
+    IdServiceProcessCredData(peerAuthReqId, nullptr, credData.size(), &cb);
+    IdServiceProcessCredData(peerAuthReqId, credData.data(), credData.size(), nullptr);
+}
+
+void ProcessServiceGetCred(FuzzedDataProvider &provider, HiChainAuthParam &hiChainParam, SoftBusCredInfo &credInfo)
+{
+    ProcessCredInfoAndQuery(provider, hiChainParam, credInfo);
     string shortUdidHash = provider.ConsumeRandomLengthString(UDID_HASH_LEN);
     string shortAccountIdHash = provider.ConsumeRandomLengthString(MAX_ACCOUNT_HASH_LEN);
-    IdServiceIsPotentialTrustedDevice(shortUdidHash.c_str(), shortAccountIdHash.c_str(), true);
-    string credList1 = provider.ConsumeRandomLengthString(CREATE_LIST_LEN);
-    string credList2 = provider.ConsumeRandomLengthString(CREATE_LIST_LEN);
-    const char *ptrCredList[] = { credList1.c_str(), credList2.c_str() };
-    AuthIdServiceQueryCredential(
-        hiChainParam.peerUserId, shortUdidHash.c_str(), shortAccountIdHash.c_str(), true, (char **)ptrCredList);
-    IdServiceQueryCredential(
-        hiChainParam.peerUserId, shortUdidHash.c_str(), shortAccountIdHash.c_str(), true, (char **)ptrCredList);
-    IdServiceGenerateQueryParam(shortUdidHash.c_str(), shortAccountIdHash.c_str(), true);
+    ProcessCredQueryParam(provider, hiChainParam, shortUdidHash, shortAccountIdHash);
+    ProcessCredTypeAndAuth(provider, hiChainParam, credInfo, shortUdidHash);
 }
 
 bool AuthIdentityServiceAdapterFuzzTest(FuzzedDataProvider &provider)
@@ -85,17 +172,17 @@ bool AuthIdentityServiceAdapterFuzzTest(FuzzedDataProvider &provider)
     HiChainAuthParam hiChainParam;
     (void)memset_s(&hiChainParam, sizeof(HiChainAuthParam), 0, sizeof(HiChainAuthParam));
     hiChainParam.peerUserId = provider.ConsumeIntegral<int32_t>();
-    string udid = provider.ConsumeRandomLengthString(UDID_BUF_LEN);
+    string udid = provider.ConsumeRandomLengthString(UDID_BUF_LEN - 1);
     if (strcpy_s(hiChainParam.udid, UDID_BUF_LEN, udid.c_str()) != EOK) {
         COMM_LOGE(COMM_TEST, "strcpy_s udid failed!");
         return false;
     }
-    string uid = provider.ConsumeRandomLengthString(MAX_ACCOUNT_HASH_LEN);
+    string uid = provider.ConsumeRandomLengthString(MAX_ACCOUNT_HASH_LEN - 1);
     if (strcpy_s(hiChainParam.uid, MAX_ACCOUNT_HASH_LEN, uid.c_str()) != EOK) {
         COMM_LOGE(COMM_TEST, "strcpy_s uid failed!");
         return false;
     }
-    string credId = provider.ConsumeRandomLengthString(MAX_CRED_ID_SIZE);
+    string credId = provider.ConsumeRandomLengthString(MAX_CRED_ID_SIZE - 1);
     if (strcpy_s(hiChainParam.credId, MAX_CRED_ID_SIZE, credId.c_str()) != EOK) {
         COMM_LOGE(COMM_TEST, "strcpy_s credId failed!");
         return false;
@@ -107,7 +194,7 @@ bool AuthIdentityServiceAdapterFuzzTest(FuzzedDataProvider &provider)
         COMM_LOGE(COMM_TEST, "strcpy_s udid failed!");
         return false;
     }
-    string userId = provider.ConsumeRandomLengthString(MAX_ACCOUNT_HASH_LEN);
+    string userId = provider.ConsumeRandomLengthString(MAX_ACCOUNT_HASH_LEN - 1);
     if (strcpy_s(credInfo.userId, MAX_ACCOUNT_HASH_LEN, userId.c_str()) != EOK) {
         COMM_LOGE(COMM_TEST, "strcpy_s uid failed!");
         return false;

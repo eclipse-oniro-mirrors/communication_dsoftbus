@@ -95,7 +95,7 @@ public:
     virtual bool IsNeedUDIDAbatementPacked(const AuthSessionInfo *info) = 0;
     virtual int32_t LnnGetLocalNumInfo(InfoKey key, int32_t *info) = 0;
     virtual char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType,
-        const char *udidHash) = 0;
+        const char *udidHash, const char *peerAccountId) = 0;
     virtual void CredTypesSort(int32_t *credTypes, int32_t credTypesLen) = 0;
 };
 
@@ -151,8 +151,8 @@ public:
     MOCK_METHOD0(IsSupportUDIDAbatementPacked, bool(void));
     MOCK_METHOD1(IsNeedUDIDAbatementPacked, bool(const AuthSessionInfo *info));
     MOCK_METHOD2(LnnGetLocalNumInfo, int32_t(InfoKey key, int32_t *info));
-    MOCK_METHOD4(IdServiceGetCredIdByCredType, char *(int32_t localUserId, int32_t peerUserId, int32_t credType,
-        const char *udidHash));
+    MOCK_METHOD5(IdServiceGetCredIdByCredType, char *(int32_t localUserId, int32_t peerUserId, int32_t credType,
+        const char *udidHash, const char *peerAccountId));
     MOCK_METHOD2(CredTypesSort, void(int32_t *credTypes, int32_t credTypesLen));
 };
 } // namespace OHOS

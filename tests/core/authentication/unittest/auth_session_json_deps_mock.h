@@ -159,7 +159,7 @@ public:
     virtual int32_t FindAndWaitAuthGenCertParaNodeById(int32_t requestId, AuthGenCertNode **genCertParaNode) = 0;
     virtual int32_t GetAllForegroundAccountIds(int32_t **userIds, uint32_t *userIdsLen) = 0;
     virtual char *IdServiceGetCredIdByCredType(int32_t localUserId, int32_t peerUserId, int32_t credType,
-        const char *udidHash) = 0;
+        const char *udidHash, const char *peerAccountId) = 0;
     virtual char *cJSON_PrintUnformatted(const cJSON *item) = 0;
     virtual void cJSON_free(void *object) = 0;
     virtual cJSON *cJSON_CreateObject(void) = 0;
@@ -181,6 +181,8 @@ public:
     virtual cJSON *cJSON_Duplicate(const cJSON *item, cJSON_bool recurse) = 0;
     virtual bool AddNumberToJsonObject(cJSON *json, const char *const string, int32_t num) = 0;
     virtual int32_t IsSKIdFindAclInfo(int32_t sessionKeyId, char *peerUdid) = 0;
+    virtual int32_t LnnGetAccountIdByUserId(int32_t userId, int64_t *accountId, uint8_t *accountHash, uint32_t len) = 0;
+    virtual bool SpecifiedAccountIsDefaultAccount(uint8_t *accountHash) = 0;
 };
 class AuthSessionJsonDepsInterfaceMock : public AuthSessionJsonDepsInterface {
 public:
@@ -277,9 +279,9 @@ public:
     MOCK_METHOD4(LnnGetLocalStrInfoByIfnameIdx, int32_t(InfoKey, char *, uint32_t, int32_t));
     MOCK_METHOD3(IsTrustedDeviceFromAccess, bool(const char *, const char *, int32_t));
     MOCK_METHOD2(FindAndWaitAuthGenCertParaNodeById, int32_t(int32_t, AuthGenCertNode **));
-    MOCK_METHOD2(GetAllForegroundAccountIds, int32_t(int32_t **, uint32_t *));
-    MOCK_METHOD4(IdServiceGetCredIdByCredType, char *(int32_t localUserId, int32_t peerUserId, int32_t credType,
-        const char *udidHash));
+    MOCK_METHOD2(GetAllForegroundAccountIds, int32_t(int32_t **, uint32_t *userIdsLen));
+    MOCK_METHOD5(IdServiceGetCredIdByCredType, char *(int32_t localUserId, int32_t peerUserId, int32_t credType,
+        const char *udidHash, const char *peerAccountId));
     MOCK_METHOD1(cJSON_PrintUnformatted, char *(const cJSON *item));
     MOCK_METHOD1(cJSON_free, void(void *object));
     MOCK_METHOD0(cJSON_CreateObject, cJSON *(void));
@@ -301,6 +303,8 @@ public:
     MOCK_METHOD2(cJSON_Duplicate, cJSON *(const cJSON *item, cJSON_bool recurse));
     MOCK_METHOD3(AddNumberToJsonObject, bool(cJSON *json, const char *const string, int32_t num));
     MOCK_METHOD2(IsSKIdFindAclInfo, int32_t(int32_t sessionKeyId, char *peerUdid));
+    MOCK_METHOD4(LnnGetAccountIdByUserId, int32_t(int32_t, int64_t *, uint8_t *, uint32_t));
+    MOCK_METHOD1(SpecifiedAccountIsDefaultAccount, bool(uint8_t *));
 };
 } // namespace OHOS
 #endif // AUTH_TCP_CONNECTION_MOCK_H

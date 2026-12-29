@@ -22,6 +22,7 @@
 #include "lnn_data_cloud_sync.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_log.h"
+#include "lnn_ohos_account_adapter.h"
 #include "softbus_adapter_crypto.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
@@ -149,7 +150,7 @@ int32_t LnnGetUserInfoSafe(int32_t userId, UserInfo *userInfo)
     return SOFTBUS_OK;
 }
 
-const SoftBusList *LnnGetLocalUserLedger(void)
+SOFTBUS_SYMBOL_EXPORT const SoftBusList *LnnGetLocalUserLedger(void)
 {
     return g_localUserLedger;
 }
@@ -175,7 +176,7 @@ static void ProcessUserLogoutInfo(int32_t userId)
     LIST_FOR_EACH_ENTRY_SAFE(user, userNext, &g_localUserLedger->list, UserStorageInfo, node) {
         if (user->info.userId == userId && user->info.accountId != 0) {
             bool isMainScreenUserId = (user->info.displayId == MAIN_SCREEN_USER_TYPE) ? true : false;
-            LnnSetCloudAbility(false);
+            LnnSetCloudAbility(LnnIsAnyForegroundAccountLoggedIn());
             if (LnnDeleteSyncToDB(user->info.userId, user->info.accountId, isMainScreenUserId) != SOFTBUS_OK) {
                 LNN_LOGE(LNN_LEDGER, "delete local cache failed");
             }

@@ -17,26 +17,27 @@
 #include "softbus_conn_ble_manager.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY ConnectFuncInterface *ConnInitBle(const ConnectCallback *callback)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT ConnectFuncInterface *ConnInitBle(const ConnectCallback *callback)
 {
     (void)callback;
     return NULL;
 }
 
-SOFTBUS_VISIBILITY int SoftBusGetBtState(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int SoftBusGetBtState(void)
 {
     return BLE_DISABLE;
 }
 
-SOFTBUS_VISIBILITY ConnBleConnection *ConnBleGetClientConnectionByUdid(const char *udid, BleProtocolType protocol)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY ConnBleConnection *ConnBleGetClientConnectionByUdid(
+    const char *udid, BleProtocolType protocol)
 {
     (void)udid;
     (void)protocol;
     return NULL;
 }
 
-SOFTBUS_VISIBILITY
-ConnBleConnection *ConnBleGetConnectionByUdid(const char *addr, const char *udid, BleProtocolType protocol)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY ConnBleConnection *ConnBleGetConnectionByUdid(
+    const char *addr, const char *udid, BleProtocolType protocol)
 {
     (void)addr;
     (void)udid;
@@ -44,23 +45,23 @@ ConnBleConnection *ConnBleGetConnectionByUdid(const char *addr, const char *udid
     return NULL;
 }
 
-SOFTBUS_VISIBILITY void ConnBleReturnConnection(ConnBleConnection **connection)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void ConnBleReturnConnection(ConnBleConnection **connection)
 {
     (void)connection;
 }
 
-SOFTBUS_VISIBILITY ConnBleConnection *ConnBleGetConnectionById(uint32_t connectionId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT ConnBleConnection *ConnBleGetConnectionById(uint32_t connectionId)
 {
     (void)connectionId;
     return NULL;
 }
 
-SOFTBUS_VISIBILITY void ConnBleCancelIdleTimeout(ConnBleConnection *connection)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void ConnBleCancelIdleTimeout(ConnBleConnection *connection)
 {
     (void)connection;
 }
 
-SOFTBUS_VISIBILITY const BleUnifyInterface *ConnBleGetUnifyInterface(BleProtocolType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT const BleUnifyInterface *ConnBleGetUnifyInterface(BleProtocolType type)
 {
     (void)type;
     return NULL;

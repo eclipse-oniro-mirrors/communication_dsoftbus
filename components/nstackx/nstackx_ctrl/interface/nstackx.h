@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -182,6 +182,12 @@ DFINDER_EXPORT int32_t NSTACKX_SendMsg(const char *moduleName, const char *devic
  */
 DFINDER_EXPORT int32_t NSTACKX_SendMsgDirect(const char *moduleName, const char *deviceId, const uint8_t *data,
     uint32_t len, const char *ipaddr, uint8_t sendType);
+
+/*
+ * Send raw service data to remote peer through COAP service_data URI.
+ * return 0 when the send event is submitted, negative value on failure.
+ */
+DFINDER_EXPORT int32_t NSTACKX_SendServiceData(const NSTACKX_ServiceDataParam *data);
 
 /*
  * Get device list from cache

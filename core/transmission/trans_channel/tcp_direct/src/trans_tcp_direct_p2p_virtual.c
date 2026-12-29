@@ -41,7 +41,7 @@ void StopP2pListenerByRemoteUuid(const char *peerUuid)
     (void)peerUuid;
 }
 
-void StopHmlListener(ListenerModule module)
+SOFTBUS_SYMBOL_EXPORT void StopHmlListener(ListenerModule module)
 {
 }
 

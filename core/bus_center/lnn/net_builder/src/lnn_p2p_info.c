@@ -18,7 +18,7 @@
 
 #include "anonymizer.h"
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_async_callback_utils.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_feature_capability.h"
@@ -332,7 +332,7 @@ int32_t LnnSyncWifiDirectAddr(void)
     return SOFTBUS_OK;
 }
 
-int32_t LnnInitLocalP2pInfo(NodeInfo *info)
+SOFTBUS_VISIBILITY int32_t LnnInitLocalP2pInfo(NodeInfo *info)
 {
     if (info == NULL) {
         return SOFTBUS_INVALID_PARAM;

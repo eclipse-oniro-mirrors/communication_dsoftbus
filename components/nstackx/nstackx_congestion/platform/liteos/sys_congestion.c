@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -20,11 +20,15 @@
 #include "nstackx_util.h"
 #include "securec.h"
 
+#define TAG "nStackXCongestion"
+
 #define WIFI_QDISC_LENGTH 1000
 
 #define WIFI_STA_INFO_FAKE_RX_RATE 216
 #define WIFI_STA_INFO_FAKE_TX_RATE 432
 #define WIFI_STA_INFO_FAKE_SIGNAL (-22)
+
+#define ETHERNET_FAKE_TX_RATE 100
 
 int32_t CongModuleInit(void)
 {
@@ -58,5 +62,34 @@ int32_t GetQdiscLen(const char *devName, int32_t protocol, uint32_t *len)
     } else {
         return NSTACKX_EFAILED;
     }
+    return NSTACKX_EOK;
+}
+
+int32_t GetUsedQdiscLen(const char *devName, int32_t protocol, int32_t *len)
+{
+    (void)devName;
+    (void)protocol;
+
+    if (len != NULL) {
+        *len = 0;
+    } else {
+        return NSTACKX_EFAILED;
+    }
+
+    return NSTACKX_EOK;
+}
+
+int32_t GetTotalQdiscLen(const char *devName)
+{
+    (void)devName;
+
+    return WIFI_QDISC_LENGTH;
+}
+
+int32_t GetEthInfo(const char *devName, EthInfo *info)
+{
+    (void)devName;
+    info->txRate = ETHERNET_FAKE_TX_RATE;
+    info->rxRate = info->txRate;
     return NSTACKX_EOK;
 }

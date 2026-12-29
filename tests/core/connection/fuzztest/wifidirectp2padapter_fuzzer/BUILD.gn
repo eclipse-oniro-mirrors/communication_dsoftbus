@@ -69,6 +69,7 @@ ohos_fuzztest("WifiDirectP2pAdapterFuzzTest") {
 
   sources = [
     "$dsoftbus_dfx_path/anonymize/src/anonymizer.c",
+    "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_medium_mgr_virtual.c",
     "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "$dsoftbus_root_path/tests/core/connection/wifi_direct_cpp/mock/p2p_adapter_mock.cpp",

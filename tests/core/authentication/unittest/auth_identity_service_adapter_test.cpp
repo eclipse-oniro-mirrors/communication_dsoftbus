@@ -15,9 +15,9 @@
 
 #include <gtest/gtest.h>
 
+#include "auth_identity_service_adapter_mock.h"
 #include "auth_identity_service_adapter.c"
 #include "auth_identity_service_adapter.h"
-#include "auth_identity_service_adapter_mock.h"
 
 namespace OHOS {
 using namespace testing;
@@ -139,7 +139,7 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GENERATE_QUERY_PARAM_BY_CRED
     AuthIdentityServiceAdapterInterfaceMock mock;
     (void)memset_s(udidHash, UDID_HASH_LEN, 0, UDID_HASH_LEN);
     EXPECT_CALL(mock, cJSON_CreateObject).WillOnce(Return(nullptr));
-    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType);
+    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType, NULL);
     EXPECT_EQ(data, nullptr);
 }
 
@@ -163,7 +163,7 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GENERATE_QUERY_PARAM_BY_CRED
     EXPECT_CALL(mock, cJSON_CreateObject).WillOnce(Return(msg));
     EXPECT_CALL(mock, AddStringToJsonObject).WillOnce(Return(false));
     EXPECT_CALL(mock, cJSON_Delete).WillRepeatedly(Return());
-    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType);
+    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType, NULL);
     EXPECT_EQ(data, nullptr);
 }
 
@@ -189,7 +189,7 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GENERATE_QUERY_PARAM_BY_CRED
     EXPECT_CALL(mock, AddNumberToJsonObject).WillRepeatedly(Return(true));
     EXPECT_CALL(mock, cJSON_PrintUnformatted).WillOnce(Return(nullptr));
     EXPECT_CALL(mock, cJSON_Delete).WillRepeatedly(Return());
-    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType);
+    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType, NULL);
     EXPECT_EQ(data, nullptr);
 }
 
@@ -220,7 +220,7 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GENERATE_QUERY_PARAM_BY_CRED
     ASSERT_NE(testData, nullptr);
     EXPECT_CALL(mock, cJSON_PrintUnformatted).WillOnce(Return(testData));
     EXPECT_CALL(mock, cJSON_Delete).WillRepeatedly(Return());
-    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType);
+    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType, NULL);
     EXPECT_NE(data, nullptr);
     SoftBusFree(data);
 }
@@ -623,7 +623,7 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GET_CREDID_BY_CREDTYPE_TEST_
     int32_t peerUserId = 2;
     int32_t credType = ACCOUNT_RELATED;
 
-    char *ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, nullptr);
+    char *ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, nullptr, nullptr);
     EXPECT_EQ(ret, nullptr);
 }
 
@@ -645,10 +645,10 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GET_CREDID_BY_CREDTYPE_TEST_
     EXPECT_CALL(mock, InitDeviceAuthService).WillOnce(Return(HC_ERROR)).WillRepeatedly(Return(HC_SUCCESS));
     EXPECT_CALL(mock, GetCredMgrInstance).WillOnce(Return(nullptr));
     // Service not init
-    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash);
+    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, nullptr);
     EXPECT_EQ(ret, nullptr);
     // get instance fail
-    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash);
+    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, nullptr);
     EXPECT_EQ(ret, nullptr);
 }
 
@@ -673,7 +673,7 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GET_CREDID_BY_CREDTYPE_TEST_
     EXPECT_CALL(mock, GetCredMgrInstance).WillRepeatedly(Return(&manager));
     EXPECT_CALL(mock, cJSON_CreateObject).WillOnce(Return(nullptr));
     // gen authParam fail
-    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash);
+    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, nullptr);
     EXPECT_EQ(ret, nullptr);
 }
 
@@ -711,7 +711,7 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GET_CREDID_BY_CREDTYPE_TEST_
     EXPECT_CALL(mock, GetSoftbusHichainAuthErrorCode).WillOnce(DoAll(SetArgPointee<1>(HC_ERROR), Return()));
     // query fail
     g_ret = HC_ERROR;
-    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash);
+    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, nullptr);
     EXPECT_EQ(ret, nullptr);
 }
 
@@ -760,7 +760,7 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GET_CREDID_BY_CREDTYPE_TEST_
     EXPECT_CALL(mock, GetJsonObjectInt32Item).WillOnce(DoAll(SetArgPointee<2>(ACCOUNT_RELATED), Return(true)));
     // query succ
     g_ret = HC_SUCCESS;
-    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash);
+    ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, nullptr);
     EXPECT_NE(ret, nullptr);
     EXPECT_TRUE(memcmp(ret, credIdTmp, strlen(credIdTmp)) == 0);
     SoftBusFree(ret);
@@ -794,4 +794,101 @@ HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GENERATE_AUTH_PARAM_TEST_001
     char *param = IdServiceGenerateAuthParam(nullptr);
     EXPECT_EQ(param, nullptr);
 }
-} // namespace OHOS
+/*
+ * @tc.name: ID_SERVICE_GENERATE_QUERY_PARAM_BY_CRED_TYPE_TEST_005
+ * @tc.desc: peerAccountId non-null, TryAddPeerAccountId success
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GENERATE_QUERY_PARAM_BY_CRED_TYPE_TEST_005, TestSize.Level1)
+{
+    int32_t peerUserId = 0;
+    char udidHash[UDID_HASH_LEN] = {0};
+    SoftbusCredType credType = ACCOUNT_RELATED;
+    const char *peerAccountId = "testAccountId";
+    AuthIdentityServiceAdapterInterfaceMock mock;
+    cJSON *msg = static_cast<cJSON *>(SoftBusCalloc(sizeof(cJSON)));
+    ASSERT_NE(msg, nullptr);
+    char *testData = static_cast<char *>(SoftBusCalloc(TEST_DATA_LEN));
+    if (testData == nullptr) {
+        SoftBusFree(msg);
+    }
+    ASSERT_NE(testData, nullptr);
+    EXPECT_CALL(mock, cJSON_CreateObject).WillOnce(Return(msg));
+    EXPECT_CALL(mock, AddStringToJsonObject).WillRepeatedly(Return(true));
+    EXPECT_CALL(mock, AddNumberToJsonObject).WillRepeatedly(Return(true));
+    EXPECT_CALL(mock, cJSON_PrintUnformatted).WillOnce(Return(testData));
+    EXPECT_CALL(mock, cJSON_Delete).WillRepeatedly(Return());
+    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType, peerAccountId);
+    EXPECT_NE(data, nullptr);
+    SoftBusFree(data);
+}
+
+/*
+ * @tc.name: ID_SERVICE_GENERATE_QUERY_PARAM_BY_CRED_TYPE_TEST_006
+ * @tc.desc: peerAccountId non-null, TryAddPeerAccountId fail (AddStringToJsonObject return false)
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GENERATE_QUERY_PARAM_BY_CRED_TYPE_TEST_006, TestSize.Level1)
+{
+    int32_t peerUserId = 0;
+    char udidHash[UDID_HASH_LEN] = {0};
+    SoftbusCredType credType = ACCOUNT_UNRELATED;
+    const char *peerAccountId = "testAccountId";
+    AuthIdentityServiceAdapterInterfaceMock mock;
+    cJSON *msg = (cJSON *)SoftBusCalloc(sizeof(cJSON));
+    ASSERT_NE(msg, nullptr);
+    EXPECT_CALL(mock, cJSON_CreateObject).WillOnce(Return(msg));
+    // first AddStringToJsonObject for FIELD_DEVICE_ID_HASH succeeds,
+    // second for FIELD_PEER_USER_SPACE_ID succeeds,
+    // third for FIELD_USER_ID (TryAddPeerAccountId) fails
+    EXPECT_CALL(mock, AddStringToJsonObject).WillOnce(Return(true)).WillOnce(Return(true)).WillOnce(Return(false));
+    EXPECT_CALL(mock, AddNumberToJsonObject).WillRepeatedly(Return(true));
+    EXPECT_CALL(mock, cJSON_Delete).WillRepeatedly(Return());
+    char *data = IdServiceGenerateQueryParamByCredType(peerUserId, udidHash, credType, peerAccountId);
+    EXPECT_EQ(data, nullptr);
+}
+
+/*
+ * @tc.name: ID_SERVICE_GET_CREDID_BY_CREDTYPE_TEST_006
+ * @tc.desc: IdServiceGetCredIdByCredType with non-null peerAccountId, query success
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(AuthIdentityServiceAdapterTest, ID_SERVICE_GET_CREDID_BY_CREDTYPE_TEST_006, TestSize.Level1)
+{
+    int32_t localUserId = 1;
+    int32_t peerUserId = 2;
+    int32_t credType = ACCOUNT_RELATED;
+    char udidHash[UDID_HASH_LEN] = {0};
+    const char *peerAccountId = "testAccountId";
+    AuthIdentityServiceAdapterInterfaceMock mock;
+    CredManager manager = {0};
+    cJSON *msg = (cJSON *)SoftBusCalloc(sizeof(cJSON));
+    char *authParams = reinterpret_cast<char *>(SoftBusCalloc(1));
+    if (msg == nullptr || authParams == nullptr) {
+        SoftBusFree(msg);
+        SoftBusFree(authParams);
+        FAIL() << "memory allocation failed";
+    }
+    manager.queryCredentialByParams = QueryCredentialByParamsSucc;
+    manager.destroyInfo = DestroyInfoSucc;
+    manager.queryCredInfoByCredId = QueryCredInfoByCredIdSucc;
+    EXPECT_CALL(mock, InitDeviceAuthService).WillRepeatedly(Return(HC_SUCCESS));
+    EXPECT_CALL(mock, GetCredMgrInstance).WillRepeatedly(Return(&manager));
+    EXPECT_CALL(mock, cJSON_CreateObject).WillOnce(Return(msg));
+    EXPECT_CALL(mock, AddStringToJsonObject).WillRepeatedly(Return(true));
+    EXPECT_CALL(mock, AddNumberToJsonObject).WillRepeatedly(Return(true));
+    EXPECT_CALL(mock, cJSON_PrintUnformatted).WillOnce(Return(authParams));
+    EXPECT_CALL(mock, CreateJsonObjectFromString).WillOnce(Return(nullptr));
+    EXPECT_CALL(mock, cJSON_Delete).WillRepeatedly(Return());
+    // query succ
+    g_ret = HC_SUCCESS;
+    char *ret = IdServiceGetCredIdByCredType(localUserId, peerUserId, credType, udidHash, peerAccountId);
+    EXPECT_EQ(ret, nullptr);
+}
+}

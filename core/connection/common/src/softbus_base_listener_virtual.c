@@ -18,7 +18,7 @@
 #include "conn_log.h"
 #include "softbus_def.h"
 
-int32_t InitBaseListener(void)
+SOFTBUS_SYMBOL_EXPORT int32_t InitBaseListener(void)
 {
     CONN_LOGE(CONN_COMMON, "not support");
 	// in order to init completely

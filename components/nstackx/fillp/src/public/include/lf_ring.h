@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2022 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,6 +15,10 @@
 
 #ifndef FILLP_LF_RING_H
 #define FILLP_LF_RING_H
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+
 #include "utils.h"
 
 #ifdef __cplusplus
@@ -90,7 +94,7 @@ size_t FillpLfRingCalMemSize(size_t size);
 
     Output      : None
 
-    Return      : Memory size of lock-free queue
+    Return      : ERR_OK if success, or Error codes on failures
 *******************************************************************************/
 FillpErrorType FillpLfRingMpEnqueue(struct FillpLfRing *ring, void **dataTable, FILLP_UINT count);
 
@@ -112,7 +116,6 @@ FillpErrorType FillpLfRingMpEnqueue(struct FillpLfRing *ring, void **dataTable, 
 FILLP_INT FillpLfRingMcDequeue(struct FillpLfRing *ring, void **dataTable, FILLP_UINT count);
 
 FILLP_INT FillpRingEmpty(const struct FillpLfRing *r);
-
 
 void FillpLfRingSetConsSafe(struct FillpLfRing *ring, FILLP_BOOL safe);
 

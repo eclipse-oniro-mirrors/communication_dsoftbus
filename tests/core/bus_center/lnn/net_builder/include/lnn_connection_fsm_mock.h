@@ -96,6 +96,7 @@ public:
     virtual void LnnSetWiFiIp(NodeInfo *info, const char *ip, int32_t ifnameIdx) = 0;
     virtual int32_t JudgeDeviceTypeAndGetOsAccountIds(void) = 0;
     virtual bool LnnIsOsAccountConstraint(void) = 0;
+    virtual SoftBusScreenState GetScreenState(void) = 0;
 };
 
 class LnnConnFsmInterfaceMock : public LnnConnFsmInterface {
@@ -151,6 +152,7 @@ public:
     MOCK_METHOD3(LnnSetWiFiIp, void(NodeInfo *, const char *, int32_t));
     MOCK_METHOD0(JudgeDeviceTypeAndGetOsAccountIds, int32_t(void));
     MOCK_METHOD0(LnnIsOsAccountConstraint, bool(void));
+    MOCK_METHOD0(GetScreenState, SoftBusScreenState(void));
 };
 } // namespace OHOS
 #endif // LNN_CONNECTION_FSM_MOCK_H

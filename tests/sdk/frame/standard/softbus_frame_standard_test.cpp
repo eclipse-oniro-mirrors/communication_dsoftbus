@@ -15,6 +15,10 @@
 #include <gtest/gtest.h>
 #include <securec.h>
 
+#include <atomic>
+#include <chrono>
+#include <thread>
+
 #include "softbus_client_death_recipient.cpp"
 #include "softbus_client_frame_manager.h"
 #define private   public
@@ -26,11 +30,29 @@
 #include "softbus_server_proxy_frame.cpp"
 #include "softbus_server_proxy_standard.h"
 
+namespace {
+    constexpr unsigned int FAST_SLEEP_MS = 1; //150 retries take about 150ms
+    std::atomic<bool> g_fastSleep{false};
+}
+
+extern "C" int SoftBusSleepMs(unsigned int ms)
+{
+    if (g_fastSleep.load()) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(FAST_SLEEP_MS));
+        return 0;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+    return 0;
+}
+
 using namespace std;
 using namespace testing::ext;
 using namespace OHOS;
 
 namespace OHOS {
+static bool g_channelOpenedCaptureValid = false;
+static bool g_channelOpenedCancelEncryption = false;
+
 class SoftBusServerProxyFrameTest : public testing::Test {
 public:
     static void SetUpTestCase();
@@ -55,6 +77,9 @@ public:
     }
     int32_t OnChannelOpened(const char *sessionName, const ChannelInfo *info) override
     {
+        (void)sessionName;
+        g_channelOpenedCaptureValid = true;
+        g_channelOpenedCancelEncryption = (info != nullptr) && info->cancelEncryption;
         return SOFTBUS_OK;
     }
     int32_t OnJoinLNNResult(void *addr, uint32_t addrTypeLen, const char *networkId, int retCode) override
@@ -999,6 +1024,86 @@ HWTEST_F(SoftBusServerProxyFrameTest, OnChannelOpenedInnerTest002, TestSize.Leve
     EXPECT_EQ(g_stub->OnChannelOpenedInner(data, reply), SOFTBUS_IPC_ERR);
 }
 
+static void WriteFullUdpChannelOpenedParcel(MessageParcel &data, bool cancelEncryption)
+{
+    data.WriteCString("OnChannelOpenedCancelEncryptionTest");
+    data.WriteBool(false);
+    data.WriteInt32(1);
+    data.WriteInt32(1);
+    data.WriteInt32(CHANNEL_TYPE_UDP);
+    data.WriteUint64(1);
+    data.WriteInt32(0);
+    data.WriteBool(true);
+    data.WriteBool(true);
+    data.WriteBool(true);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteUint32(SESSION_KEY_LENGTH);
+    data.WriteCString("peer.session.name");
+    data.WriteInt32(BUSINESS_TYPE_FILE);
+    data.WriteCString("192.168.1.1");
+    data.WriteInt32(0);
+    data.WriteBool(true);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteUint32(0);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+    data.WriteBool(false);
+    data.WriteCString("ABCDEF00ABCDEF00");
+    data.WriteBool(false);
+    data.WriteInt32(0);
+    char sessionKey[SESSION_KEY_LENGTH] = { 0 };
+    data.WriteRawData(sessionKey, SESSION_KEY_LENGTH);
+    data.WriteCString("test.group");
+    data.WriteBool(cancelEncryption);
+    data.WriteBool(false);
+    data.WriteInt32(0);
+    data.WriteInt32(0);
+}
+
+/**
+ * @tc.name: OnChannelOpenedInnerCancelEncryptionTest001
+ * @tc.desc: OnChannelOpenedInner decodes cancelEncryption=true from a full UDP channel parcel
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, OnChannelOpenedInnerCancelEncryptionTest001, TestSize.Level1)
+{
+    ASSERT_TRUE(g_stub != nullptr);
+    g_channelOpenedCaptureValid = false;
+    g_channelOpenedCancelEncryption = false;
+    MessageParcel data;
+    MessageParcel reply;
+    WriteFullUdpChannelOpenedParcel(data, true);
+
+    EXPECT_EQ(g_stub->OnChannelOpenedInner(data, reply), SOFTBUS_OK);
+    EXPECT_TRUE(g_channelOpenedCaptureValid);
+    EXPECT_TRUE(g_channelOpenedCancelEncryption);
+}
+
+/**
+ * @tc.name: OnChannelOpenedInnerCancelEncryptionTest002
+ * @tc.desc: OnChannelOpenedInner decodes cancelEncryption=false from a full UDP channel parcel
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, OnChannelOpenedInnerCancelEncryptionTest002, TestSize.Level1)
+{
+    ASSERT_TRUE(g_stub != nullptr);
+    g_channelOpenedCaptureValid = false;
+    g_channelOpenedCancelEncryption = false;
+    MessageParcel data;
+    MessageParcel reply;
+    WriteFullUdpChannelOpenedParcel(data, false);
+
+    EXPECT_EQ(g_stub->OnChannelOpenedInner(data, reply), SOFTBUS_OK);
+    EXPECT_TRUE(g_channelOpenedCaptureValid);
+    EXPECT_FALSE(g_channelOpenedCancelEncryption);
+}
+
 /**
  * @tc.name: OnChannelOpenFailedInnerTest
  * @tc.desc: OnChannelOpenFailedInnerTest, ReadInt32 failed return SOFTBUS_ERR
@@ -1167,6 +1272,25 @@ HWTEST_F(SoftBusServerProxyFrameTest, OnRemoteDiedTest, TestSize.Level1)
 {
     ASSERT_TRUE(g_mock != nullptr);
     g_mock->OnRemoteDied(nullptr);
+}
+
+/**
+ * @tc.name: ClientDeathProcTaskCasPendingTest
+ * @tc.desc: ClientDeathProcTask CAS fail when task already scheduled, set needRecover pending
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, ClientDeathProcTaskCasPendingTest, TestSize.Level1)
+{
+    g_taskScheduled.store(true);
+    g_needRecover.store(false);
+    ClientDeathProcTask();
+    ClientDeathProcTask();
+    EXPECT_TRUE(g_needRecover.load());
+    EXPECT_TRUE(g_taskScheduled.load());
+    EXPECT_TRUE(g_needRecover.exchange(false));
+    g_taskScheduled.store(false);
+    g_needRecover.store(false);
 }
 
 /**
@@ -1989,5 +2113,288 @@ HWTEST_F(SoftBusServerProxyFrameTest, OnRemoteRequestProfileDeletedTest002, Test
     data.WriteInt32(1);
     data.WriteInt64(1001);
     EXPECT_EQ(g_stub->OnRemoteRequest(code, data, reply, option), SOFTBUS_TRANS_PROXY_READRAWDATA_FAILED);
+}
+
+/**
+ * @tc.name: DoRecoveryRetryTest
+ * @tc.desc: DoRecovery retry one more cycle when needRecover is set during recovery
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, DoRecoveryRetryTest, TestSize.Level1)
+{
+    g_taskScheduled.store(true);
+    g_needRecover.store(true);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_oldServerProxy = nullptr;
+        g_serverProxy = nullptr;
+    }
+    DoRecovery();
+    EXPECT_FALSE(g_taskScheduled.load());
+    EXPECT_FALSE(g_needRecover.load());
+    g_taskScheduled.store(false);
+    g_needRecover.store(false);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_oldServerProxy = nullptr;
+        g_serverProxy = nullptr;
+    }
+}
+
+/**
+ * @tc.name: ClientDeathProcTaskCasSuccessTest
+ * @tc.desc: ClientDeathProcTask CAS success launches worker thread and resets flag on completion
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, ClientDeathProcTaskCasSuccessTest, TestSize.Level1)
+{
+    g_taskScheduled.store(false);
+    g_needRecover.store(false);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_oldServerProxy = nullptr;
+        g_serverProxy = nullptr;
+    }
+    g_fastSleep.store(true);
+    ClientDeathProcTask();
+    EXPECT_TRUE(g_taskScheduled.load());
+    auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (g_taskScheduled.load() && std::chrono::steady_clock::now() < deadline) {
+        SoftBusSleepMs(WAIT_SERVER_INTERVAL);
+    }
+    g_fastSleep.store(false);
+    EXPECT_FALSE(g_taskScheduled.load());
+}
+
+/**
+ * @tc.name: FreeSessionServerInfoListTest001
+ * @tc.desc: FreeSessionServerInfoList, null param return without crash
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, FreeSessionServerInfoListTest001, TestSize.Level1)
+{
+    FreeSessionServerInfoList(nullptr);
+    EXPECT_TRUE(true);
+}
+
+/**
+ * @tc.name: FreeSessionServerInfoListTest002
+ * @tc.desc: FreeSessionServerInfoList, empty list (only head) no crash
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, FreeSessionServerInfoListTest002, TestSize.Level1)
+{
+    ListNode list;
+    ListInit(&list);
+    FreeSessionServerInfoList(&list);
+    EXPECT_EQ(list.next, &list);
+}
+
+/**
+ * @tc.name: FreeSessionServerInfoListTest003
+ * @tc.desc: FreeSessionServerInfoList, list with allocated nodes, all freed and list empty
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, FreeSessionServerInfoListTest003, TestSize.Level1)
+{
+    ListNode list;
+    ListInit(&list);
+    SessionServerInfo *info1 = static_cast<SessionServerInfo *>(SoftBusCalloc(sizeof(SessionServerInfo)));
+    ASSERT_NE(nullptr, info1);
+    ListAdd(&list, &info1->node);
+    SessionServerInfo *info2 = static_cast<SessionServerInfo *>(SoftBusCalloc(sizeof(SessionServerInfo)));
+    ASSERT_NE(nullptr, info2);
+    ListAdd(&list, &info2->node);
+    EXPECT_NE(list.next, &list);
+    FreeSessionServerInfoList(&list);
+    EXPECT_EQ(list.next, &list);
+}
+
+/**
+ * @tc.name: ScheduleRecoveryAlreadyScheduledTest
+ * @tc.desc: ScheduleRecovery, g_taskScheduled already true, CAS fail and no new thread spawned
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, ScheduleRecoveryAlreadyScheduledTest, TestSize.Level1)
+{
+    g_taskScheduled.store(true);
+    g_needRecover.store(false);
+    ScheduleRecovery();
+    EXPECT_TRUE(g_taskScheduled.load());
+    EXPECT_FALSE(g_needRecover.load());
+    g_taskScheduled.store(false);
+    g_needRecover.store(false);
+}
+
+/**
+ * @tc.name: DoRecoveryNoOpTest
+ * @tc.desc: DoRecovery, g_needRecover is false, skip loop and reset g_taskScheduled
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, DoRecoveryNoOpTest, TestSize.Level1)
+{
+    g_taskScheduled.store(true);
+    g_needRecover.store(false);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_oldServerProxy = nullptr;
+        g_serverProxy = nullptr;
+    }
+    DoRecovery();
+    EXPECT_FALSE(g_taskScheduled.load());
+    EXPECT_FALSE(g_needRecover.load());
+    g_taskScheduled.store(false);
+    g_needRecover.store(false);
+}
+
+/**
+ * @tc.name: ClientDeathProcTaskSetNeedRecoverTest
+ * @tc.desc: ClientDeathProcTask, sets g_needRecover and calls ScheduleRecovery
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, ClientDeathProcTaskSetNeedRecoverTest, TestSize.Level1)
+{
+    g_taskScheduled.store(true);
+    g_needRecover.store(false);
+    ClientDeathProcTask();
+    EXPECT_TRUE(g_needRecover.load());
+    EXPECT_TRUE(g_taskScheduled.load());
+    g_needRecover.store(false);
+    g_taskScheduled.store(false);
+}
+
+/**
+ * @tc.name: NeedRecoverAndFreeRemainingTest001
+ * @tc.desc: NeedRecoverAndFreeRemaining, g_needRecover is false, return false without freeing
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, NeedRecoverAndFreeRemainingTest001, TestSize.Level1)
+{
+    char *clientName[2] = {nullptr};
+    clientName[0] = static_cast<char *>(SoftBusCalloc(16));
+    ASSERT_NE(nullptr, clientName[0]);
+    clientName[1] = static_cast<char *>(SoftBusCalloc(16));
+    ASSERT_NE(nullptr, clientName[1]);
+    g_needRecover.store(false);
+    EXPECT_FALSE(NeedRecoverAndFreeRemaining(clientName, 0, 2));
+    EXPECT_FALSE(g_needRecover.load());
+    SoftBusFree(clientName[0]);
+    SoftBusFree(clientName[1]);
+    g_needRecover.store(false);
+}
+
+/**
+ * @tc.name: NeedRecoverAndFreeRemainingTest002
+ * @tc.desc: NeedRecoverAndFreeRemaining, g_needRecover is true, free remaining names and return true
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, NeedRecoverAndFreeRemainingTest002, TestSize.Level1)
+{
+    char *clientName[3] = {nullptr};
+    clientName[0] = static_cast<char *>(SoftBusCalloc(16));
+    ASSERT_NE(nullptr, clientName[0]);
+    clientName[1] = static_cast<char *>(SoftBusCalloc(16));
+    ASSERT_NE(nullptr, clientName[1]);
+    clientName[2] = static_cast<char *>(SoftBusCalloc(16));
+    ASSERT_NE(nullptr, clientName[2]);
+    g_needRecover.store(true);
+    EXPECT_TRUE(NeedRecoverAndFreeRemaining(clientName, 1, 3));
+    // Keep g_needRecover true so DoRecovery can retry after a death during register.
+    EXPECT_TRUE(g_needRecover.load());
+    SoftBusFree(clientName[0]);
+    g_needRecover.store(false);
+}
+
+/**
+ * @tc.name: DoCleanUpWithDeathRecipientTest
+ * @tc.desc: DoCleanUp, g_serverProxy and g_clientDeath both non-null, RemoveDeathRecipient called
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, DoCleanUpWithDeathRecipientTest, TestSize.Level1)
+{
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_serverProxy = GetSystemAbility();
+        g_oldServerProxy = nullptr;
+        g_clientDeath = new SoftBusClientDeathRecipient();
+    }
+    ASSERT_NE(g_serverProxy, nullptr);
+    ASSERT_NE(g_clientDeath, nullptr);
+    DoCleanUp();
+    EXPECT_EQ(g_serverProxy, nullptr);
+    EXPECT_NE(g_oldServerProxy, nullptr);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_oldServerProxy = nullptr;
+        g_serverProxy = nullptr;
+        g_clientDeath = nullptr;
+    }
+}
+
+/**
+ * @tc.name: DoRecoveryServerProxyInitFailTest
+ * @tc.desc: DoRecovery, ServerProxyInit fails all retries, FreeClientPkgName and continue
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, DoRecoveryServerProxyInitFailTest, TestSize.Level1)
+{
+    g_taskScheduled.store(true);
+    g_needRecover.store(true);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_serverProxy = GetSystemAbility();
+        g_oldServerProxy = nullptr;
+    }
+    g_fastSleep.store(true);
+    DoRecovery();
+    g_fastSleep.store(false);
+    EXPECT_FALSE(g_taskScheduled.load());
+    EXPECT_FALSE(g_needRecover.load());
+    g_taskScheduled.store(false);
+    g_needRecover.store(false);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_oldServerProxy = nullptr;
+        g_serverProxy = nullptr;
+    }
+}
+
+/**
+ * @tc.name: DoRecoveryBreakTest
+ * @tc.desc: DoRecovery with g_needRecover true, runs one cycle and resets g_taskScheduled
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(SoftBusServerProxyFrameTest, DoRecoveryBreakTest, TestSize.Level1)
+{
+    g_taskScheduled.store(true);
+    g_needRecover.store(true);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_oldServerProxy = GetSystemAbility();
+        g_serverProxy = nullptr;
+    }
+    DoRecovery();
+    EXPECT_FALSE(g_taskScheduled.load());
+    EXPECT_FALSE(g_needRecover.load());
+    g_taskScheduled.store(false);
+    g_needRecover.store(false);
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_oldServerProxy = nullptr;
+        // g_serverProxy is re-initialized by DoRecovery; keep it for later test cases.
+    }
 }
 } // namespace OHOS

@@ -38,4 +38,3 @@ bool LnnHbChannelIsSupportRelay(LnnHeartbeatChannel channel);
 }
 #endif
 #endif /* LNN_HEARTBEAT_CHANNEL_MGR_H */
-

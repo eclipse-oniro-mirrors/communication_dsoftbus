@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -17,7 +17,7 @@
 #define NSTACKX_EPOLL_H
 
 #include "sys_epoll.h"
-
+#include "nstackx_list.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -50,6 +50,14 @@ typedef struct {
     uint64_t count;
 } EpollTask;
 
+typedef struct {
+    List list;
+    EpollTask *task;
+} TaskList;
+
+#ifdef _WIN32
+NSTACKX_EXPORT int32_t RegisterIocpTask(EpollTask *task, uint32_t events);
+#endif
 NSTACKX_EXPORT int32_t RegisterEpollTask(EpollTask *task, uint32_t events);
 NSTACKX_EXPORT int32_t DeRegisterEpollTask(EpollTask *task);
 NSTACKX_EXPORT int32_t RefreshEpollTask(EpollTask *task, uint32_t events);

@@ -16,7 +16,7 @@
 #include "trans_log.h"
 
 /* Keep consistent with labels */
-const SoftBusLogLabel TRANS_LABELS[TRANS_LABEL_MAX] = {
+__attribute__((visibility("default"))) const SoftBusLogLabel TRANS_LABELS[TRANS_LABEL_MAX] = {
     { TRANS_SDK,        0xd005740,      "TransSdk"      },
     { TRANS_SVC,        0xd005741,      "TransSvc"      },
     { TRANS_INIT,       0xd005742,      "TransInit"     },

@@ -18,7 +18,7 @@
 #include <securec.h>
 
 #include "bus_center_manager.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_distributed_net_ledger.h"
 #include "lnn_lane_dfx.h"
 #include "lnn_trans_lane.h"
@@ -352,13 +352,16 @@ void FreeUnusedLink(uint32_t laneReqId, const LaneLinkInfo *linkInfo)
     }
     LNN_LOGI(LNN_LANE, "free unused link, laneReqId=%{public}u", laneReqId);
     if (linkInfo->type == LANE_P2P || linkInfo->type == LANE_HML) {
+        const char *networkId = NULL;
         TransReqInfo reqInfo;
         (void)memset_s(&reqInfo, sizeof(TransReqInfo), 0, sizeof(TransReqInfo));
-        if (GetTransReqInfoByLaneReqId(laneReqId, &reqInfo) != SOFTBUS_OK) {
-            LNN_LOGE(LNN_LANE, "get transReqInfo fail, laneHandle=%{public}u", laneReqId);
-            return;
+        if (GetTransReqInfoByLaneReqId(laneReqId, &reqInfo) == SOFTBUS_OK) {
+            networkId = reqInfo.allocInfo.networkId;
+        } else {
+            LNN_LOGW(LNN_LANE, "get transReqInfo fail, use linkInfo networkId, laneHandle=%{public}u", laneReqId);
+            networkId = linkInfo->networkId;
         }
-        LnnDisconnectP2p(reqInfo.allocInfo.networkId, laneReqId);
+        LnnDisconnectP2p(networkId, laneReqId);
     }
 }
 

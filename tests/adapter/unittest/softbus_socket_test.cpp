@@ -13,8 +13,12 @@
  * limitations under the License.
  */
 
+#include <cstdint>
+#include <cstring>
 #include <fcntl.h>
 #include <securec.h>
+#include <sys/socket.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 #include "softbus_adapter_errcode.h"
@@ -2000,7 +2004,9 @@ HWTEST_F(AdapterDsoftbusSocketTest, SoftBusInetPtoNTest001, TestSize.Level0)
     char dst[TEST_BUF_SIZE] = { 0 };
     int32_t ret = SoftBusInetPtoN(SOFTBUS_AF_INET, src, dst);
     EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
-    EXPECT_EQ(0x100A8C0, *(unsigned int *)dst);
+    uint32_t addr = 0;
+    EXPECT_EQ(EOK, memcpy_s(&addr, sizeof(addr), dst, sizeof(addr)));
+    EXPECT_EQ(0x100A8C0, addr);
 }
 
 /*
@@ -2366,5 +2372,143 @@ HWTEST_F(AdapterDsoftbusSocketTest, SoftBusSocketFullFunc001, TestSize.Level0)
     printf("data is %s\n", buf.data);
 
     ClientExit(socketFd);
+}
+
+/*
+ * @tc.name: SoftBusSocketBind006
+ * @tc.desc: addrLen is negative
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AdapterDsoftbusSocketTest, SoftBusSocketBind006, TestSize.Level0)
+{
+    int32_t socketFd = -1;
+    SoftBusSockAddr addr = {
+        .saFamily = SOFTBUS_AF_INET,
+    };
+    int32_t protocol = 0;
+    int32_t ret = SoftBusSocketCreate(SOFTBUS_AF_INET, SOFTBUS_SOCK_STREAM, protocol, &socketFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
+    ret = SoftBusSocketBind(socketFd, &addr, -1);
+    EXPECT_EQ(SOFTBUS_ADAPTER_ERR, ret);
+    ret = SoftBusSocketClose(socketFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
+}
+
+/*
+ * @tc.name: SoftBusSocketAccept004
+ * @tc.desc: addr is illegal
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AdapterDsoftbusSocketTest, SoftBusSocketAccept004, TestSize.Level0)
+{
+    int32_t socketFd = -1;
+    int32_t acceptFd = -1;
+    int32_t protocol = 0;
+    int32_t ret = SoftBusSocketCreate(SOFTBUS_AF_INET, SOFTBUS_SOCK_STREAM, protocol, &socketFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
+    ret = SoftBusSocketAccept(socketFd, nullptr, &acceptFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_INVALID_PARAM, ret);
+    ret = SoftBusSocketClose(socketFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
+}
+
+/*
+ * @tc.name: SoftBusSocketConnect006
+ * @tc.desc: addrLen is negative
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AdapterDsoftbusSocketTest, SoftBusSocketConnect006, TestSize.Level0)
+{
+    int32_t socketFd = -1;
+    SoftBusSockAddrIn serAddr = { .sinFamily = SOFTBUS_AF_INET,
+        .sinPort = SoftBusHtoNs(TEST_PORT),
+        .sinAddr = { .sAddr = SoftBusInetAddr("127.0.0.1") } };
+    int32_t protocol = 0;
+    int32_t ret = SoftBusSocketCreate(SOFTBUS_AF_INET, SOFTBUS_SOCK_STREAM, protocol, &socketFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
+    ret = SoftBusSocketConnect(socketFd, (SoftBusSockAddr *)&serAddr, -1);
+    EXPECT_EQ(SOFTBUS_ADAPTER_ERR, ret);
+    ret = SoftBusSocketClose(socketFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
+}
+
+/*
+ * @tc.name: SoftBusSocketRecvMsgTest001
+ * @tc.desc: recvmsg with null msg, invalid socket fd and valid socketpair
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AdapterDsoftbusSocketTest, SoftBusSocketRecvMsgTest001, TestSize.Level0)
+{
+    int32_t socketFd = -1;
+    int32_t protocol = 0;
+    int32_t ret = SoftBusSocketCreate(SOFTBUS_AF_INET, SOFTBUS_SOCK_STREAM, protocol, &socketFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
+    ret = SoftBusSocketRecvMsg(socketFd, nullptr, 0);
+    EXPECT_EQ(SOFTBUS_ADAPTER_ERR, ret);
+
+    char buf[TEST_BUF_SIZE] = { 0 };
+    struct iovec iov = { .iov_base = buf, .iov_len = sizeof(buf) };
+    struct msghdr msg = { 0 };
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    ret = SoftBusSocketRecvMsg(-1, &msg, 0);
+    EXPECT_NE(SOFTBUS_ADAPTER_OK, ret);
+
+    /* recvmsg success via socketpair */
+    int32_t fds[2] = { -1, -1 };
+    EXPECT_EQ(socketpair(AF_UNIX, SOCK_STREAM, 0, fds), 0);
+    const char *sendBuf = "recvmsg";
+    EXPECT_TRUE(write(fds[0], sendBuf, strlen(sendBuf)) == static_cast<ssize_t>(strlen(sendBuf)));
+    ret = SoftBusSocketRecvMsg(fds[1], &msg, 0);
+    EXPECT_EQ(ret, static_cast<int32_t>(strlen(sendBuf)));
+    EXPECT_EQ(0, strncmp(buf, sendBuf, strlen(sendBuf)));
+    close(fds[0]);
+    close(fds[1]);
+
+    ret = SoftBusSocketClose(socketFd);
+    EXPECT_EQ(SOFTBUS_ADAPTER_OK, ret);
+}
+
+/*
+ * @tc.name: SoftBusIndexToIfNameTest004
+ * @tc.desc: ifname is illegal
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AdapterDsoftbusSocketTest, SoftBusIndexToIfNameTest004, TestSize.Level0)
+{
+    int32_t ret = SoftBusIndexToIfName(LO_INDEX, nullptr, IF_NAME_SIZE);
+    EXPECT_EQ(SOFTBUS_ADAPTER_ERR, ret);
+}
+
+/*
+ * @tc.name: SoftBusIndexToIfNameTest005
+ * @tc.desc: nameLen is illegal
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AdapterDsoftbusSocketTest, SoftBusIndexToIfNameTest005, TestSize.Level0)
+{
+    char ifname[IF_NAME_SIZE] = { 0 };
+    int32_t ret = SoftBusIndexToIfName(LO_INDEX, ifname, IF_NAME_SIZE - 1);
+    EXPECT_EQ(SOFTBUS_ADAPTER_ERR, ret);
+}
+
+/*
+ * @tc.name: SoftBusLtoHssTest001
+ * @tc.desc: single byte host to net conversion needs no byte order change
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AdapterDsoftbusSocketTest, SoftBusLtoHssTest001, TestSize.Level0)
+{
+    const uint8_t value = 0x12;
+    EXPECT_EQ(SoftBusLtoHss(value), value);
+    EXPECT_EQ(SoftBusLtoHss(0), 0);
+    EXPECT_EQ(SoftBusLtoHss(0xFF), 0xFF);
 }
 } // namespace OHOS

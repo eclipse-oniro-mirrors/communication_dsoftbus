@@ -1892,4 +1892,268 @@ HWTEST_F(LNNNetLedgerCommonTest, LNN_CONVERT_DEVICE_TYPE_TO_ID_Test_003, TestSiz
     EXPECT_TRUE(LnnConvertDeviceTypeToId("abc", &typeId) == SOFTBUS_OK);
     EXPECT_TRUE(typeId == 0x0ABC);
 }
+/*
+ * @tc.name: LNN_DEVICE_INFO_Test_001
+ * @tc.desc: lnn device info function test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LNN_DEVICE_INFO_Test_001, TestSize.Level1)
+{
+    DeviceBasicInfo info;
+    uint16_t typeId = 0;
+    int32_t ret = memset_s(&info, sizeof(DeviceBasicInfo), 0, sizeof(DeviceBasicInfo));
+    EXPECT_TRUE(ret == EOK);
+    EXPECT_TRUE(LnnGetDeviceName(nullptr) == nullptr);
+    LnnGetDeviceName(&info);
+    EXPECT_TRUE(LnnSetDeviceName(nullptr, NODE_DEVICE_NAME) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetDeviceName(&info, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetDeviceName(&info, INVALID_DEVICE_NAME) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetDeviceName(&info, NODE_DEVICE_NAME) == SOFTBUS_OK);
+    EXPECT_TRUE(LnnGetDeviceTypeId(nullptr, &typeId) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetDeviceTypeId(&info, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetDeviceTypeId(&info, &typeId) == SOFTBUS_OK);
+    EXPECT_TRUE(LnnConvertDeviceTypeToId(nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnConvertDeviceTypeToId(INVALID_DEVICE_TYPE, &typeId) == SOFTBUS_NETWORK_INVALID_DEV_INFO);
+    EXPECT_TRUE(LnnConvertDeviceTypeToId(DEVICE_TYPE, &typeId) == SOFTBUS_OK);
+    typeId = 0;
+    LnnConvertIdToDeviceType(TYPE_WATCH_ID);
+    LnnConvertIdToDeviceType(typeId);
+    typeId = ONE_BIT_MAX_HEX << LEFT_SHIFT_DEVICE_TYPE_LENGTH;
+    EXPECT_TRUE(LnnConvertIdToDeviceType(typeId) != nullptr);
+}
+
+/*
+ * @tc.name: LNN_GET_LOCAL_NUMINFO_BY_IFNAME_Test_001
+ * @tc.desc: lnn get local num by ifname test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LNN_GET_LOCAL_NUMINFO_BY_IFNAME_Test_001, TestSize.Level1)
+{
+    EXPECT_TRUE(LnnInitLocalLedger() == SOFTBUS_OK);
+    static InfoKey getLocalNumInfoKeyTable[] = { NUM_KEY_SESSION_PORT, NUM_KEY_AUTH_PORT, NUM_KEY_PROXY_PORT };
+    int32_t ret, info;
+    LnnSetLocalNumInfoByIfnameIdx(NUM_KEY_AUTH_PORT, LOCAL_AUTH_PORT, WLAN_IF);
+    for (uint32_t i = 0; i < sizeof(getLocalNumInfoKeyTable) / sizeof(InfoKey); i++) {
+        info = 0;
+        ret = LnnGetLocalNumInfoByIfnameIdx(getLocalNumInfoKeyTable[i], &info, WLAN_IF);
+        EXPECT_TRUE(ret == SOFTBUS_OK);
+    }
+    LnnDeinitLocalLedger();
+}
+
+/*
+ * @tc.name: LNN_GET_LOCAL_STRINFO_BY_IFNAME_Test_001
+ * @tc.desc: lnn get local str by ifname table test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LNN_GET_LOCAL_STRINFO_BY_IFNAME_Test_001, TestSize.Level1)
+{
+    EXPECT_TRUE(LnnInitLocalLedger() == SOFTBUS_OK);
+    static InfoKey getLocalStringInfoKeyTable[] = { STRING_KEY_IP, STRING_KEY_NET_IF_NAME, STRING_KEY_IP6_WITH_IF };
+    char buf[UDID_BUF_LEN] = { 0 };
+    int32_t ret;
+    uint32_t i;
+    LnnSetLocalStrInfoByIfnameIdx(STRING_KEY_DEV_UDID, LOCAL_UDID, WLAN_IF);
+    for (i = 0; i < sizeof(getLocalStringInfoKeyTable) / sizeof(InfoKey); i++) {
+        ret = LnnGetLocalStrInfoByIfnameIdx(getLocalStringInfoKeyTable[i], nullptr, UDID_BUF_LEN, WLAN_IF);
+        EXPECT_TRUE(ret == SOFTBUS_INVALID_PARAM);
+    }
+    for (i = 0; i < sizeof(getLocalStringInfoKeyTable) / sizeof(InfoKey); i++) {
+        (void)memset_s(buf, UDID_BUF_LEN, 0, UDID_BUF_LEN);
+        ret = LnnGetLocalStrInfoByIfnameIdx(getLocalStringInfoKeyTable[i], buf, UDID_BUF_LEN, WLAN_IF);
+        EXPECT_TRUE(ret == SOFTBUS_OK);
+    }
+    LnnDeinitLocalLedger();
+}
+
+/*
+ * @tc.name: LNN_HUKS_UTILS_Test_001
+ * @tc.desc: lnn huks utils function test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LNN_HUKS_UTILS_Test_001, TestSize.Level1)
+{
+    struct HksBlob keyAlias;
+    (void)memset_s(&keyAlias, sizeof(HksBlob), 0, sizeof(HksBlob));
+    EXPECT_TRUE(LnnGenerateKeyByHuks(nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGenerateKeyByHuks(&keyAlias) == SOFTBUS_HUKS_GENERATE_KEY_ERR);
+    EXPECT_TRUE(LnnDeleteKeyByHuks(nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnDeleteKeyByHuks(&keyAlias) == SOFTBUS_OK);
+    EXPECT_TRUE(LnnEncryptDataByHuks(nullptr, nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnDecryptDataByHuks(nullptr, nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_NET_CAPABILITY_Test_003
+ * @tc.desc: lnn net capability function test, LnnSetNetCapability, LnnClearNetCapability
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LNN_NET_CAPABILITY_Test_003, TestSize.Level1)
+{
+    uint32_t capability = 0;
+    bool hasCapability = false;
+    int32_t ret = LnnSetNetCapability(&capability, BIT_BLE);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    hasCapability = LnnHasCapability(capability, BIT_BLE);
+    EXPECT_EQ(hasCapability, true);
+
+    ret = LnnClearNetCapability(&capability, BIT_BLE);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    hasCapability = LnnHasCapability(capability, BIT_BLE);
+    EXPECT_EQ(hasCapability, false);
+
+    ret = LnnSetNetCapability(&capability, BIT_COUNT);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    hasCapability = LnnHasCapability(capability, BIT_COUNT);
+    EXPECT_EQ(hasCapability, false);
+    ret = LnnClearNetCapability(&capability, BIT_COUNT);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_NODE_INFO_Test_001
+ * @tc.desc: lnn node info function test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LNN_NODE_INFO_Test_001, TestSize.Level1)
+{
+    EXPECT_TRUE(LnnHasDiscoveryType(nullptr, DISCOVERY_TYPE_WIFI) == false);
+    EXPECT_TRUE(LnnGetDeviceUdid(nullptr) == nullptr);
+    EXPECT_TRUE(LnnSetDeviceUdid(nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetDiscoveryType(nullptr, DISCOVERY_TYPE_WIFI) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnClearDiscoveryType(nullptr, DISCOVERY_TYPE_WIFI) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnIsNodeOnline(nullptr) == false);
+    LnnSetNodeConnStatus(nullptr, STATUS_ONLINE);
+    LnnGetBtMac(nullptr);
+    LnnSetBtMac(nullptr, nullptr);
+    LnnGetNetIfName(nullptr, WLAN_IF);
+    LnnSetNetIfName(nullptr, nullptr, WLAN_IF);
+    LnnGetWiFiIp(nullptr, WLAN_IF);
+    LnnSetWiFiIp(nullptr, nullptr, WLAN_IF);
+    EXPECT_TRUE(LnnGetMasterUdid(nullptr) == nullptr);
+    EXPECT_TRUE(LnnSetMasterUdid(nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetAuthPort(nullptr, WLAN_IF) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetAuthPort(nullptr, PORT, WLAN_IF) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetSessionPort(nullptr, WLAN_IF) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetSessionPort(nullptr, PORT, WLAN_IF) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetProxyPort(nullptr, WLAN_IF) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetProxyPort(nullptr, PORT, WLAN_IF) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetP2pRole(nullptr, PORT) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetP2pRole(nullptr) == 0);
+    EXPECT_TRUE(LnnSetP2pMac(nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetP2pMac(nullptr) == nullptr);
+    EXPECT_TRUE(LnnSetP2pGoMac(nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetWifiDirectAddr(nullptr) == nullptr);
+    EXPECT_TRUE(LnnSetWifiDirectAddr(nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetP2pGoMac(nullptr) == nullptr);
+    EXPECT_TRUE(LnnGetSupportedProtocols(nullptr) == 0);
+    EXPECT_TRUE(LnnSetSupportedProtocols(nullptr, PROTOCOLS) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetStaticCapability(nullptr, nullptr, 0) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnGetStaticCapability(nullptr, nullptr, 0) == SOFTBUS_INVALID_PARAM);
+    EXPECT_TRUE(LnnSetPtk(nullptr, nullptr) == SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_NODE_INFO_Test_002
+ * @tc.desc: lnn node info function test, LnnSetDiscoveryType, LnnHasDiscoveryType, LnnClearDiscoveryType
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LNN_NODE_INFO_Test_002, TestSize.Level1)
+{
+    NodeInfo nodeInfo;
+    int32_t ret = LnnSetDiscoveryType(&nodeInfo, DISCOVERY_TYPE_COUNT);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = LnnSetDiscoveryType(nullptr, DISCOVERY_TYPE_UNKNOWN);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = LnnSetDiscoveryType(&nodeInfo, DISCOVERY_TYPE_LSA);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    bool hasDiscoveryType = LnnHasDiscoveryType(nullptr, DISCOVERY_TYPE_LSA);
+    EXPECT_EQ(hasDiscoveryType, false);
+    hasDiscoveryType = LnnHasDiscoveryType(&nodeInfo, DISCOVERY_TYPE_COUNT);
+    EXPECT_EQ(hasDiscoveryType, false);
+    hasDiscoveryType = LnnHasDiscoveryType(&nodeInfo, DISCOVERY_TYPE_UNKNOWN);
+    EXPECT_EQ(hasDiscoveryType, false);
+    hasDiscoveryType = LnnHasDiscoveryType(&nodeInfo, DISCOVERY_TYPE_LSA);
+    EXPECT_EQ(hasDiscoveryType, true);
+
+    ret = LnnClearDiscoveryType(nullptr, DISCOVERY_TYPE_UNKNOWN);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = LnnClearDiscoveryType(&nodeInfo, DISCOVERY_TYPE_COUNT);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = LnnClearDiscoveryType(&nodeInfo, DISCOVERY_TYPE_LSA);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    hasDiscoveryType = LnnHasDiscoveryType(&nodeInfo, DISCOVERY_TYPE_LSA);
+    EXPECT_EQ(hasDiscoveryType, false);
+    ret = LnnClearDiscoveryType(&nodeInfo, DISCOVERY_TYPE_UNKNOWN);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    hasDiscoveryType = LnnHasDiscoveryType(&nodeInfo, DISCOVERY_TYPE_UNKNOWN);
+    EXPECT_EQ(hasDiscoveryType, false);
+}
+
+/*
+ * @tc.name: LNN_NODE_INFO_Test_021
+ * @tc.desc: lnn node info function test LnnSetScreenStatus
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LNN_NODE_INFO_Test_021, TestSize.Level1)
+{
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+
+    int32_t ret = LnnSetScreenStatus(nullptr, true);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = LnnSetScreenStatus(&nodeInfo, true);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(true, nodeInfo.isScreenOn);
+    ret = LnnSetScreenStatus(&nodeInfo, false);
+    EXPECT_EQ(false, nodeInfo.isScreenOn);
+}
+
+/*
+ * @tc.name: LOCAL_LEDGER_Test_006
+ * @tc.desc: lnn local key table test
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, LOCAL_LEDGER_Test_006, TestSize.Level1)
+{
+    uint32_t localAuthCapability = 0;
+    int32_t localDevTypeId = 0;
+    SoftbusConfigInit();
+    EXPECT_EQ(LnnInitLocalLedger(), SOFTBUS_OK);
+    EXPECT_EQ(LnnGetLocalNumInfo(NUM_KEY_DEV_TYPE_ID, &localDevTypeId), SOFTBUS_OK);
+    EXPECT_EQ(LnnGetLocalNumU32Info(NUM_KEY_AUTH_CAP, &localAuthCapability), SOFTBUS_OK);
+    if (localDevTypeId == TYPE_WATCH_ID) {
+        EXPECT_TRUE((localAuthCapability & (1 << (uint32_t)BIT_SUPPORT_BR_DUP_BLE)) == 0);
+        EXPECT_TRUE((localAuthCapability & (1 << (uint32_t)BIT_SUPPORT_ENHANCEDP2P_DUP_BLE)) == 0);
+    }
+    if (localDevTypeId == TYPE_PHONE_ID) {
+        EXPECT_TRUE((localAuthCapability & (1 << (uint32_t)BIT_SUPPORT_BR_DUP_BLE)) != 0);
+        EXPECT_TRUE((localAuthCapability & (1 << (uint32_t)BIT_SUPPORT_ENHANCEDP2P_DUP_BLE)) != 0);
+    }
+}
+
+/*
+ * @tc.name: SET_SLE_RANGE_CAP_TO_LEDGER_001
+ * @tc.desc: set sle range cap to ledger 001
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LNNNetLedgerCommonTest, SET_SLE_RANGE_CAP_TO_LEDGER_001, TestSize.Level1)
+{
+    int32_t ret = SetSleRangeCapToLocalLedger();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
 } // namespace OHOS

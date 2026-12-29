@@ -848,7 +848,7 @@ static void OnWifiDirectSyncAuthClose(AuthHandle authHandle)
     LNN_LOGW(LNN_BUILDER, "authId=%{public}" PRId64, authHandle.authId);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitSyncInfoManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitSyncInfoManager(void)
 {
     int32_t i;
 
@@ -892,7 +892,7 @@ SOFTBUS_VISIBILITY int32_t LnnInitSyncInfoManager(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnDeinitSyncInfoManager(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnDeinitSyncInfoManager(void)
 {
     int32_t i;
     for (i = 0; i < LNN_INFO_TYPE_COUNT; ++i) {
@@ -910,7 +910,8 @@ SOFTBUS_VISIBILITY void LnnDeinitSyncInfoManager(void)
     SoftBusMutexDestroy(&g_syncInfoManager.lock);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnRegSyncInfoHandler(LnnSyncInfoType type, LnnSyncInfoMsgHandler handler)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnRegSyncInfoHandler(
+    LnnSyncInfoType type, LnnSyncInfoMsgHandler handler)
 {
     if (type >= LNN_INFO_TYPE_COUNT || handler == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid sync info hander reg param. type=%{public}d", type);
@@ -930,7 +931,8 @@ SOFTBUS_VISIBILITY int32_t LnnRegSyncInfoHandler(LnnSyncInfoType type, LnnSyncIn
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUnregSyncInfoHandler(LnnSyncInfoType type, LnnSyncInfoMsgHandler handler)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnUnregSyncInfoHandler(
+    LnnSyncInfoType type, LnnSyncInfoMsgHandler handler)
 {
     if (type >= LNN_INFO_TYPE_COUNT || handler == NULL) {
         LNN_LOGE(LNN_BUILDER, "invalid sync info hander unreg param. type=%{public}d", type);
@@ -1177,7 +1179,7 @@ static bool IsNeedSyncByAuth(const char *networkId)
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendSyncInfoMsg(LnnSyncInfoType type, const char *networkId,
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSendSyncInfoMsg(LnnSyncInfoType type, const char *networkId,
     const uint8_t *msg, uint32_t len, LnnSyncInfoMsgComplete complete)
 {
     SyncInfoMsg *syncMsg = NULL;
@@ -1237,7 +1239,7 @@ static int32_t GetAuthHandleByNetworkId(const char *networkId, AuthHandle *authH
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSendP2pSyncInfoMsg(const char *networkId, uint32_t netCapability)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSendP2pSyncInfoMsg(const char *networkId, uint32_t netCapability)
 {
     char *anonyNetworkId = NULL;
     if (networkId == NULL) {
@@ -1337,7 +1339,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnSendWifiOfflineInfoMsg(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY void LnnSendAsyncInfoMsg(void *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnSendAsyncInfoMsg(void *param)
 {
     SendSyncInfoParam *data = (SendSyncInfoParam *)param;
     if (data == NULL) {
@@ -1358,7 +1360,7 @@ SOFTBUS_VISIBILITY void LnnSendAsyncInfoMsg(void *param)
     SoftBusFree(data);
 }
 
-SOFTBUS_VISIBILITY SendSyncInfoParam *CreateSyncInfoParam(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SendSyncInfoParam *CreateSyncInfoParam(
     LnnSyncInfoType type, const char *networkId, const uint8_t *msg, uint32_t len, LnnSyncInfoMsgComplete complete)
 {
     SendSyncInfoParam *data = (SendSyncInfoParam *)SoftBusCalloc(sizeof(SendSyncInfoParam));

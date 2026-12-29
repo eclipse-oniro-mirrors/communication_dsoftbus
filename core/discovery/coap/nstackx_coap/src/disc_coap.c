@@ -21,7 +21,7 @@
 #include "disc_event.h"
 #include "disc_log.h"
 #include "disc_nstackx_adapter.h"
-#include "g_enhance_disc_func_pack.h"
+#include "g_enhance_disc_func.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_adapter_thread.h"
 #include "softbus_error_code.h"

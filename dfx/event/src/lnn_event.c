@@ -16,9 +16,15 @@
 #include "comm_log.h"
 #include "lnn_event.h"
 
+#ifndef DSOFTBUS_TEST_BUILD
+#define SOFTBUS_SYMBOL_EXPORT __attribute__((visibility("default"), used, noinline))
+#else
+#define SOFTBUS_SYMBOL_EXPORT
+#endif
 #include "softbus_event.h"
 
-void LnnEventInner(int32_t scene, int32_t stage, const char *func, int32_t line, LnnEventExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void LnnEventInner(int32_t scene, int32_t stage, const char *func,
+    int32_t line, LnnEventExtra *extra)
 {
     if (func == NULL || extra == NULL) {
         COMM_LOGE(COMM_DFX, "func or extra is NUll");
@@ -35,7 +41,8 @@ void LnnEventInner(int32_t scene, int32_t stage, const char *func, int32_t line,
     SoftbusEventInner(EVENT_MODULE_LNN, &form);
 }
 
-void LnnAlarmInner(int32_t scene, int32_t type, const char *func, int32_t line, LnnAlarmExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void LnnAlarmInner(int32_t scene, int32_t type, const char *func,
+    int32_t line, LnnAlarmExtra *extra)
 {
     SoftbusEventForm form = {
         .eventName = (type == MANAGE_ALARM_TYPE) ? MANAGE_ALARM_EVENT_NAME : CONTROL_ALARM_EVENT_NAME,
@@ -48,7 +55,7 @@ void LnnAlarmInner(int32_t scene, int32_t type, const char *func, int32_t line, 
     SoftbusEventInner(EVENT_MODULE_LNN_ALARM, &form);
 }
 
-void LnnAuditInner(int32_t scene, const char *func, int32_t line, LnnAuditExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void LnnAuditInner(int32_t scene, const char *func, int32_t line, LnnAuditExtra *extra)
 {
     if (func == NULL || extra == NULL) {
         COMM_LOGE(COMM_DFX, "func or extra is NUll");
@@ -64,7 +71,7 @@ void LnnAuditInner(int32_t scene, const char *func, int32_t line, LnnAuditExtra 
     SoftbusAuditInner(EVENT_MODULE_LNN, &form);
 }
 
-void LnnEventExtraInit(LnnEventExtra *extra)
+SOFTBUS_SYMBOL_EXPORT void LnnEventExtraInit(LnnEventExtra *extra)
 {
     if (extra == NULL) {
         COMM_LOGE(COMM_DFX, "extra is NUll");

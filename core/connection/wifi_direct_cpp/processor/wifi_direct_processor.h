@@ -64,7 +64,7 @@ public:
 
     virtual bool CanAcceptNegotiateDataAtState(WifiDirectCommand &command) = 0;
     virtual void HandleCommandAfterTerminate(WifiDirectCommand &command) = 0;
-    virtual int32_t PrejudgeAvailability(WifiDirectLinkType linkType)
+    virtual int32_t PrejudgeAvailability(WifiDirectLinkType linkType, int32_t deviceType)
     {
         CONN_LOGE(CONN_WIFI_DIRECT, "not implement");
         return SOFTBUS_OK;

@@ -28,6 +28,7 @@
 #include "net_interface_callback_stub.h"
 #include "softbus_adapter_thread.h"
 #include "lnn_init_monitor.h"
+#include "softbus_def.h"
 
 static const int32_t DELAY_LEN = 1000;
 static const int32_t NETMANAGER_OK = 0;
@@ -167,7 +168,7 @@ int32_t NetInterfaceStateMonitor::OnInterfaceAddressRemoved(
 } // namespace BusCenter
 } // namespace OHOS
 
-int32_t ConfigNetLinkUp(const char *ifName)
+SOFTBUS_SYMBOL_EXPORT int32_t ConfigNetLinkUp(const char *ifName)
 {
     if (ifName == nullptr) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -182,7 +183,7 @@ int32_t ConfigNetLinkUp(const char *ifName)
     return SOFTBUS_OK;
 }
 
-int32_t ConfigLocalIp(const char *ifName, const char *localIp)
+SOFTBUS_SYMBOL_EXPORT int32_t ConfigLocalIp(const char *ifName, const char *localIp)
 {
     if (ifName == nullptr || localIp == nullptr) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -197,7 +198,8 @@ int32_t ConfigLocalIp(const char *ifName, const char *localIp)
     return SOFTBUS_OK;
 }
 
-int32_t ConfigRoute(const int32_t id, const char *ifName, const char *destination, const char *gateway)
+SOFTBUS_SYMBOL_EXPORT int32_t ConfigRoute(const int32_t id, const char *ifName,
+    const char *destination, const char *gateway)
 {
     if (ifName == nullptr || destination == nullptr || gateway == nullptr) {
         LNN_LOGE(LNN_BUILDER, "invalid param");
@@ -212,7 +214,7 @@ int32_t ConfigRoute(const int32_t id, const char *ifName, const char *destinatio
     return SOFTBUS_OK;
 }
 
-int32_t ConfigLocalIpv6(const char *ifName, const char *localIpv6)
+SOFTBUS_SYMBOL_EXPORT int32_t ConfigLocalIpv6(const char *ifName, const char *localIpv6)
 {
     if (ifName == nullptr || localIpv6 == nullptr) {
         LNN_LOGE(LNN_BUILDER, "invalid param");

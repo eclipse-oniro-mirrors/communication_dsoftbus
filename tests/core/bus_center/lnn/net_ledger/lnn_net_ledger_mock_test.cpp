@@ -338,7 +338,7 @@ HWTEST_F(LNNNetLedgerMockTest, LnnSetLocalFeatureTest001, TestSize.Level1)
 {
     NetLedgerDepsInterfaceMock netLedgerMock;
     EXPECT_CALL(netLedgerMock, LnnIsSupportLpSparkFeaturePacked).WillRepeatedly(Return(true));
-    EXPECT_CALL(netLedgerMock, LnnIsFeatureSupportDetailPacked).WillRepeatedly(Return(true));
+    EXPECT_CALL(netLedgerMock, IsFeatureSupportDetailPacked).WillRepeatedly(Return(true));
     LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
     pfnLnnEnhanceFuncList->isSupportMcuFeature = IsSupportMcuFeatrueTest;
 

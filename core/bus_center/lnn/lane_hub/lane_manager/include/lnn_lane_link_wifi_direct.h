@@ -29,6 +29,7 @@ extern "C" {
 typedef enum {
     FORCE_DOWN_LANE = 0,
     FORCE_DOWN_TRANS,
+    FORCE_DOWN_BY_DEVICE,
     FORCE_DOWN_BUTT,
 } ForceDownType;
 
@@ -48,6 +49,8 @@ int32_t InitLinkWifiDirect(void);
 void DeInitLinkWifiDirect(void);
 int32_t HandleForceDownWifiDirect(const char *networkId, LinkConflictType conflictType, uint32_t p2pRequestId);
 int32_t HandleForceDownWifiDirectTrans(const char *udidhashStr, LinkConflictType conflictType);
+int32_t LnnForceDownLinkByDevice(const DevIdentifyInfo *identifyInfo, int32_t conflictCode,
+    const char *targetNetworkId);
 int32_t HandleForceDownVirtualLink(void);
 bool CheckVirtualLinkOnly(void);
 

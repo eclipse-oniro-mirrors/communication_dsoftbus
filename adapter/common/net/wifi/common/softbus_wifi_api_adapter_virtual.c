@@ -18,20 +18,21 @@
 #include "softbus_def.h"
 #include "softbus_wifi_api_adapter.h"
 
-SOFTBUS_VISIBILITY int32_t SoftBusGetWifiDeviceConfig(SoftBusWifiDevConf *configList, uint32_t *num)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SoftBusGetWifiDeviceConfig(
+    SoftBusWifiDevConf *configList, uint32_t *num)
 {
     (void)configList;
     (void)num;
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusConnectToDevice(const SoftBusWifiDevConf *wifiConfig)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusConnectToDevice(const SoftBusWifiDevConf *wifiConfig)
 {
     (void)wifiConfig;
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusDisconnectDevice(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusDisconnectDevice(void)
 {
     return SOFTBUS_OK;
 }
@@ -41,7 +42,7 @@ int32_t SoftBusStartWifiScan(void)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusRegisterWifiEvent(ISoftBusScanResult *cb)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusRegisterWifiEvent(ISoftBusScanResult *cb)
 {
     (void)cb;
     return SOFTBUS_NOT_IMPLEMENT;
@@ -54,57 +55,57 @@ int32_t SoftBusGetWifiScanList(SoftBusWifiScanInfo **result, uint32_t *size)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusUnRegisterWifiEvent(ISoftBusScanResult *cb)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusUnRegisterWifiEvent(ISoftBusScanResult *cb)
 {
     (void)cb;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusGetChannelListFor5G(int32_t *channelList, int32_t num)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGetChannelListFor5G(int32_t *channelList, int32_t num)
 {
     (void)channelList;
     (void)num;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY SoftBusBand SoftBusGetLinkBand(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SoftBusBand SoftBusGetLinkBand(void)
 {
     return BAND_UNKNOWN;
 }
 
-SOFTBUS_VISIBILITY int32_t SoftBusGetLinkedInfo(SoftBusWifiLinkedInfo *info)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGetLinkedInfo(SoftBusWifiLinkedInfo *info)
 {
     (void)info;
     return SOFTBUS_OK;
 }
 
-int32_t SoftBusGetCurrentGroup(SoftBusWifiP2pGroupInfo *groupInfo)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGetCurrentGroup(SoftBusWifiP2pGroupInfo *groupInfo)
 {
     (void)groupInfo;
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool SoftBusHasWifiDirectCapability(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool SoftBusHasWifiDirectCapability(void)
 {
     return true;
 }
 
-SOFTBUS_VISIBILITY bool SoftBusIsWifiTripleMode(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool SoftBusIsWifiTripleMode(void)
 {
     return false;
 }
 
-SOFTBUS_VISIBILITY char* SoftBusGetWifiInterfaceCoexistCap(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT char* SoftBusGetWifiInterfaceCoexistCap(void)
 {
     return NULL;
 }
 
-SOFTBUS_VISIBILITY bool SoftBusIsWifiActive(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool SoftBusIsWifiActive(void)
 {
     return true;
 }
 
-SOFTBUS_VISIBILITY SoftBusWifiDetailState SoftBusGetWifiState(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SoftBusWifiDetailState SoftBusGetWifiState(void)
 {
     return SOFTBUS_WIFI_STATE_ACTIVED;
 }
@@ -114,12 +115,12 @@ bool SoftBusIsWifiP2pEnabled(void)
     return true;
 }
 
-bool SoftBusIsHotspotActive(void)
+SOFTBUS_SYMBOL_EXPORT bool SoftBusIsHotspotActive(void)
 {
     return false;
 }
 
-int32_t SoftBusGetHotspotConfig(int32_t *apChannel)
+SOFTBUS_SYMBOL_EXPORT int32_t SoftBusGetHotspotConfig(int32_t *apChannel)
 {
     (void)apChannel;
     return SOFTBUS_OK;

@@ -79,6 +79,36 @@ if (defined(ohos_lite)) {
     }
   }
 
+  ohos_unittest("LnnDfxMockTest") {
+    module_out_path = module_output_path
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+    sources = [
+      "lnn_dfx_mock_test.cpp",
+      "lnn_dfx_test_mock.cpp",
+      "$dsoftbus_dfx_path/event/legacy/softbus_hisysevt_bus_center.c",
+    ]
+    include_dirs = [
+      "$dsoftbus_root_path/core/common/include",
+      "$dsoftbus_dfx_path/interface/include",
+      "$dsoftbus_dfx_path/event/legacy",
+      "$dsoftbus_root_path/adapter/common/include",
+      "$dsoftbus_root_path/adapter/common/include/OS_adapter_define/linux",
+      "$dsoftbus_root_path/interfaces/kits/common",
+    ]
+    deps = [
+      "$dsoftbus_dfx_path:softbus_dfx",
+    ]
+    external_deps = [
+      "googletest:gmock",
+      "googletest:gtest_main",
+      "hilog:libhilog",
+    ]
+  }
+
   ohos_unittest("TransDfxTest") {
     module_out_path = module_output_path
   sanitize = {
@@ -104,6 +134,7 @@ if (defined(ohos_lite)) {
     testonly = true
     deps = [
       ":DiscConnDfxTest",
+      ":LnnDfxMockTest",
       ":LnnDfxTest",
       ":TransDfxTest",
     ]

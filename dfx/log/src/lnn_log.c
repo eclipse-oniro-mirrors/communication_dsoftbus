@@ -16,7 +16,7 @@
 #include "lnn_log.h"
 
 /* Keep consistent with labels */
-const SoftBusLogLabel LNN_LABELS[LNN_LABEL_MAX] = {
+__attribute__((visibility("default"))) const SoftBusLogLabel LNN_LABELS[LNN_LABEL_MAX] = {
     { LNN_INIT,       0xd005780,      "LnnInit"     },
     { LNN_HEART_BEAT, 0xd005781,      "LnnHeartBeat"},
     { LNN_LEDGER,     0xd005782,      "LnnLedger"   },

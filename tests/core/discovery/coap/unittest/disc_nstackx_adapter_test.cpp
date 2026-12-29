@@ -22,6 +22,7 @@
 #include "disc_manager.h"
 #include "disc_nstackx_adapter.h"
 #include "disc_nstackx_adapter_mock.h"
+#include "nstackx_error.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
 
@@ -507,5 +508,515 @@ HWTEST_F(DiscNstackxAdapterTest, DiscCoapAdapterParseResInfo001, TestSize.Level1
     EXPECT_EQ(ret, EOK);
     adapterMock.InjectDeviceFoundEvent(&testDeviceList, 1);
     EXPECT_TRUE(isDeviceFound);
+}
+
+static DeviceInfo g_spliceResultDevice = {};
+
+static void OnSpliceDeviceFound(const DeviceInfo *device, const InnerDeviceInfoAddtions *additions)
+{
+    (void)additions;
+    if (device == nullptr) {
+        return;
+    }
+    g_spliceResultDevice = *device;
+}
+
+static DiscInnerCallback g_spliceInnerCb = {
+    .OnDeviceFound = OnSpliceDeviceFound,
+};
+
+/*
+ * @tc.name: DiscCoapStartDiscovery001
+ * @tc.desc: Test DiscCoapStartDiscovery parameter validation and no link branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapStartDiscovery001, TestSize.Level1)
+{
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    DiscCoapOption option = {};
+    option.freq = LOW;
+    option.mode = ACTIVE_DISCOVERY;
+    option.capability = 1 << DDMP_CAPABILITY_BITMAP;
+    option.allCap = option.capability;
+
+    ret = DiscCoapStartDiscovery(nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    DiscCoapMode invalidMode = static_cast<DiscCoapMode>(ACTIVE_DISCOVERY + 1);
+    option.mode = invalidMode;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    option.mode = INVALID_MODE;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    option.mode = ACTIVE_PUBLISH;
+    option.freq = -1;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    option.freq = FREQ_BUTT;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    DiscCoapRecordLinkStatus(LINK_STATUS_DOWN, WLAN_IF);
+    DiscCoapRecordLinkStatus(LINK_STATUS_DOWN, USB_IF);
+    option.freq = LOW;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_NETWORK_NOT_FOUND);
+
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapStartDiscovery002
+ * @tc.desc: Test DiscCoapStartDiscovery should fail when NSTACKX_StartDeviceDiscovery fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapStartDiscovery002, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    DiscCoapRecordLinkStatus(LINK_STATUS_UP, WLAN_IF);
+
+    DiscCoapOption option = {};
+    option.freq = LOW;
+    option.capability = 1 << DDMP_CAPABILITY_BITMAP;
+    option.allCap = option.capability;
+
+    option.mode = ACTIVE_PUBLISH;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_DISCOVER_COAP_START_PUBLISH_FAIL);
+
+    option.mode = ACTIVE_DISCOVERY;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_DISCOVER_COAP_START_DISCOVER_FAIL);
+
+    DiscCoapRecordLinkStatus(LINK_STATUS_DOWN, WLAN_IF);
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapStartDiscovery003
+ * @tc.desc: Test DiscCoapStartDiscovery should succeed when NSTACKX_StartDeviceDiscovery succeeds
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapStartDiscovery003, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    ON_CALL(adapterMock, NSTACKX_StartDeviceDiscovery(testing::_)).WillByDefault(Return(SOFTBUS_OK));
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    DiscCoapRecordLinkStatus(LINK_STATUS_UP, WLAN_IF);
+
+    DiscCoapOption option = {};
+    option.freq = LOW;
+    option.capability = 1 << DDMP_CAPABILITY_BITMAP;
+    option.allCap = option.capability;
+
+    option.mode = ACTIVE_PUBLISH;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    option.mode = ACTIVE_DISCOVERY;
+    ret = DiscCoapStartDiscovery(&option);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    DiscCoapRecordLinkStatus(LINK_STATUS_DOWN, WLAN_IF);
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapStopDiscovery001
+ * @tc.desc: Test DiscCoapStopDiscovery failure and success branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapStopDiscovery001, TestSize.Level1)
+{
+    int32_t ret = DiscCoapStopDiscovery();
+    EXPECT_EQ(ret, SOFTBUS_DISCOVER_COAP_STOP_DISCOVER_FAIL);
+
+    AdapterMock adapterMock;
+    ON_CALL(adapterMock, NSTACKX_StopDeviceFind()).WillByDefault(Return(SOFTBUS_OK));
+    ret = DiscCoapStopDiscovery();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: DiscCoapRegisterBusinessData001
+ * @tc.desc: Test DiscCoapRegisterBusinessData null param, failure and success branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapRegisterBusinessData001, TestSize.Level1)
+{
+    const unsigned char capData[] = "{\"devHash\":\"1122334455667788990011223344556677889900\"}";
+    uint32_t len = sizeof(capData) - 1;
+
+    int32_t ret = DiscCoapRegisterBusinessData(nullptr, len);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = DiscCoapRegisterBusinessData(capData, 0);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    AdapterMock adapterMock;
+    ret = DiscCoapRegisterBusinessData(capData, len);
+    EXPECT_EQ(ret, NSTACKX_EFAILED);
+
+    ON_CALL(adapterMock, NSTACKX_RegisterBusinessData(testing::_)).WillByDefault(Return(SOFTBUS_OK));
+    ret = DiscCoapRegisterBusinessData(capData, len);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: DiscCoapUpdateLocalIp001
+ * @tc.desc: Test DiscCoapUpdateLocalIp invalid status and ifnameIdx
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapUpdateLocalIp001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateLocalIp(static_cast<LinkStatus>(LINK_STATUS_DOWN + 1), WLAN_IF));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateLocalIp(LINK_STATUS_UP, -1));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateLocalIp(LINK_STATUS_UP, MAX_IF + 1));
+}
+
+/*
+ * @tc.name: DiscCoapUpdateLocalIp002
+ * @tc.desc: Test DiscCoapUpdateLocalIp with link up registers device info to nstackx
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapUpdateLocalIp002, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    ON_CALL(adapterMock, LnnGetLocalNumInfo(testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, int32_t *info) -> int32_t {
+            if (key != NUM_KEY_DEV_TYPE_ID) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 0x0E;
+            return SOFTBUS_OK;
+        }));
+    ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, int64_t *info) -> int32_t {
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 1234567890L;
+            return SOFTBUS_OK;
+        }));
+    ON_CALL(adapterMock, LnnGetLocalNumInfoByIfnameIdx(testing::_, testing::_, testing::_)).WillByDefault(
+        testing::Invoke([](InfoKey key, int32_t *info, int32_t ifIdx) -> int32_t {
+            if (key != NUM_KEY_AUTH_PORT) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 1234;
+            return SOFTBUS_OK;
+        }));
+    ON_CALL(adapterMock, LnnGetLocalStrInfo(testing::_, testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, char *info, uint32_t len) -> int32_t {
+            if (key != STRING_KEY_DEV_NAME && key != STRING_KEY_DEV_UDID) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            const char *value = (key == STRING_KEY_DEV_NAME) ? "MyDevice" : "1111222233334444";
+            return strncpy_s(info, len, value, strlen(value)) == EOK ? SOFTBUS_OK : SOFTBUS_MEM_ERR;
+        }));
+    ON_CALL(adapterMock, NSTACKX_RegisterDeviceV2(testing::_)).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(adapterMock, NSTACKX_RegisterDeviceName(testing::_)).WillByDefault(Return(SOFTBUS_OK));
+
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    DiscCoapRecordLinkStatus(LINK_STATUS_UP, WLAN_IF);
+
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateLocalIp(LINK_STATUS_UP, WLAN_IF));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateDevName());
+
+    DiscCoapRecordLinkStatus(LINK_STATUS_DOWN, WLAN_IF);
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapUpdateLocalIp003
+ * @tc.desc: Test DiscCoapUpdateLocalIp with link down uses loopback addresses
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapUpdateLocalIp003, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    ON_CALL(adapterMock, LnnGetLocalNumInfo(testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, int32_t *info) -> int32_t {
+            if (key != NUM_KEY_DEV_TYPE_ID) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 0x0E;
+            return SOFTBUS_OK;
+        }));
+    ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, int64_t *info) -> int32_t {
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 0L;
+            return SOFTBUS_OK;
+        }));
+    ON_CALL(adapterMock, LnnGetLocalNumInfoByIfnameIdx(testing::_, testing::_, testing::_)).WillByDefault(
+        testing::Invoke([](InfoKey key, int32_t *info, int32_t ifIdx) -> int32_t {
+            if (key != NUM_KEY_AUTH_PORT) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 0;
+            return SOFTBUS_OK;
+        }));
+    ON_CALL(adapterMock, LnnGetLocalStrInfo(testing::_, testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, char *info, uint32_t len) -> int32_t {
+            if (key != STRING_KEY_DEV_NAME && key != STRING_KEY_DEV_UDID) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            const char *value = (key == STRING_KEY_DEV_NAME) ? "" : "1111222233334444";
+            return strncpy_s(info, len, value, strlen(value)) == EOK ? SOFTBUS_OK : SOFTBUS_MEM_ERR;
+        }));
+    ON_CALL(adapterMock, NSTACKX_RegisterDeviceV2(testing::_)).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(adapterMock, NSTACKX_RegisterDeviceName(testing::_)).WillByDefault(Return(SOFTBUS_OK));
+
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateLocalIp(LINK_STATUS_DOWN, WLAN_IF));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateLocalIp(LINK_STATUS_DOWN, USB_IF));
+
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapUpdateDevName001
+ * @tc.desc: Test DiscCoapUpdateDevName getter failure and success branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapUpdateDevName001, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateDevName());
+
+    ON_CALL(adapterMock, LnnGetLocalStrInfo(testing::_, testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, char *info, uint32_t len) -> int32_t {
+            if (key != STRING_KEY_DEV_NAME) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            return strncpy_s(info, len, "MyDevice", strlen("MyDevice")) == EOK ? SOFTBUS_OK : SOFTBUS_MEM_ERR;
+        }));
+    ON_CALL(adapterMock, NSTACKX_RegisterDeviceName(testing::_)).WillByDefault(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateDevName());
+}
+
+/*
+ * @tc.name: DiscCoapUpdateAccount001
+ * @tc.desc: Test DiscCoapUpdateAccount getter failure and success branch
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapUpdateAccount001, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateAccount());
+
+    ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, int64_t *info) -> int32_t {
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 9876543210L;
+            return SOFTBUS_OK;
+        }));
+    ON_CALL(adapterMock, NSTACKX_RegisterDeviceHash(testing::_)).WillByDefault(Return(SOFTBUS_OK));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapUpdateAccount());
+}
+
+/*
+ * @tc.name: DiscCoapNotification001
+ * @tc.desc: Test OnNotificationReceived callback registered by DiscNstackxInit
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapNotification001, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    NSTACKX_NotificationConfig notification = {};
+    EXPECT_NO_FATAL_FAILURE(adapterMock.InjectNotificationEvent(&notification));
+
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapLinkStatusInvalid001
+ * @tc.desc: Test DiscCoapRecordLinkStatus and DiscCoapModifyNstackThread with invalid params
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapLinkStatusInvalid001, TestSize.Level1)
+{
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    EXPECT_NO_FATAL_FAILURE(DiscCoapRecordLinkStatus(static_cast<LinkStatus>(LINK_STATUS_DOWN + 1), WLAN_IF));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapRecordLinkStatus(LINK_STATUS_UP, -1));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapRecordLinkStatus(LINK_STATUS_UP, MAX_IF + 1));
+
+    EXPECT_NO_FATAL_FAILURE(DiscCoapModifyNstackThread(static_cast<LinkStatus>(LINK_STATUS_DOWN + 1), WLAN_IF));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapModifyNstackThread(LINK_STATUS_UP, -1));
+    EXPECT_NO_FATAL_FAILURE(DiscCoapModifyNstackThread(LINK_STATUS_UP, MAX_IF + 1));
+
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapModifyNstackThread002
+ * @tc.desc: Test DiscCoapModifyNstackThread when NSTACKX_ThreadInit succeeds
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapModifyNstackThread002, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    ON_CALL(adapterMock, NSTACKX_ThreadInit()).WillByDefault(Return(SOFTBUS_OK));
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+
+    DiscCoapRecordLinkStatus(LINK_STATUS_UP, WLAN_IF);
+    EXPECT_NO_FATAL_FAILURE(DiscCoapModifyNstackThread(LINK_STATUS_UP, WLAN_IF));
+
+    DiscCoapRecordLinkStatus(LINK_STATUS_DOWN, WLAN_IF);
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapSpliceDisplayName001
+ * @tc.desc: Test nickname is spliced with hyphen when found device is a different account
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapSpliceDisplayName001, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    ON_CALL(adapterMock, LnnIsDefaultOhosAccount()).WillByDefault(Return(false));
+    ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, int64_t *info) -> int32_t {
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 1234567890L;
+            return SOFTBUS_OK;
+        }));
+
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    ret = DiscCoapRegisterCb(&g_spliceInnerCb);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    NSTACKX_DeviceInfo deviceInfo = {};
+    ret = strcpy_s(deviceInfo.deviceId, sizeof(deviceInfo.deviceId), "{\"UDID\":\"abcde\"}");
+    EXPECT_EQ(ret, EOK);
+    ret = strcpy_s(deviceInfo.deviceName, sizeof(deviceInfo.deviceName), "CoapDevice");
+    EXPECT_EQ(ret, EOK);
+    deviceInfo.update = 1;
+    deviceInfo.mode = DISCOVER_MODE;
+    deviceInfo.discoveryType = NSTACKX_DISCOVERY_TYPE_ACTIVE;
+    ret = strcpy_s(deviceInfo.reservedInfo, sizeof(deviceInfo.reservedInfo),
+        "{\"bData\":\"{\\\"nickName\\\":\\\"Jane\\\"}\"}");
+    EXPECT_EQ(ret, EOK);
+    (void)memset_s(&g_spliceResultDevice, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    adapterMock.InjectDeviceFoundEvent(&deviceInfo, 1);
+    EXPECT_EQ(strncmp(g_spliceResultDevice.devName, "Jane", strlen("Jane")), 0);
+    size_t devNameLen = strlen(g_spliceResultDevice.devName);
+    EXPECT_GE(devNameLen, strlen("Jane") + strlen("CoapDevice"));
+    EXPECT_EQ(strcmp(g_spliceResultDevice.devName + devNameLen - strlen("CoapDevice"), "CoapDevice"), 0);
+
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapSpliceDisplayName002
+ * @tc.desc: Test nickname is dropped when found device is the same account
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapSpliceDisplayName002, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    ON_CALL(adapterMock, LnnIsDefaultOhosAccount()).WillByDefault(Return(false));
+    ON_CALL(adapterMock, LnnGetLocalNum64Info(testing::_, testing::_)).WillByDefault(testing::Invoke(
+        [](InfoKey key, int64_t *info) -> int32_t {
+            if (key != NUM_KEY_ACCOUNT_LONG) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            *info = 1234567890L;
+            return SOFTBUS_OK;
+        }));
+
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    ret = DiscCoapRegisterCb(&g_spliceInnerCb);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    NSTACKX_DeviceInfo deviceInfo = {};
+    ret = strcpy_s(deviceInfo.deviceId, sizeof(deviceInfo.deviceId), "{\"UDID\":\"abcde\"}");
+    EXPECT_EQ(ret, EOK);
+    ret = strcpy_s(deviceInfo.deviceName, sizeof(deviceInfo.deviceName), "CoapDevice");
+    EXPECT_EQ(ret, EOK);
+    deviceInfo.update = 1;
+    deviceInfo.mode = DISCOVER_MODE;
+    deviceInfo.discoveryType = NSTACKX_DISCOVERY_TYPE_ACTIVE;
+    ret = strcpy_s(deviceInfo.reservedInfo, sizeof(deviceInfo.reservedInfo),
+        "{\"bData\":\"{\\\"nickName\\\":\\\"Jane\\\"}\",\"hwAccountHashVal\":\"1234567890\"}");
+    EXPECT_EQ(ret, EOK);
+    (void)memset_s(&g_spliceResultDevice, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    adapterMock.InjectDeviceFoundEvent(&deviceInfo, 1);
+    EXPECT_STREQ(g_spliceResultDevice.devName, "CoapDevice");
+
+    DiscNstackxDeinit();
+}
+
+/*
+ * @tc.name: DiscCoapSpliceDisplayName003
+ * @tc.desc: Test nickname path when local account getter fails
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscNstackxAdapterTest, DiscCoapSpliceDisplayName003, TestSize.Level1)
+{
+    AdapterMock adapterMock;
+    ON_CALL(adapterMock, LnnIsDefaultOhosAccount()).WillByDefault(Return(false));
+
+    int32_t ret = DiscNstackxInit();
+    ASSERT_EQ(ret, SOFTBUS_OK);
+    ret = DiscCoapRegisterCb(&g_spliceInnerCb);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    NSTACKX_DeviceInfo deviceInfo = {};
+    ret = strcpy_s(deviceInfo.deviceId, sizeof(deviceInfo.deviceId), "{\"UDID\":\"abcde\"}");
+    EXPECT_EQ(ret, EOK);
+    ret = strcpy_s(deviceInfo.deviceName, sizeof(deviceInfo.deviceName), "CoapDevice");
+    EXPECT_EQ(ret, EOK);
+    deviceInfo.update = 1;
+    deviceInfo.mode = DISCOVER_MODE;
+    deviceInfo.discoveryType = NSTACKX_DISCOVERY_TYPE_ACTIVE;
+    ret = strcpy_s(deviceInfo.reservedInfo, sizeof(deviceInfo.reservedInfo),
+        "{\"bData\":\"{\\\"nickName\\\":\\\"Jane\\\"}\"}");
+    EXPECT_EQ(ret, EOK);
+    (void)memset_s(&g_spliceResultDevice, sizeof(DeviceInfo), 0, sizeof(DeviceInfo));
+    adapterMock.InjectDeviceFoundEvent(&deviceInfo, 1);
+    EXPECT_EQ(g_spliceResultDevice.devName[0], '\0');
+
+    DiscNstackxDeinit();
 }
 } // namespace OHOS

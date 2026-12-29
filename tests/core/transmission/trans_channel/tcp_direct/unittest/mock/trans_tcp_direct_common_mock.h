@@ -20,7 +20,7 @@
 #include <gtest/gtest.h>
 #include "auth_interface.h"
 #include "auth_interface_struct.h"
-#include "g_enhance_lnn_func_pack.h"
+#include "g_enhance_lnn_func.h"
 #include "lnn_distributed_net_ledger.h"
 
 namespace OHOS {

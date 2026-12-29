@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2021-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -33,7 +33,7 @@ int32_t CoapDiscoverInit(EpollDesc epollfd);
 void SetCoapDiscoverType(CoapBroadcastType type);
 void SetCoapUserDiscoverInfo(uint32_t advCount, uint32_t advDuration);
 int32_t SetCoapDiscConfig(const DFinderDiscConfig *discConfig);
-void HndPostServiceDiscover(const CoapPacket *pkt);
+void HndPostServiceDiscover(const CoapPacket *pkt, const struct in_addr *srcIp);
 void CoapServiceDiscoverInner(uint8_t userRequest);
 void CoapServiceDiscoverInnerAn(uint8_t userRequest);
 void CoapServiceDiscoverInnerConfigurable(uint8_t userRequest);

@@ -15,26 +15,39 @@
 #include "wifi_direct_executor.h"
 
 #include <utility>
+#include <unistd.h>
 
 #include "wifi_direct_scheduler.h"
 #include "data/link_manager.h"
 #include "event/wifi_direct_event_dispatcher.h"
 #include "conn_log.h"
+#ifdef DSOFTBUS_FEATURE_QOS_BOOST
+#include <unordered_map>
+#include "ffrt.h"
+#include "concurrent_task_client.h"
+#endif
 #include "utils/wifi_direct_anonymous.h"
 #include "utils/wifi_direct_utils.h"
 #include "wifi_direct_scheduler_factory.h"
 #include "command/negotiate_command.h"
 
 namespace OHOS::SoftBus {
+#ifdef DSOFTBUS_FEATURE_QOS_BOOST
+namespace {
+constexpr auto FFRT_TASK_NAME = "wifi_direct_exec";
+}
+#endif
+SOFTBUS_DEFAULT_USED_EXPORT
 WifiDirectExecutor::WifiDirectExecutor(const std::string &remoteDeviceId, WifiDirectScheduler &scheduler,
                                        std::shared_ptr<WifiDirectProcessor> &processor, bool active)
-    : remoteDeviceId_(remoteDeviceId), scheduler_(scheduler), processor_(processor), active_(active), started_(false)
+    : remoteDeviceId_(remoteDeviceId), scheduler_(scheduler), processor_(processor), active_(active),
+      boostQos_(false), started_(false)
 {
     CONN_LOGI(CONN_WIFI_DIRECT, "remoteDeviceId=%{public}s, active=%{public}d",
               WifiDirectAnonymizeDeviceId(remoteDeviceId_).c_str(), active_);
 }
 
-WifiDirectExecutor::~WifiDirectExecutor()
+SOFTBUS_DEFAULT_USED_EXPORT WifiDirectExecutor::~WifiDirectExecutor()
 {
     CONN_LOGI(CONN_WIFI_DIRECT, "remoteDeviceId=%{public}s", WifiDirectAnonymizeDeviceId(remoteDeviceId_).c_str());
 }
@@ -47,6 +60,32 @@ void WifiDirectExecutor::Start()
         return;
     }
     started_ = true;
+    SubmitProcessorTask();
+}
+
+SOFTBUS_DEFAULT_USED_EXPORT void WifiDirectExecutor::SetBoostQos(bool boostQos)
+{
+    boostQos_ = boostQos;
+}
+
+void WifiDirectExecutor::SubmitProcessorTask()
+{
+#ifdef DSOFTBUS_FEATURE_QOS_BOOST
+    if (boostQos_) {
+        ffrt::task_attr attr;
+        attr.name(FFRT_TASK_NAME);
+        std::unordered_map<std::string, std::string> payload;
+        payload["pid"] = std::to_string(getpid());
+        OHOS::ConcurrentTask::ConcurrentTaskClient::GetInstance().RequestAuth(payload);
+        attr.qos(ffrt::qos_user_interactive);
+        ffrt::submit(
+            [this, processor = processor_] {
+                Run(processor);
+            },
+            attr);
+        return;
+    }
+#endif
     std::thread thread(&WifiDirectExecutor::Run, this, processor_);
     thread_.swap(thread);
     thread_.detach();
@@ -87,12 +126,12 @@ void WifiDirectExecutor::Run(std::shared_ptr<WifiDirectProcessor> processor)
     CONN_LOGI(CONN_WIFI_DIRECT, "executor terminate");
 }
 
-std::string WifiDirectExecutor::GetRemoteDeviceId()
+SOFTBUS_DEFAULT_USED_EXPORT std::string WifiDirectExecutor::GetRemoteDeviceId()
 {
     return remoteDeviceId_;
 }
 
-void WifiDirectExecutor::SetRemoteDeviceId(const std::string &remoteDeviceId)
+SOFTBUS_DEFAULT_USED_EXPORT void WifiDirectExecutor::SetRemoteDeviceId(const std::string &remoteDeviceId)
 {
     remoteDeviceId_ = remoteDeviceId;
 }
@@ -102,12 +141,12 @@ bool WifiDirectExecutor::IsActive() const
     return active_;
 }
 
-void WifiDirectExecutor::SetActive(bool active)
+SOFTBUS_DEFAULT_USED_EXPORT void WifiDirectExecutor::SetActive(bool active)
 {
     active_ = active;
 }
 
-bool WifiDirectExecutor::CanAcceptNegotiateData(WifiDirectCommand &command)
+SOFTBUS_DEFAULT_USED_EXPORT bool WifiDirectExecutor::CanAcceptNegotiateData(WifiDirectCommand &command)
 {
     std::lock_guard lock(processorLock_);
     if (processor_ == nullptr) {
@@ -137,12 +176,12 @@ bool WifiDirectExecutor::HasAnyConnectCommand(WifiDirectLinkType linkType)
     return processor_ != nullptr && processor_->HasActiveConnectCommand(linkType);
 }
 
-WifiDirectEventDispatcher WifiDirectExecutor::WaitEvent()
+SOFTBUS_DEFAULT_USED_EXPORT WifiDirectEventDispatcher WifiDirectExecutor::WaitEvent()
 {
     return receiver_.Wait();
 }
 
-void WifiDirectExecutor::ProcessUnHandleCommand()
+SOFTBUS_DEFAULT_USED_EXPORT void WifiDirectExecutor::ProcessUnHandleCommand()
 {
     CONN_LOGI(CONN_WIFI_DIRECT, "enter");
     WifiDirectSchedulerFactory::GetInstance().GetScheduler().RejectNegotiateData(*processor_);

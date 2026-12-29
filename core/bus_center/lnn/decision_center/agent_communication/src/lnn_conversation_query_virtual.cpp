@@ -17,6 +17,7 @@
 
 #include "lnn_log.h"
 #include "softbus_agent_communication.h"
+#include "softbus_def.h"
 #include "softbus_error_code.h"
 
 int32_t LnnGetTrustedDevices(DeviceNodeInfo **info, int32_t *nums)
@@ -41,7 +42,7 @@ int32_t LnnUnregisterConversationListener(const ConversationBusiness *info)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
+SOFTBUS_SYMBOL_EXPORT void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
 {
     (void)udid;
     (void)data;

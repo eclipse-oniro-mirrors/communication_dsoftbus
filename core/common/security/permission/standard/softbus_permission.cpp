@@ -20,7 +20,7 @@
 
 #include "anonymizer.h"
 #include "comm_log.h"
-#include "g_enhance_trans_func_pack.h"
+#include "g_enhance_trans_func.h"
 #include "ipc_skeleton.h"
 #include "permission_entry.h"
 #include "softbus_access_token_adapter.h"
@@ -63,7 +63,8 @@ void TransPermissionDeinit(void)
     DeinitRpcSaPermissionJson();
 }
 
-SOFTBUS_VISIBILITY int32_t CheckLnnPermission(const char *interfaceName, const char *processName)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT SOFTBUS_SYMBOL_EXPORT int32_t CheckLnnPermission(const char *interfaceName,
+    const char *processName)
 {
     if (interfaceName == nullptr || processName == nullptr) {
         COMM_LOGE(COMM_PERM, "invalid param");
@@ -72,7 +73,7 @@ SOFTBUS_VISIBILITY int32_t CheckLnnPermission(const char *interfaceName, const c
     return CheckLnnPermissionEntry(interfaceName, processName);
 }
 
-SOFTBUS_VISIBILITY int32_t LnnInitPermission(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnInitPermission(void)
 {
     int32_t ret = LoadLnnPermissionJson(LNN_PERMISSION_JSON_FILE);
     if (ret != SOFTBUS_OK) {
@@ -87,7 +88,7 @@ void LnnDeinitPermission(void)
     DeinitLnnPermissionJson();
 }
 
-SOFTBUS_VISIBILITY int32_t CheckTransPermission(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t CheckTransPermission(
     pid_t callingUid, pid_t callingPid, const char *pkgName, const char *sessionName, uint32_t actions)
 {
     if (sessionName == nullptr || pkgName == nullptr) {
@@ -131,7 +132,8 @@ EXIT_ERR:
     return SOFTBUS_PERMISSION_DENIED;
 }
 
-SOFTBUS_VISIBILITY int32_t CheckTransSecLevel(const char *mySessionName, const char *peerSessionName)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t CheckTransSecLevel(
+    const char *mySessionName, const char *peerSessionName)
 {
     if (mySessionName == nullptr || peerSessionName == nullptr) {
         COMM_LOGI(COMM_PERM, "invalid param");

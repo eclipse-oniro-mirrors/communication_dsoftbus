@@ -28,7 +28,7 @@
 #include "disc_coap_parser.h"
 #include "disc_coap.h"
 #include "disc_log.h"
-#include "g_enhance_disc_func_pack.h"
+#include "g_enhance_disc_func.h"
 #include "lnn_ohos_account.h"
 #include "locale_config_wrapper.h"
 #include "securec.h"
@@ -342,6 +342,7 @@ static NSTACKX_Parameter g_nstackxCallBack = {
     .onMsgReceived = NULL,
     .onDFinderMsgReceived = NULL,
     .onNotificationReceived = OnNotificationReceived,
+    .onServiceDataReceived = NULL,
 };
 
 int32_t DiscCoapRegisterCb(const DiscInnerCallback *discCoapCb)

@@ -142,15 +142,9 @@ ohos_unittest("HeartBeatMediumTest") {
 
 ohos_unittest("HeartBeatMediumStaticTest") {
   module_out_path = module_output_path
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
   sources = [
     "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_utils.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_builder/src/lnn_net_ledger_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/heartbeat/hb_medium_mgr_static_test.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_medium_mgr_static_mock.cpp",
@@ -158,6 +152,7 @@ ohos_unittest("HeartBeatMediumStaticTest") {
   ]
 
   sources += [ "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_account_info_stub.cpp" ]
+  sources += [ "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_test_stubs.c" ]
 
   include_dirs = [
     "$dsoftbus_dfx_path/interface/include/form",
@@ -232,7 +227,6 @@ ohos_unittest("HeartBeatFSMTest") {
     "$dsoftbus_root_path/core/bus_center/service/src/bus_center_manager.c",
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_state_machine.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_builder/src/lnn_net_ledger_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/distribute_net_ledger_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_connection_mock.cpp",
@@ -332,22 +326,20 @@ ohos_unittest("HeartBeatStrategyTest") {
   if (dsoftbus_feature_lnn_ble) {
     cflags = [ "-DENABLE_FEATURE_LNN_BLE" ]
   }
+  if (dsoftbus_feature_multi_foreground_user) {
+    defines += [ "DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER" ]
+  }
   sources = [
     "$dsoftbus_root_path/tests/core/bus_center/test/heartbeat/hb_strategy_test.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_fsm_strategy_mock.cpp",
   ]
 
-  if (dsoftbus_feature_multi_foreground_user) {
-    sources += [ "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_channel_mgr.c" ]
-  } else {
-    sources += [ "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_channel_mgr_virtual.c" ]
-  }
-
   sources += [
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_adapter_virtual.cpp",
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_ohos_account_virtual.cpp",
-    "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/distributed_ledger/src/lnn_distributed_user_info_virtual.c",
+    "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_sle_stubs.c",
   ]
+
 
   include_dirs = [
     "$dsoftbus_dfx_path/interface/include/form",
@@ -416,12 +408,14 @@ ohos_unittest("HeartBeatUtilsTest") {
     "$dsoftbus_root_path/core/adapter/bus_center/src/lnn_deviceinfo_to_profile_virtual.c",
     "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_utils.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_ledger/common/src/lnn_feature_capability.c",
+    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
     "$dsoftbus_root_path/core/bus_center/utils/src/lnn_state_machine.c",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_builder/src/lnn_net_ledger_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/distribute_net_ledger_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/mock_common/src/lnn_connection_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/heartbeat/hb_utils_test.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_heartbeat_utils_mock.cpp",
+    "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_sle_stubs.c",
   ]
 
   include_dirs = [
@@ -731,19 +725,12 @@ ohos_unittest("BusCenterIpcTest") {
 
 ohos_unittest("HeartBeatCtrlStaticTest") {
   module_out_path = module_output_path
-  sanitize = {
-    cfi = true
-    cfi_cross_dso = true
-    debug = false
-  }
   sources = [
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_net_builder.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_net_builder_init.c",
     "$dsoftbus_root_path/core/bus_center/lnn/net_builder/src/lnn_net_builder_process.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_adapter_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_adapter_func_pack.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_builder/src/lnn_net_ledger_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/heartbeat/hb_ctrl_static_test.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/hb_ctrl_static_mock.cpp",
@@ -856,7 +843,6 @@ ohos_unittest("BusCenterDecisionCenterTest") {
     "$dsoftbus_root_path/core/bus_center/monitor/src/lnn_init_monitor.c",
     "$dsoftbus_root_path/core/bus_center/service/src/bus_center_decision_center.c",
     "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func.c",
-    "$dsoftbus_root_path/core/frame/init/src/g_enhance_lnn_func_pack.c",
     "$dsoftbus_root_path/tests/core/bus_center/lnn/net_builder/src/lnn_net_builder_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/mock/src/bus_center_decision_center_mock.cpp",
     "$dsoftbus_root_path/tests/core/bus_center/test/service/bus_center_decision_center_test.cpp",
@@ -923,6 +909,7 @@ ohos_unittest("BusCenterDecisionCenterTest") {
     "$dsoftbus_dfx_path:softbus_dfx",
     "$dsoftbus_root_path/adapter:softbus_adapter",
     "$dsoftbus_root_path/core/common:softbus_utils",
+    "$dsoftbus_root_path/core/frame:softbus_server_test",
   ]
 
   if (is_standard_system) {

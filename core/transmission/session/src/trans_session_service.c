@@ -22,7 +22,6 @@
 #include "br_proxy_server_manager.h"
 #include "lnn_ohos_account_adapter.h"
 #include "g_enhance_trans_func.h"
-#include "g_enhance_trans_func_pack.h"
 #include "softbus_access_token_adapter.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_def.h"
@@ -147,8 +146,8 @@ static void PrintSessionInfo(const char *pkgName, const char *sessionName, int32
     AnonymizeFree(tmpName);
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransCreateSessionServer(const char *pkgName, const char *sessionName, int32_t uid,
-    int32_t pid)
+SOFTBUS_SYMBOL_EXPORT int32_t TransCreateSessionServer(
+    const char *pkgName, const char *sessionName, int32_t uid, int32_t pid)
 {
     if (!IsValidStringSafe(pkgName, PKG_NAME_SIZE_MAX) || !IsValidStringSafe(sessionName, SESSION_NAME_SIZE_MAX)) {
         return SOFTBUS_INVALID_PARAM;

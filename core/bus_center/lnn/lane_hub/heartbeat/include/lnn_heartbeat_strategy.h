@@ -41,7 +41,9 @@ int32_t LnnStartNewHbStrategyFsm(void);
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
 int32_t LnnStartHbStrategyFsmForChannel(LnnHeartbeatChannel channel, LnnHeartbeatType hbType, int32_t userId);
 int32_t LnnStartHeartbeatForChannel(LnnHeartbeatChannel channel, uint64_t delayMillis);
+int32_t LnnStopHeartbeatForChannel(LnnHeartbeatChannel channel);
 LnnHeartbeatFsm *LnnGetChannelFsm(LnnHeartbeatChannel channel);
+int32_t LnnRetryStartChannelFsms(void);
 #endif
 int32_t LnnStartHbByTypeAndStrategy(LnnHeartbeatType hbType, LnnHeartbeatStrategyType strategyType, bool isRelay);
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER

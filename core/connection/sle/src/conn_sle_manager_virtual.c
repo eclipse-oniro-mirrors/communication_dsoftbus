@@ -16,7 +16,7 @@
 #include "conn_sle.h"
 #include "conn_log.h"
 
-ConnectFuncInterface *ConnSleInit(const ConnectCallback *callback)
+SOFTBUS_SYMBOL_EXPORT ConnectFuncInterface *ConnSleInit(const ConnectCallback *callback)
 {
     CONN_LOGW(CONN_SLE, "do not support sle init");
     return NULL;

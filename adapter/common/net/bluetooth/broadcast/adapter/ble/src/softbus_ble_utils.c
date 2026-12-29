@@ -84,7 +84,7 @@ static uint16_t BtAdvTypeToSoftbus(uint16_t advType)
         case MANUFACTURE_BC_TYPE:
             return BC_DATA_TYPE_MANUFACTURER;
         case SERVICE_UUID_BC_TYPE:
-        case SERVICE_IOS_16UUID_BC_TYPE:
+        case SERVICE_16UUID_BC_TYPE:
             return BC_DATA_TYPE_SERVICE_UUID;
         default:
             return 0x00;
@@ -299,7 +299,7 @@ SOFTBUS_SYMBOL_EXPORT void SoftbusFilterToBt(BleScanNativeFilter *nativeFilter, 
     }
 }
 
-void SoftbusSetManufactureFilter(BleScanNativeFilter *nativeFilter, uint8_t filterSize)
+SOFTBUS_SYMBOL_EXPORT void SoftbusSetManufactureFilter(BleScanNativeFilter *nativeFilter, uint8_t filterSize)
 {
     DISC_CHECK_AND_RETURN_LOGE(nativeFilter != NULL, DISC_BLE_ADAPTER, "ble scan native filter is null!");
     DISC_CHECK_AND_RETURN_LOGE(filterSize > 0, DISC_BLE_ADAPTER, "filter size is 0 or smaller!");
@@ -389,7 +389,7 @@ SOFTBUS_SYMBOL_EXPORT int GetBtScanMode(uint16_t scanInterval, uint16_t scanWind
     return OHOS_BLE_SCAN_MODE_LOW_POWER;
 }
 
-uint8_t *AssembleAdvData(const SoftbusBroadcastData *data, uint16_t *dataLen)
+SOFTBUS_SYMBOL_EXPORT uint8_t *AssembleAdvData(const SoftbusBroadcastData *data, uint16_t *dataLen)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(data != NULL, NULL, DISC_BLE_ADAPTER, "data is null!");
     DISC_CHECK_AND_RETURN_RET_LOGE(dataLen != NULL, NULL, DISC_BLE_ADAPTER, "data len is null!");
@@ -431,7 +431,7 @@ uint8_t *AssembleAdvData(const SoftbusBroadcastData *data, uint16_t *dataLen)
     return advData;
 }
 
-uint8_t *AssembleRspData(const SoftbusBroadcastPayload *data, uint16_t *dataLen)
+SOFTBUS_SYMBOL_EXPORT uint8_t *AssembleRspData(const SoftbusBroadcastPayload *data, uint16_t *dataLen)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(data != NULL, NULL, DISC_BLE_ADAPTER, "data is null!");
     DISC_CHECK_AND_RETURN_RET_LOGE(dataLen != NULL, NULL, DISC_BLE_ADAPTER, "data len is null!");
@@ -543,7 +543,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t ParseScanResult(const uint8_t *advData, uint8_t ad
             isRsp = !isRsp;
             DISC_CHECK_AND_RETURN_RET_LOGE(
                 ret == SOFTBUS_OK, ret, DISC_BLE_ADAPTER, "parse payload failed, err=%{public}d", ret);
-        } else if (type == SERVICE_UUID_BC_TYPE || type == SERVICE_IOS_16UUID_BC_TYPE) {
+        } else if (type == SERVICE_UUID_BC_TYPE || type == SERVICE_16UUID_BC_TYPE) {
             SoftbusBroadcastPayload *data = &dst->data.uuidData;
             int32_t ret = ParsePayload(data, advData, advLen, index, len);
             DISC_CHECK_AND_RETURN_RET_LOGE(

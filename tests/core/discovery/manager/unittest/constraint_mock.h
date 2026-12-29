@@ -32,6 +32,8 @@ class ConstraintMock : ConstraintMockInterface {
 public:
     static ConstraintMock *Get();
     static void TriggerConstraintEvent(bool isConstraint);
+    static void TriggerConstraintEventWithInfo(LnnEventBasicInfo *info);
+    static void TriggerMultiScreenEvent(int64_t screenId, bool onScreen);
 
     ConstraintMock();
     ~ConstraintMock() override;
@@ -45,7 +47,8 @@ public:
 private:
     static inline ConstraintMock *instance_;
     static inline ConstraintMock *previousInstance_ = nullptr;
-    static inline LnnEventHandler registeredHandler_ = nullptr;
+    static inline LnnEventHandler constraintHandler_ = nullptr;
+    static inline LnnEventHandler multiScreenHandler_ = nullptr;
 };
 
 #endif

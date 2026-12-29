@@ -18,8 +18,8 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY
-int32_t LnnStartHbByTypeAndStrategy(LnnHeartbeatType hbType, LnnHeartbeatStrategyType strategyType, bool isRelay)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStartHbByTypeAndStrategy(
+    LnnHeartbeatType hbType, LnnHeartbeatStrategyType strategyType, bool isRelay)
 {
     (void)hbType;
     (void)strategyType;
@@ -27,13 +27,13 @@ int32_t LnnStartHbByTypeAndStrategy(LnnHeartbeatType hbType, LnnHeartbeatStrateg
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartHeartbeat(uint64_t delayMillis)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartHeartbeat(uint64_t delayMillis)
 {
     (void)delayMillis;
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartHbByTypeAndStrategyEx(LnnProcessSendOnceMsgPara *msgPara)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartHbByTypeAndStrategyEx(LnnProcessSendOnceMsgPara *msgPara)
 {
     (void)msgPara;
     return SOFTBUS_NOT_IMPLEMENT;
@@ -45,7 +45,7 @@ LnnHeartbeatStrategyType GetStrategyTypeByPolicy(int32_t policy)
     return STRATEGY_HB_SEND_SINGLE;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnEnableHeartbeatByType(LnnHeartbeatType type, bool isEnable)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnEnableHeartbeatByType(LnnHeartbeatType type, bool isEnable)
 {
     (void)type;
     (void)isEnable;
@@ -78,12 +78,12 @@ SOFTBUS_SYMBOL_EXPORT int32_t LnnGetMediumParamBySpecificType(LnnHeartbeatMedium
 
 void LnnHbStrategyDeinit(void) { }
 
-SOFTBUS_VISIBILITY int32_t LnnHbStrategyInit(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbStrategyInit(void)
 {
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_SYMBOL_EXPORT bool LnnIsHeartbeatEnable(LnnHeartbeatType type)
+SOFTBUS_VISIBILITY bool LnnIsHeartbeatEnable(LnnHeartbeatType type)
 {
     (void)type;
     return false;
@@ -95,9 +95,10 @@ int32_t LnnRegistParamMgrByType(LnnHeartbeatType type)
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY void LnnRemoveV0BroadcastAndCheckDev(void) { }
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT void LnnRemoveV0BroadcastAndCheckDev(void) { }
 
-SOFTBUS_VISIBILITY int32_t LnnSetGearModeBySpecificType(const char *callerId, const GearMode *mode,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnSetGearModeBySpecificType(
+    const char *callerId, const GearMode *mode,
     LnnHeartbeatType type)
 {
     (void)callerId;
@@ -106,13 +107,13 @@ SOFTBUS_VISIBILITY int32_t LnnSetGearModeBySpecificType(const char *callerId, co
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetHbAsMasterNodeState(bool isMasterNode)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetHbAsMasterNodeState(bool isMasterNode)
 {
     (void)isMasterNode;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnSetMediumParamBySpecificType(const LnnHeartbeatMediumParam *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnSetMediumParamBySpecificType(const LnnHeartbeatMediumParam *param)
 {
     (void)param;
     return SOFTBUS_NOT_IMPLEMENT;
@@ -129,58 +130,62 @@ int32_t LnnStartHbByTypeAndStrategyDirectly(LnnHeartbeatType hbType, LnnHeartbea
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartNewHbStrategyFsm(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartNewHbStrategyFsm(void)
 {
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartOfflineTimingStrategy(const char *networkId, ConnectionAddrType addrType)
-{
-    (void)networkId;
-    (void)addrType;
-    return SOFTBUS_NOT_IMPLEMENT;
-}
-
-SOFTBUS_VISIBILITY int32_t LnnStartScreenChangeOfflineTiming(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStartOfflineTimingStrategy(
+    const char *networkId, ConnectionAddrType addrType)
 {
     (void)networkId;
     (void)addrType;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStartSleOfflineTimingStrategy(const char *networkId)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStartScreenChangeOfflineTiming(
+    const char *networkId, ConnectionAddrType addrType)
+{
+    (void)networkId;
+    (void)addrType;
+    return SOFTBUS_NOT_IMPLEMENT;
+}
+
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStartSleOfflineTimingStrategy(const char *networkId)
 {
     (void)networkId;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopHeartBeatAdvByTypeNow(LnnHeartbeatType registedHbType)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStopHeartBeatAdvByTypeNow(LnnHeartbeatType registedHbType)
 {
     (void)registedHbType;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopHeartbeatByType(LnnHeartbeatType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStopHeartbeatByType(LnnHeartbeatType type)
 {
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopOfflineTimingStrategy(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStopOfflineTimingStrategy(
+    const char *networkId, ConnectionAddrType addrType)
 {
     (void)networkId;
     (void)addrType;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopScreenChangeOfflineTiming(const char *networkId, ConnectionAddrType addrType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStopScreenChangeOfflineTiming(
+    const char *networkId, ConnectionAddrType addrType)
 {
     (void)networkId;
     (void)addrType;
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnStopSleOfflineTimingStrategy(const char *networkId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnStopSleOfflineTimingStrategy(const char *networkId)
 {
     (void)networkId;
     return SOFTBUS_NOT_IMPLEMENT;
@@ -196,7 +201,7 @@ void LnnUnRegistParamMgrByType(LnnHeartbeatType type)
     (void)type;
 }
 
-SOFTBUS_VISIBILITY int32_t LnnUpdateSendInfoStrategy(LnnHeartbeatUpdateInfoType type)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnUpdateSendInfoStrategy(LnnHeartbeatUpdateInfoType type)
 {
     (void)type;
     return SOFTBUS_NOT_IMPLEMENT;
@@ -208,7 +213,7 @@ int32_t LnnStartHbStrategyFsmForChannel(LnnHeartbeatChannel channel, LnnHeartbea
     (void)channel;
     (void)hbType;
     (void)userId;
-    return SOFTBUS_NOT_IMPLEMENT;
+    return SOFTBUS_OK;
 }
 
 int32_t LnnStartHeartbeatForChannel(LnnHeartbeatChannel channel, uint64_t delayMillis)
@@ -217,5 +222,21 @@ int32_t LnnStartHeartbeatForChannel(LnnHeartbeatChannel channel, uint64_t delayM
     (void)delayMillis;
     return SOFTBUS_OK;
 }
-#endif
 
+int32_t LnnStopHeartbeatForChannel(LnnHeartbeatChannel channel)
+{
+    (void)channel;
+    return SOFTBUS_OK;
+}
+
+LnnHeartbeatFsm *LnnGetChannelFsm(LnnHeartbeatChannel channel)
+{
+    (void)channel;
+    return NULL;
+}
+
+int32_t LnnRetryStartChannelFsms(void)
+{
+    return SOFTBUS_OK;
+}
+#endif

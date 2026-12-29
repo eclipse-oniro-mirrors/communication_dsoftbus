@@ -140,8 +140,8 @@ SOFTBUS_VISIBILITY int32_t UnregChangeListener(const char *appId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t AuthDevice(int32_t userId, int64_t authReqId, const char *authParams,
-    const DeviceAuthCallback *cb)
+SOFTBUS_SYMBOL_EXPORT int32_t AuthDevice(
+    int32_t userId, int64_t authReqId, const char *authParams, const DeviceAuthCallback *cb)
 {
     (void)userId;
 
@@ -173,8 +173,8 @@ SOFTBUS_SYMBOL_EXPORT int32_t AuthDevice(int32_t userId, int64_t authReqId, cons
     return authErrCode;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t ProcessAuthData(int64_t authSeq, const uint8_t *data, uint32_t len,
-    DeviceAuthCallback *cb)
+SOFTBUS_SYMBOL_EXPORT int32_t ProcessAuthData(
+    int64_t authSeq, const uint8_t *data, uint32_t len, DeviceAuthCallback *cb)
 {
     AUTH_CHECK_AND_RETURN_RET_LOGE(data != NULL && cb != NULL, SOFTBUS_INVALID_PARAM, AUTH_HICHAIN,
         "data or cb is null");
@@ -322,8 +322,8 @@ static bool HasTrustedRelationWithLocalDevice(const DeviceGroupManager *gmInstan
     return false;
 }
 
-SOFTBUS_VISIBILITY
-bool IsPotentialTrustedDevice(TrustedRelationIdType idType, const char *deviceId, bool isPrecise, bool isPointToPoint)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool IsPotentialTrustedDevice(
+    TrustedRelationIdType idType, const char *deviceId, bool isPrecise, bool isPointToPoint)
 {
     (void)idType;
     (void)isPrecise;

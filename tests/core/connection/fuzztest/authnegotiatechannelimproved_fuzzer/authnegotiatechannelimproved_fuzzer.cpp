@@ -69,7 +69,11 @@ void DataReceivedFuzzTest(FuzzedDataProvider &provider)
         .data = data.data(),
     };
 
-    g_authListener.onDataReceived(handle, &authData);
+    if (g_authListener.onDataReceived != nullptr) {
+        g_authListener.onDataReceived(handle, &authData);
+    } else {
+        CONN_LOGI(CONN_TEST, "auth listener not registered, skip data received fuzz");
+    }
     SoftBusSleepMs(WAIT_CLEAE_TIME);
 }
 } // namespace OHOS

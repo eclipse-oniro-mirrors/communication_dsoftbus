@@ -18,12 +18,12 @@
 #include "ipc_skeleton.h"
 #include "softbus_def.h"
 
-SOFTBUS_VISIBILITY uint64_t TransAclGetFirstTokenID(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint64_t TransAclGetFirstTokenID(void)
 {
     return OHOS::IPCSkeleton::GetFirstFullTokenID();
 }
 
-uint64_t TransAclGetCallingTokenID(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT uint64_t TransAclGetCallingTokenID(void)
 {
     return OHOS::IPCSkeleton::GetCallingFullTokenID();
 }

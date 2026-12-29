@@ -1888,4 +1888,137 @@ HWTEST_F(ClientTransProxyManagerTest, SessionPktTypeToProxyIndexTest003, TestSiz
     ret = SessionPktTypeToProxyIndex(packetType);
     EXPECT_EQ(PROXY_CHANNEL_PRIORITY_FILE, ret);
 }
+
+/*
+ * @tc.name: ClientTransProxyOnChannelOpenedD2DMessageTest001
+ * @tc.desc: ClientTransProxyOnChannelOpened with D2D_MESSAGE businessType reaches callback
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyManagerTest, ClientTransProxyOnChannelOpenedD2DMessageTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransProxyInit(&g_sessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ChannelInfo channelInfo = { 0 };
+    channelInfo.channelId = 2;
+    channelInfo.sessionKey = g_sessionKey;
+    channelInfo.isEncrypt = false;
+    channelInfo.isSupportTlv = false;
+    channelInfo.businessType = BUSINESS_TYPE_D2D_MESSAGE;
+    ret = ClientTransProxyOnChannelOpened(g_proxySessionName, &channelInfo, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientTransProxyInit(&g_clientSessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransProxyOnChannelOpenedD2DVoiceTest001
+ * @tc.desc: ClientTransProxyOnChannelOpened with D2D_VOICE businessType reaches callback
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyManagerTest, ClientTransProxyOnChannelOpenedD2DVoiceTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransProxyInit(&g_sessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ChannelInfo channelInfo = { 0 };
+    channelInfo.channelId = 3;
+    channelInfo.sessionKey = g_sessionKey;
+    channelInfo.isEncrypt = false;
+    channelInfo.isSupportTlv = false;
+    channelInfo.businessType = BUSINESS_TYPE_D2D_VOICE;
+    ret = ClientTransProxyOnChannelOpened(g_proxySessionName, &channelInfo, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientTransProxyInit(&g_clientSessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransProxyOnChannelOpenedDefaultTypeTest001
+ * @tc.desc: ClientTransProxyOnChannelOpened with STREAM businessType falls to default branch
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyManagerTest, ClientTransProxyOnChannelOpenedDefaultTypeTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransProxyInit(&g_sessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    ChannelInfo channelInfo = { 0 };
+    channelInfo.channelId = 4;
+    channelInfo.sessionKey = g_sessionKey;
+    channelInfo.isEncrypt = false;
+    channelInfo.isSupportTlv = false;
+    channelInfo.businessType = BUSINESS_TYPE_STREAM;
+    ret = ClientTransProxyOnChannelOpened(g_proxySessionName, &channelInfo, nullptr);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientTransProxyInit(&g_clientSessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransProxyNotifySessionBytesTest001
+ * @tc.desc: ClientTransProxyNotifySession with TRANS_SESSION_BYTES returns error via callback
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyManagerTest, ClientTransProxyNotifySessionBytesTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransProxyInit(&g_sessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    int32_t channelId = 1;
+    const char *data = "test";
+    SessionPktType flag = TRANS_SESSION_BYTES;
+    ret = ClientTransProxyNotifySession(channelId, flag, TEST_SEQ, data, 4);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientTransProxyInit(&g_clientSessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransProxyBytesNotifySessionMessageTest001
+ * @tc.desc: ClientTransProxyBytesNotifySession with TRANS_SESSION_MESSAGE returns error
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyManagerTest, ClientTransProxyBytesNotifySessionMessageTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransProxyInit(&g_sessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    const char *data = "test";
+    DataHeadTlvPacketHead dataHead = { 0 };
+    dataHead.dataSeq = 1;
+    dataHead.seq = 1;
+    dataHead.flags = TRANS_SESSION_MESSAGE;
+    ret = ClientTransProxyBytesNotifySession(1, &dataHead, data, 4);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientTransProxyInit(&g_clientSessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
+
+/*
+ * @tc.name: ClientTransProxyBytesNotifySessionAsyncMessageTest001
+ * @tc.desc: ClientTransProxyBytesNotifySession with TRANS_SESSION_ASYNC_MESSAGE returns error
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientTransProxyManagerTest, ClientTransProxyBytesNotifySessionAsyncMessageTest001, TestSize.Level1)
+{
+    int32_t ret = ClientTransProxyInit(&g_sessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    const char *data = "test";
+    DataHeadTlvPacketHead dataHead = { 0 };
+    dataHead.dataSeq = 1;
+    dataHead.seq = 1;
+    dataHead.flags = TRANS_SESSION_ASYNC_MESSAGE;
+    ret = ClientTransProxyBytesNotifySession(1, &dataHead, data, 4);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    ret = ClientTransProxyInit(&g_clientSessionCb);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+}
 } // namespace OHOS

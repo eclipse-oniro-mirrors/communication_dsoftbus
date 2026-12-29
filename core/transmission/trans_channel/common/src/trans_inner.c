@@ -145,7 +145,8 @@ void TransSrvDelInnerDataBufNode(int32_t channelId)
     (void)SoftBusMutexUnlock(&g_innerChannelDataBufList->lock);
 }
 
-SOFTBUS_VISIBILITY int32_t TransInnerAddDataBufNode(int32_t channelId, int32_t fd, int32_t channelType)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransInnerAddDataBufNode(
+    int32_t channelId, int32_t fd, int32_t channelType)
 {
     if (channelType != CHANNEL_TYPE_TCP_DIRECT) {
         return SOFTBUS_OK;
@@ -180,7 +181,7 @@ SOFTBUS_VISIBILITY int32_t TransInnerAddDataBufNode(int32_t channelId, int32_t f
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t InnerAddSession(InnerSessionInfo *innerInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t InnerAddSession(InnerSessionInfo *innerInfo)
 {
     TRANS_CHECK_AND_RETURN_RET_LOGE(innerInfo != NULL, SOFTBUS_INVALID_PARAM, TRANS_CTRL, "invalid param");
     TRANS_CHECK_AND_RETURN_RET_LOGE(g_sessionList != NULL, SOFTBUS_NO_INIT, TRANS_CTRL, "session list not init");
@@ -322,11 +323,11 @@ static int32_t DeleteSession(int32_t fd, int32_t channelId)
         SoftBusFree(pos);
         g_sessionList->cnt--;
         (void)SoftBusMutexUnlock(&(g_sessionList->lock));
-        TRANS_LOGI(TRANS_CTRL, "DeleteSession success, fd=%{public}d, channelId=%{public}d", fd, channelId);
+        TRANS_LOGI(TRANS_CTRL, "success, fd=%{public}d, channelId=%{public}d", fd, channelId);
         return SOFTBUS_OK;
     }
     (void)SoftBusMutexUnlock(&(g_sessionList->lock));
-    TRANS_LOGE(TRANS_CTRL, "DeleteSession failed, fd=%{public}d, channelId=%{public}d", fd, channelId);
+    TRANS_LOGE(TRANS_CTRL, "failed, fd=%{public}d, channelId=%{public}d", fd, channelId);
     return SOFTBUS_NOT_FIND;
 }
 
@@ -703,6 +704,11 @@ static void DirectChannelCloseSocket(int32_t fd)
     (void)TransLaneMgrDelLane(info.channelId, CHANNEL_TYPE_TCP_DIRECT, fd);
     (void)TransDelTcpChannelInfoByChannelId(info.channelId);
     DelTrigger(g_baseListenerModule, fd, READ_TRIGGER);
+    ret = DeleteSession(fd, info.channelId);
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGI(TRANS_CTRL, "session already deleted, skip shutdown socket, fd=%{public}d", fd);
+        return;
+    }
     ConnShutdownSocket(fd);
 }
 
@@ -725,7 +731,6 @@ static int32_t DirectChannelOnDataEvent(ListenerModule module, int32_t events, i
             TransGetPkgNameByChanId(info.channelId, pkgName);
             DirectChannelCloseSocket(fd);
             TransSrvDelInnerDataBufNode(info.channelId);
-            DeleteSession(fd, info.channelId);
             DirectOnChannelClose(info.channelId, pkgName);
             TRANS_LOGE(TRANS_CTRL, "direct channel receive data fail, fd=%{public}d", fd);
             return ret;
@@ -734,7 +739,7 @@ static int32_t DirectChannelOnDataEvent(ListenerModule module, int32_t events, i
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t DirectChannelCreateListener(int32_t fd)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t DirectChannelCreateListener(int32_t fd)
 {
     if (SoftBusMutexLock(&g_directChannelInitLock) != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_CTRL, "lock failed");
@@ -747,7 +752,7 @@ SOFTBUS_VISIBILITY int32_t DirectChannelCreateListener(int32_t fd)
         };
         g_baseListenerModule = (ListenerModule)CreateListenerModule();
         if (g_baseListenerModule == UNUSE_BUTT) {
-            TRANS_LOGE(TRANS_CTRL, "create listener module fialed");
+            TRANS_LOGE(TRANS_CTRL, "create listener module failed");
             (void)SoftBusMutexUnlock(&g_directChannelInitLock);
             return SOFTBUS_TRANS_ILLEGAL_MODULE;
         }
@@ -1031,7 +1036,7 @@ static int32_t ClientTransProxyLastSliceProcess(
         TransProxyClearProcessor(processor);
     }
 
-    TRANS_LOGI(TRANS_CTRL, "LastSliceProcess ok");
+    TRANS_LOGI(TRANS_CTRL, "ok");
     return ret;
 }
 
@@ -1098,7 +1103,7 @@ static int32_t ClientTransProxySubPacketProc(int32_t channelId, const SliceHead 
     return ret;
 }
 
-SOFTBUS_VISIBILITY int32_t ProxyDataRecvHandler(int32_t channelId, const char *data, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ProxyDataRecvHandler(int32_t channelId, const char *data, uint32_t len)
 {
     if (data == NULL || len <= sizeof(SliceHead)) {
         TRANS_LOGE(TRANS_CTRL, "dataLen err, len=%{public}u, channelId=%{public}d", len, channelId);
@@ -1180,7 +1185,7 @@ static int32_t ProxySendData(int32_t channelId, const void *data, uint32_t len, 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransSendData(int32_t channelId, const void *data, uint32_t len)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransSendData(int32_t channelId, const void *data, uint32_t len)
 {
     TransInnerSessionInfo info = { 0 };
     int32_t ret = GetSessionInfoByChanId(channelId, &info);
@@ -1213,13 +1218,13 @@ SOFTBUS_SYMBOL_EXPORT void CloseSessionInner(int32_t channelId)
         (void)TransLaneMgrDelLane(channelId, info.channelType, true);
         ret = TransProxyCloseProxyChannel(channelId);
         TRANS_LOGI(TRANS_CTRL, "ret=%{public}d, channelId=%{public}d", ret, channelId);
+        DeleteSession(info.fd, info.channelId);
     }
     TRANS_LOGI(TRANS_CTRL, "fd=%{public}d, channelId=%{public}d", info.fd, channelId);
-    DeleteSession(info.fd, info.channelId);
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t GetSessionInfo(int32_t channelId, int32_t *fd, int32_t *channelType, char *sessionKey,
-    int32_t keyLen)
+SOFTBUS_SYMBOL_EXPORT int32_t GetSessionInfo(
+    int32_t channelId, int32_t *fd, int32_t *channelType, char *sessionKey, int32_t keyLen)
 {
     TRANS_LOGI(TRANS_CTRL, "enter! channelId=%{public}d", channelId);
     AppInfo appInfo;
@@ -1238,7 +1243,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t GetSessionInfo(int32_t channelId, int32_t *fd, int
     return SOFTBUS_OK;
 }
 
-int32_t InnerListInit(void)
+SOFTBUS_SYMBOL_EXPORT int32_t InnerListInit(void)
 {
     if (SoftBusMutexInit(&g_directChannelInitLock, NULL) != SOFTBUS_OK) {
         TRANS_LOGE(TRANS_CTRL, "g_directChannelInitLock init failed");
@@ -1283,7 +1288,7 @@ void InnerListDeinit(void)
     (void)SoftBusMutexDestroy(&g_directChannelInitLock);
 }
 
-SOFTBUS_VISIBILITY int32_t ServerSideSendAck(int32_t sessionId, int32_t result)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ServerSideSendAck(int32_t sessionId, int32_t result)
 {
     int32_t channelType = CHANNEL_TYPE_TCP_DIRECT;
     AppInfo appInfo;

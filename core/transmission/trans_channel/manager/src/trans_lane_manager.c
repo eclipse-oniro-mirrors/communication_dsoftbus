@@ -49,7 +49,6 @@ typedef struct {
     bool isAsync;
     bool isQosLane;
     bool enableMultipath;
-    bool isUseReserve;
     SessionParam param;
 } SocketWithChannelInfo;
 
@@ -60,7 +59,7 @@ static SoftBusList *g_socketChannelList = NULL;
 static void GetTransSessionInfoByLane(TransLaneInfo * laneItem, AppInfo *appInfo)
 {
     if (TransGetAppInfoByChanId(laneItem->channelId, laneItem->channelType, appInfo) != SOFTBUS_OK) {
-        TRANS_LOGE(TRANS_SVC, "TransGetAppInfoByChanId get appInfo failed");
+        TRANS_LOGE(TRANS_SVC, "TransGetAppInfoByChanId failed");
     }
 }
 
@@ -95,7 +94,7 @@ static int32_t TransLaneChannelForEachShowInfo(int32_t fd)
     }
     AppInfo *appInfo = (AppInfo *)SoftBusCalloc(sizeof(AppInfo));
     if (appInfo == NULL) {
-        TRANS_LOGE(TRANS_SVC, "TransSessionInfoForEach malloc appInfo failed");
+        TRANS_LOGE(TRANS_SVC, "malloc appInfo failed");
         return SOFTBUS_MALLOC_ERR;
     }
     if (SoftBusMutexLock(&(g_channelLaneList->lock)) != SOFTBUS_OK) {
@@ -198,7 +197,7 @@ void TransSocketLaneMgrDeinit(void)
     g_socketChannelList = NULL;
 }
 
-SOFTBUS_VISIBILITY int32_t TransLaneMgrAddLane(
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransLaneMgrAddLane(
     const TransInfo *transInfo, const LaneConnInfo *connInfo, uint32_t laneHandle, bool isQosLane, AppInfoData *myData)
 {
     if (transInfo == NULL || g_channelLaneList == NULL || connInfo == NULL || myData == NULL) {
@@ -246,7 +245,8 @@ SOFTBUS_VISIBILITY int32_t TransLaneMgrAddLane(
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t TransLaneMgrDelLane(int32_t channelId, int32_t channelType, bool isAsync)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransLaneMgrDelLane(
+    int32_t channelId, int32_t channelType, bool isAsync)
 {
     if (g_channelLaneList == NULL) {
         TRANS_LOGE(TRANS_INIT, "trans lane manager hasn't init.");
@@ -320,7 +320,7 @@ void TransLaneMgrDeathCallback(const char *pkgName, int32_t pid)
     return;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetLaneHandleByChannelId(int32_t channelId, uint32_t *laneHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetLaneHandleByChannelId(int32_t channelId, uint32_t *laneHandle)
 {
     if (g_channelLaneList == NULL || laneHandle == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -340,7 +340,7 @@ SOFTBUS_VISIBILITY int32_t TransGetLaneHandleByChannelId(int32_t channelId, uint
     return SOFTBUS_TRANS_NODE_NOT_FOUND;
 }
 
-SOFTBUS_VISIBILITY int32_t TransGetLaneIdByChannelId(int32_t channelId, uint64_t *laneId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetLaneIdByChannelId(int32_t channelId, uint64_t *laneId)
 {
     if (g_channelLaneList == NULL || laneId == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -360,8 +360,8 @@ SOFTBUS_VISIBILITY int32_t TransGetLaneIdByChannelId(int32_t channelId, uint64_t
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_SYMBOL_EXPORT int32_t TransGetChannelInfoByLaneHandle(uint32_t laneHandle, int32_t *channelId,
-    int32_t *channelType)
+SOFTBUS_SYMBOL_EXPORT int32_t TransGetChannelInfoByLaneHandle(
+    uint32_t laneHandle, int32_t *channelId, int32_t *channelType)
 {
     if (g_channelLaneList == NULL || channelId == NULL || channelType == NULL) {
         return SOFTBUS_INVALID_PARAM;
@@ -415,7 +415,6 @@ static void TransInitSocketBaseInfo(SocketWithChannelInfo *socketItem, bool isMu
     socketItem->isAsync = false;
     socketItem->channelIdReserve = INVALID_CHANNEL_ID;
     socketItem->channelTypeReserve = CHANNEL_TYPE_UNDEFINED;
-    socketItem->isUseReserve = false;
     socketItem->laneHandleReserve = INVALID_LANE_REQ_ID;
     socketItem->enableMultipath = isMultipathSession;
     (void)memset_s(&socketItem->param, sizeof(SessionParam), 0, sizeof(SessionParam));
@@ -527,7 +526,7 @@ int32_t TransAddSocketChannelInfoMultipath(
     return SOFTBUS_OK;
 }
 
-int32_t TransUpdateSocketChannelInfo(const char *sessionName, int32_t sessionId, bool isUseReserve)
+int32_t TransUpdateSocketChannelInfo(const char *sessionName, int32_t sessionId)
 {
     if (sessionName == NULL) {
         TRANS_LOGE(TRANS_SVC, "Invalid param, sessionName is null");
@@ -548,11 +547,9 @@ int32_t TransUpdateSocketChannelInfo(const char *sessionName, int32_t sessionId,
     SocketWithChannelInfo *socketItem = GetSocketWithChannelInfoBySession(sessionName, sessionId);
     if (socketItem != NULL) {
         char *tmpName = NULL;
-        socketItem->isUseReserve = isUseReserve;
         Anonymize(sessionName, &tmpName);
-        TRANS_LOGI(TRANS_SVC,
-            "socket lane info existed. socket=%{public}d, sessionName=%{public}s, isUseReserve=%{public}d",
-            sessionId, AnonymizeWrapper(tmpName), isUseReserve);
+        TRANS_LOGI(TRANS_SVC, "socket lane info existed. socket=%{public}d, sessionName=%{public}s",
+            sessionId, AnonymizeWrapper(tmpName));
         AnonymizeFree(tmpName);
         (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
         return SOFTBUS_OK;
@@ -696,7 +693,6 @@ int32_t TransClearSocketChannelInfoReserveBySession(const char *sessionName, int
             socketItem->laneHandleReserve = INVALID_LANE_REQ_ID;
             socketItem->channelTypeReserve = CHANNEL_TYPE_UNDEFINED;
             socketItem->stateReserve = CORE_SESSION_STATE_INIT;
-            socketItem->isUseReserve = false;
 
             char *tmpName = NULL;
             Anonymize(sessionName, &tmpName);
@@ -730,17 +726,30 @@ int32_t TransDeleteSocketChannelInfoByChannel(int32_t channelId, int32_t channel
             socketItem->channelTypeReserve = TYPE_INVALID_CHANNEL;
             socketItem->laneHandleReserve = INVALID_LANE_REQ_ID;
             (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
-            TRANS_LOGI(TRANS_CTRL, "delete mutilpath socket channel info, channelId=%{public}d, channelType=%{public}d",
+            TRANS_LOGI(TRANS_CTRL, "clear reserve channel, channelId=%{public}d, channelType=%{public}d",
                 channelId, channelType);
             return SOFTBUS_OK;
         } else if (socketItem->channelId == channelId && socketItem->channelType == channelType) {
+            if (socketItem->channelIdReserve >= 0) {
+                socketItem->channelId = socketItem->channelIdReserve;
+                socketItem->channelType = socketItem->channelTypeReserve;
+                socketItem->laneHandle = socketItem->laneHandleReserve;
+                socketItem->state = socketItem->stateReserve;
+                socketItem->channelIdReserve = INVALID_CHANNEL_ID;
+                socketItem->channelTypeReserve = TYPE_INVALID_CHANNEL;
+                socketItem->laneHandleReserve = INVALID_LANE_REQ_ID;
+                socketItem->stateReserve = CORE_SESSION_STATE_INIT;
+                (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
+                TRANS_LOGI(TRANS_CTRL, "promote reserve to primary, channelId=%{public}d, channelType=%{public}d",
+                    channelId, channelType);
+                return SOFTBUS_OK;
+            }
             ClearSessionParamMemory(&(socketItem->param));
             ListDelete(&(socketItem->node));
             g_socketChannelList->cnt--;
             SoftBusFree(socketItem);
             (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
-            TRANS_LOGI(TRANS_CTRL, "delete socket channel info, channelId=%{public}d, channelType=%{public}d",
-                channelId, channelType);
+            TRANS_LOGI(TRANS_CTRL, "channelId=%{public}d, channelType=%{public}d", channelId, channelType);
             return SOFTBUS_OK;
         }
     }
@@ -804,6 +813,37 @@ int32_t TransSetSocketChannelStateBySession(const char *sessionName, int32_t ses
     (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
     AnonymizeLogSessionNameWhenNotFound(sessionName, sessionId);
     return SOFTBUS_NOT_FIND;
+}
+
+int32_t TransSetSocketChannelStateExpectCancelBySession(
+    const char *sessionName, int32_t sessionId, CoreSessionState state)
+{
+    int32_t ret = CheckParamIsValid(sessionName, sessionId);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
+    if (g_socketChannelList == NULL) {
+        TRANS_LOGE(TRANS_INIT, "socket info manager hasn't init.");
+        return SOFTBUS_NO_INIT;
+    }
+    if (SoftBusMutexLock(&(g_socketChannelList->lock)) != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SVC, "lock failed");
+        return SOFTBUS_LOCK_ERR;
+    }
+    SocketWithChannelInfo *socketItem = GetSocketWithChannelInfoBySession(sessionName, sessionId);
+    if (socketItem == NULL) {
+        (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
+        AnonymizeLogSessionNameWhenNotFound(sessionName, sessionId);
+        return SOFTBUS_NOT_FIND;
+    }
+    if (socketItem->state == CORE_SESSION_STATE_CANCELLING) {
+        (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
+        TRANS_LOGI(TRANS_SVC, "socket is cancelling, keep state. sessionId=%{public}d", sessionId);
+        return SOFTBUS_TRANS_STOP_BIND_BY_CANCEL;
+    }
+    socketItem->state = state;
+    (void)SoftBusMutexUnlock(&(g_socketChannelList->lock));
+    return SOFTBUS_OK;
 }
 
 int32_t TransSetSocketChannelStateReserveBySession(const char *sessionName, int32_t sessionId, CoreSessionState state)
@@ -980,8 +1020,8 @@ int32_t TransGetSocketChannelStateByChannel(int32_t channelId, int32_t channelTy
     return SOFTBUS_NOT_FIND;
 }
 
-SOFTBUS_VISIBILITY
-int32_t TransGetPidFromSocketChannelInfoBySession(const char *sessionName, int32_t sessionId, int32_t *pid)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t TransGetPidFromSocketChannelInfoBySession(
+    const char *sessionName, int32_t sessionId, int32_t *pid)
 {
     int32_t ret = CheckParamIsValid(sessionName, sessionId);
     if (ret != SOFTBUS_OK) {
@@ -1082,7 +1122,8 @@ int32_t TransGetConnectTypeByChannelId(int32_t channelId, ConnectType *connectTy
     return SOFTBUS_TRANS_INVALID_CHANNEL_ID;
 }
 
-int32_t TransGetTransLaneInfoByLaneHandle(uint32_t laneHandle, TransLaneInfo *laneInfo)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetTransLaneInfoByLaneHandle(uint32_t laneHandle,
+    TransLaneInfo *laneInfo)
 {
     if (laneInfo == NULL) {
         TRANS_LOGE(TRANS_INIT, "laneInfo is null");
@@ -1135,6 +1176,17 @@ static ReallocInfo *CreateReallocNode(const SocketWithChannelInfo *socketItem)
     reallocNode->sessionId = socketItem->sessionId;
     reallocNode->channelId = socketItem->channelId;
     return reallocNode;
+}
+
+static SocketWithChannelInfo *GetSocketWithChannelInfoByChannelId(int32_t channelId)
+{
+    SocketWithChannelInfo *socketItem = NULL;
+    LIST_FOR_EACH_ENTRY(socketItem, &(g_socketChannelList->list), SocketWithChannelInfo, node) {
+        if (socketItem->channelId == channelId) {
+            return socketItem;
+        }
+    }
+    return NULL;
 }
 
 SocketWithChannelInfo *TransMultipathGetSocketByChannelId(int32_t channelId)
@@ -1339,7 +1391,7 @@ int32_t TransAddSessionParamBySessionId(const char *sessionName, int32_t session
     return SOFTBUS_NOT_FIND;
 }
 
-int32_t TransGetSessionParamByChannelId(int32_t channelId, SessionParam *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t TransGetSessionParamByChannelId(int32_t channelId, SessionParam *param)
 {
     if (channelId == INVALID_CHANNEL_ID || param == NULL) {
         TRANS_LOGE(TRANS_SVC, "invalid param");
@@ -1354,6 +1406,9 @@ int32_t TransGetSessionParamByChannelId(int32_t channelId, SessionParam *param)
         return SOFTBUS_LOCK_ERR;
     }
     SocketWithChannelInfo *socketItem = TransMultipathGetSocketByChannelId(channelId);
+    if (socketItem == NULL) {
+        socketItem = GetSocketWithChannelInfoByChannelId(channelId);
+    }
     if (socketItem != NULL) {
         param->flowInfo.flowSize = socketItem->param.flowInfo.flowSize;
         param->flowInfo.sessionType = socketItem->param.flowInfo.sessionType;

@@ -60,17 +60,17 @@ bool LnnIsSupportLpSparkFeaturePacked(void)
     return GetLnnNetLedgerInterface()->LnnIsSupportLpSparkFeaturePacked();
 }
 
-bool LnnIsFeatureSupportDetailPacked(void)
+bool IsFeatureSupportDetailPacked(void)
 {
-    return GetLnnNetLedgerInterface()->LnnIsFeatureSupportDetailPacked();
+    return GetLnnNetLedgerInterface()->IsFeatureSupportDetailPacked();
 }
 
-int32_t LnnClearFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
+__attribute__((weak)) int32_t LnnClearFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
 {
     return GetLnnNetLedgerInterface()->LnnClearFeatureCapability(feature, capaBit);
 }
 
-int32_t LnnSetFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
+__attribute__((weak)) int32_t LnnSetFeatureCapability(uint64_t *feature, FeatureCapability capaBit)
 {
     return GetLnnNetLedgerInterface()->LnnSetFeatureCapability(feature, capaBit);
 }

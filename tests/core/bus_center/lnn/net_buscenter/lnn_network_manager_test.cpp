@@ -769,6 +769,32 @@ HWTEST_F(LNNNetworkManagerMockTest, Risk_Device_Leave_Lnn_Test_001, TestSize.Lev
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
+HWTEST_F(LNNNetworkManagerMockTest, NetDeviceRiskStateEventHandler_001, TestSize.Level1)
+{
+    LnnDeviceRiskStateChangeEvent *event =
+        reinterpret_cast<LnnDeviceRiskStateChangeEvent *>(SoftBusCalloc(sizeof(LnnDeviceRiskStateChangeEvent)));
+    event->basic.event = LNN_EVENT_TYPE_MAX;
+    event->status = SOFTBUS_DEVICE_IS_RISK;
+
+    NiceMock<LnnNetworkManagerInterfaceMock> managerMock;
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    EXPECT_CALL(ledgerMock, LnnGetAllOnlineNodeInfo).WillRepeatedly(Return(SOFTBUS_INVALID_PARAM));
+
+    NetDeviceRiskStateEventHandler(NULL);
+
+    NetDeviceRiskStateEventHandler(&event->basic);
+
+    event->basic.event = LNN_EVENT_DEVICE_RISK_STATE_CHANGED;
+    NetDeviceRiskStateEventHandler(&event->basic);
+
+    event->status = SOFTBUS_DEVICE_NOT_RISK;
+    NetDeviceRiskStateEventHandler(&event->basic);
+
+    EXPECT_EQ(event->status, 0);
+
+    SoftBusFree(event);
+}
+
 /*
  * @tc.name: Net_Device_Risk_State_Event_Handler_001
  * @tc.desc: Verify NetDeviceRiskStateEventHandler handles nullptr event and
@@ -803,6 +829,102 @@ HWTEST_F(LNNNetworkManagerMockTest, Net_Device_Risk_State_Event_Handler_001, Tes
 
     EXPECT_EQ(event->status, 0);
     SoftBusFree(event);
+}
+
+/*
+ * @tc.name: Net_Device_Risk_State_Event_Handler_002
+ * @tc.desc: Verify NetDeviceRiskStateEventHandler clears g_isDeviceRisk before
+ *           recovery, so LnnIsAutoNetWorkingEnabled sees no risk during
+ *           LnnRestartNetwork and discovery restart is not blocked
+ * @tc.type: FUNC
+ * @tc.require: NONE
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetworkManagerMockTest, Net_Device_Risk_State_Event_Handler_002, TestSize.Level1)
+{
+    LnnDeviceRiskStateChangeEvent *event =
+        reinterpret_cast<LnnDeviceRiskStateChangeEvent *>(SoftBusCalloc(sizeof(LnnDeviceRiskStateChangeEvent)));
+    ASSERT_TRUE(event != nullptr);
+    event->basic.event = LNN_EVENT_DEVICE_RISK_STATE_CHANGED;
+
+    NiceMock<LnnNetworkManagerInterfaceMock> managerMock;
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    bool isDeviceRiskWhenRestart = true;
+    ON_CALL(ledgerMock, IsActiveOsAccountUnlocked).WillByDefault(
+        Invoke([&isDeviceRiskWhenRestart]() {
+            isDeviceRiskWhenRestart = g_isDeviceRisk;
+            return true;
+        }));
+
+    event->status = SOFTBUS_DEVICE_IS_RISK;
+    NetDeviceRiskStateEventHandler(&event->basic);
+    EXPECT_EQ(g_isDeviceRisk, true);
+
+    event->status = SOFTBUS_DEVICE_NOT_RISK;
+    NetDeviceRiskStateEventHandler(&event->basic);
+    EXPECT_EQ(g_isDeviceRisk, false);
+    EXPECT_FALSE(isDeviceRiskWhenRestart);
+
+    SoftBusFree(event);
+}
+
+/*
+ * @tc.name: Net_Risk_Device_Open_Auth_Port_Test_001
+ * @tc.desc: Verify NetRiskDeviceOpenAuthPort skips AuthStartListening when local ip is
+ *           loopback or invalid (wifi not connected); starts listening with valid ip
+ * @tc.type: FUNC
+ * @tc.require: NONE
+ * @tc.level: Level1
+ */
+HWTEST_F(LNNNetworkManagerMockTest, Net_Risk_Device_Open_Auth_Port_Test_001, TestSize.Level1)
+{
+    NiceMock<LnnNetworkManagerInterfaceMock> managerMock;
+    NiceMock<LnnNetLedgertInterfaceMock> ledgerMock;
+    EXPECT_CALL(managerMock, SoftbusGetConfig).WillRepeatedly(Return(SOFTBUS_OK));
+
+    auto setLedgerIp = [](const char *ip) {
+        return Invoke([ip](InfoKey key, char *info, uint32_t len, int32_t ifIdx) {
+            (void)ifIdx;
+            if (key != STRING_KEY_IP) {
+                return SOFTBUS_INVALID_PARAM;
+            }
+            return strcpy_s(info, len, ip) == EOK ? SOFTBUS_OK : SOFTBUS_STRCPY_ERR;
+        });
+    };
+
+    ON_CALL(ledgerMock, LnnGetLocalStrInfoByIfnameIdx).WillByDefault(setLedgerIp("127.0.0.1"));
+    EXPECT_CALL(managerMock, AuthStartListening).Times(0);
+    EXPECT_CALL(ledgerMock, LnnSetLocalNumInfoByIfnameIdx).Times(0);
+    int32_t ret = NetRiskDeviceOpenAuthPort();
+    EXPECT_TRUE(ret != SOFTBUS_OK);
+
+    ON_CALL(ledgerMock, LnnGetLocalStrInfoByIfnameIdx).WillByDefault(setLedgerIp("0.0.0.0"));
+    EXPECT_CALL(managerMock, AuthStartListening).Times(0);
+    ret = NetRiskDeviceOpenAuthPort();
+    EXPECT_TRUE(ret != SOFTBUS_OK);
+
+    ON_CALL(ledgerMock, LnnGetLocalStrInfoByIfnameIdx).WillByDefault(setLedgerIp(""));
+    EXPECT_CALL(managerMock, AuthStartListening).Times(0);
+    ret = NetRiskDeviceOpenAuthPort();
+    EXPECT_TRUE(ret != SOFTBUS_OK);
+
+    ON_CALL(ledgerMock, LnnGetLocalStrInfoByIfnameIdx).WillByDefault(setLedgerIp("192.168.1.100"));
+    ON_CALL(ledgerMock, LnnGetLocalNumInfoByIfnameIdx)
+        .WillByDefault(DoAll(SetArgPointee<1>(0), Return(SOFTBUS_OK)));
+    EXPECT_CALL(managerMock, AuthStartListening(AUTH_LINK_TYPE_WIFI, StrEq("192.168.1.100"), 0))
+        .WillOnce(Return(6888));
+    EXPECT_CALL(ledgerMock, LnnSetLocalNumInfoByIfnameIdx(NUM_KEY_AUTH_PORT, 6888, WLAN_IF))
+        .WillOnce(Return(SOFTBUS_OK));
+    ret = NetRiskDeviceOpenAuthPort();
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ON_CALL(ledgerMock, LnnGetLocalNumInfoByIfnameIdx)
+        .WillByDefault(DoAll(SetArgPointee<1>(6888), Return(SOFTBUS_OK)));
+    EXPECT_CALL(managerMock, AuthStartListening(AUTH_LINK_TYPE_WIFI, StrEq("192.168.1.100"), 6888))
+        .WillOnce(Return(6888));
+    EXPECT_CALL(ledgerMock, LnnSetLocalNumInfoByIfnameIdx).Times(0);
+    ret = NetRiskDeviceOpenAuthPort();
+    EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
 /*

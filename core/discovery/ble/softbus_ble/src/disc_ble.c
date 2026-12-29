@@ -29,8 +29,7 @@
 #include "disc_log.h"
 #include "disc_manager.h"
 #include "g_enhance_adapter_func.h"
-#include "g_enhance_adapter_func_pack.h"
-#include "g_enhance_disc_func_pack.h"
+#include "g_enhance_disc_func.h"
 #include "lnn_device_info.h"
 #include "lnn_ohos_account.h"
 #include "message_handler.h"
@@ -202,6 +201,11 @@ typedef struct {
     bool isWakeRemote;
     uint8_t capabilityPos;
 } DiscBleFilterOption;
+
+typedef struct {
+    int32_t devType;
+    int32_t channel;
+} BleActionStartParam;
 
 static ScanSetting g_scanTable[FREQ_BUTT] = {
     {SOFTBUS_BC_SCAN_WINDOW_P2, SOFTBUS_BC_SCAN_INTERVAL_P2},
@@ -1479,17 +1483,47 @@ static void GetBleOption(BleOption *bleOption, const DiscBleOption *option)
     }
 }
 
-static int32_t RegisterCapability(DiscBleInfo *info, const DiscBleOption *option)
+static void FreePreparedCapabilityData(uint8_t **newCapData)
 {
-    BleOption bleOption;
-    (void)memset_s(&bleOption, sizeof(BleOption), 0, sizeof(BleOption));
-    GetBleOption(&bleOption, option);
-    uint32_t *optionCapBitMap = bleOption.optionCapBitMap;
-    uint32_t custDataLen = bleOption.custDataLen;
-    uint32_t freq = bleOption.freq;
-    uint8_t *custData = bleOption.custData;
-    bool isSameAccount = bleOption.isSameAccount;
-    bool isWakeRemote = bleOption.isWakeRemote;
+    for (uint32_t pos = 0; pos < CAPABILITY_MAX_BITNUM; pos++) {
+        SoftBusFree(newCapData[pos]);
+        newCapData[pos] = NULL;
+    }
+}
+
+static int32_t PrepareCapabilityData(uint8_t **newCapData, const uint32_t *optionCapBitMap,
+    const uint8_t *custData, uint32_t custDataLen)
+{
+    if (custData == NULL) {
+        return SOFTBUS_OK;
+    }
+    for (uint32_t pos = 0; pos < CAPABILITY_MAX_BITNUM; pos++) {
+        if (!CheckCapBitMapExist(CAPABILITY_NUM, optionCapBitMap, pos)) {
+            continue;
+        }
+        uint8_t *buf = (uint8_t *)SoftBusCalloc(MAX_CAPABILITYDATA_LEN);
+        if (buf == NULL) {
+            DISC_LOGE(DISC_BLE, "calloc capability data failed, please check memory, pos=%{public}u", pos);
+            FreePreparedCapabilityData(newCapData);
+            return SOFTBUS_MALLOC_ERR;
+        }
+        if (memcpy_s(buf, MAX_CAPABILITYDATA_LEN, custData, custDataLen) != EOK) {
+            DISC_LOGE(DISC_BLE, "memcpy capability data failed, please check capabilityData, "
+                "pos=%{public}u, custDataLen=%{public}u", pos, custDataLen);
+            SoftBusFree(buf);
+            FreePreparedCapabilityData(newCapData);
+            return SOFTBUS_MEM_ERR;
+        }
+        newCapData[pos] = buf;
+    }
+    return SOFTBUS_OK;
+}
+
+static void CommitCapability(DiscBleInfo *info, const BleOption *bleOption, uint8_t **newCapData)
+{
+    const uint32_t *optionCapBitMap = bleOption->optionCapBitMap;
+    uint32_t custDataLen = bleOption->custDataLen;
+    uint32_t freq = bleOption->freq;
     for (uint32_t pos = 0; pos < CAPABILITY_MAX_BITNUM; pos++) {
         if (!CheckCapBitMapExist(CAPABILITY_NUM, optionCapBitMap, pos)) {
             continue;
@@ -1499,32 +1533,37 @@ static int32_t RegisterCapability(DiscBleInfo *info, const DiscBleOption *option
             info->needUpdate = true;
         }
         info->capCount[pos] += 1;
-        info->isSameAccount[pos] = isSameAccount;
-        info->isWakeRemote[pos] = isWakeRemote;
+        info->isSameAccount[pos] = bleOption->isSameAccount;
+        info->isWakeRemote[pos] = bleOption->isWakeRemote;
         info->freq[pos] = (int32_t)freq;
-        info->capDataLen[pos] = 0;
-        if (custData == NULL) {
-            continue;
-        }
-        if (info->capabilityData[pos] == NULL) {
-            info->capabilityData[pos] = (uint8_t *)SoftBusCalloc(MAX_CAPABILITYDATA_LEN);
-            if (info->capabilityData[pos] == NULL) {
-                return SOFTBUS_MALLOC_ERR;
-            }
-        }
-        if (memcpy_s(info->capabilityData[pos], MAX_CAPABILITYDATA_LEN, custData, custDataLen) != EOK) {
+        if (newCapData[pos] != NULL) {
             SoftBusFree(info->capabilityData[pos]);
-            info->capabilityData[pos] = NULL;
-            return SOFTBUS_MEM_ERR;
+            info->capabilityData[pos] = newCapData[pos];
+            newCapData[pos] = NULL;
+            info->capDataLen[pos] = custDataLen;
+        } else {
+            info->capDataLen[pos] = 0;
         }
-        info->capDataLen[pos] = custDataLen;
     }
-
-    if (bleOption.ranging) {
+    if (bleOption->ranging) {
         info->rangingRefCnt += 1;
         info->needUpdate = true;
     }
+}
 
+static int32_t RegisterCapability(DiscBleInfo *info, const DiscBleOption *option)
+{
+    BleOption bleOption;
+    (void)memset_s(&bleOption, sizeof(BleOption), 0, sizeof(BleOption));
+    GetBleOption(&bleOption, option);
+    uint8_t *newCapData[CAPABILITY_MAX_BITNUM] = {NULL};
+    int32_t status = PrepareCapabilityData(newCapData, bleOption.optionCapBitMap, bleOption.custData,
+        bleOption.custDataLen);
+    if (status != SOFTBUS_OK) {
+        return status;
+    }
+    CommitCapability(info, &bleOption, newCapData);
+    FreePreparedCapabilityData(newCapData);
     return SOFTBUS_OK;
 }
 
@@ -1674,7 +1713,7 @@ static bool IsCastCapExist(uint32_t mode)
     return true;
 }
 
-static bool GetStartIsTakeHmlInfo(int32_t funcCode)
+static bool GetStartIsTakeHmlInfo(int32_t funcCode, BleActionStartParam *param)
 {
     DISC_CHECK_AND_RETURN_RET_LOGD(funcCode == START_ACTIVE_DISCOVERY, false, DISC_BLE, "no need process");
 
@@ -1692,13 +1731,24 @@ static bool GetStartIsTakeHmlInfo(int32_t funcCode)
 
     char preLink[PRE_LINK_MAX_LEN] = {0};
     bool res = GetJsonObjectStringItem(json, BLE_DISCOVERY_KEY_PRE_LINKTYPE, preLink, PRE_LINK_MAX_LEN);
-    cJSON_Delete(json);
-    DISC_CHECK_AND_RETURN_RET_LOGW(res, false, DISC_BLE, "get preLinkType fail, preLinkType=%{public}s", preLink);
-
-    if (strcmp(preLink, BLE_DISCOVERY_KEY_HML) == 0) {
-        return true;
+    if (!res) {
+        cJSON_Delete(json);
+        DISC_LOGW(DISC_BLE, "get preLinkType fail");
+        return false;
     }
-    return false;
+    if (strcmp(preLink, BLE_DISCOVERY_KEY_HML) != 0) {
+        cJSON_Delete(json);
+        return false;
+    }
+    if (param != NULL) {
+        param->devType = 0;
+        param->channel = 0;
+        (void)GetJsonObjectInt32Item(json, BLE_DISCOVERY_KEY_DEVICE_TYPE, &param->devType);
+        (void)GetJsonObjectInt32Item(json, BLE_DISCOVERY_KEY_CHANNEL_ID, &param->channel);
+        DISC_LOGI(DISC_BLE, "devType=%{public}d, channel=%{public}d", param->devType, param->channel);
+    }
+    cJSON_Delete(json);
+    return true;
 }
 
 static bool GetStopIsTakeHmlInfo(uint8_t publishFlags, uint8_t activeFlags,
@@ -1786,14 +1836,26 @@ static int32_t ProcessBleDiscFunc(bool isStart, uint8_t publishFlags, uint8_t ac
         DISC_LOGE(DISC_BLE, "process ble info manager fail");
         return ret;
     }
+    void *msgObj = NULL;
     if (isStart) {
-        processHml = GetStartIsTakeHmlInfo(funcCode);
+        BleActionStartParam actionParam = { 0 };
+        processHml = GetStartIsTakeHmlInfo(funcCode, &actionParam);
+        if (processHml) {
+            BleActionStartParam *param = (BleActionStartParam *)SoftBusCalloc(sizeof(BleActionStartParam));
+            if (param != NULL) {
+                *param = actionParam;
+                msgObj = param;
+            } else {
+                DISC_LOGE(DISC_BLE, "malloc ble action start param fail");
+            }
+        }
     }
     UpdateCustData(funcCode, option, isStart);
-    SoftBusMessage *msg = CreateBleHandlerMsg(funcCode, processHml, advertiserStatus, NULL);
+    SoftBusMessage *msg = CreateBleHandlerMsg(funcCode, processHml, advertiserStatus, msgObj);
     if (msg == NULL) {
         DfxRecordBleProcessEnd(publishFlags, activeFlags, funcCode, option, SOFTBUS_MALLOC_ERR);
         DISC_LOGE(DISC_BLE, "CreateBleHandlerMsg fail");
+        SoftBusFree(msgObj);
         return SOFTBUS_MALLOC_ERR;
     }
     g_discBleHandler.looper->PostMessage(g_discBleHandler.looper, msg);
@@ -2312,7 +2374,7 @@ static void DistBleUpdateConAdv()
     DISC_CHECK_AND_RETURN_LOGD(isCastDiscoveryReg, DISC_BLE, "castplus disc not start");
 
     DISC_CHECK_AND_RETURN_LOGW(g_bleAdvertiser[CON_ADV_ID].isAdvertising, DISC_BLE, "con adv not start");
-    (void)DistDiscoveryStartActionPreLinkPacked();
+    (void)DistDiscoveryStartActionPreLinkPacked(0, 0);
     UpdateAdvertiser(CON_ADV_ID);
 }
 
@@ -2353,10 +2415,19 @@ static void DiscBleMsgHandlerExt(SoftBusMessage *msg)
 static void ProcessStartAction(SoftBusMessage *msg)
 {
     DISC_CHECK_AND_RETURN_LOGE(msg != NULL, DISC_BLE, "msg is null");
+    BleActionStartParam *param = (BleActionStartParam *)msg->obj;
+    msg->obj = NULL;
+    int32_t devType = 0;
+    int32_t channel = 0;
+    if (param != NULL) {
+        devType = param->devType;
+        channel = param->channel;
+        SoftBusFree(param);
+    }
     bool needStart = (bool)msg->arg1;
     DISC_CHECK_AND_RETURN_LOGW(needStart, DISC_BLE, "no need start action");
     g_needActionListen = true;
-    int32_t ret = DistDiscoveryStartActionPreLinkPacked();
+    int32_t ret = DistDiscoveryStartActionPreLinkPacked(devType, channel);
     DISC_CHECK_AND_RETURN_LOGW(ret == SOFTBUS_OK, DISC_BLE, "dist start action preLink fail");
 }
 

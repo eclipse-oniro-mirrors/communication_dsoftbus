@@ -1338,4 +1338,285 @@ HWTEST_F(AuthOtherTest, IS_NEED_REOPEN_AUTH_CONNECTION_TEST_003, TestSize.Level1
     bool ret = IsNeedReOpenAuthConnection(uuid);
     EXPECT_FALSE(ret);
 }
+
+/*
+ * @tc.name: SET_CRED_INFO_TO_AUTH_MANAGER_TEST_001
+ * @tc.desc: Verify that SetCredInfoToAuthManager stops copying credential info when any of the
+ *           string copies fails, and copies all fields when every copy succeeds.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, SET_CRED_INFO_TO_AUTH_MANAGER_TEST_001, TestSize.Level2)
+{
+    AuthManager auth;
+    (void)memset_s(&auth, sizeof(AuthManager), 0, sizeof(AuthManager));
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
+    info.credId = nullptr;
+    SetCredInfoToAuthManager(&auth, &info);
+    EXPECT_EQ(auth.credIdType, 0);
+
+    info.credId = const_cast<char *>("credIdForCoverage");
+    (void)memset_s(info.nodeInfo.shareCredId, sizeof(info.nodeInfo.shareCredId), 'a',
+        sizeof(info.nodeInfo.shareCredId));
+    SetCredInfoToAuthManager(&auth, &info);
+    EXPECT_EQ(auth.credIdType, 0);
+
+    (void)memset_s(info.nodeInfo.shareCredId, sizeof(info.nodeInfo.shareCredId), 0,
+        sizeof(info.nodeInfo.shareCredId));
+    (void)strcpy_s(info.nodeInfo.shareCredId, sizeof(info.nodeInfo.shareCredId), "shareCredId");
+    (void)memset_s(info.nodeInfo.accountUid, sizeof(info.nodeInfo.accountUid), 'b',
+        sizeof(info.nodeInfo.accountUid));
+    SetCredInfoToAuthManager(&auth, &info);
+    EXPECT_EQ(auth.credIdType, 0);
+
+    (void)memset_s(info.nodeInfo.accountUid, sizeof(info.nodeInfo.accountUid), 0,
+        sizeof(info.nodeInfo.accountUid));
+    (void)strcpy_s(info.nodeInfo.accountUid, sizeof(info.nodeInfo.accountUid), "accountUid");
+    info.credIdType = 2;
+    SetCredInfoToAuthManager(&auth, &info);
+    EXPECT_EQ(auth.credIdType, 2);
+}
+
+/*
+ * @tc.name: SET_AUTH_P2P_MAC_TEST_001
+ * @tc.desc: Verify that SetAuthP2pMac reports a memory error when the source mac cannot be copied
+ *           and succeeds for a valid mac.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, SET_AUTH_P2P_MAC_TEST_001, TestSize.Level2)
+{
+    AuthManager auth;
+    (void)memset_s(&auth, sizeof(AuthManager), 0, sizeof(AuthManager));
+    AuthManager inAuth;
+    (void)memset_s(&inAuth, sizeof(AuthManager), 0, sizeof(AuthManager));
+    (void)memset_s(inAuth.p2pMac, sizeof(inAuth.p2pMac), 'a', sizeof(inAuth.p2pMac));
+    int32_t ret = SetAuthP2pMac(&auth, &inAuth, AUTH_LINK_TYPE_WIFI);
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+
+    (void)memset_s(inAuth.p2pMac, sizeof(inAuth.p2pMac), 0, sizeof(inAuth.p2pMac));
+    (void)strcpy_s(inAuth.p2pMac, sizeof(inAuth.p2pMac), "11:22:33:44:55:66");
+    ret = SetAuthP2pMac(&auth, &inAuth, AUTH_LINK_TYPE_WIFI);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: GET_AVAILABLE_AUTH_CONN_INFO_BY_UUID_TEST_001
+ * @tc.desc: Verify that GetAvailableAuthConnInfoByUuid returns an error when no auth manager can
+ *           be found for the given uuid.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, GET_AVAILABLE_AUTH_CONN_INFO_BY_UUID_TEST_001, TestSize.Level2)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    int32_t ret = GetAvailableAuthConnInfoByUuid("coverage_unknown_uuid", AUTH_LINK_TYPE_WIFI, &connInfo);
+    EXPECT_NE(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: UPDATE_AUTH_CONN_ID_SYNC_WITH_INFO_TEST_001
+ * @tc.desc: Verify that UpdateAuthConnIdSyncWithInfo does not crash when the auth manager of the
+ *           given connInfo does not exist.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, UPDATE_AUTH_CONN_ID_SYNC_WITH_INFO_TEST_001, TestSize.Level2)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    connInfo.type = AUTH_LINK_TYPE_WIFI;
+    (void)strcpy_s(connInfo.info.ipInfo.ip, IP_LEN, "192.168.10.10");
+    EXPECT_NO_FATAL_FAILURE(UpdateAuthConnIdSyncWithInfo(&connInfo, 1, false));
+    EXPECT_NO_FATAL_FAILURE(UpdateAuthConnIdSyncWithInfo(&connInfo, 1, true));
+}
+
+/*
+ * @tc.name: SET_LOCAL_TCP_KEEPALIVE_COVERAGE_TEST_001
+ * @tc.desc: Verify that SetLocalTcpKeepalive returns an error when the connInfo of the uuid can not
+ *           be obtained.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, SET_LOCAL_TCP_KEEPALIVE_COVERAGE_TEST_001, TestSize.Level2)
+{
+    int32_t ret = SetLocalTcpKeepalive("coverage_unknown_uuid", HIGH_FREQ_CYCLE);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    ret = SetLocalTcpKeepalive(nullptr, HIGH_FREQ_CYCLE);
+    EXPECT_NE(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: GET_SESSION_INFO_FROM_AUTH_FSM_TEST_001
+ * @tc.desc: Verify that GetSessionInfoFromAuthFsm returns SOFTBUS_AUTH_NOT_FOUND when the auth fsm
+ *           of the authSeq does not exist.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, GET_SESSION_INFO_FROM_AUTH_FSM_TEST_001, TestSize.Level2)
+{
+    AuthSessionInfo info;
+    (void)memset_s(&info, sizeof(AuthSessionInfo), 0, sizeof(AuthSessionInfo));
+    int32_t ret = GetSessionInfoFromAuthFsm(0x5A5A, &info);
+    EXPECT_EQ(ret, SOFTBUS_AUTH_NOT_FOUND);
+}
+
+/*
+ * @tc.name: AUTH_SESSION_PROCESS_AUTH_DATA_BY_CONN_ID_TEST_001
+ * @tc.desc: Verify that AuthSessionProcessAuthDataByconnId checks the data pointer and returns an
+ *           error when the auth fsm of the authSeq does not exist.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, AUTH_SESSION_PROCESS_AUTH_DATA_BY_CONN_ID_TEST_001, TestSize.Level2)
+{
+    uint8_t data = 1;
+    int32_t ret = AuthSessionProcessAuthDataByconnId(1, 0x5A5A, nullptr, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = AuthSessionProcessAuthDataByconnId(1, 0x5A5A, &data, sizeof(data));
+    EXPECT_EQ(ret, SOFTBUS_AUTH_GET_FSM_FAIL);
+}
+
+/*
+ * @tc.name: POST_MESSAGE_TO_AUTH_FSM_BY_CONN_ID_TEST_001
+ * @tc.desc: Verify that PostMessageToAuthFsmByConnId returns SOFTBUS_AUTH_GET_FSM_FAIL when the
+ *           auth fsm of the connId does not exist.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, POST_MESSAGE_TO_AUTH_FSM_BY_CONN_ID_TEST_001, TestSize.Level2)
+{
+    uint8_t data = 1;
+    int32_t ret = PostMessageToAuthFsmByConnId(1, 0x5A5A, false, &data, sizeof(data));
+    EXPECT_EQ(ret, SOFTBUS_AUTH_GET_FSM_FAIL);
+    ret = PostMessageToAuthFsmByConnId(1, 0x5A5A, true, &data, sizeof(data));
+    EXPECT_EQ(ret, SOFTBUS_AUTH_GET_FSM_FAIL);
+}
+
+/*
+ * @tc.name: POST_MESSAGE_TO_AUTH_FSM_SEQ_CONN_ID_TEST_001
+ * @tc.desc: Verify that PostMessageToAuthFsmAuthSeqAndConnId returns SOFTBUS_AUTH_GET_FSM_FAIL when
+ *           the auth fsm of the authSeq does not exist.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, POST_MESSAGE_TO_AUTH_FSM_SEQ_CONN_ID_TEST_001, TestSize.Level2)
+{
+    uint8_t data = 1;
+    int32_t ret = PostMessageToAuthFsmAuthSeqAndConnId(1, 1, 0x5A5A, &data, sizeof(data));
+    EXPECT_EQ(ret, SOFTBUS_AUTH_GET_FSM_FAIL);
+}
+
+/*
+ * @tc.name: GET_AUTH_MANAGER_TYPE_TEST_001
+ * @tc.desc: Verify that GetAuthManagerType rejects a null output pointer and reports not found for
+ *           an unknown authId.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, GET_AUTH_MANAGER_TYPE_TEST_001, TestSize.Level2)
+{
+    int32_t ret = GetAuthManagerType(1, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    bool isMeta = false;
+    ret = GetAuthManagerType(AUTH_INVALID_ID, &isMeta);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    EXPECT_FALSE(isMeta);
+}
+
+/*
+ * @tc.name: AUTH_GET_CONN_INFO_BY_SIDE_TEST_001
+ * @tc.desc: Verify that AuthGetConnInfoBySide reports an error for an unknown uuid and for the meta
+ *           auth path that is not implemented in the unit test environment.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, AUTH_GET_CONN_INFO_BY_SIDE_TEST_001, TestSize.Level2)
+{
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    int32_t ret = AuthGetConnInfoBySide("coverage_unknown_uuid", nullptr, &connInfo, false, false);
+    EXPECT_NE(ret, SOFTBUS_OK);
+    ret = AuthGetConnInfoBySide(nullptr, nullptr, &connInfo, true, false);
+    EXPECT_NE(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: AUTH_GET_AUTH_HANDLE_BY_INDEX_FOR_BLE_TEST_001
+ * @tc.desc: Verify that AuthGetAuthHandleByIndexForBle validates its parameters and reports an
+ *           error when the networkId can not be obtained from the deviceIdHash.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, AUTH_GET_AUTH_HANDLE_BY_INDEX_FOR_BLE_TEST_001, TestSize.Level2)
+{
+    int32_t ret = AuthGetAuthHandleByIndexForBle(nullptr, nullptr, nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    AuthConnInfo connInfo;
+    (void)memset_s(&connInfo, sizeof(AuthConnInfo), 0, sizeof(AuthConnInfo));
+    connInfo.type = AUTH_LINK_TYPE_BLE;
+    char networkId[NETWORK_ID_BUF_LEN] = { 0 };
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    ret = AuthGetAuthHandleByIndexForBle(&connInfo, networkId, &nodeInfo);
+    EXPECT_NE(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: CHECK_SESSION_KEY_AVAILABLE_COVERAGE_TEST_001
+ * @tc.desc: Verify that CheckSessionKeyAvailable reports an invalid sessionkey for an empty list
+ *           and a too old sessionkey when the matched key is marked as old.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, CHECK_SESSION_KEY_AVAILABLE_COVERAGE_TEST_001, TestSize.Level2)
+{
+    SessionKeyList list;
+    InitSessionKeyList(&list);
+    int32_t ret = CheckSessionKeyAvailable(&list, AUTH_LINK_TYPE_WIFI);
+    EXPECT_EQ(ret, SOFTBUS_AUTH_SESSION_KEY_INVALID);
+
+    SessionKey sessionKey;
+    (void)memset_s(&sessionKey, sizeof(SessionKey), 0, sizeof(SessionKey));
+    sessionKey.len = SESSION_KEY_LENGTH;
+    ASSERT_EQ(AddSessionKey(&list, 1, &sessionKey, AUTH_LINK_TYPE_WIFI, true), SOFTBUS_OK);
+    ret = CheckSessionKeyAvailable(&list, AUTH_LINK_TYPE_WIFI);
+    EXPECT_EQ(ret, SOFTBUS_AUTH_SESSION_KEY_TOO_OLD);
+    DestroySessionKeyList(&list);
+}
+
+/*
+ * @tc.name: HANDLE_CONN_CONNECT_TIMEOUT_COVERAGE_TEST_001
+ * @tc.desc: Verify that HandleConnConnectTimeout tolerates a null parameter and an unknown
+ *           requestId, and that the connect timeout event can be posted and removed.
+ * @tc.type: FUNC
+ * @tc.level: Level2
+ * @tc.require:
+ */
+HWTEST_F(AuthOtherTest, HANDLE_CONN_CONNECT_TIMEOUT_COVERAGE_TEST_001, TestSize.Level2)
+{
+    EXPECT_NO_FATAL_FAILURE(HandleConnConnectTimeout(nullptr));
+    uint32_t requestId = 0x5A5A;
+    EXPECT_NO_FATAL_FAILURE(HandleConnConnectTimeout(&requestId));
+    EXPECT_NO_FATAL_FAILURE(PostConnConnectTimeout(requestId, AUTH_LINK_TYPE_ENHANCED_P2P));
+    EXPECT_NO_FATAL_FAILURE(PostConnConnectTimeout(requestId, AUTH_LINK_TYPE_WIFI));
+    EXPECT_NO_FATAL_FAILURE(RemoveConnConnectTimeout(requestId));
+    EXPECT_NO_FATAL_FAILURE(OnCommConnectFail(requestId, SOFTBUS_AUTH_CONN_FAIL));
+}
 } // namespace OHOS

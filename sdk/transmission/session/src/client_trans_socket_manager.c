@@ -115,6 +115,9 @@ SessionInfo *CreateNewSession(const SessionParam *param)
     session->sessionId = INVALID_SESSION_ID;
     session->channelId = INVALID_CHANNEL_ID;
     session->channelType = CHANNEL_TYPE_BUTT;
+    session->channelIdReserve = INVALID_CHANNEL_ID;
+    session->channelTypeReserve = CHANNEL_TYPE_BUTT;
+    session->routeTypeReserve = INVALID_ROUTE_TYPE;
     session->isServer = false;
     session->role = SESSION_ROLE_INIT;
     session->enableStatus = ENABLE_STATUS_INIT;
@@ -126,20 +129,19 @@ SessionInfo *CreateNewSession(const SessionParam *param)
     return session;
 }
 
-DestroySessionInfo *CreateDestroySessionNode(
-    SessionInfo *sessionNode, const ClientSessionServer *server, LinkDownType linkDownType)
+DestroySessionInfo *CreateDestroySessionNode(SessionInfo *sessionNode, const ClientSessionServer *server, bool otherUp)
 {
-    if (sessionNode == NULL || server == NULL || linkDownType == LINK_DOWN_MAX_NUM_TYPE) {
+    if (sessionNode == NULL || server == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param.");
         return NULL;
     }
     DestroySessionInfo *destroyNode = (DestroySessionInfo *)SoftBusCalloc(sizeof(DestroySessionInfo));
     if (destroyNode == NULL) {
-        TRANS_LOGE(TRANS_SDK, "destroyList malloc fail.");
+        TRANS_LOGE(TRANS_SDK, "calloc destroyNode failed.");
         return NULL;
     }
     destroyNode->sessionId = sessionNode->sessionId;
-    if (linkDownType == NOT_MULTIPATH || linkDownType == MULTIPATH_FIRST_CHANNEL) {
+    if (!otherUp) {
         destroyNode->channelId = sessionNode->channelId;
         destroyNode->channelType = sessionNode->channelType;
         destroyNode->routeType = sessionNode->routeType;
@@ -148,7 +150,7 @@ DestroySessionInfo *CreateDestroySessionNode(
         destroyNode->channelType = sessionNode->channelTypeReserve;
         destroyNode->routeType = sessionNode->routeTypeReserve;
     }
-    destroyNode->linkDownType = linkDownType;
+    destroyNode->otherUp = otherUp;
     destroyNode->isAsync = sessionNode->isAsync;
     if (!sessionNode->lifecycle.condIsWaiting) {
         (void)SoftBusCondDestroy(&(sessionNode->lifecycle.callbackCond));
@@ -182,7 +184,7 @@ SOFTBUS_VISIBILITY void ClientDestroySession(const ListNode *destroyList, Shutdo
         return;
     }
     if (IsListEmpty(destroyList)) {
-        TRANS_LOGD(TRANS_SDK, "destroyList is empty fail.");
+        TRANS_LOGD(TRANS_SDK, "destroyList is empty.");
         return;
     }
     DestroySessionInfo *destroyNode = NULL;
@@ -190,11 +192,9 @@ SOFTBUS_VISIBILITY void ClientDestroySession(const ListNode *destroyList, Shutdo
     TRANS_LOGD(TRANS_SDK, "enter.");
     LIST_FOR_EACH_ENTRY_SAFE(destroyNode, destroyNodeNext, destroyList, DestroySessionInfo, node) {
         int32_t id = destroyNode->sessionId;
-        if (destroyNode->linkDownType == MULTIPATH_ONLY_SECOND_CHANNEL ||
-            destroyNode->linkDownType == MULTIPATH_BOTH_CHANNEL) {
-            bool delSecondPath = destroyNode->linkDownType == MULTIPATH_ONLY_SECOND_CHANNEL ? true : false;
+        if (destroyNode->otherUp) {
             (void)ClientTransCloseReserveChannel(
-                destroyNode->channelId, destroyNode->channelType, destroyNode->routeType, delSecondPath);
+                destroyNode->channelId, destroyNode->channelType, destroyNode->routeType, true);
             ListDelete(&(destroyNode->node));
             SoftBusFree(destroyNode);
             continue;
@@ -202,7 +202,7 @@ SOFTBUS_VISIBILITY void ClientDestroySession(const ListNode *destroyList, Shutdo
 #ifdef DSOFTBUS_FEATURE_TRANS_FILE
         (void)ClientDeleteRecvFileList(id);
 #endif
-        (void)ClientTransCloseChannel(destroyNode->channelId, destroyNode->channelType, id);
+        (void)ClientTransCloseChannel(destroyNode->channelId, destroyNode->channelType, id, false);
         if (destroyNode->OnSessionClosed != NULL) {
             destroyNode->OnSessionClosed(id);
         } else if (destroyNode->OnShutdown != NULL) {
@@ -231,7 +231,7 @@ void DestroyClientSessionServer(ClientSessionServer *server, ListNode *destroyLi
         LIST_FOR_EACH_ENTRY_SAFE(sessionNode, sessionNodeNext, &(server->sessionList), SessionInfo, node) {
             DestroySessionInfo *destroyNode = NULL;
             if (sessionNode->enableMultipath && sessionNode->channelIdReserve != INVALID_CHANNEL_ID) {
-                destroyNode = CreateDestroySessionNode(sessionNode, server, MULTIPATH_BOTH_CHANNEL);
+                destroyNode = CreateDestroySessionNode(sessionNode, server, true);
                 sessionNode->channelIdReserve = INVALID_CHANNEL_ID;
                 sessionNode->channelTypeReserve = CHANNEL_TYPE_UNDEFINED;
                 sessionNode->routeTypeReserve = -1;
@@ -240,7 +240,7 @@ void DestroyClientSessionServer(ClientSessionServer *server, ListNode *destroyLi
                 ListAdd(destroyList, &(destroyNode->node));
                 destroyNode = NULL;
             }
-            destroyNode = CreateDestroySessionNode(sessionNode, server, NOT_MULTIPATH);
+            destroyNode = CreateDestroySessionNode(sessionNode, server, false);
             if (destroyNode == NULL) {
                 continue;
             }
@@ -363,7 +363,7 @@ static bool ClientTransCheckHmlIp(const char *ip)
 static int32_t ClientCheckFuncPointer(void *func)
 {
     if (func == NULL) {
-        TRANS_LOGE(TRANS_SDK, "enhance func not register");
+        TRANS_LOGE(TRANS_SDK, "enhance func not registered");
         return SOFTBUS_FUNC_NOT_REGISTER;
     }
     return SOFTBUS_OK;
@@ -460,7 +460,7 @@ void DestroyAllClientSession(const ClientSessionServer *server, ListNode *destro
     LIST_FOR_EACH_ENTRY_SAFE(sessionNode, sessionNodeNext, &(server->sessionList), SessionInfo, node) {
         TRANS_LOGI(TRANS_SDK, "channelId=%{public}d, channelType=%{public}d, routeType=%{public}d",
             sessionNode->channelId, sessionNode->channelType, sessionNode->routeType);
-        DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, NOT_MULTIPATH);
+        DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, false);
         if (destroyNode == NULL) {
             continue;
         }
@@ -495,14 +495,9 @@ SOFTBUS_VISIBILITY void DestroyClientSessionByNetworkId(
         if (strcmp(sessionNode->info.peerDeviceId, networkId) != 0) {
             continue;
         }
-        bool onlyReserveLinkDown = true;
-        if (TransMultipathNeedDelReserve(sessionNode, routeType, &onlyReserveLinkDown)) {
-            (void)TransMultipathDelReserveLinkDown(sessionNode, server, destroyList, onlyReserveLinkDown);
-            if (sessionNode->routeType != routeType) {
-                TRANS_LOGI(TRANS_SDK, "multi path reserve channel link down.");
-                continue;
-            }
-            TRANS_LOGI(TRANS_SDK, "multi path main channel link down.");
+        if (TransMultipathDelReserveLinkDown(sessionNode, server, destroyList, routeType)) {
+            TRANS_LOGI(TRANS_SDK, "multipath one link down, session preserved, routeType=%{public}d", routeType);
+            continue;
         }
 
         if (!ClientTransCheckNeedDel(server->sessionName, sessionNode, routeType, connType)) {
@@ -511,7 +506,7 @@ SOFTBUS_VISIBILITY void DestroyClientSessionByNetworkId(
 
         TRANS_LOGI(TRANS_SDK, "channelId=%{public}d, channelType=%{public}d, routeType=%{public}d, type=%{public}d",
             sessionNode->channelId, sessionNode->channelType, sessionNode->routeType, type);
-        DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, NOT_MULTIPATH);
+        DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, false);
         if (destroyNode == NULL) {
             continue;
         }
@@ -546,7 +541,7 @@ SOFTBUS_VISIBILITY void DestroyClientSessionByServiceIds(
         sessionNode->routeType);
     AnonymizeFree(tmpName);
     AnonymizeFree(tmpPeerName);
-    DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, NOT_MULTIPATH);
+    DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, false);
     if (destroyNode == NULL) {
         return;
     }
@@ -568,7 +563,7 @@ SessionServerInfo *CreateSessionServerInfoNode(const ClientSessionServer *client
 
     SessionServerInfo *infoNode = (SessionServerInfo *)SoftBusCalloc(sizeof(SessionServerInfo));
     if (infoNode == NULL) {
-        TRANS_LOGE(TRANS_SDK, "failed to malloc SessionServerInfo.");
+        TRANS_LOGE(TRANS_SDK, "failed to calloc SessionServerInfo.");
         return NULL;
     }
 
@@ -668,6 +663,7 @@ static void ClientInitSession(SessionInfo *session, const SessionParam *param)
     session->keyType = KEY_TYPE_DEFAULT;
     session->channelIdReserve = INVALID_CHANNEL_ID;
     session->channelTypeReserve = CHANNEL_TYPE_BUTT;
+    session->routeTypeReserve = INVALID_ROUTE_TYPE;
 }
 
 SessionInfo *CreateNewSocketSession(const SessionParam *param)
@@ -808,7 +804,7 @@ SOFTBUS_VISIBILITY void ClientCleanUpIdleTimeoutSocket(const ListNode *destroyLi
 #ifdef DSOFTBUS_FEATURE_TRANS_FILE
         (void)ClientDeleteRecvFileList(id);
 #endif
-        (void)ClientTransCloseChannel(destroyNode->channelId, destroyNode->channelType, id);
+        (void)ClientTransCloseChannel(destroyNode->channelId, destroyNode->channelType, id, false);
         TRANS_LOGI(TRANS_SDK, "session is idle, sessionId=%{public}d", id);
         if (destroyNode->OnShutdown != NULL) {
             destroyNode->OnShutdown(id, SHUTDOWN_REASON_TIMEOUT);
@@ -820,9 +816,8 @@ SOFTBUS_VISIBILITY void ClientCleanUpIdleTimeoutSocket(const ListNode *destroyLi
     TRANS_LOGD(TRANS_SDK, "ok");
 }
 
-SOFTBUS_VISIBILITY
-void ClientCheckWaitTimeOut(const ClientSessionServer *serverNode, SessionInfo *sessionNode, int32_t waitOutSocket[],
-    uint32_t capacity, uint32_t *num)
+SOFTBUS_VISIBILITY void ClientCheckWaitTimeOut(const ClientSessionServer *serverNode, SessionInfo *sessionNode,
+    int32_t waitOutSocket[], uint32_t capacity, uint32_t *num)
 {
     if (serverNode == NULL || sessionNode == NULL || waitOutSocket == NULL || num == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param.");
@@ -903,8 +898,8 @@ SOFTBUS_VISIBILITY void ClientCleanUpWaitTimeoutSocket(int32_t waitOutSocket[], 
     }
 }
 
-SOFTBUS_VISIBILITY
-void ClientUpdateIdleTimeout(const ClientSessionServer *serverNode, SessionInfo *sessionNode, ListNode *destroyList)
+SOFTBUS_VISIBILITY void ClientUpdateIdleTimeout(const ClientSessionServer *serverNode, SessionInfo *sessionNode,
+    ListNode *destroyList)
 {
     if (serverNode == NULL || sessionNode == NULL || destroyList == NULL) {
         TRANS_LOGE(TRANS_SDK, "invalid param.");
@@ -919,9 +914,9 @@ void ClientUpdateIdleTimeout(const ClientSessionServer *serverNode, SessionInfo 
         return;
     }
 
-    DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, serverNode, NOT_MULTIPATH);
+    DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, serverNode, false);
     if (destroyNode == NULL) {
-        TRANS_LOGE(TRANS_SDK, "failed to create destory session Node, sessionId=%{public}d", sessionNode->sessionId);
+        TRANS_LOGE(TRANS_SDK, "failed to create destroy session node, sessionId=%{public}d", sessionNode->sessionId);
         return;
     }
     ListAdd(destroyList, &(destroyNode->node));
@@ -1041,7 +1036,7 @@ int32_t ClientRemovePermission(const char *busName)
     return ret;
 }
 
-int32_t ClientDeletePagingSession(int32_t sessionId)
+SOFTBUS_SYMBOL_EXPORT int32_t ClientDeletePagingSession(int32_t sessionId)
 {
     if (sessionId <= 0) {
         TRANS_LOGE(TRANS_SDK, "invalid sessionId=%{public}d", sessionId);
@@ -1101,7 +1096,7 @@ void PrivilegeDestroyAllClientSession(
         }
         TRANS_LOGI(TRANS_SDK, "channelId=%{public}d, channelType=%{public}d, routeType=%{public}d",
             sessionNode->channelId, sessionNode->channelType, sessionNode->routeType);
-        DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, NOT_MULTIPATH);
+        DestroySessionInfo *destroyNode = CreateDestroySessionNode(sessionNode, server, false);
         if (destroyNode == NULL) {
             continue;
         }
@@ -1124,7 +1119,7 @@ int32_t ClientRegisterRelationChecker(IFeatureAbilityRelationChecker *relationCh
     if (g_relationChecker == NULL) {
         g_relationChecker = (IFeatureAbilityRelationChecker *)SoftBusCalloc(sizeof(IFeatureAbilityRelationChecker));
         if (g_relationChecker == NULL) {
-            TRANS_LOGE(TRANS_SDK, "malloc failed.");
+            TRANS_LOGE(TRANS_SDK, "calloc failed.");
             return SOFTBUS_MALLOC_ERR;
         }
     } else {
@@ -1210,7 +1205,7 @@ int32_t DataSeqInfoListAddItem(uint32_t dataSeq, int32_t channelId, int32_t sock
     DataSeqInfo *exitItem = NULL;
     LIST_FOR_EACH_ENTRY(exitItem, &(g_clientDataSeqInfoList->list), DataSeqInfo, node) {
         if (exitItem->channelId == channelId && exitItem->seq == (int32_t)dataSeq) {
-            TRANS_LOGI(TRANS_SDK, "DataSeqInfo add already exist, channelId=%{public}d", channelId);
+            TRANS_LOGI(TRANS_SDK, "DataSeqInfo already exists, channelId=%{public}d", channelId);
             UnlockClientDataSeqInfoList();
             return SOFTBUS_OK;
         }
@@ -1276,13 +1271,13 @@ static void TransOnBindSentProc(ListNode *timeoutItemList)
         }
         if (item->isMessage) {
             if (sessionCallback.socketClient.OnMessageSent == NULL) {
-                TRANS_LOGE(TRANS_SDK, "OnMessageSent not implement");
+                TRANS_LOGE(TRANS_SDK, "OnMessageSent not implemented");
                 continue;
             }
             sessionCallback.socketClient.OnMessageSent(item->socketId, item->seq, SOFTBUS_TRANS_ASYNC_SEND_TIMEOUT);
         } else {
             if (sessionCallback.socketClient.OnBytesSent == NULL) {
-                TRANS_LOGE(TRANS_SDK, "OnBytesSent not implement");
+                TRANS_LOGE(TRANS_SDK, "OnBytesSent not implemented");
                 continue;
             }
             sessionCallback.socketClient.OnBytesSent(item->socketId, item->seq, SOFTBUS_TRANS_ASYNC_SEND_TIMEOUT);

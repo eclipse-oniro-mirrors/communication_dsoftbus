@@ -84,6 +84,14 @@ if (defined(ohos_lite)) {
         debug = false
       }
       branch_protector_ret = "pac_ret"
+      cflags += [
+        "-fvisibility=hidden",
+        "-Os",
+      ]
+      ldflags = [
+        "-Wl,--exclude-libs,ALL",
+      ]
+      version_script = "libsoftbus_dfx_dump_map"
       include_dirs = [
         "$dsoftbus_dfx_path/event/src",
         "$dsoftbus_dfx_path/interface/include",
@@ -113,19 +121,7 @@ if (defined(ohos_lite)) {
       include_dirs += trans_common_inc
       sources = [
         "$dsoftbus_root_path/core/bus_center/utils/src/lnn_map.c",
-        "$dsoftbus_root_path/core/common/softbus_property/softbus_feature_config.c",
-        "$dsoftbus_root_path/core/frame/common/src/softbus_init_common.c",
-        "$dsoftbus_root_path/core/frame/init/src/g_enhance_adapter_func.c",
-        "$dsoftbus_root_path/core/common/utils/softbus_utils.c",
-        "softbus_hidumper.c",
-        "softbus_hidumper_bc_mgr.c",
-        "softbus_hidumper_broadcast.c",
-        "softbus_hidumper_buscenter.c",
-        "softbus_hidumper_conn.c",
-        "softbus_hidumper_disc.c",
         "softbus_hidumper_interface.c",
-        "softbus_hidumper_nstack.c",
-        "softbus_hidumper_trans.c",
       ]
       defines += [ "__STDC_FORMAT_MACROS" ]
       if (is_asan) {
@@ -136,6 +132,7 @@ if (defined(ohos_lite)) {
       deps = [
         "$dsoftbus_dfx_path:softbus_dfx",
         "$dsoftbus_root_path/adapter:softbus_adapter",
+        "$dsoftbus_root_path/core/common:softbus_utils",
       ]
       public_external_deps = [
         "bounds_checking_function:libsec_shared",

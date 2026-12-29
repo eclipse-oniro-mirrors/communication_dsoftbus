@@ -13,6 +13,7 @@
  * limitations under the License.
  */
 
+#include "softbus_def.h"
 #include "softbus_server_frame.h"
 
 #include <dlfcn.h>
@@ -27,13 +28,10 @@
 #include "conn_log.h"
 #include "disc_event_manager.h"
 #include "g_enhance_conn_func.h"
-#include "g_enhance_conn_func_pack.h"
 #include "g_enhance_lnn_func.h"
-#include "g_enhance_lnn_func_pack.h"
 #include "g_enhance_trans_func.h"
 #include "g_enhance_disc_func.h"
 #include "g_enhance_adapter_func.h"
-#include "g_enhance_adapter_func_pack.h"
 #include "g_enhance_auth_func.h"
 #include "instant_statistics.h"
 #include "lnn_async_callback_utils.h"
@@ -54,7 +52,6 @@
 #include "softbus_trans_init.h"
 #include "softbus_ddos.h"
 #include "softbus_init_common.h"
-#include "softbus_def.h"
 #include "trans_session_service.h"
 #include "wifi_direct_manager.h"
 
@@ -249,7 +246,7 @@ static void ReclaimMemForSoftBus(void *para)
     close(fd);
 }
 
-__attribute__((visibility("default"))) void InitSoftBusServer(void)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY void InitSoftBusServer(void)
 {
     ServerFuncInit();
     SoftbusConfigInit();
@@ -312,4 +309,5 @@ void ClientDeathCallback(const char *pkgName, int32_t pid)
     AuthServerDeathCallback(pkgName, pid);
     ConnDeathCallback(pkgName, pid);
     BrProxyClientDeathClearResource(pid);
+    ActionListenDeathCallbackPacked(pkgName, pid);
 }

@@ -15,9 +15,10 @@
  
 #include <gtest/gtest.h>
 #include <securec.h>
- 
- 
+#include <cstring>
+
 #include "lnn_conversation_query.h"
+#include "softbus_agent_communication.h"
 #include "softbus_error_code.h"
  
 namespace OHOS {
@@ -291,6 +292,232 @@ HWTEST_F(LnnConversationQueryTest, LNN_GET_TRUSTED_DEVICES_AFTER_INIT_TEST_002, 
         int32_t nums = 0;
         EXPECT_NO_FATAL_FAILURE(LnnGetTrustedDevices(&info, &nums));
     }
+    EXPECT_NO_FATAL_FAILURE(DeinitConversationQuery());
+}
+
+/*
+ * @tc.name: LNN_GET_TRUSTED_DEVICES_NULL_PARAM_TEST_001
+ * @tc.desc: test LnnGetTrustedDevices with null info pointer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_GET_TRUSTED_DEVICES_NULL_PARAM_TEST_001, TestSize.Level1)
+{
+    int32_t nums = 0;
+    EXPECT_EQ(LnnGetTrustedDevices(nullptr, &nums), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_GET_TRUSTED_DEVICES_NULL_PARAM_TEST_002
+ * @tc.desc: test LnnGetTrustedDevices with null nums pointer.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_GET_TRUSTED_DEVICES_NULL_PARAM_TEST_002, TestSize.Level1)
+{
+    DeviceNodeInfo *info = nullptr;
+    EXPECT_EQ(LnnGetTrustedDevices(&info, nullptr), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_GET_TRUSTED_DEVICES_WITHOUT_INIT_TEST_001
+ * @tc.desc: test LnnGetTrustedDevices without init, should fail.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_GET_TRUSTED_DEVICES_WITHOUT_INIT_TEST_001, TestSize.Level1)
+{
+    DeviceNodeInfo *info = nullptr;
+    int32_t nums = 0;
+    EXPECT_NE(LnnGetTrustedDevices(&info, &nums), SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: LNN_GET_TRUSTED_DEVICES_WITH_INIT_TEST_001
+ * @tc.desc: test LnnGetTrustedDevices after init, verify udid field behavior.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_GET_TRUSTED_DEVICES_WITH_INIT_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(InitConversationQuery());
+    DeviceNodeInfo *info = nullptr;
+    int32_t nums = 0;
+    int32_t ret = LnnGetTrustedDevices(&info, &nums);
+    if (ret == SOFTBUS_OK && info != nullptr && nums > 0) {
+        for (int32_t i = 0; i < nums; i++) {
+            EXPECT_STRNE(info[i].networkId, "");
+        }
+    }
+    EXPECT_NO_FATAL_FAILURE(DeinitConversationQuery());
+}
+
+/*
+ * @tc.name: LNN_POST_CONVERSATION_DATA_NULL_PARAM_TEST_001
+ * @tc.desc: test LnnPostConversationData with null deviceId.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_POST_CONVERSATION_DATA_NULL_PARAM_TEST_001, TestSize.Level1)
+{
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.bundle");
+    (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "TestAbility");
+    const char *data = "test";
+    EXPECT_EQ(LnnPostConversationData(nullptr, &info, data, strlen(data)), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_POST_CONVERSATION_DATA_NULL_PARAM_TEST_002
+ * @tc.desc: test LnnPostConversationData with null info.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_POST_CONVERSATION_DATA_NULL_PARAM_TEST_002, TestSize.Level1)
+{
+    const char *deviceId = "test_device_id";
+    const char *data = "test";
+    EXPECT_EQ(LnnPostConversationData(deviceId, nullptr, data, strlen(data)), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_POST_CONVERSATION_DATA_NULL_PARAM_TEST_003
+ * @tc.desc: test LnnPostConversationData with null data.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_POST_CONVERSATION_DATA_NULL_PARAM_TEST_003, TestSize.Level1)
+{
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.bundle");
+    (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "TestAbility");
+    EXPECT_EQ(LnnPostConversationData("test_device", &info, nullptr, 10), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_POST_CONVERSATION_DATA_ZERO_LEN_TEST_001
+ * @tc.desc: test LnnPostConversationData with zero length data.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_POST_CONVERSATION_DATA_ZERO_LEN_TEST_001, TestSize.Level1)
+{
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.bundle");
+    (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "TestAbility");
+    const char *data = "test";
+    EXPECT_EQ(LnnPostConversationData("test_device", &info, data, 0), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_POST_CONVERSATION_DATA_OVER_LEN_TEST_001
+ * @tc.desc: test LnnPostConversationData with data length exceeding max.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_POST_CONVERSATION_DATA_OVER_LEN_TEST_001, TestSize.Level1)
+{
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.bundle");
+    (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "TestAbility");
+    const char *data = "test";
+    EXPECT_EQ(LnnPostConversationData("test_device", &info, data, COMMUNICATION_DATA_MAX_LEN + 1),
+        SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_REGISTER_CONVERSATION_LISTENER_NULL_PARAM_TEST_001
+ * @tc.desc: test LnnRegisterConversationListener with null info.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_REGISTER_CONVERSATION_LISTENER_NULL_PARAM_TEST_001, TestSize.Level1)
+{
+    EXPECT_EQ(LnnRegisterConversationListener(nullptr), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_REGISTER_CONVERSATION_LISTENER_TEST_001
+ * @tc.desc: test LnnRegisterConversationListener with valid info after init.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_REGISTER_CONVERSATION_LISTENER_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(InitConversationQuery());
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.bundle");
+    (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "TestAbility");
+    EXPECT_NO_FATAL_FAILURE(LnnRegisterConversationListener(&info));
+    EXPECT_NO_FATAL_FAILURE(DeinitConversationQuery());
+}
+
+/*
+ * @tc.name: LNN_REGISTER_CONVERSATION_LISTENER_DUPLICATE_TEST_001
+ * @tc.desc: test LnnRegisterConversationListener with duplicate registration.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_REGISTER_CONVERSATION_LISTENER_DUPLICATE_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(InitConversationQuery());
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.dup");
+    (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "DupAbility");
+    EXPECT_NO_FATAL_FAILURE(LnnRegisterConversationListener(&info));
+    EXPECT_NO_FATAL_FAILURE(LnnRegisterConversationListener(&info));
+    EXPECT_NO_FATAL_FAILURE(DeinitConversationQuery());
+}
+
+/*
+ * @tc.name: LNN_UNREGISTER_CONVERSATION_LISTENER_NULL_PARAM_TEST_001
+ * @tc.desc: test LnnUnregisterConversationListener with null info.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_UNREGISTER_CONVERSATION_LISTENER_NULL_PARAM_TEST_001, TestSize.Level1)
+{
+    EXPECT_EQ(LnnUnregisterConversationListener(nullptr), SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: LNN_UNREGISTER_CONVERSATION_LISTENER_TEST_001
+ * @tc.desc: test LnnUnregisterConversationListener after register.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_UNREGISTER_CONVERSATION_LISTENER_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(InitConversationQuery());
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.unreg");
+    (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "UnregAbility");
+    EXPECT_NO_FATAL_FAILURE(LnnRegisterConversationListener(&info));
+    EXPECT_NO_FATAL_FAILURE(LnnUnregisterConversationListener(&info));
+    EXPECT_NO_FATAL_FAILURE(DeinitConversationQuery());
+}
+
+/*
+ * @tc.name: LNN_UNREGISTER_CONVERSATION_LISTENER_NOT_REGISTERED_TEST_001
+ * @tc.desc: test LnnUnregisterConversationListener without prior registration.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(LnnConversationQueryTest, LNN_UNREGISTER_CONVERSATION_LISTENER_NOT_REGISTERED_TEST_001, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(InitConversationQuery());
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    (void)strcpy_s(info.bundleName, BUNDLE_NAME_LEN, "com.test.notreg");
+    (void)strcpy_s(info.abilityName, ABILITY_NAME_LEN, "NotregAbility");
+    EXPECT_NO_FATAL_FAILURE(LnnUnregisterConversationListener(&info));
     EXPECT_NO_FATAL_FAILURE(DeinitConversationQuery());
 }
 } // namespace OHOS

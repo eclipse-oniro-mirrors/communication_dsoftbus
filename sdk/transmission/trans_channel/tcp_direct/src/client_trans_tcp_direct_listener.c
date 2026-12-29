@@ -23,6 +23,7 @@
 #include "client_trans_tcp_direct_callback.h"
 #include "client_trans_tcp_direct_manager.h"
 #include "client_trans_tcp_direct_message.h"
+#include "client_trans_multipath_manager.h"
 #include "softbus_adapter_thread.h"
 #include "softbus_base_listener.h"
 #include "softbus_error_code.h"
@@ -44,7 +45,7 @@ static void TdcLockInit(void)
 {
     if (!atomic_load_explicit(&(g_lock.lockInit), memory_order_acquire)) {
         if (SoftBusMutexInit(&g_lock.lock, NULL) != SOFTBUS_OK) {
-            TRANS_LOGE(TRANS_INIT, "TDC lock init failed");
+            TRANS_LOGE(TRANS_INIT, "SoftBusMutexInit failed");
             return;
         }
         atomic_store_explicit(&(g_lock.lockInit), true, memory_order_release);
@@ -91,8 +92,20 @@ static int32_t ClientTdcOnDataEvent(ListenerModule module, int events, int32_t f
         }
         if (ret != SOFTBUS_OK) {
             TRANS_LOGE(TRANS_SDK, "client process data fail, channelId=%{public}d, ret=%{public}d", channelId, ret);
+            int32_t sessionId = INVALID_SESSION_ID;
+            if (GetClientSessionCb()->OnGetSessionId(
+                channelId, CHANNEL_TYPE_TCP_DIRECT, &sessionId, false) == SOFTBUS_OK) {
+                (void)TransMultipathMarkDown(sessionId, channelId);
+                int32_t altId = INVALID_CHANNEL_ID;
+                int32_t altType = CHANNEL_TYPE_BUTT;
+                if (TransMultipathGetOtherCtrlChannel(sessionId, channelId, &altId, &altType) == SOFTBUS_OK) {
+                    (void)TransMultipathSwapPrimaryAndReserve(sessionId, channelId);
+                    (void)TransMultipathCloseDeadChannel(sessionId, channelId, CHANNEL_TYPE_TCP_DIRECT, true);
+                    return ret;
+                }
+            }
             TransDelDataBufNode(channelId);
-            TransTdcCloseChannel(channelId);
+            TransTdcCloseChannel(channelId, false);
             ClientTransTdcOnSessionClosed(channelId, SHUTDOWN_REASON_RECV_DATA_ERR);
             return ret;
         }
@@ -145,7 +158,7 @@ int32_t TransTdcCreateListenerWithoutAddTrigger(int32_t fd)
             return ret;
         }
         g_isInitedFlag = true;
-        TRANS_LOGI(TRANS_SDK, "create sdk listener success.fd=%{public}d", fd);
+        TRANS_LOGI(TRANS_SDK, "create sdk listener success. fd=%{public}d", fd);
     }
     SoftBusMutexUnlock(&g_lock.lock);
 

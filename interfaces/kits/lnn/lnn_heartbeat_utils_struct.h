@@ -189,6 +189,7 @@ typedef enum {
     UPDATE_BT_STATE_OPEN_INFO,
     UPDATE_BT_STATE_CLOSE_INFO,
     UPDATE_BR_TURN_ON_INFO,
+    UPDATE_HB_NODE_ONLINE_INFO,
     UPDATE_HB_MAX_INFO,
 } LnnHeartbeatUpdateInfoType;
 
@@ -221,6 +222,7 @@ typedef enum {
 #define DISABLE_BR_CAP        (1 << 4)
 #define BLE_TRIGGER_HML       (1 << 5)
 #define ENABLE_SLE_CAP        (1 << 6)
+#define SUPPORT_MULTI_FOREGROUND_USER_BIT   (1 << 7)
 
 typedef struct {
     int32_t (*onDataLevelChanged)(const char *networkId, const DataLevelInfo *dataLevelInfo);

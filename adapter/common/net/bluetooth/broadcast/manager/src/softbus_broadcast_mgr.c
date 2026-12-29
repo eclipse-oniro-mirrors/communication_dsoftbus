@@ -20,7 +20,6 @@
 #include "disc_log.h"
 #include "disc_manager.h"
 #include "g_enhance_adapter_func.h"
-#include "g_enhance_adapter_func_pack.h"
 #include "softbus_adapter_bt_common.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_adapter_thread.h"
@@ -316,17 +315,7 @@ static void DelayReportBroadcast(void *para)
     }
 }
 
-void SoftbusBleAdapterInitPacked(void)
-{
-    AdapterEnhanceFuncList *pfnAdapterEnhanceFuncList = AdapterEnhanceFuncListGet();
-    if (pfnAdapterEnhanceFuncList->softbusBleAdapterInit == NULL) {
-        DISC_LOGE(DISC_BROADCAST, "go open source func");
-        return SoftbusBleAdapterInit();
-    }
-    return pfnAdapterEnhanceFuncList->softbusBleAdapterInit();
-}
-
-SOFTBUS_VISIBILITY int32_t InitBroadcastMgr(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t InitBroadcastMgr(void)
 {
     DISC_LOGI(DISC_BROADCAST, "init enter");
     if (g_mgrInit) {
@@ -380,7 +369,7 @@ static int32_t CheckBroadcastingParam(const BroadcastParam *param, const Broadca
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t DeInitBroadcastMgr(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t DeInitBroadcastMgr(void)
 {
     DISC_LOGI(DISC_BROADCAST, "deinit enter");
 
@@ -413,7 +402,7 @@ SOFTBUS_VISIBILITY int32_t DeInitBroadcastMgr(void)
             DISC_LOGE(DISC_BROADCAST, "protocol=%{public}d is not register", i);
         }
     }
-    SoftbusBleAdapterDeInit();
+    SoftbusBleAdapterDeInitPacked();
     SoftbusSleAdapterDeInitPacked();
     return SOFTBUS_OK;
 }
@@ -1113,7 +1102,7 @@ static int32_t InitializeBroadcaster(int32_t *bcId, BroadcastOptions *options, c
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t RegisterBroadcaster(BroadcastProtocol protocol,
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RegisterBroadcaster(BroadcastProtocol protocol,
     BaseServiceType srvType, int32_t *bcId, const BroadcastCallback *cb)
 {
     static uint32_t callCount = 0;
@@ -1160,7 +1149,7 @@ static bool CheckBcIdIsValid(int32_t bcId)
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t UnRegisterBroadcaster(int32_t bcId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t UnRegisterBroadcaster(int32_t bcId)
 {
     DISC_LOGI(DISC_BROADCAST, "enter unRegister bc");
     int32_t ret = SoftBusMutexLock(&g_bcLock);
@@ -1227,6 +1216,7 @@ static const SrvTypeChannelMap SRV_TYPE_CHANNEL_MAP[] = {
     { SRV_TYPE_RAW,              CHANEL_STEADY         },
     { SRV_TYPE_SHARE,            CHANEL_SHARE          },
     { SRV_TYPE_TOUCH,            CHANEL_SHARE          },
+    { SRV_TYPE_HWDL,             CHANEL_SHARE          },
     { SRV_TYPE_HB,               CHANEL_UNSTEADY       },
     { SRV_TYPE_DIS,              CHANEL_UNSTEADY       },
     { SRV_TYPE_OOP,              CHANEL_UNSTEADY       },
@@ -1304,7 +1294,7 @@ static bool CheckSrvRegistered(BaseServiceType srvType)
     return false;
 }
 
-SOFTBUS_VISIBILITY int32_t RegisterScanListener(BroadcastProtocol protocol,
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t RegisterScanListener(BroadcastProtocol protocol,
     BaseServiceType srvType, int32_t *listenerId, const ScanCallback *cb)
 {
     static uint32_t callCount = 0;
@@ -1859,7 +1849,7 @@ static int32_t CheckAndStopScan(BroadcastProtocol protocol, int32_t listenerId)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t UnRegisterScanListener(int32_t listenerId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t UnRegisterScanListener(int32_t listenerId)
 {
     DISC_LOGI(DISC_BROADCAST, "enter unregister scan, listenerId=%{public}d", listenerId);
 
@@ -2111,7 +2101,7 @@ static int32_t CheckInterface(BroadcastProtocol protocol, bool isStart)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t StartBroadcasting(int32_t bcId, const BroadcastParam *param, const BroadcastPacket *packet)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t StartBroadcasting(int32_t bcId, const BroadcastParam *param, const BroadcastPacket *packet)
 {
     static uint32_t callCount = 0;
 
@@ -2178,7 +2168,7 @@ SOFTBUS_VISIBILITY int32_t StartBroadcasting(int32_t bcId, const BroadcastParam 
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t UpdateBroadcasting(int32_t bcId, const BroadcastParam *param, const BroadcastPacket *packet)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t UpdateBroadcasting(int32_t bcId, const BroadcastParam *param, const BroadcastPacket *packet)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(param != NULL, SOFTBUS_INVALID_PARAM, DISC_BROADCAST, "invald param");
     DISC_CHECK_AND_RETURN_RET_LOGE(packet != NULL, SOFTBUS_INVALID_PARAM, DISC_BROADCAST, "invald packet");
@@ -2192,7 +2182,7 @@ SOFTBUS_VISIBILITY int32_t UpdateBroadcasting(int32_t bcId, const BroadcastParam
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SetBroadcastingData(int32_t bcId, const BroadcastPacket *packet)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t SetBroadcastingData(int32_t bcId, const BroadcastPacket *packet)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(packet != NULL, SOFTBUS_INVALID_PARAM, DISC_BROADCAST, "invalid param packet");
 
@@ -2406,7 +2396,7 @@ static void LogStopSrvType(int32_t bcId)
     }
 }
 
-SOFTBUS_VISIBILITY int32_t StopBroadcasting(int32_t bcId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t StopBroadcasting(int32_t bcId)
 {
     int32_t ret = SoftBusMutexLock(&g_bcLock);
     DISC_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, SOFTBUS_LOCK_ERR,
@@ -2656,7 +2646,7 @@ static int32_t GetFilterIndex(uint8_t *index)
     return SOFTBUS_INVALID_PARAM;
 }
 
-SOFTBUS_VISIBILITY int32_t StartScan(int32_t listenerId, const BcScanParams *param)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t StartScan(int32_t listenerId, const BcScanParams *param)
 {
     static uint32_t callCount = 0;
     DISC_CHECK_AND_RETURN_RET_LOGE(param != NULL, SOFTBUS_INVALID_PARAM, DISC_BROADCAST, "invalid param!");
@@ -2714,7 +2704,7 @@ SOFTBUS_VISIBILITY int32_t StartScan(int32_t listenerId, const BcScanParams *par
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t StopScan(int32_t listenerId)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t StopScan(int32_t listenerId)
 {
     static uint32_t callCount = 0;
     DISC_LOGD(DISC_BROADCAST, "enter stop scan, listenerId=%{public}d, c=%{public}u", listenerId, callCount++);
@@ -2860,7 +2850,7 @@ static int32_t CompareFilterAndGetIndex(int32_t listenerId, BcScanFilter *filter
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t SetScanFilter(int32_t listenerId, const BcScanFilter *scanFilter, uint8_t filterNum)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t SetScanFilter(int32_t listenerId, const BcScanFilter *scanFilter, uint8_t filterNum)
 {
     DISC_LOGD(DISC_BROADCAST, "set scan filter, filterNum=%{public}d", filterNum);
     DISC_CHECK_AND_RETURN_RET_LOGE(scanFilter != NULL, SOFTBUS_INVALID_PARAM, DISC_BROADCAST, "param is nullptr");
@@ -2941,7 +2931,7 @@ SOFTBUS_SYMBOL_EXPORT int32_t QueryBroadcastStatus(int32_t bcId, int32_t *status
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY bool BroadcastIsLpDeviceAvailable(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool BroadcastIsLpDeviceAvailable(void)
 {
     DISC_LOGI(DISC_BROADCAST, "enter lp available");
     DISC_CHECK_AND_RETURN_RET_LOGE(g_interface[BROADCAST_PROTOCOL_BLE] != NULL,
@@ -3014,7 +3004,7 @@ bool BroadcastSetScanParam(LpServerType type, const LpScanParam *scanParam)
     return true;
 }
 
-SOFTBUS_VISIBILITY bool BroadcastSetAdvDeviceParam(LpServerType type, const LpBroadcastParam *bcParam,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY bool BroadcastSetAdvDeviceParam(LpServerType type, const LpBroadcastParam *bcParam,
     const LpScanParam *scanParam)
 {
     DISC_LOGD(DISC_BROADCAST, "enter set adv dev param");
@@ -3053,7 +3043,7 @@ SOFTBUS_VISIBILITY bool BroadcastSetAdvDeviceParam(LpServerType type, const LpBr
     return true;
 }
 
-SOFTBUS_VISIBILITY int32_t BroadcastGetBroadcastHandle(int32_t bcId, int32_t *bcHandle)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t BroadcastGetBroadcastHandle(int32_t bcId, int32_t *bcHandle)
 {
     DISC_LOGD(DISC_BROADCAST, "enter get bc handle");
     int32_t ret = SoftBusMutexLock(&g_bcLock);
@@ -3078,7 +3068,7 @@ SOFTBUS_VISIBILITY int32_t BroadcastGetBroadcastHandle(int32_t bcId, int32_t *bc
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t BroadcastEnableSyncDataToLpDevice(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t BroadcastEnableSyncDataToLpDevice(void)
 {
     DISC_LOGI(DISC_BROADCAST, "enter enable sync");
     DISC_CHECK_AND_RETURN_RET_LOGE(g_interface[BROADCAST_PROTOCOL_BLE] != NULL, SOFTBUS_BC_MGR_NO_FUNC_REGISTERED,
@@ -3092,7 +3082,7 @@ SOFTBUS_VISIBILITY int32_t BroadcastEnableSyncDataToLpDevice(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t BroadcastDisableSyncDataToLpDevice(void)
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t BroadcastDisableSyncDataToLpDevice(void)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(g_interface[BROADCAST_PROTOCOL_BLE] != NULL, SOFTBUS_BC_MGR_NO_FUNC_REGISTERED,
         DISC_BROADCAST, "interface is nullptr");
@@ -3105,7 +3095,7 @@ SOFTBUS_VISIBILITY int32_t BroadcastDisableSyncDataToLpDevice(void)
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t BroadcastSetScanReportChannelToLpDevice(int32_t listenerId, bool enable)
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t BroadcastSetScanReportChannelToLpDevice(int32_t listenerId, bool enable)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(g_interface[BROADCAST_PROTOCOL_BLE] != NULL, SOFTBUS_BC_MGR_NO_FUNC_REGISTERED,
         DISC_BROADCAST, "interface is nullptr");
@@ -3132,7 +3122,7 @@ SOFTBUS_VISIBILITY int32_t BroadcastSetScanReportChannelToLpDevice(int32_t liste
     return SOFTBUS_OK;
 }
 
-SOFTBUS_VISIBILITY int32_t BroadcastSetLpAdvParam(int32_t duration, int32_t maxExtAdvEvents, int32_t window,
+SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t BroadcastSetLpAdvParam(int32_t duration, int32_t maxExtAdvEvents, int32_t window,
     int32_t interval, int32_t bcHandle)
 {
     DISC_LOGI(DISC_BROADCAST, "enter set lp adv param");
@@ -3148,7 +3138,7 @@ SOFTBUS_VISIBILITY int32_t BroadcastSetLpAdvParam(int32_t duration, int32_t maxE
     return SOFTBUS_OK;
 }
 
-int8_t BleGetAdvPower(int32_t businessType)
+SOFTBUS_SYMBOL_EXPORT int8_t BleGetAdvPower(int32_t businessType)
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(g_interface[BROADCAST_PROTOCOL_BLE] != NULL, INVALID_ADV_POWER,
         DISC_BROADCAST, "interface is nullptr");
@@ -3195,7 +3185,7 @@ static int32_t RegisterInfoDump(int fd)
     return SOFTBUS_OK;
 }
 
-int32_t SendParamsToLpDevice(const uint8_t *data, uint32_t dataSize, int32_t type)
+SOFTBUS_SYMBOL_EXPORT int32_t SendParamsToLpDevice(const uint8_t *data, uint32_t dataSize, int32_t type)
 {
     DISC_LOGD(DISC_BROADCAST, "enter send param to lp");
     DISC_CHECK_AND_RETURN_RET_LOGE(g_interface[BROADCAST_PROTOCOL_BLE] != NULL, SOFTBUS_BC_MGR_NO_FUNC_REGISTERED,
@@ -3208,3 +3198,4 @@ int32_t SendParamsToLpDevice(const uint8_t *data, uint32_t dataSize, int32_t typ
 
     return SOFTBUS_OK;
 }
+

@@ -450,4 +450,367 @@ HWTEST_F(TransClientSessionManagerExTest, TransClientSessionManagerExTest11, Tes
     ListDelete(&g_server.node);
     ListDelete(&g_sessionNode.node);
 }
+
+static void SetupEdcaTestSession(int32_t sessionId, SessionRole role, int32_t channelId,
+    int32_t channelIdReserve)
+{
+    SoftBusMutexAttr mutexAttr;
+    mutexAttr.type = SOFTBUS_MUTEX_RECURSIVE;
+    EXPECT_EQ(SoftBusMutexInit(&g_clientSessionServerList.lock, &mutexAttr), SOFTBUS_OK);
+    ListInit(&g_clientSessionServerList.list);
+    ListInit(&g_server.node);
+    ListInit(&g_server.sessionList);
+    ListInit(&g_sessionNode.node);
+    ListAdd(&g_clientSessionServerList.list, &g_server.node);
+    ListAdd(&g_server.sessionList, &g_sessionNode.node);
+    g_sessionNode.sessionId = sessionId;
+    g_sessionNode.role = role;
+    g_sessionNode.channelId = channelId;
+    g_sessionNode.channelType = CHANNEL_TYPE_TCP_DIRECT;
+    g_sessionNode.channelIdReserve = channelIdReserve;
+    g_sessionNode.channelTypeReserve = CHANNEL_TYPE_UDP;
+}
+
+static void TeardownEdcaTestSession(void)
+{
+    ListDelete(&g_server.node);
+    ListDelete(&g_sessionNode.node);
+}
+
+/**
+ * @tc.name: ClientSetEdcaBySocketTest001
+ * @tc.desc: invalid params (socket<=0, NULL edcaParam, bad scene, bad level).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientSetEdcaBySocketTest001, TestSize.Level1)
+{
+    EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_SEMI };
+    int32_t ret = ClientSetEdcaBySocket(0, &edca);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    ret = ClientSetEdcaBySocket(1, NULL);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    EdcaParam badSceneLow = { .scene = static_cast<EdcaScene>(-1), .level = EDCA_LEVEL_SEMI };
+    ret = ClientSetEdcaBySocket(1, &badSceneLow);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    EdcaParam badSceneHigh = { .scene = EDCA_SCENE_BUTT, .level = EDCA_LEVEL_SEMI };
+    ret = ClientSetEdcaBySocket(1, &badSceneHigh);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    EdcaParam badLevelLow = { .scene = EDCA_SCENE_DATA_CLONE, .level = static_cast<EdcaLevel>(-1) };
+    ret = ClientSetEdcaBySocket(1, &badLevelLow);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+
+    EdcaParam badLevelHigh = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_BUTT };
+    ret = ClientSetEdcaBySocket(1, &badLevelHigh);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+}
+
+/**
+ * @tc.name: ClientSetEdcaBySocketTest002
+ * @tc.desc: session not found returns error.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientSetEdcaBySocketTest002, TestSize.Level1)
+{
+    SetupEdcaTestSession(1, SESSION_ROLE_CLIENT, 0, 0);
+    EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_SEMI };
+    int32_t ret = ClientSetEdcaBySocket(999, &edca);
+    EXPECT_EQ(SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND, ret);
+    TeardownEdcaTestSession();
+}
+
+/**
+ * @tc.name: ClientSetEdcaBySocketTest003
+ * @tc.desc: listen socket (SESSION_ROLE_SERVER) returns SOFTBUS_INVALID_PARAM.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientSetEdcaBySocketTest003, TestSize.Level1)
+{
+    SetupEdcaTestSession(1, SESSION_ROLE_SERVER, 0, 0);
+    EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_SEMI };
+    int32_t ret = ClientSetEdcaBySocket(1, &edca);
+    EXPECT_EQ(SOFTBUS_INVALID_PARAM, ret);
+    TeardownEdcaTestSession();
+}
+
+/**
+ * @tc.name: ClientSetEdcaBySocketTest004
+ * @tc.desc: channelId<=0 && channelIdReserve<=0 → store only, returns SOFTBUS_OK.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientSetEdcaBySocketTest004, TestSize.Level1)
+{
+    SetupEdcaTestSession(1, SESSION_ROLE_CLIENT, 0, 0);
+    EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_SEMI };
+    int32_t ret = ClientSetEdcaBySocket(1, &edca);
+    EXPECT_EQ(SOFTBUS_OK, ret);
+    EXPECT_EQ(EDCA_LEVEL_SEMI, g_sessionNode.edcaParam.level);
+    TeardownEdcaTestSession();
+}
+
+/**
+ * @tc.name: ClientSetEdcaBySocketTest005
+ * @tc.desc: channelId>0 && channelIdReserve<=0 → IPC fails (no proxy), returns error.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientSetEdcaBySocketTest005, TestSize.Level1)
+{
+    SetupEdcaTestSession(1, SESSION_ROLE_CLIENT, 100, 0);
+    EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_SEMI };
+    int32_t ret = ClientSetEdcaBySocket(1, &edca);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    TeardownEdcaTestSession();
+}
+
+/**
+ * @tc.name: ClientSetEdcaBySocketTest006
+ * @tc.desc: channelId<=0 && channelIdReserve>0 → IPC fails (no proxy), returns error.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientSetEdcaBySocketTest006, TestSize.Level1)
+{
+    SetupEdcaTestSession(1, SESSION_ROLE_CLIENT, 0, 200);
+    EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_SEMI };
+    int32_t ret = ClientSetEdcaBySocket(1, &edca);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    TeardownEdcaTestSession();
+}
+
+/**
+ * @tc.name: ClientSetEdcaBySocketTest007
+ * @tc.desc: channelId>0 && channelIdReserve>0 → both IPC fail (no proxy), returns error.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientSetEdcaBySocketTest007, TestSize.Level1)
+{
+    SetupEdcaTestSession(1, SESSION_ROLE_CLIENT, 100, 200);
+    EdcaParam edca = { .scene = EDCA_SCENE_DATA_CLONE, .level = EDCA_LEVEL_SEMI };
+    int32_t ret = ClientSetEdcaBySocket(1, &edca);
+    EXPECT_NE(SOFTBUS_OK, ret);
+    TeardownEdcaTestSession();
+}
+
+/**
+ * @tc.name: IsRawAuthSessionTest001
+ * @tc.desc: IsRawAuthSession returns false when sessionName is null.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, IsRawAuthSessionTest001, TestSize.Level1)
+{
+    bool result = IsRawAuthSession(nullptr);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: IsRawAuthSessionTest002
+ * @tc.desc: IsRawAuthSession returns true when sessionName matches a raw auth session.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, IsRawAuthSessionTest002, TestSize.Level1)
+{
+    bool result = IsRawAuthSession("IShareAuthSession");
+    EXPECT_TRUE(result);
+    result = IsRawAuthSession("ohos.distributedhardware.devicemanager.resident");
+    EXPECT_TRUE(result);
+}
+
+/**
+ * @tc.name: IsRawAuthSessionTest003
+ * @tc.desc: IsRawAuthSession returns false when sessionName matches no raw auth session.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, IsRawAuthSessionTest003, TestSize.Level1)
+{
+    bool result = IsRawAuthSession("ohos.unknown.session");
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: ClientCheckSetKeyTypePermissionTest001
+ * @tc.desc: ClientCheckSetKeyTypePermission returns no enable when role is not client.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientCheckSetKeyTypePermissionTest001, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    sessionNode.role = SESSION_ROLE_SERVER;
+    int32_t ret = ClientCheckSetKeyTypePermission(&sessionNode);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_NO_ENABLE);
+}
+
+/**
+ * @tc.name: ClientCheckSetKeyTypePermissionTest002
+ * @tc.desc: ClientCheckSetKeyTypePermission returns no enable when session state is not init.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientCheckSetKeyTypePermissionTest002, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    sessionNode.role = SESSION_ROLE_CLIENT;
+    sessionNode.lifecycle.sessionState = SESSION_STATE_OPENED;
+    int32_t ret = ClientCheckSetKeyTypePermission(&sessionNode);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_NO_ENABLE);
+}
+
+/**
+ * @tc.name: ClientCheckSetKeyTypePermissionTest003
+ * @tc.desc: ClientCheckSetKeyTypePermission returns not support when channel type is auth.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientCheckSetKeyTypePermissionTest003, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    sessionNode.role = SESSION_ROLE_CLIENT;
+    sessionNode.lifecycle.sessionState = SESSION_STATE_INIT;
+    sessionNode.channelType = CHANNEL_TYPE_AUTH;
+    int32_t ret = ClientCheckSetKeyTypePermission(&sessionNode);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_FUNC_NOT_SUPPORT);
+}
+
+/**
+ * @tc.name: ClientCheckSetKeyTypePermissionTest004
+ * @tc.desc: ClientCheckSetKeyTypePermission returns ok for client role in init state on non-auth channel.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientCheckSetKeyTypePermissionTest004, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    sessionNode.role = SESSION_ROLE_CLIENT;
+    sessionNode.lifecycle.sessionState = SESSION_STATE_INIT;
+    sessionNode.channelType = CHANNEL_TYPE_PROXY;
+    int32_t ret = ClientCheckSetKeyTypePermission(&sessionNode);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/**
+ * @tc.name: ClientCheckGetKeyTypePermissionTest001
+ * @tc.desc: ClientCheckGetKeyTypePermission returns no enable when enable status is not success.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientCheckGetKeyTypePermissionTest001, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    sessionNode.enableStatus = ENABLE_STATUS_INIT;
+    int32_t ret = ClientCheckGetKeyTypePermission(&sessionNode);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_NO_ENABLE);
+}
+
+/**
+ * @tc.name: ClientCheckGetKeyTypePermissionTest002
+ * @tc.desc: ClientCheckGetKeyTypePermission returns not support when channel type is auth.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientCheckGetKeyTypePermissionTest002, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    sessionNode.enableStatus = ENABLE_STATUS_SUCCESS;
+    sessionNode.channelType = CHANNEL_TYPE_AUTH;
+    int32_t ret = ClientCheckGetKeyTypePermission(&sessionNode);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_FUNC_NOT_SUPPORT);
+}
+
+/**
+ * @tc.name: ClientCheckGetKeyTypePermissionTest003
+ * @tc.desc: ClientCheckGetKeyTypePermission returns ok for success status on non-auth channel.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, ClientCheckGetKeyTypePermissionTest003, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    sessionNode.enableStatus = ENABLE_STATUS_SUCCESS;
+    sessionNode.channelType = CHANNEL_TYPE_PROXY;
+    int32_t ret = ClientCheckGetKeyTypePermission(&sessionNode);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/**
+ * @tc.name: IsSessionMatchedByServiceIdTest001
+ * @tc.desc: IsSessionMatchedByServiceId returns false for invalid params.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, IsSessionMatchedByServiceIdTest001, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    int64_t serviceIds[] = {1001};
+    bool result = IsSessionMatchedByServiceId(nullptr, serviceIds, 1);
+    EXPECT_FALSE(result);
+    result = IsSessionMatchedByServiceId(&sessionNode, nullptr, 1);
+    EXPECT_FALSE(result);
+    result = IsSessionMatchedByServiceId(&sessionNode, serviceIds, 0);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: IsSessionMatchedByServiceIdTest002
+ * @tc.desc: IsSessionMatchedByServiceId returns false when peerSessionName contains no serviceId.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, IsSessionMatchedByServiceIdTest002, TestSize.Level1)
+{
+    SessionInfo sessionNode;
+    (void)memset_s(&sessionNode, sizeof(SessionInfo), 0, sizeof(SessionInfo));
+    (void)strcpy_s(sessionNode.info.peerSessionName, SESSION_NAME_SIZE_MAX, "ohos.test.session");
+    int64_t serviceIds[] = {1001};
+    bool result = IsSessionMatchedByServiceId(&sessionNode, serviceIds, 1);
+    EXPECT_FALSE(result);
+}
+
+/**
+ * @tc.name: SetStartTimestampBySessionIdTest001
+ * @tc.desc: SetStartTimestampBySessionId returns invalid session id for non-positive sessionId.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, SetStartTimestampBySessionIdTest001, TestSize.Level1)
+{
+    int32_t ret = SetStartTimestampBySessionId(0);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_INVALID_SESSION_ID);
+    ret = SetStartTimestampBySessionId(-1);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_INVALID_SESSION_ID);
+}
+
+/**
+ * @tc.name: GetServerBySessionNameTest001
+ * @tc.desc: GetServerBySessionName returns invalid param when sessionName or server is null.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerExTest, GetServerBySessionNameTest001, TestSize.Level1)
+{
+    ClientSessionServer *server = nullptr;
+    int32_t ret = GetServerBySessionName(nullptr, &server);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = GetServerBySessionName("ohos.test.session", nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
 }

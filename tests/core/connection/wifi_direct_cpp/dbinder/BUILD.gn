@@ -16,6 +16,12 @@ import("../../../../../dsoftbus.gni")
 
 ut_out_path = "dsoftbus/soft_bus/connection/wifi_direct_cpp/dbinder"
 wifi_direct_path = "$dsoftbus_root_path/core/connection/wifi_direct_cpp"
+
+config("test_access_control") {
+  cflags = [ "-fno-access-control" ]
+  cflags_cc = [ "-fno-access-control" ]
+}
+
 ohos_unittest("WifiDirectInitTest") {
   module_out_path = ut_out_path
   sanitize = {
@@ -50,7 +56,10 @@ ohos_unittest("WifiDirectInitTest") {
     "$dsoftbus_dfx_path:softbus_dfx",
     "$dsoftbus_root_path/core/connection/wifi_direct_cpp:wifi_direct",
   ]
-  configs = [ "//build/config/compiler:exceptions" ]
+  configs = [
+    "//build/config/compiler:exceptions",
+    ":test_access_control",
+  ]
   external_deps = [
     "cJSON:cjson",
     "googletest:gmock_main",

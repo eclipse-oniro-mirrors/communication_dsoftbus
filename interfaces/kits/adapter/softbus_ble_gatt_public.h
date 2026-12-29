@@ -34,13 +34,13 @@ extern "C"{
 #define CHANEL_STEADY               1
 #define CHANEL_SHARE                2
 #define CHANEL_UNSTEADY             3
+#define CHANEL_VLINK                4
 #define CHANEL_UNKNOW               1999
 
 // for sle
-#define CHANEL_SLE_D2D_PAGING       4
 #define CHANEL_SLE_D2D_TALKIE       5
+#define CHANEL_SLE_D2D_PAGING       6
 
-#define CHANEL_VLINK                6
 
 void SoftbusBleAdapterInit(void);
 void SoftbusBleAdapterDeInit(void);
