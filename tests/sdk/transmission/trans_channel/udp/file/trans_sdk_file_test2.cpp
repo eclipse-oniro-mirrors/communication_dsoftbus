@@ -820,39 +820,19 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest008, TestSize.Level1)
 
 /*
  * @tc.name: FillFileEventErrorCodeTest009
- * @tc.desc: msgData=NULL returns early (param invalid); event.errorCode unchanged.
+ * @tc.desc: 入参判空：msgData/event 任一为 NULL 或均为 NULL 时提前返回，不解引用，event 不被修改。
  * @tc.type: FUNC
  * @tc.require:
  */
 HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest009, TestSize.Level1)
 {
+    DFileMsg msgData;
     FileEvent event;
+    msgData.errorCode = NSTACKX_EFAILED;
     event.errorCode = SOFTBUS_INVALID_NUM;
     EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(NULL, &event));
     EXPECT_EQ(SOFTBUS_INVALID_NUM, event.errorCode);
-}
-
-/*
- * @tc.name: FillFileEventErrorCodeTest010
- * @tc.desc: event=NULL returns early (param invalid); no dereference.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest010, TestSize.Level1)
-{
-    DFileMsg msgData;
-    msgData.errorCode = NSTACKX_EFAILED;
     EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(&msgData, NULL));
-}
-
-/*
- * @tc.name: FillFileEventErrorCodeTest011
- * @tc.desc: both NULL returns early (param invalid); no dereference.
- * @tc.type: FUNC
- * @tc.require:
- */
-HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest011, TestSize.Level1)
-{
     EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(NULL, NULL));
 }
 
