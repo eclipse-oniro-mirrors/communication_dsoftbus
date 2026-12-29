@@ -93,6 +93,7 @@ public:
     virtual struct WifiDirectManager* GetWifiDirectManager(void) = 0;
     virtual int32_t HbMultiUserHandleLogin(void) = 0;
     virtual int32_t HbMultiUserHandleLogout(int32_t userId) = 0;
+    virtual bool LnnIsChannelFsmExist(LnnHeartbeatChannel channel) = 0;
 };
 class HeartBeatCtrlStaticInterfaceMock : public HeartBeatCtrlStaticInterface {
 public:
@@ -153,6 +154,7 @@ public:
     MOCK_METHOD0(GetWifiDirectManager, struct WifiDirectManager* (void));
     MOCK_METHOD0(HbMultiUserHandleLogin, int32_t(void));
     MOCK_METHOD1(HbMultiUserHandleLogout, int32_t(int32_t));
+    MOCK_METHOD1(LnnIsChannelFsmExist, bool(LnnHeartbeatChannel));
 };
 } // namespace OHOS
 #endif // OHOS_LNN_CTRL_STATIC_MOCK_H

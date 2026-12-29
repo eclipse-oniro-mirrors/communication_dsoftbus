@@ -739,6 +739,11 @@ ohos_unittest("HeartBeatCtrlStaticTest") {
 
   if (dsoftbus_feature_multi_foreground_user) {
     sources += [ "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_channel_mgr.c" ]
+    defines += [
+      "DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER",
+      "DSOFTBUS_FEATURE_HB_CHANNEL_1",
+      "DSOFTBUS_FEATURE_HB_CHANNEL_2",
+    ]
   } else {
     sources += [ "$dsoftbus_root_path/core/bus_center/lnn/lane_hub/heartbeat/src/lnn_heartbeat_channel_mgr_virtual.c" ]
   }

@@ -147,6 +147,26 @@ bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel)
     return HeartBeatFSMStrategyInterfaceInstance()->LnnHbChannelIsEnabled(channel);
 }
 
+bool LnnHbChannelIsInit(LnnHeartbeatChannel channel)
+{
+    return HeartBeatFSMStrategyInterfaceInstance()->LnnHbChannelIsInit(channel);
+}
+
+int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable)
+{
+    return HeartBeatFSMStrategyInterfaceInstance()->LnnHbChannelEnable(channel, enable);
+}
+
+int32_t LnnHbChannelMgrInit(void)
+{
+    return HeartBeatFSMStrategyInterfaceInstance()->LnnHbChannelMgrInit();
+}
+
+void LnnHbChannelMgrDeinit(void)
+{
+    return HeartBeatFSMStrategyInterfaceInstance()->LnnHbChannelMgrDeinit();
+}
+
 void LnnRemoveSendEndMsg(LnnHeartbeatFsm *hbFsm, LnnProcessSendOnceMsgPara *msgPara, bool wakeupFlag, bool *isRemoved)
 {
     return HeartBeatFSMStrategyInterfaceInstance()->LnnRemoveSendEndMsg(hbFsm, msgPara, wakeupFlag, isRemoved);

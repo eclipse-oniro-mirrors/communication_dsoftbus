@@ -978,6 +978,46 @@ HWTEST_F(HeartBeatStrategyTest, LNN_START_HEARTBEAT_FOR_CHANNEL_TEST_03, TestSiz
     ret = LnnStartHeartbeatForChannel(HEARTBEAT_CHANNEL_1, DELAY_MILLIS);
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
+
+/*
+ * @tc.name: LNN_IS_CHANNEL_FSM_EXIST_TEST_01
+ * @tc.desc: invalid channel param test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_IS_CHANNEL_FSM_EXIST_TEST_01, TestSize.Level1)
+{
+    EXPECT_FALSE(LnnIsChannelFsmExist((LnnHeartbeatChannel)(-1)));
+    EXPECT_FALSE(LnnIsChannelFsmExist(HEARTBEAT_CHANNEL_MAX));
+}
+
+/*
+ * @tc.name: LNN_IS_CHANNEL_FSM_EXIST_TEST_02
+ * @tc.desc: fsm not exist (NULL) test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_IS_CHANNEL_FSM_EXIST_TEST_02, TestSize.Level1)
+{
+    EXPECT_FALSE(LnnIsChannelFsmExist(HEARTBEAT_CHANNEL_1));
+    EXPECT_FALSE(LnnIsChannelFsmExist(HEARTBEAT_CHANNEL_2));
+}
+
+/*
+ * @tc.name: LNN_IS_CHANNEL_FSM_EXIST_TEST_03
+ * @tc.desc: fsm exist test
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatStrategyTest, LNN_IS_CHANNEL_FSM_EXIST_TEST_03, TestSize.Level1)
+{
+    LnnHeartbeatFsm hbFsm;
+    (void)memset_s(&hbFsm, sizeof(LnnHeartbeatFsm), 0, sizeof(LnnHeartbeatFsm));
+    g_channelFsms[HEARTBEAT_CHANNEL_1] = &hbFsm;
+    EXPECT_TRUE(LnnIsChannelFsmExist(HEARTBEAT_CHANNEL_1));
+    g_channelFsms[HEARTBEAT_CHANNEL_1] = NULL;
+    EXPECT_FALSE(LnnIsChannelFsmExist(HEARTBEAT_CHANNEL_1));
+}
 #endif
 
 /*

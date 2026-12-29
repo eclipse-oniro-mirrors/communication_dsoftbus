@@ -43,6 +43,7 @@ int32_t LnnStartHbStrategyFsmForChannel(LnnHeartbeatChannel channel, LnnHeartbea
 int32_t LnnStartHeartbeatForChannel(LnnHeartbeatChannel channel, uint64_t delayMillis);
 int32_t LnnStopHeartbeatForChannel(LnnHeartbeatChannel channel);
 LnnHeartbeatFsm *LnnGetChannelFsm(LnnHeartbeatChannel channel);
+bool LnnIsChannelFsmExist(LnnHeartbeatChannel channel);
 int32_t LnnRetryStartChannelFsms(void);
 #endif
 int32_t LnnStartHbByTypeAndStrategy(LnnHeartbeatType hbType, LnnHeartbeatStrategyType strategyType, bool isRelay);

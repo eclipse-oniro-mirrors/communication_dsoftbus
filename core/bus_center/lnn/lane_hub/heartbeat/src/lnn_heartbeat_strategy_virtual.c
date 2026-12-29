@@ -235,6 +235,12 @@ LnnHeartbeatFsm *LnnGetChannelFsm(LnnHeartbeatChannel channel)
     return NULL;
 }
 
+bool LnnIsChannelFsmExist(LnnHeartbeatChannel channel)
+{
+    (void)channel;
+    return false;
+}
+
 int32_t LnnRetryStartChannelFsms(void)
 {
     return SOFTBUS_OK;

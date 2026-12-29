@@ -17,16 +17,16 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
-int32_t LnnHbChannelMgrInit(void)
+SOFTBUS_VISIBILITY int32_t LnnHbChannelMgrInit(void)
 {
     return SOFTBUS_OK;
 }
 
-void LnnHbChannelMgrDeinit(void)
+SOFTBUS_VISIBILITY void LnnHbChannelMgrDeinit(void)
 {
 }
 
-int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable)
+SOFTBUS_VISIBILITY int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable)
 {
     (void)channel;
     (void)enable;
@@ -39,6 +39,14 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnHbChannelIsEnabled(LnnHeartbeat
     return false;
 }
 
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+SOFTBUS_VISIBILITY bool LnnHbChannelIsInit(LnnHeartbeatChannel channel)
+{
+    (void)channel;
+    return false;
+}
+#endif
+
 SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId)
 {
     (void)channel;
@@ -46,7 +54,7 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t LnnHbChannelSetUserId(LnnHeartb
     return SOFTBUS_NOT_IMPLEMENT;
 }
 
-int32_t LnnHbChannelGetUserId(LnnHeartbeatChannel channel, int32_t *userId)
+SOFTBUS_VISIBILITY int32_t LnnHbChannelGetUserId(LnnHeartbeatChannel channel, int32_t *userId)
 {
     (void)channel;
     (void)userId;

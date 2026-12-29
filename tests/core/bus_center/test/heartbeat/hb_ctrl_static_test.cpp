@@ -20,7 +20,6 @@
 #include "ble_mock.h"
 #include "bus_center_manager.h"
 #include "hb_ctrl_static_mock.h"
-#include "lnn_heartbeat_ctrl.c"
 #include "lnn_heartbeat_ctrl.h"
 #include "lnn_heartbeat_utils.h"
 #include "lnn_init_monitor.c"
@@ -29,6 +28,8 @@
 #include "softbus_adapter_bt_common.h"
 #include "softbus_common.h"
 #include "softbus_error_code.h"
+
+#include "lnn_heartbeat_ctrl.c"
 
 namespace OHOS {
 using namespace testing::ext;
@@ -1388,4 +1389,126 @@ HWTEST_F(HeartBeatCtrlStaticTest, HbUpdateEnableStatusToMcu_001, TestSize.Level1
     HbUpdateEnableStatusToMcu();
     EXPECT_EQ(g_enableStateMcu, true);
 }
+
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+/*
+ * @tc.name: LNN_HB_CHANNEL_IS_INIT_TEST_01
+ * @tc.desc: invalid channel param
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatCtrlStaticTest, LNN_HB_CHANNEL_IS_INIT_TEST_01, TestSize.Level1)
+{
+    EXPECT_FALSE(LnnHbChannelIsInit((LnnHeartbeatChannel)(-1)));
+    EXPECT_FALSE(LnnHbChannelIsInit(HEARTBEAT_CHANNEL_MAX));
+}
+
+/*
+ * @tc.name: LNN_HB_CHANNEL_IS_INIT_TEST_02
+ * @tc.desc: channel not init before LnnHbChannelMgrInit
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatCtrlStaticTest, LNN_HB_CHANNEL_IS_INIT_TEST_02, TestSize.Level1)
+{
+    EXPECT_FALSE(LnnHbChannelIsInit(HEARTBEAT_CHANNEL_1));
+    EXPECT_FALSE(LnnHbChannelIsInit(HEARTBEAT_CHANNEL_DEFAULT));
+}
+
+/*
+ * @tc.name: LNN_HB_CHANNEL_IS_INIT_TEST_03
+ * @tc.desc: channel init after LnnHbChannelMgrInit
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatCtrlStaticTest, LNN_HB_CHANNEL_IS_INIT_TEST_03, TestSize.Level1)
+{
+    ASSERT_EQ(LnnHbChannelMgrInit(), SOFTBUS_OK);
+    EXPECT_TRUE(LnnHbChannelIsInit(HEARTBEAT_CHANNEL_DEFAULT));
+    LnnHbChannelMgrDeinit();
+}
+
+/*
+ * @tc.name: LNN_HB_CHANNEL_IS_INIT_TEST_04
+ * @tc.desc: channel not init after LnnHbChannelMgrDeinit
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatCtrlStaticTest, LNN_HB_CHANNEL_IS_INIT_TEST_04, TestSize.Level1)
+{
+    ASSERT_EQ(LnnHbChannelMgrInit(), SOFTBUS_OK);
+    LnnHbChannelMgrDeinit();
+    EXPECT_FALSE(LnnHbChannelIsInit(HEARTBEAT_CHANNEL_DEFAULT));
+    EXPECT_FALSE(LnnHbChannelIsInit(HEARTBEAT_CHANNEL_1));
+}
+
+/*
+ * @tc.name: HB_UPDATE_CHANNEL_ENABLE_STATE_TEST_01
+ * @tc.desc: isEnable=false, disable all channels
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatCtrlStaticTest, HB_UPDATE_CHANNEL_ENABLE_STATE_TEST_01, TestSize.Level1)
+{
+    NiceMock<HeartBeatCtrlStaticInterfaceMock> ctrlMock;
+    ON_CALL(ctrlMock, LnnIsChannelFsmExist).WillByDefault(Return(true));
+    LnnHbChannelMgrInit();
+    LnnHbChannelEnable(HEARTBEAT_CHANNEL_1, true);
+    HbUpdateChannelEnableState(false, true);
+    EXPECT_FALSE(LnnHbChannelIsEnabled(HEARTBEAT_CHANNEL_1));
+    LnnHbChannelMgrDeinit();
+}
+
+/*
+ * @tc.name: HB_UPDATE_CHANNEL_ENABLE_STATE_TEST_02
+ * @tc.desc: fsm not exist, skip channel
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatCtrlStaticTest, HB_UPDATE_CHANNEL_ENABLE_STATE_TEST_02, TestSize.Level1)
+{
+    NiceMock<HeartBeatCtrlStaticInterfaceMock> ctrlMock;
+    ON_CALL(ctrlMock, LnnIsChannelFsmExist).WillByDefault(Return(false));
+    LnnHbChannelMgrInit();
+    LnnHbChannelEnable(HEARTBEAT_CHANNEL_1, true);
+    HbUpdateChannelEnableState(true, true);
+    EXPECT_TRUE(LnnHbChannelIsEnabled(HEARTBEAT_CHANNEL_1));
+    LnnHbChannelMgrDeinit();
+}
+
+/*
+ * @tc.name: HB_UPDATE_CHANNEL_ENABLE_STATE_TEST_03
+ * @tc.desc: wasEnabled=true, channelEnable=false, disable channel
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatCtrlStaticTest, HB_UPDATE_CHANNEL_ENABLE_STATE_TEST_03, TestSize.Level1)
+{
+    NiceMock<HeartBeatCtrlStaticInterfaceMock> ctrlMock;
+    ON_CALL(ctrlMock, LnnIsChannelFsmExist).WillByDefault(Return(true));
+    LnnHbChannelMgrInit();
+    LnnHbChannelEnable(HEARTBEAT_CHANNEL_1, true);
+    EXPECT_CALL(ctrlMock, LnnStopHeartbeatByType).Times(1);
+    HbUpdateChannelEnableState(true, true);
+    EXPECT_FALSE(LnnHbChannelIsEnabled(HEARTBEAT_CHANNEL_1));
+    LnnHbChannelMgrDeinit();
+}
+
+/*
+ * @tc.name: HB_UPDATE_CHANNEL_ENABLE_STATE_TEST_04
+ * @tc.desc: globalUnchanged=false, early return after loop
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ */
+HWTEST_F(HeartBeatCtrlStaticTest, HB_UPDATE_CHANNEL_ENABLE_STATE_TEST_04, TestSize.Level1)
+{
+    NiceMock<HeartBeatCtrlStaticInterfaceMock> ctrlMock;
+    ON_CALL(ctrlMock, LnnIsChannelFsmExist).WillByDefault(Return(true));
+    LnnHbChannelMgrInit();
+    LnnHbChannelEnable(HEARTBEAT_CHANNEL_1, true);
+    EXPECT_CALL(ctrlMock, LnnStopHeartbeatByType).Times(0);
+    HbUpdateChannelEnableState(true, false);
+    LnnHbChannelMgrDeinit();
+}
+#endif
 } // namespace OHOS

@@ -141,6 +141,21 @@ int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable)
     return SOFTBUS_OK;
 }
 
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+bool LnnHbChannelIsInit(LnnHeartbeatChannel channel)
+{
+    if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
+        return false;
+    }
+    if (SoftBusMutexLock(&g_channelMutex) != SOFTBUS_OK) {
+        return false;
+    }
+    bool isInit = g_channelFeatureFlags[channel] && g_channels[channel].isRegistered;
+    (void)SoftBusMutexUnlock(&g_channelMutex);
+    return isInit;
+}
+#endif
+
 SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel)
 {
     if (channel < 0 || channel >= HEARTBEAT_CHANNEL_MAX) {
