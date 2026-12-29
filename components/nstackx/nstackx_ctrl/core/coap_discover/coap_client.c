@@ -41,7 +41,7 @@
 #define DEFAULT_COAP_BUFFER_LENGTH 256
 #define COAP_CERT_CHAIN_DEPTH 2
 #define COAP_MULTICAST_ADDR "ff02::1"
-
+#define MAX_COAP_IDLE_SESSION_NUM 800
 /*
  * the initial timeout will be set to a random duration between COAP_ACK_TIMEOUT and
  * (COAP_ACK_TIMEOUT * COAP_ACK_RANDOM_FACTOR).
@@ -213,6 +213,7 @@ static coap_context_t *CoapGetContextEx(const char *node, const char *port,
         DFINDER_LOGE(TAG, "coap_new_context return null");
         return NULL;
     }
+    coap_context_set_max_idle_sessions(ctx, MAX_COAP_IDLE_SESSION_NUM);
     InitAddrinfo(&hints);
 
     if (getaddrinfo(node, port, &hints, &result) != 0) {
