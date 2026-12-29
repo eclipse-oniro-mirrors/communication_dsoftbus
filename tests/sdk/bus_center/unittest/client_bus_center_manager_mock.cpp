@@ -201,5 +201,12 @@ int32_t ServerIpcUnregisterConversationListener(const ConversationBusiness *info
 {
     return GetBusCenterManagerInterface()->ServerIpcUnregisterConversationListener(info);
 }
+
+int32_t ClientGetCoapConnInfoBySessionId(int32_t sessionId, int32_t *connectType, char *peerIp, uint32_t ipLen,
+    int32_t *authPort)
+{
+    return GetBusCenterManagerInterface()->ClientGetCoapConnInfoBySessionId(sessionId, connectType, peerIp, ipLen,
+        authPort);
+}
 } // extern "C"
 } // namespace OHOS

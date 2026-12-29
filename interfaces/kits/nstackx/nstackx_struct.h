@@ -155,6 +155,7 @@ typedef enum {
     NSTACKX_BUSINESS_TYPE_NEARBY = 3,   /* designed to handle the interaction between two nearby service */
     NSTACKX_BUSINESS_TYPE_AUTONET = 4,  /* designed for softbus-autonet to implement some customized features */
     NSTACKX_BUSINESS_TYPE_STRATEGY = 5, /* designed for softbus-strategy to report disc result in different rounds */
+    NSTACKX_BUSINESS_TYPE_SD = 6,       /* designed for softbus-sd to implement service-data based discovery */
     NSTACKX_BUSINESS_TYPE_MAX           /* for parameter legality verification */
 } NSTACKX_BusinessType;
 

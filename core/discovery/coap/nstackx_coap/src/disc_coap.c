@@ -24,6 +24,7 @@
 #include "g_enhance_disc_func.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_adapter_thread.h"
+#include "softbus_def.h"
 #include "softbus_error_code.h"
 #include "legacy/softbus_hidumper_disc.h"
 #include "legacy/softbus_hisysevt_discreporter.h"
@@ -33,6 +34,9 @@
 
 #define COAP_PUBLISH_INFO                   "coapPublishInfo"
 #define COAP_SUBSCRIBE_INFO                 "coapSubscribeInfo"
+
+#define COAP_CAP_BITMAP_CHECK(bitmap) \
+    ((((bitmap) & ~(0x1u << SD_CAPABILITY_BITMAP)) >> APPROACH_CAPABILITY_BITMAP) == 0)
 
 typedef struct {
     bool isUpdate;
@@ -48,6 +52,7 @@ typedef struct {
 } DiscCoapManager;
 
 static DiscCoapManager g_discCoapMgr = {0};
+static bool g_sdBroadcastCapActive = false;
 static int CoapPubInfoDump(int fd);
 static int CoapSubInfoDump(int fd);
 static bool UpdateFilter(void);
@@ -59,7 +64,7 @@ static int32_t RegisterAllCapBitmap(uint32_t capBitmapNum, const uint32_t inCapB
         DISC_LOGE(DISC_COAP, "invalid param.");
         return SOFTBUS_INVALID_PARAM;
     }
-    DISC_CHECK_AND_RETURN_RET_LOGE((inCapBitmap[0] >> APPROACH_CAPABILITY_BITMAP) == 0, SOFTBUS_INVALID_PARAM,
+    DISC_CHECK_AND_RETURN_RET_LOGE(COAP_CAP_BITMAP_CHECK(inCapBitmap[0]), SOFTBUS_INVALID_PARAM,
         DISC_COAP, "CoAP not support approach capability");
 
     info->isUpdate = false;
@@ -87,7 +92,7 @@ static int32_t UnregisterAllCapBitmap(uint32_t capBitmapNum, const uint32_t inCa
         DISC_LOGE(DISC_COAP, "invalid param.");
         return SOFTBUS_INVALID_PARAM;
     }
-    DISC_CHECK_AND_RETURN_RET_LOGE((inCapBitmap[0] >> APPROACH_CAPABILITY_BITMAP) == 0, SOFTBUS_INVALID_PARAM,
+    DISC_CHECK_AND_RETURN_RET_LOGE(COAP_CAP_BITMAP_CHECK(inCapBitmap[0]), SOFTBUS_INVALID_PARAM,
         DISC_COAP, "CoAP not support approach capability");
 
     info->isEmpty = true;
@@ -111,6 +116,20 @@ static int32_t UnregisterAllCapBitmap(uint32_t capBitmapNum, const uint32_t inCa
         DISC_LOGD(DISC_COAP, "register all cap bitmap=%{public}u", (info->allCap)[i]);
     }
     return SOFTBUS_OK;
+}
+
+static int32_t RegisterLocalCapabilityLocked(void)
+{
+    uint32_t mergedCap[CAPABILITY_NUM] = {0};
+    if (memcpy_s(mergedCap, sizeof(mergedCap), g_discCoapMgr.publishInfo.allCap,
+        sizeof(g_discCoapMgr.publishInfo.allCap)) != EOK) {
+        DISC_LOGE(DISC_COAP, "copy publish capability fail.");
+        return SOFTBUS_MEM_ERR;
+    }
+    if (g_sdBroadcastCapActive) {
+        mergedCap[0] |= (0x1u << SD_CAPABILITY_BITMAP);
+    }
+    return DiscCoapRegisterCapability(CAPABILITY_NUM, mergedCap);
 }
 
 static void SetDiscCoapOption(DiscCoapOption *discCoapOption, DiscOption *option, uint32_t allCap)
@@ -249,8 +268,7 @@ static int32_t RegisterInfoToDfinder(const PublishOption *option, bool isActive)
         DISC_LOGE(DISC_COAP, "merge publish capability fail. isActive=%{public}s", isActive ? "active" : "passive");
         return SOFTBUS_DISCOVER_COAP_START_PUBLISH_FAIL;
     }
-    if (g_discCoapMgr.publishInfo.isUpdate &&
-        DiscCoapRegisterCapability(CAPABILITY_NUM, g_discCoapMgr.publishInfo.allCap) != SOFTBUS_OK) {
+    if (g_discCoapMgr.publishInfo.isUpdate && RegisterLocalCapabilityLocked() != SOFTBUS_OK) {
         SoftbusReportDiscFault(SOFTBUS_HISYSEVT_DISC_MEDIUM_COAP, SOFTBUS_HISYSEVT_DISCOVER_COAP_REGISTER_CAP_FAIL);
         DISC_LOGE(DISC_COAP, "register all capability to dfinder fail.");
         return SOFTBUS_DISCOVER_COAP_START_PUBLISH_FAIL;
@@ -354,7 +372,7 @@ static int32_t UnPublish(const PublishOption *option, bool isActive)
         option->dataLen, true, false);
 #endif /* DSOFTBUS_FEATURE_DISC_SHARE_COAP */
     if (g_discCoapMgr.publishInfo.isUpdate) {
-        if (DiscCoapRegisterCapability(CAPABILITY_NUM, g_discCoapMgr.publishInfo.allCap) != SOFTBUS_OK) {
+        if (RegisterLocalCapabilityLocked() != SOFTBUS_OK) {
             (void)SoftBusMutexUnlock(&(g_discCoapMgr.lock));
             SoftbusReportDiscFault(SOFTBUS_HISYSEVT_DISC_MEDIUM_COAP,
                 SOFTBUS_HISYSEVT_DISCOVER_COAP_REGISTER_CAP_FAIL);
@@ -555,11 +573,121 @@ static int32_t CoapUnsubscribe(const SubscribeOption *option)
     return ret;
 }
 
+SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapAddCapability(uint32_t capBitmapNum, const uint32_t inCapBitmap[])
+{
+    DISC_CHECK_AND_RETURN_RET_LOGE(inCapBitmap != NULL, SOFTBUS_INVALID_PARAM, DISC_COAP, "add capability null param");
+    DISC_CHECK_AND_RETURN_RET_LOGE(SoftBusMutexLock(&g_discCoapMgr.lock) == 0, SOFTBUS_LOCK_ERR, DISC_COAP,
+        "add capability mutex lock fail.");
+    if (RegisterAllCapBitmap(capBitmapNum, inCapBitmap, &g_discCoapMgr.subscribeInfo, MAX_CAP_NUM) != SOFTBUS_OK) {
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        DISC_LOGE(DISC_COAP, "add capability merge fail.");
+        SoftbusReportDiscFault(SOFTBUS_HISYSEVT_DISC_MEDIUM_COAP, SOFTBUS_HISYSEVT_DISCOVER_COAP_MERGE_CAP_FAIL);
+        return SOFTBUS_DISCOVER_COAP_MERGE_CAP_FAIL;
+    }
+    if (!UpdateFilter()) {
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        return SOFTBUS_DISCOVER_COAP_SET_FILTER_CAP_FAIL;
+    }
+    (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+    DISC_LOGI(DISC_COAP, "add capability successful, filters=%{public}u", g_discCoapMgr.subscribeInfo.allCap[0]);
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapRemoveCapability(uint32_t capBitmapNum, const uint32_t inCapBitmap[])
+{
+    DISC_CHECK_AND_RETURN_RET_LOGE(inCapBitmap != NULL, SOFTBUS_INVALID_PARAM, DISC_COAP,
+        "remove capability null param");
+    DISC_CHECK_AND_RETURN_RET_LOGE(SoftBusMutexLock(&g_discCoapMgr.lock) == 0, SOFTBUS_LOCK_ERR, DISC_COAP,
+        "remove capability mutex lock fail.");
+    if (UnregisterAllCapBitmap(capBitmapNum, inCapBitmap, &g_discCoapMgr.subscribeInfo, MAX_CAP_NUM) != SOFTBUS_OK) {
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        DISC_LOGE(DISC_COAP, "remove capability cancel fail.");
+        SoftbusReportDiscFault(SOFTBUS_HISYSEVT_DISC_MEDIUM_COAP, SOFTBUS_HISYSEVT_DISCOVER_COAP_CANCEL_CAP_FAIL);
+        return SOFTBUS_DISCOVER_COAP_CANCEL_CAP_FAIL;
+    }
+    if (!UpdateFilter()) {
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        return SOFTBUS_DISCOVER_COAP_SET_FILTER_CAP_FAIL;
+    }
+    (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+    DISC_LOGI(DISC_COAP, "remove capability successful, filters=%{public}u", g_discCoapMgr.subscribeInfo.allCap[0]);
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapAddSdBroadcastCapability(void)
+{
+    DISC_CHECK_AND_RETURN_RET_LOGE(SoftBusMutexLock(&g_discCoapMgr.lock) == 0, SOFTBUS_LOCK_ERR, DISC_COAP,
+        "add sd broadcast mutex lock fail.");
+    if (g_sdBroadcastCapActive) {
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        return SOFTBUS_OK;
+    }
+    g_sdBroadcastCapActive = true;
+    if (RegisterLocalCapabilityLocked() != SOFTBUS_OK) {
+        g_sdBroadcastCapActive = false;
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        DISC_LOGE(DISC_COAP, "add sd broadcast register fail.");
+        SoftbusReportDiscFault(SOFTBUS_HISYSEVT_DISC_MEDIUM_COAP, SOFTBUS_HISYSEVT_DISCOVER_COAP_REGISTER_CAP_FAIL);
+        return SOFTBUS_DISCOVER_COAP_REGISTER_CAP_FAIL;
+    }
+    (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+    DISC_LOGI(DISC_COAP, "add sd broadcast capability successful.");
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapRemoveSdBroadcastCapability(void)
+{
+    DISC_CHECK_AND_RETURN_RET_LOGE(SoftBusMutexLock(&g_discCoapMgr.lock) == 0, SOFTBUS_LOCK_ERR, DISC_COAP,
+        "remove sd broadcast mutex lock fail.");
+    if (!g_sdBroadcastCapActive) {
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        return SOFTBUS_OK;
+    }
+    g_sdBroadcastCapActive = false;
+    if (RegisterLocalCapabilityLocked() != SOFTBUS_OK) {
+        g_sdBroadcastCapActive = true;
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        DISC_LOGE(DISC_COAP, "remove sd broadcast register fail.");
+        SoftbusReportDiscFault(SOFTBUS_HISYSEVT_DISC_MEDIUM_COAP, SOFTBUS_HISYSEVT_DISCOVER_COAP_REGISTER_CAP_FAIL);
+        return SOFTBUS_DISCOVER_COAP_REGISTER_CAP_FAIL;
+    }
+    (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+    DISC_LOGI(DISC_COAP, "remove sd broadcast capability successful.");
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_SYMBOL_EXPORT int32_t DiscCoapStopDiscoveryIfEmpty(void)
+{
+    DISC_CHECK_AND_RETURN_RET_LOGE(SoftBusMutexLock(&g_discCoapMgr.lock) == 0, SOFTBUS_LOCK_ERR, DISC_COAP,
+        "stop discovery if empty mutex lock fail.");
+    bool isEmpty = true;
+    for (uint32_t pos = 0; pos < MAX_CAP_NUM; pos++) {
+        if (g_discCoapMgr.subscribeInfo.capCount[pos] != 0) {
+            isEmpty = false;
+            break;
+        }
+    }
+    if (!isEmpty) {
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        return SOFTBUS_OK;
+    }
+    if (DiscCoapStopDiscovery() != SOFTBUS_OK) {
+        (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+        DISC_LOGE(DISC_COAP, "stop discovery if empty fail.");
+        SoftbusReportDiscFault(SOFTBUS_HISYSEVT_DISC_MEDIUM_COAP, SOFTBUS_HISYSEVT_DISCOVER_COAP_STOP_DISCOVER_FAIL);
+        return SOFTBUS_DISCOVER_COAP_STOP_DISCOVER_FAIL;
+    }
+    (void)SoftBusMutexUnlock(&g_discCoapMgr.lock);
+    DISC_LOGI(DISC_COAP, "stop discovery if empty successful.");
+    return SOFTBUS_OK;
+}
+
 static void CoapUpdateLocalIp(LinkStatus status, int32_t ifnameIdx)
 {
     DiscCoapRecordLinkStatus(status, ifnameIdx);
     DiscCoapUpdateLocalIp(status, ifnameIdx);
     DiscCoapModifyNstackThread(status, ifnameIdx);
+    DiscCoapLinkStatusChangedPacked(status, ifnameIdx);
 }
 
 static void CoapUpdateLocalDeviceInfo(InfoTypeChanged type)

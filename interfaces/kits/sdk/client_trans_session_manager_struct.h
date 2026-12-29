@@ -146,6 +146,9 @@ typedef struct {
     uint32_t cancelEncryptionBit;
     int32_t keyType;
     EdcaParam edcaParam;
+    int32_t connectType;
+    char peerIp[IP_LEN];
+    int32_t authPort;
 } SessionInfo;
 
 typedef struct {

@@ -138,4 +138,11 @@ DISC_ENHANCE_FUNC(discShareNfcInit, DiscShareNfcInit, DiscoveryNfcDispatcherInte
     (DiscInnerCallback *discInnerCb), (discInnerCb), NULL);
 DISC_ENHANCE_FUNC(discShareNfcDeinit, DiscShareNfcDeinit, void, (void), (), );
 
+#if !defined(__G_ENHANCE_DISC_FUNC_PACK_INNER_DISC_COAP_VIRTUAL)
+DISC_ENHANCE_FUNC(discCoapLinkStatusChanged, DiscCoapLinkStatusChanged, void,
+    (LinkStatus status, int32_t ifnameIdx), (status, ifnameIdx),);
+DISC_ENHANCE_FUNC(discSdCoapGetCallbacks, DiscSdCoapGetCallbacks, void,
+    (NSTACKX_Parameter *param), (param),);
+#endif /* __G_ENHANCE_DISC_FUNC_PACK_INNER_DISC_COAP_VIRTUAL */
+
 #endif /* G_ENHANCE_DISC_FUNC_TABLE_H */

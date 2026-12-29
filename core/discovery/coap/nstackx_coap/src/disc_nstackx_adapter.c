@@ -364,7 +364,7 @@ int32_t DiscCoapRegisterCb(const DiscInnerCallback *discCoapCb)
     return SOFTBUS_OK;
 }
 
-int32_t DiscCoapRegisterCapability(uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[])
+SOFTBUS_VISIBILITY int32_t DiscCoapRegisterCapability(uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[])
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(capabilityBitmapNum != 0, SOFTBUS_INVALID_PARAM,
         DISC_COAP, "capabilityBitmapNum=0");
@@ -376,7 +376,7 @@ int32_t DiscCoapRegisterCapability(uint32_t capabilityBitmapNum, uint32_t capabi
     return SOFTBUS_OK;
 }
 
-int32_t DiscCoapSetFilterCapability(uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[])
+SOFTBUS_VISIBILITY int32_t DiscCoapSetFilterCapability(uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[])
 {
     DISC_CHECK_AND_RETURN_RET_LOGE(capabilityBitmapNum != 0, SOFTBUS_INVALID_PARAM,
         DISC_COAP, "capabilityBitmapNum=0");
@@ -605,7 +605,7 @@ int32_t DiscCoapStartDiscovery(DiscCoapOption *option)
     return SOFTBUS_OK;
 }
 
-int32_t DiscCoapStopDiscovery(void)
+SOFTBUS_VISIBILITY int32_t DiscCoapStopDiscovery(void)
 {
     if (NSTACKX_StopDeviceFind() != SOFTBUS_OK) {
         DISC_LOGE(DISC_COAP, "stop device discovery fail");
@@ -982,6 +982,7 @@ int32_t DiscNstackxInit(void)
     }
 
     NSTACKX_DFinderRegisterLog(NstackxLogInnerImpl);
+    DiscSdCoapGetCallbacksPacked(&g_nstackxCallBack);
     if (SoftbusGetConfig(SOFTBUS_INT_DISC_COAP_MAX_DEVICE_NUM, (unsigned char *)&g_nstackxCallBack.maxDeviceNum,
         sizeof(g_nstackxCallBack.maxDeviceNum)) != SOFTBUS_OK) {
         DISC_LOGI(DISC_COAP, "get disc max device num config fail, use default %{public}u", DEFAULT_MAX_DEVICE_NUM);

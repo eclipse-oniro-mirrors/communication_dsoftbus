@@ -68,6 +68,8 @@ static char *GetBusinessTypeStr(uint8_t businessType)
             return MAKE_STR(NSTACKX_BUSINESS_TYPE_SOFTBUS);
         case NSTACKX_BUSINESS_TYPE_NEARBY:
             return MAKE_STR(NSTACKX_BUSINESS_TYPE_NEARBY);
+        case NSTACKX_BUSINESS_TYPE_SD:
+            return MAKE_STR(NSTACKX_BUSINESS_TYPE_SD);
         default:
             return NULL;
     }

@@ -890,6 +890,68 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientGetChannelBySessionId(
     return SOFTBUS_OK;
 }
 
+SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT int32_t ClientSetCoapConnInfoBySessionId(
+    int32_t sessionId, const char *peerIp, int32_t authPort)
+{
+    if (sessionId < 0 || peerIp == NULL || !IsValidString(peerIp, IP_LEN - 1) ||
+        authPort <= 0 || authPort > UINT16_MAX) {
+        TRANS_LOGE(TRANS_SDK, "invalid param, sessionId=%{public}d, authPort=%{public}d", sessionId, authPort);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    int32_t ret = LockClientSessionServerList();
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "lock failed");
+        return ret;
+    }
+
+    ClientSessionServer *serverNode = NULL;
+    SessionInfo *sessionNode = NULL;
+    if (GetSessionById(sessionId, &serverNode, &sessionNode) != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "session not found. sessionId=%{public}d", sessionId);
+        return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
+    }
+    if (strcpy_s(sessionNode->peerIp, sizeof(sessionNode->peerIp), peerIp) != EOK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "copy coap peer ip fail. sessionId=%{public}d", sessionId);
+        return SOFTBUS_MEM_ERR;
+    }
+    sessionNode->authPort = authPort;
+    UnlockClientSessionServerList();
+    return SOFTBUS_OK;
+}
+
+SOFTBUS_VISIBILITY int32_t ClientGetCoapConnInfoBySessionId(
+    int32_t sessionId, int32_t *connectType, char *peerIp, uint32_t ipLen, int32_t *authPort)
+{
+    if (sessionId < 0 || connectType == NULL || peerIp == NULL || ipLen == 0 || authPort == NULL) {
+        TRANS_LOGE(TRANS_SDK, "invalid param, sessionId=%{public}d", sessionId);
+        return SOFTBUS_INVALID_PARAM;
+    }
+    int32_t ret = LockClientSessionServerList();
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGE(TRANS_SDK, "lock failed");
+        return ret;
+    }
+
+    ClientSessionServer *serverNode = NULL;
+    SessionInfo *sessionNode = NULL;
+    if (GetSessionById(sessionId, &serverNode, &sessionNode) != SOFTBUS_OK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "session not found. sessionId=%{public}d", sessionId);
+        return SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND;
+    }
+    if (strcpy_s(peerIp, ipLen, sessionNode->peerIp) != EOK) {
+        UnlockClientSessionServerList();
+        TRANS_LOGE(TRANS_SDK, "copy coap peer ip fail. sessionId=%{public}d", sessionId);
+        return SOFTBUS_MEM_ERR;
+    }
+    *connectType = sessionNode->connectType;
+    *authPort = sessionNode->authPort;
+    UnlockClientSessionServerList();
+    return SOFTBUS_OK;
+}
+
 int32_t ClientSetStatusClosingBySocket(int32_t socket, bool isClosing)
 {
     if (socket < 0) {
@@ -1456,6 +1518,7 @@ static int32_t FillSessionFromChannel(
     sessionNode->isSupportTlv = channel->isSupportTlv;
     sessionNode->enableMultipath = channel->enableMultipath;
     sessionNode->keyType = channel->keyType;
+    sessionNode->connectType = channel->connectType;
     (void)TransMultipathMarkUpOnNode(sessionNode, channel->routeType);
     if (channel->channelType == CHANNEL_TYPE_AUTH || !sessionNode->isEncrypt || channel->isD2D) {
         ClientSetAuthSessionTimer(serverNode, sessionNode);

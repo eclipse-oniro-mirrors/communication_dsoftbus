@@ -38,6 +38,11 @@ typedef void (*DiscVirlinkLinklessRegisterListenerFunc)(
     const struct DiscVirlinkConnStatusListener *listener);
 typedef int (*DiscVirlinkLinklessVirtualSendFunc)(const char *networkId, const uint8_t *data, uint32_t dataLen);
 typedef int (*DiscVirlinkLinklessRegisterRecvCallbackFunc)(DiscVirlinkLinklessRecvCb recvCb);
+typedef int32_t (*DiscCoapAddCapabilityFunc)(uint32_t capBitmapNum, const uint32_t inCapBitmap[]);
+typedef int32_t (*DiscCoapRemoveCapabilityFunc)(uint32_t capBitmapNum, const uint32_t inCapBitmap[]);
+typedef int32_t (*DiscCoapAddSdBroadcastCapabilityFunc)(void);
+typedef int32_t (*DiscCoapRemoveSdBroadcastCapabilityFunc)(void);
+typedef int32_t (*DiscCoapStopDiscoveryIfEmptyFunc)(void);
 
 typedef struct TagDiscOpenFuncList {
     DiscCoapSendRspFunc discCoapSendRsp;
@@ -53,6 +58,11 @@ typedef struct TagDiscOpenFuncList {
     DiscVirlinkLinklessRegisterListenerFunc discVirlinkLinklessRegisterListener;
     DiscVirlinkLinklessVirtualSendFunc discVirlinkLinklessVirtualSend;
     DiscVirlinkLinklessRegisterRecvCallbackFunc discVirlinkLinklessRegisterRecvCallback;
+    DiscCoapAddCapabilityFunc discCoapAddCapability;
+    DiscCoapRemoveCapabilityFunc discCoapRemoveCapability;
+    DiscCoapAddSdBroadcastCapabilityFunc discCoapAddSdBroadcastCapability;
+    DiscCoapRemoveSdBroadcastCapabilityFunc discCoapRemoveSdBroadcastCapability;
+    DiscCoapStopDiscoveryIfEmptyFunc discCoapStopDiscoveryIfEmpty;
 } DiscOpenFuncList;
 
 #ifdef __cplusplus

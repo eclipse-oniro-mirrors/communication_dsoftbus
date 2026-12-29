@@ -92,6 +92,7 @@
         ClientGetSessionTypeBySocket;
         ClientSetActionIdBySessionId;
         ClientSetChannelBySessionId;
+        ClientSetCoapConnInfoBySessionId;
         ClientSetFLTos;
         ClientSetLowLatencyBySocket;
         ClientSetMultipath;
@@ -153,11 +154,16 @@
         DiscBleGetDeviceIdHash;
         DiscBleGetDeviceType;
         DiscBleGetShortUserIdHash;
+        DiscCoapAddCapability;
+        DiscCoapAddSdBroadcastCapability;
         DiscCoapAssembleCapData;
         DiscCoapFillServiceData;
         DiscCoapParseKeyValueStr;
         DiscCoapProcessDeviceInfo;
+        DiscCoapRemoveCapability;
+        DiscCoapRemoveSdBroadcastCapability;
         DiscCoapSendRsp;
+        DiscCoapStopDiscoveryIfEmpty;
         DiscEventManagerDeinit;
         DiscEventManagerInit;
         DiscFillBtype;
