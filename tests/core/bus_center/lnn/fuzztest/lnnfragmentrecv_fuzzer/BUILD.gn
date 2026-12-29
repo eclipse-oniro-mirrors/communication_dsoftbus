@@ -21,6 +21,12 @@ ohos_fuzztest("LnnFragmentRecvFuzzTest") {
   module_out_path = dsoftbus_fuzz_out_path
   fuzz_config_file = "$dsoftbus_root_path/tests/core/bus_center/lnn/fuzztest/lnnfragmentrecv_fuzzer"
 
+  sanitize = {
+    cfi = true
+    cfi_cross_dso = true
+    debug = true
+  }
+
   include_dirs = [
     "$dsoftbus_dfx_path/interface/include",
     "$dsoftbus_root_path/adapter/common/include",
