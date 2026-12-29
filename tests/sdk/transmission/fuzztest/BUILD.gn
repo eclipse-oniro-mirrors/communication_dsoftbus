@@ -55,5 +55,6 @@ group("fuzztest") {
     "streammsgmanager_fuzzer:fuzztest",
     "transserverproxyextern_fuzzer:fuzztest",
     "vtpstreamsocket_fuzzer:fuzztest",
+    "clienttransmultipath_fuzzer:fuzztest",
   ]
 }
