@@ -819,6 +819,44 @@ HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest008, TestSize.Level1)
 }
 
 /*
+ * @tc.name: FillFileEventErrorCodeTest009
+ * @tc.desc: msgData=NULL returns early (param invalid); event.errorCode unchanged.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest009, TestSize.Level1)
+{
+    FileEvent event;
+    event.errorCode = SOFTBUS_INVALID_NUM;
+    EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(NULL, &event));
+    EXPECT_EQ(SOFTBUS_INVALID_NUM, event.errorCode);
+}
+
+/*
+ * @tc.name: FillFileEventErrorCodeTest010
+ * @tc.desc: event=NULL returns early (param invalid); no dereference.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest010, TestSize.Level1)
+{
+    DFileMsg msgData;
+    msgData.errorCode = NSTACKX_EFAILED;
+    EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(&msgData, NULL));
+}
+
+/*
+ * @tc.name: FillFileEventErrorCodeTest011
+ * @tc.desc: both NULL returns early (param invalid); no dereference.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransSdkFileTest, FillFileEventErrorCodeTest011, TestSize.Level1)
+{
+    EXPECT_NO_FATAL_FAILURE(FillFileEventErrorCode(NULL, NULL));
+}
+
+/*
  * @tc.name: ConvertDFileLinkToLinkMediumTest001
  * @tc.desc: convert dfile link to link medium with various link types
  * @tc.type: FUNC

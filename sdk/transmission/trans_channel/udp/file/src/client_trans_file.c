@@ -149,6 +149,10 @@ static void FreeFileStatusList(FileEvent *event)
 
 static void FillFileEventErrorCode(const DFileMsg *msgData, FileEvent *event)
 {
+    if (msgData == NULL || event == NULL) {
+        TRANS_LOGE(TRANS_SDK, "param invalid");
+        return;
+    }
     if (msgData->errorCode == NSTACKX_EOK) {
         event->errorCode = SOFTBUS_OK;
         return;
