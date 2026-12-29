@@ -14,7 +14,7 @@
 import("//build/ohos.gni")
 import("//build/ohos/taihe_idl/taihe.gni")
 import("//build/config/components/ets_frontend/ets2abc_config.gni")
-import("//foundation/communication/dsoftbus/dsoftbus.gni")
+import("../../../dsoftbus.gni")
 
 subsystem_name = "communication"
 part_name = "dsoftbus"
