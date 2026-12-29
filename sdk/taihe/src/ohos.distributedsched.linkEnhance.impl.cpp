@@ -359,7 +359,7 @@ public:
         std::lock_guard<std::mutex> guard(connectionLock_);
         for (auto it : connectionList_) {
             auto connImpl = reinterpret_cast<ConnectionImpl *>(it->GetConnectionImpl());
-            if (connImpl != nullptr && connImpl->handle_ == this->handle_) {
+            if (connImpl == this) {
                 connImpl->SetConnectCallback(connCallback);
                 break;
             }
@@ -376,7 +376,7 @@ public:
         std::lock_guard<std::mutex> guard(connectionLock_);
         for (auto it : connectionList_) {
             auto connImpl = reinterpret_cast<ConnectionImpl *>(it->GetConnectionImpl());
-            if (connImpl != nullptr && connImpl->handle_ == this->handle_) {
+            if (connImpl == this) {
                 connImpl->SetConnectCallback(nullptr);
                 break;
             }
@@ -393,7 +393,7 @@ public:
         std::lock_guard<std::mutex> guard(connectionLock_);
         for (auto it : connectionList_) {
             auto connImpl = reinterpret_cast<ConnectionImpl *>(it->GetConnectionImpl());
-            if (connImpl != nullptr && connImpl->handle_ == this->handle_) {
+            if (connImpl == this) {
                 connImpl->SetDisConnectCallback(disconnCallback);
                 break;
             }
@@ -409,7 +409,7 @@ public:
         std::lock_guard<std::mutex> guard(connectionLock_);
         for (auto it : connectionList_) {
             auto connImpl = reinterpret_cast<ConnectionImpl *>(it->GetConnectionImpl());
-            if (connImpl != nullptr && connImpl->handle_ == this->handle_) {
+            if (connImpl == this) {
                 connImpl->SetDisConnectCallback(nullptr);
                 break;
             }
@@ -428,7 +428,7 @@ public:
         std::lock_guard<std::mutex> guard(connectionLock_);
         for (auto it : connectionList_) {
             auto connImpl = reinterpret_cast<ConnectionImpl *>(it->GetConnectionImpl());
-            if (connImpl != nullptr && connImpl->handle_ == this->handle_) {
+            if (connImpl == this) {
                 connImpl->SetDataReceiveCallback(recvCallback);
                 break;
             }
@@ -445,7 +445,7 @@ public:
         std::lock_guard<std::mutex> guard(connectionLock_);
         for (auto it : connectionList_) {
             auto connImpl = reinterpret_cast<ConnectionImpl *>(it->GetConnectionImpl());
-            if (connImpl != nullptr && connImpl->handle_ == this->handle_) {
+            if (connImpl == this) {
                 connImpl->SetDataReceiveCallback(nullptr);
                 break;
             }
