@@ -14,6 +14,7 @@
 import("//build/lite/config/component/lite_component.gni")
 import("//build/ohos.gni")
 import("//build/test.gni")
+import("../../../../../adapter/common/net/bluetooth/net_bluetooth.gni")
 import("../../../../../dsoftbus.gni")
 
 module_output_path = "dsoftbus/soft_bus/discovery"
@@ -25,7 +26,12 @@ ohos_unittest("DiscDistributedBleTest") {
     cfi_cross_dso = true
     debug = false
   }
-  sources = [ "disc_ble_distributed_test.cpp" ]
+  sources = [
+    "disc_ble_distributed_test.cpp",
+    "$dsoftbus_root_path/adapter/common/net/bluetooth/broadcast/adapter/ble/src/softbus_ble_gatt.c",
+    "$dsoftbus_root_path/adapter/common/net/bluetooth/broadcast/adapter/ble/src/softbus_ble_utils.c",
+    "$dsoftbus_root_path/core/frame/init/src/g_enhance_adapter_func.c",
+  ]
 
   include_dirs = [
     "$dsoftbus_dfx_path/interface/include/form",
@@ -56,7 +62,10 @@ ohos_unittest("DiscDistributedBleTest") {
     "$dsoftbus_root_path/interfaces/kits/disc",
     "$dsoftbus_root_path/interfaces/kits/discovery",
     "$dsoftbus_root_path/core/discovery/nfc/dispatcher/include",
+    "$dsoftbus_root_path/core/frame/common/include",
+    "$dsoftbus_root_path/core/frame/init/include",
     "$softbus_adapter_common/include",
+    "$softbus_adapter_common/net/bluetooth/broadcast/adapter/ble/include",
     "$softbus_adapter_common/net/bluetooth/broadcast/interface",
     "$softbus_adapter_common/net/bluetooth/include",
     "$softbus_adapter_common/net/bluetooth/broadcast/adapter/include",
@@ -77,6 +86,7 @@ ohos_unittest("DiscDistributedBleTest") {
     "googletest:gtest_main",
     "hilog:libhilog",
   ]
+  external_deps += adapter_ble_external_deps
 }
 
 ohos_unittest("DiscBleUtilsTest") {
