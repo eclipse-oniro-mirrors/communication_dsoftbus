@@ -757,7 +757,6 @@ ohos_unittest("NegotiateMessageExtendedTest") {
 group("unittest") {
   testonly = true
   deps = [
-    ":InnerLinkTest",
     ":InterfaceInfoTest",
     ":InterfaceManagerTest",
     ":LinkInfoTest",

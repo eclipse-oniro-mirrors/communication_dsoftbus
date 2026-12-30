@@ -529,19 +529,6 @@ void OHOS::DBinderSoftbusServer::AuthStopListeningForWifiDirect(AuthLinkType typ
     return OHOS::SoftBus::WifiDirectInterfaceMock::GetMock()->AuthStopListeningForWifiDirect(type, moduleId);
 }
 
-int32_t OHOS::DBinderSoftbusServer::GetConnectionIdByHandle(AuthHandle handle)
-{
-    (void)getConnectionIdByHandleFunc_;
-    return OHOS::SoftBus::WifiDirectInterfaceMock::GetMock()->GetConnectionIdByHandle(handle);
-}
-
-int32_t OHOS::DBinderSoftbusServer::ConnSetKeepaliveByConnectionId(uint32_t connectionId, bool needKeepalive)
-{
-    (void)connSetKeepaliveByConnectionIdFunc_;
-    return OHOS::SoftBus::WifiDirectInterfaceMock::GetMock()->ConnSetKeepaliveByConnectionId(connectionId,
-        needKeepalive);
-}
-
 int32_t OHOS::DBinderSoftbusServer::AuthGetMetaType(int64_t authId, bool *isMetaAuth)
 {
     (void)authGetMetaTypeFunc_;
