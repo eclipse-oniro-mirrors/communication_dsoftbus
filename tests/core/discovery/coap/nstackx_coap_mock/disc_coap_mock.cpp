@@ -14,7 +14,11 @@
  */
 #include <securec.h>
 #include "disc_coap_mock.h"
+#include "disc_nstackx_adapter.h"
 #include "softbus_error_code.h"
+
+using testing::_;
+using testing::Return;
 
 const int32_t MOCK_PHONE_DEVICE_TYPE = 14;
 const int32_t MOCK_ACCOUNT_ID = 1234567890;
@@ -26,6 +30,9 @@ const char *MOCK_WLAN_IP = "192.168.0.1";
 DiscCoapMock::DiscCoapMock()
 {
     mock.store(this);
+    ON_CALL(*this, DiscCoapRegisterCapability(_, _)).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(*this, DiscCoapSetFilterCapability(_, _)).WillByDefault(Return(SOFTBUS_OK));
+    ON_CALL(*this, DiscCoapStopDiscovery()).WillByDefault(Return(SOFTBUS_OK));
 }
 
 DiscCoapMock::~DiscCoapMock()
@@ -36,6 +43,26 @@ DiscCoapMock::~DiscCoapMock()
 int32_t NSTACKX_RegisterServiceDataV2(const struct NSTACKX_ServiceData *param, uint32_t cnt)
 {
     return DiscCoapMock::GetMock()->NSTACKX_RegisterServiceDataV2(param, cnt);
+}
+
+int32_t DiscCoapRegisterCapability(uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[])
+{
+    DiscCoapMock* coapMock = DiscCoapMock::GetMock();
+    return (coapMock != nullptr) ? coapMock->DiscCoapRegisterCapability(capabilityBitmapNum, capabilityBitmap) :
+        SOFTBUS_DISCOVER_COAP_REGISTER_CAP_FAIL;
+}
+
+int32_t DiscCoapSetFilterCapability(uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[])
+{
+    DiscCoapMock* coapMock = DiscCoapMock::GetMock();
+    return (coapMock != nullptr) ? coapMock->DiscCoapSetFilterCapability(capabilityBitmapNum, capabilityBitmap) :
+        SOFTBUS_DISCOVER_COAP_SET_FILTER_CAP_FAIL;
+}
+
+int32_t DiscCoapStopDiscovery(void)
+{
+    DiscCoapMock* coapMock = DiscCoapMock::GetMock();
+    return (coapMock != nullptr) ? coapMock->DiscCoapStopDiscovery() : SOFTBUS_DISCOVER_COAP_STOP_DISCOVER_FAIL;
 }
 
 int32_t LnnGetLocalNumInfo(InfoKey key, int32_t *info)

@@ -69,6 +69,8 @@ public:
         const char *pkgName, int64_t requestId, const uint8_t *data, uint32_t dataLen) = 0;
     virtual int32_t ServerIpcRegisterConversationListener(const ConversationBusiness *info) = 0;
     virtual int32_t ServerIpcUnregisterConversationListener(const ConversationBusiness *info) = 0;
+    virtual int32_t ClientGetCoapConnInfoBySessionId(
+        int32_t sessionId, int32_t *connectType, char *peerIp, uint32_t ipLen, int32_t *authPort) = 0;
 };
 class ClientBusCenterManagerInterfaceMock : public ClientBusCenterManagerInterface {
 public:
@@ -108,6 +110,8 @@ public:
     MOCK_METHOD4(ServerIpcProcessAccountAuth, int32_t (const char *, int64_t, const uint8_t *, uint32_t));
     MOCK_METHOD1(ServerIpcRegisterConversationListener, int32_t (const ConversationBusiness *));
     MOCK_METHOD1(ServerIpcUnregisterConversationListener, int32_t (const ConversationBusiness *));
+    MOCK_METHOD5(ClientGetCoapConnInfoBySessionId,
+        int32_t (int32_t, int32_t *, char *, uint32_t, int32_t *));
 };
 } // namespace OHOS
 #endif // CLIENT_BUS_CENTER_MANAGER_MOCK_H

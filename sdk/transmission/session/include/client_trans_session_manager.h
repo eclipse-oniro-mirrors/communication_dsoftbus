@@ -60,6 +60,10 @@ int32_t ClientGetSessionIntegerDataById(int32_t sessionId, int *data, TransSessi
 int32_t ClientGetChannelBySessionId(
     int32_t sessionId, int32_t *channelId, int32_t *type, SessionEnableStatus *enableStatus);
 
+int32_t ClientSetCoapConnInfoBySessionId(int32_t sessionId, const char *peerIp, int32_t authPort);
+int32_t ClientGetCoapConnInfoBySessionId(int32_t sessionId, int32_t *connectType, char *peerIp, uint32_t ipLen,
+    int32_t *authPort);
+
 int32_t ClientSetChannelBySessionId(int32_t sessionId, TransInfo *transInfo);
 
 int32_t ClientGetChannelBusinessTypeBySessionId(int32_t sessionId, int32_t *businessType);

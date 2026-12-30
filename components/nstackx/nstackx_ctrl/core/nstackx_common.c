@@ -134,6 +134,7 @@ int32_t ShouldAutoReplyUnicast(uint8_t businessType)
         case NSTACKX_BUSINESS_TYPE_SOFTBUS:
         case NSTACKX_BUSINESS_TYPE_AUTONET:
         case NSTACKX_BUSINESS_TYPE_STRATEGY:
+        case NSTACKX_BUSINESS_TYPE_SD:
             return NSTACKX_FALSE;
         case NSTACKX_BUSINESS_TYPE_NULL:
         case NSTACKX_BUSINESS_TYPE_HICOM:

@@ -24,6 +24,7 @@
 #include "softbus_adapter_mem.h"
 #include "softbus_app_info.h"
 #include "softbus_conn_interface.h"
+#include "softbus_conn_interface_struct.h"
 #include "softbus_def.h"
 #include "softbus_error_code.h"
 #include "softbus_feature_config.h"
@@ -47,6 +48,8 @@
 #define TRANS_TEST_STATE              1
 #define TRANS_TEST_MAX_WAIT_TIMEOUT   9000
 #define TRANS_TEST_DEF_WAIT_TIMEOUT   30000
+#define TRANS_TEST_PEER_IP            "192.168.66.88"
+#define TRANS_TEST_AUTH_PORT          6667
 
 using namespace testing::ext;
 
@@ -1009,6 +1012,181 @@ HWTEST_F(TransClientSessionManagerTest, ClientEnableSessionByChannelIdTest001, T
     ret = ClientEnableSessionByChannelId(channel, &newSessionId);
     EXPECT_EQ(ret, SOFTBUS_OK);
     EXPECT_EQ(sessionId, newSessionId);
+    ret = ClientDeleteSession(sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, g_sessionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    SoftBusFree(channel);
+}
+
+/*
+ * @tc.name: ClientSetCoapConnInfoBySessionIdTest001
+ * @tc.desc: test ClientSetCoapConnInfoBySessionId with invalid params, missing session and valid session
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerTest, ClientSetCoapConnInfoBySessionIdTest001, TestSize.Level1)
+{
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, g_pkgName,
+        g_sessionName, &g_sessionlistener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    int32_t sessionId = 0;
+    ret = ClientAddAuthSession(g_sessionName, &sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    ret = ClientSetCoapConnInfoBySessionId(sessionId, nullptr, TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = ClientSetCoapConnInfoBySessionId(sessionId, "", TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = ClientSetCoapConnInfoBySessionId(sessionId, TRANS_TEST_PEER_IP, 0);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = ClientSetCoapConnInfoBySessionId(sessionId, TRANS_TEST_PEER_IP, UINT16_MAX + 1);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = ClientSetCoapConnInfoBySessionId(TRANS_TEST_INVALID_SESSION_ID, TRANS_TEST_PEER_IP,
+        TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ClientSetCoapConnInfoBySessionId(TRANS_TEST_SESSION_ID, TRANS_TEST_PEER_IP, TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND);
+
+    ret = ClientSetCoapConnInfoBySessionId(sessionId, TRANS_TEST_PEER_IP, TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    char peerIp[IP_LEN] = { 0 };
+    int32_t authPort = 0;
+    int32_t connectType = 0;
+    ret = ClientGetCoapConnInfoBySessionId(sessionId, &connectType, peerIp, sizeof(peerIp), &authPort);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_STREQ(peerIp, TRANS_TEST_PEER_IP);
+    EXPECT_EQ(authPort, TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(connectType, 0);
+
+    ret = ClientDeleteSession(sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, g_sessionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: ClientGetCoapConnInfoBySessionIdTest001
+ * @tc.desc: test ClientGetCoapConnInfoBySessionId with invalid params, missing session,
+ *           short output buffer and valid session
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerTest, ClientGetCoapConnInfoBySessionIdTest001, TestSize.Level1)
+{
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, g_pkgName,
+        g_sessionName, &g_sessionlistener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    int32_t sessionId = 0;
+    ret = ClientAddAuthSession(g_sessionName, &sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientSetCoapConnInfoBySessionId(sessionId, TRANS_TEST_PEER_IP, TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    char peerIp[IP_LEN] = { 0 };
+    int32_t authPort = 0;
+    int32_t connectType = 0;
+    ret = ClientGetCoapConnInfoBySessionId(TRANS_TEST_INVALID_SESSION_ID, &connectType, peerIp,
+        sizeof(peerIp), &authPort);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = ClientGetCoapConnInfoBySessionId(sessionId, &connectType, nullptr, sizeof(peerIp), &authPort);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = ClientGetCoapConnInfoBySessionId(sessionId, &connectType, peerIp, 0, &authPort);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ClientGetCoapConnInfoBySessionId(TRANS_TEST_SESSION_ID, &connectType, peerIp,
+        sizeof(peerIp), &authPort);
+    EXPECT_EQ(ret, SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND);
+
+    /* output buffer shorter than the stored ip string */
+    ret = ClientGetCoapConnInfoBySessionId(sessionId, &connectType, peerIp, 2, &authPort);
+    EXPECT_EQ(ret, SOFTBUS_MEM_ERR);
+
+    ret = ClientDeleteSession(sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, g_sessionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: ClientGetCoapConnInfoBySessionIdTest002
+ * @tc.desc: test ClientGetCoapConnInfoBySessionId with NULL outputs and valid session
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerTest, ClientGetCoapConnInfoBySessionIdTest002, TestSize.Level1)
+{
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, g_pkgName,
+        g_sessionName, &g_sessionlistener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    int32_t sessionId = 0;
+    ret = ClientAddAuthSession(g_sessionName, &sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientSetCoapConnInfoBySessionId(sessionId, TRANS_TEST_PEER_IP, TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    char peerIp[IP_LEN] = { 0 };
+    int32_t authPort = 0;
+    int32_t connectType = 0;
+    /* optional outputs cannot be NULL */
+    ret = ClientGetCoapConnInfoBySessionId(sessionId, nullptr, peerIp, sizeof(peerIp), &authPort);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+    ret = ClientGetCoapConnInfoBySessionId(sessionId, &connectType, peerIp, sizeof(peerIp), nullptr);
+    EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+
+    ret = ClientGetCoapConnInfoBySessionId(sessionId, &connectType, peerIp, sizeof(peerIp), &authPort);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_STREQ(peerIp, TRANS_TEST_PEER_IP);
+    EXPECT_EQ(authPort, TRANS_TEST_AUTH_PORT);
+    EXPECT_EQ(connectType, 0);
+
+    ret = ClientDeleteSession(sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, g_sessionName);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+}
+
+/*
+ * @tc.name: ClientEnableSessionConnectTypeTest001
+ * @tc.desc: test FillSessionFromChannel copies connectType from ChannelInfo into SessionInfo
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(TransClientSessionManagerTest, ClientEnableSessionConnectTypeTest001, TestSize.Level1)
+{
+    ChannelInfo *channel = reinterpret_cast<ChannelInfo *>(SoftBusCalloc(sizeof(ChannelInfo)));
+    ASSERT_TRUE(channel != nullptr);
+    uint64_t timestamp = 0;
+    int32_t ret = ClientAddSessionServer(SEC_TYPE_PLAINTEXT, g_pkgName,
+        g_sessionName, &g_sessionlistener, &timestamp);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    channel->channelId = 0;
+    channel->channelType = CHANNEL_TYPE_AUTH;
+    channel->connectType = CONNECT_TCP;
+    int32_t sessionId = 0;
+    ret = ClientAddAuthSession(g_sessionName, &sessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    char peerDeviceId[DEVICE_ID_SIZE_MAX] = { 0 };
+    ret = strcpy_s(peerDeviceId, DEVICE_ID_SIZE_MAX, g_deviceId);
+    EXPECT_EQ(ret, EOK);
+    channel->peerDeviceId = peerDeviceId;
+    int32_t newSessionId = 0;
+    ret = ClientEnableSessionByChannelId(channel, &newSessionId);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(sessionId, newSessionId);
+
+    char peerIp[IP_LEN] = { 0 };
+    int32_t authPort = 0;
+    int32_t connectType = 0;
+    ret = ClientGetCoapConnInfoBySessionId(newSessionId, &connectType, peerIp, sizeof(peerIp), &authPort);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+    EXPECT_EQ(connectType, CONNECT_TCP);
+
     ret = ClientDeleteSession(sessionId);
     EXPECT_EQ(ret, SOFTBUS_OK);
     ret = ClientDeleteSessionServer(SEC_TYPE_PLAINTEXT, g_sessionName);

@@ -66,6 +66,11 @@ void DiscCoapUpdateLocalIp(LinkStatus status, int32_t ifnameIdx);
 void DiscCoapUpdateDevName(void);
 void DiscCoapUpdateAccount(void);
 int32_t DiscCoapSendRsp(const DeviceInfo *deviceInfo, uint8_t bType, bool isRemoveShareCap);
+int32_t DiscCoapAddCapability(uint32_t capBitmapNum, const uint32_t inCapBitmap[]);
+int32_t DiscCoapRemoveCapability(uint32_t capBitmapNum, const uint32_t inCapBitmap[]);
+int32_t DiscCoapAddSdBroadcastCapability(void);
+int32_t DiscCoapRemoveSdBroadcastCapability(void);
+int32_t DiscCoapStopDiscoveryIfEmpty(void);
 
 #ifdef __cplusplus
 #if __cplusplus

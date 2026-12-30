@@ -20,11 +20,13 @@
 
 #include "anonymizer.h"
 #include "bus_center_server_proxy.h"
+#include "client_trans_session_manager.h"
 #include "common_list.h"
 #include "lnn_log.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_client_frame_manager.h"
 #include "softbus_adapter_thread.h"
+#include "softbus_conn_interface_struct.h"
 #include "softbus_def.h"
 #include "softbus_error_code.h"
 #include "softbus_feature_config.h"
@@ -978,12 +980,38 @@ int32_t UnregRangeCbForMsdpInner(const char *pkgName)
     return ret;
 }
 
+static void CoapSessionToWlanAddr(ConnectionAddr *target)
+{
+    if (target->type != CONNECTION_ADDR_SESSION_WITH_KEY) {
+        return;
+    }
+    char peerIp[IP_LEN] = { 0 };
+    int32_t authPort = 0;
+    int32_t connectType = 0;
+    int32_t ret = ClientGetCoapConnInfoBySessionId(target->info.session.sessionId, &connectType, peerIp,
+        sizeof(peerIp), &authPort);
+    if (ret != SOFTBUS_OK || connectType != CONNECT_TCP || !IsValidString(peerIp, IP_LEN - 1) ||
+        authPort <= 0 || authPort > UINT16_MAX) {
+        LNN_LOGI(LNN_STATE, "coap conn info invalid, fallback to session addr, sessionId=%{public}d",
+            target->info.session.sessionId);
+        return;
+    }
+    if (strcpy_s(target->info.ip.ip, sizeof(target->info.ip.ip), peerIp) != EOK) {
+        LNN_LOGE(LNN_STATE, "copy coap peer ip fail, sessionId=%{public}d", target->info.session.sessionId);
+        return;
+    }
+    target->info.ip.port = (uint16_t)authPort;
+    target->type = CONNECTION_ADDR_WLAN;
+    LNN_LOGI(LNN_STATE, "join by coap session, use peer ip, sessionId=%{public}d", target->info.session.sessionId);
+}
+
 int32_t JoinLNNInner(const char *pkgName, ConnectionAddr *target, OnJoinLNNResult cb, bool isForceJoin)
 {
     if (target == NULL) {
         LNN_LOGE(LNN_STATE, "target is null");
         return SOFTBUS_INVALID_PARAM;
     }
+    CoapSessionToWlanAddr(target);
     int32_t rc;
     if (!g_busCenterClient.isInit) {
         LNN_LOGE(LNN_STATE, "join lnn not init");

@@ -26,6 +26,9 @@
 class DiscCoapInterface {
 public:
     virtual int32_t NSTACKX_RegisterServiceDataV2(const struct NSTACKX_ServiceData *param, uint32_t cnt) = 0;
+    virtual int32_t DiscCoapRegisterCapability(uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[]) = 0;
+    virtual int32_t DiscCoapSetFilterCapability(uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[]) = 0;
+    virtual int32_t DiscCoapStopDiscovery(void) = 0;
     virtual int32_t LnnGetLocalNumInfo(InfoKey key, int32_t *info) = 0;
     virtual int32_t LnnGetLocalNum64Info(InfoKey key, int64_t *info) = 0;
     virtual int32_t LnnGetLocalStrInfo(InfoKey key, char *info, uint32_t len) = 0;
@@ -47,6 +50,11 @@ public:
 
     MOCK_METHOD(int32_t, NSTACKX_RegisterServiceDataV2,
         (const struct NSTACKX_ServiceData *param, uint32_t cnt), (override));
+    MOCK_METHOD(int32_t, DiscCoapRegisterCapability,
+        (uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[]), (override));
+    MOCK_METHOD(int32_t, DiscCoapSetFilterCapability,
+        (uint32_t capabilityBitmapNum, uint32_t capabilityBitmap[]), (override));
+    MOCK_METHOD(int32_t, DiscCoapStopDiscovery, (), (override));
     MOCK_METHOD(int32_t, LnnGetLocalNumInfo, (InfoKey key, int32_t *info), (override));
     MOCK_METHOD(int32_t, LnnGetLocalNum64Info, (InfoKey key, int64_t *info), (override));
     MOCK_METHOD(int32_t, LnnGetLocalStrInfo, (InfoKey key, char *info, uint32_t len), (override));

@@ -76,6 +76,7 @@ typedef int32_t (*ClientSetMultipathPolicyPackedFunc)(int32_t socket, const void
 typedef int32_t (*ClientCancelEncryptionFunc)(int32_t socket, const LinkMediumType type);
 typedef int32_t (*TransMultipathGetReserveChannelFunc)(int32_t sessionId, int32_t *channelId,
     int32_t *channelType, int32_t *routeType);
+typedef int32_t (*ClientSetCoapConnInfoBySessionIdPackedFunc)(int32_t sessionId, const char *peerIp, int32_t authPort);
 
 typedef struct TagClientOpenFuncList {
     CheckPackageNameFunc checkPackageName;
@@ -113,6 +114,7 @@ typedef struct TagClientOpenFuncList {
     ClientSetMultipathPolicyPackedFunc clientSetMultipathPolicy;
     ClientCancelEncryptionFunc clientCancelEncryption;
     TransMultipathGetReserveChannelFunc transMultipathGetReserveChannel;
+    ClientSetCoapConnInfoBySessionIdPackedFunc clientSetCoapConnInfoBySessionId;
 } ClientOpenFuncList;
 
 #ifdef __cplusplus

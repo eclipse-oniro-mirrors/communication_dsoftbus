@@ -21,11 +21,13 @@
 
 #include "client_bus_center_manager.h"
 #include "client_bus_center_manager_mock.h"
+#include "client_trans_session_manager.h"
 #include "common_list.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_common.h"
 #include "softbus_config_type.h"
 #include "softbus_error_code.h"
+#include "softbus_conn_interface_struct.h"
 
 #include "client_bus_center_manager.c"
 
@@ -185,6 +187,87 @@ HWTEST_F(ClientBusCentManagerTest, JOIN_LNN_INNER_Test_001, TestSize.Level1)
     target1.type = CONNECTION_ADDR_MAX;
     EXPECT_TRUE(JoinLNNInner(nullptr, &target1, nullptr, false) == SOFTBUS_OK);
     BusCenterClientDeinit();
+}
+
+/*
+ * @tc.name: COAP_SESSION_TO_WLAN_ADDR_Test_001
+ * @tc.desc: test CoapSessionToWlanAddr keeps the target unchanged for non session-with-key
+ *           type, unknown session and non TCP connect type
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientBusCentManagerTest, COAP_SESSION_TO_WLAN_ADDR_Test_001, TestSize.Level1)
+{
+    ConnectionAddr target;
+    (void)memset_s(&target, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
+
+    /* non session-with-key type: the target is not touched */
+    target.type = CONNECTION_ADDR_WLAN;
+    (void)strcpy_s(target.info.ip.ip, IP_STR_MAX_LEN, NODE1_IP);
+    target.info.ip.port = NODE1_PORT;
+    CoapSessionToWlanAddr(&target);
+    EXPECT_EQ(target.type, CONNECTION_ADDR_WLAN);
+    EXPECT_STREQ(target.info.ip.ip, NODE1_IP);
+    EXPECT_EQ(target.info.ip.port, NODE1_PORT);
+
+    /* session-with-key but the session does not exist */
+    ClientBusCenterManagerInterfaceMock busCentManagerMock;
+    EXPECT_CALL(busCentManagerMock, ClientGetCoapConnInfoBySessionId(NODE1_SESSION_ID, _, _, _, _))
+        .WillOnce(Return(SOFTBUS_TRANS_SESSION_INFO_NOT_FOUND));
+    target.type = CONNECTION_ADDR_SESSION_WITH_KEY;
+    target.info.session.sessionId = NODE1_SESSION_ID;
+    CoapSessionToWlanAddr(&target);
+    EXPECT_EQ(target.type, CONNECTION_ADDR_SESSION_WITH_KEY);
+}
+
+/*
+ * @tc.name: COAP_SESSION_TO_WLAN_ADDR_Test_002
+ * @tc.desc: test CoapSessionToWlanAddr keeps the target for non TCP link type, invalid peer ip
+ *           and invalid auth port, and converts the target to CONNECTION_ADDR_WLAN when the
+ *           coap info is valid
+ * @tc.type: FUNC
+ * @tc.level: Level1
+ * @tc.require:
+ */
+HWTEST_F(ClientBusCentManagerTest, COAP_SESSION_TO_WLAN_ADDR_Test_002, TestSize.Level1)
+{
+    ConnectionAddr target;
+    (void)memset_s(&target, sizeof(ConnectionAddr), 0, sizeof(ConnectionAddr));
+    target.type = CONNECTION_ADDR_SESSION_WITH_KEY;
+    target.info.session.sessionId = NODE1_SESSION_ID;
+
+    ClientBusCenterManagerInterfaceMock busCentManagerMock;
+    EXPECT_CALL(busCentManagerMock, ClientGetCoapConnInfoBySessionId(NODE1_SESSION_ID, _, _, _, _))
+        /* the channel link type of the session is not CONNECT_TCP */
+        .WillOnce(DoAll(SetArgPointee<1>(static_cast<int32_t>(CONNECT_BR)),
+            SetArrayArgument<2>(NODE1_IP, NODE1_IP + strlen(NODE1_IP) + 1),
+            SetArgPointee<4>(static_cast<int32_t>(NODE1_PORT)), Return(SOFTBUS_OK)))
+        /* the coap peer ip is invalid: the target is not converted */
+        .WillOnce(DoAll(SetArgPointee<1>(static_cast<int32_t>(CONNECT_TCP)),
+            SetArgPointee<4>(static_cast<int32_t>(NODE1_PORT)), Return(SOFTBUS_OK)))
+        /* the auth port is invalid: the target is not converted */
+        .WillOnce(DoAll(SetArgPointee<1>(static_cast<int32_t>(CONNECT_TCP)),
+            SetArrayArgument<2>(NODE1_IP, NODE1_IP + strlen(NODE1_IP) + 1),
+            SetArgPointee<4>(0), Return(SOFTBUS_OK)))
+        /* the coap info is valid: the target is converted to CONNECTION_ADDR_WLAN */
+        .WillOnce(DoAll(SetArgPointee<1>(static_cast<int32_t>(CONNECT_TCP)),
+            SetArrayArgument<2>(NODE1_IP, NODE1_IP + strlen(NODE1_IP) + 1),
+            SetArgPointee<4>(static_cast<int32_t>(NODE1_PORT)), Return(SOFTBUS_OK)));
+
+    CoapSessionToWlanAddr(&target);
+    EXPECT_EQ(target.type, CONNECTION_ADDR_SESSION_WITH_KEY);
+
+    CoapSessionToWlanAddr(&target);
+    EXPECT_EQ(target.type, CONNECTION_ADDR_SESSION_WITH_KEY);
+
+    CoapSessionToWlanAddr(&target);
+    EXPECT_EQ(target.type, CONNECTION_ADDR_SESSION_WITH_KEY);
+
+    CoapSessionToWlanAddr(&target);
+    EXPECT_EQ(target.type, CONNECTION_ADDR_WLAN);
+    EXPECT_STREQ(target.info.ip.ip, NODE1_IP);
+    EXPECT_EQ(target.info.ip.port, NODE1_PORT);
 }
 
 /*
