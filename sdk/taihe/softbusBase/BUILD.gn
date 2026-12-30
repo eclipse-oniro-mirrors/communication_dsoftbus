@@ -1,4 +1,4 @@
-# Copyright (c) 2022 Huawei Device Co., Ltd.
+# Copyright (c) 2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -14,7 +14,7 @@
 import("//build/ohos.gni")
 import("//build/ohos/taihe_idl/taihe.gni")
 import("//build/config/components/ets_frontend/ets2abc_config.gni")
-import("//foundation/communication/dsoftbus/dsoftbus.gni")
+import("../../../dsoftbus.gni")
 
 subsystem_name = "communication"
 part_name = "dsoftbus"
@@ -49,6 +49,8 @@ taihe_shared_library("softbusbase_taihe_native") {
       "common/include",
       "include",
       "${dsoftbus_root_path}/interfaces/kits/common",
+      "${dsoftbus_root_path}/interfaces/kits/transport",
+      "${dsoftbus_root_path}/sdk/napi/softbusBase/include",
     ]
     sources += [
       "src/ani_constructor.cpp",

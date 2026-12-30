@@ -232,6 +232,38 @@ static bool CheckSameAccount(const NegotiateMessage &msg, const std::string &rem
     return ret;
 }
 
+bool AuthNegotiateChannel::ShouldDropDiffAccountMessage(const std::string &macDeviceId,
+    const std::string &authDeviceId)
+{
+    return !authDeviceId.empty() && !macDeviceId.empty() && macDeviceId != authDeviceId;
+}
+
+bool AuthNegotiateChannel::DispatchAuthMessage(const NegotiateMessage &msg, AuthHandle handle,
+    const std::shared_ptr<AuthNegotiateChannel> &channel, const std::string &remoteDeviceId)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "msgType=%{public}s", msg.MessageTypeToString().c_str());
+    if (msg.GetMessageType() == NegotiateMessageType::CMD_DETECT_LINK_REQ) {
+        std::thread(AuthNegotiateChannel::ProcessDetectLinkRequest, channel).detach();
+        return true;
+    } else if (msg.GetMessageType() == NegotiateMessageType::CMD_DETECT_LINK_RSP) {
+        std::thread(AuthNegotiateChannel::ProcessDetectLinkResponse, handle, msg).detach();
+        return true;
+    } else if (static_cast<int>(msg.GetMessageType()) ==
+            static_cast<int>(LegacyCommandType::CMD_GC_WIFI_CONFIG_CHANGED) ||
+        msg.GetLegacyP2pCommandType() == LegacyCommandType::CMD_GC_WIFI_CONFIG_CHANGED) {
+        CONN_LOGI(CONN_WIFI_DIRECT, "do not process %{public}d", static_cast<int>(msg.GetMessageType()));
+        return true;
+    } else if (msg.GetMessageType() == NegotiateMessageType::CMD_REFRESH_AUTH_HANDLE) {
+        LinkManager::GetInstance().RefreshAuthHandle(remoteDeviceId, channel);
+        return true;
+    } else if (msg.GetMessageType() == NegotiateMessageType::CMD_DBAC_SYNC_DATA) {
+        auto extraData = msg.GetExtraData();
+        AuthNegotiateChannel::SyncDBACData(extraData);
+        return true;
+    }
+    return false;
+}
+
 static void OnAuthDataReceived(AuthHandle handle, const AuthTransData *data)
 {
     CONN_CHECK_AND_RETURN_LOGW(data != nullptr, CONN_WIFI_DIRECT, "invalid param, data is null");
@@ -257,28 +289,16 @@ static void OnAuthDataReceived(AuthHandle handle, const AuthTransData *data)
     if (!sameAccount) {
         CONN_LOGI(CONN_WIFI_DIRECT, "diff account, use remote mac as device id");
         remoteDeviceId = msg.GetLinkInfo().GetRemoteBaseMac();
+        auto authDeviceId = channel->GetRemoteDeviceId();
+        auto macDeviceId = WifiDirectUtils::RemoteMacToDeviceId(remoteDeviceId);
+        bool shouldDrop = AuthNegotiateChannel::ShouldDropDiffAccountMessage(macDeviceId, authDeviceId);
+        CONN_CHECK_AND_RETURN_LOGE(shouldDrop == false, CONN_WIFI_DIRECT,
+            "remote mac=%{public}s does not belong to auth device=%{public}s drop",
+            WifiDirectAnonymizeMac(remoteDeviceId).c_str(), WifiDirectAnonymizeDeviceId(authDeviceId).c_str());
     }
 
-    CONN_LOGI(CONN_WIFI_DIRECT, "msgType=%{public}s", msg.MessageTypeToString().c_str());
-    if (msg.GetMessageType() == NegotiateMessageType::CMD_DETECT_LINK_REQ) {
-        std::thread(AuthNegotiateChannel::ProcessDetectLinkRequest, channel).detach();
-        return;
-    } else if (msg.GetMessageType() == NegotiateMessageType::CMD_DETECT_LINK_RSP) {
-        std::thread(AuthNegotiateChannel::ProcessDetectLinkResponse, handle, msg).detach();
-        return;
-    } else if (static_cast<int>(msg.GetMessageType()) ==
-            static_cast<int>(LegacyCommandType::CMD_GC_WIFI_CONFIG_CHANGED) ||
-        msg.GetLegacyP2pCommandType() == LegacyCommandType::CMD_GC_WIFI_CONFIG_CHANGED) {
-        CONN_LOGI(CONN_WIFI_DIRECT, "do not process %{public}d", static_cast<int>(msg.GetMessageType()));
-        return;
-    } else if (msg.GetMessageType() == NegotiateMessageType::CMD_REFRESH_AUTH_HANDLE) {
-        LinkManager::GetInstance().RefreshAuthHandle(remoteDeviceId, channel);
-        return;
-    } else if (msg.GetMessageType() == NegotiateMessageType::CMD_DBAC_SYNC_DATA) {
-        auto extraData = msg.GetExtraData();
-        AuthNegotiateChannel::SyncDBACData(extraData);
-        return;
-    }
+    bool dispatched = AuthNegotiateChannel::DispatchAuthMessage(msg, handle, channel, remoteDeviceId);
+    CONN_CHECK_AND_RETURN_LOGE(dispatched == false, CONN_WIFI_DIRECT, "dispatch auth message handled, return");
 
     msg.SetRemoteDeviceId(remoteDeviceId);
     NegotiateCommand command(msg, channel);

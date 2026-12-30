@@ -29,8 +29,10 @@
 #include "kits/c/wifi_device.h"
 
 #include "channel/proxy_negotiate_channel.h"
+#include "channel/auth_negotiate_channel.h"
 #include "channel/dummy_negotiate_channel.h"
 #include "command/command_factory.h"
+#include "command/negotiate_command.h"
 #include "data/interface_manager.h"
 #include "data/link_manager.h"
 #include "wifi_direct_scheduler.h"
@@ -1491,5 +1493,150 @@ HWTEST_F(P2pV1ProcessorTest, ConnectGroupInvalidConfigTest, TestSize.Level1)
     msg.SetLegacyP2pGroupConfig("");
     ret = processor.ConnectGroup(msg, channel);
     EXPECT_EQ(ret, SOFTBUS_INVALID_PARAM);
+}
+
+/*
+ * @tc.name: ProcessAuthHandShakeRequest_GcIpMismatch_IgnoreOverwrite
+ * @tc.desc: when local leased gc ip mismatches the gc ip in handshake request, remote ipv4 must NOT be overwritten
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pV1ProcessorTest, ProcessAuthHandShakeRequest_GcIpMismatch_IgnoreOverwrite, TestSize.Level1)
+{
+    WifiDirectInterfaceMock mock;
+    InjectCommonMock(mock);
+    auto remoteDeviceId = context_.Get(TestContextKey::REMOTE_UUID, std::string(""));
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().ProcessIfAbsent(InnerLink::LinkType::P2P, remoteDeviceId, [](InnerLink &link) {
+        link.SetState(InnerLink::LinkState::CONNECTED);
+        link.SetRemoteIpv4("192.168.49.3");
+    });
+
+    P2pV1Processor processor(remoteDeviceId);
+    NegotiateMessage msg;
+    msg.SetLegacyP2pGcIp("10.0.0.5");
+    AuthHandle handle = { .authId = 100, .type = AUTH_LINK_TYPE_WIFI };
+    auto channel = std::make_shared<AuthNegotiateChannel>(handle);
+    auto command = std::make_shared<NegotiateCommand>(msg, channel);
+
+    auto ret = processor.ProcessAuthHandShakeRequest(command);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    std::string remoteIpv4;
+    LinkManager::GetInstance().ProcessIfPresent(
+        InnerLink::LinkType::P2P, remoteDeviceId, [&remoteIpv4](InnerLink &link) {
+            remoteIpv4 = link.GetRemoteIpv4();
+        });
+    EXPECT_EQ(remoteIpv4, "192.168.49.3");
+
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+}
+
+/*
+ * @tc.name: ProcessAuthHandShakeRequest_GcIpMatch_UpdateIp
+ * @tc.desc: when local gc ip equals the gc ip in handshake request, remote ipv4 is (re)set to the same value
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pV1ProcessorTest, ProcessAuthHandShakeRequest_GcIpMatch_UpdateIp, TestSize.Level1)
+{
+    WifiDirectInterfaceMock mock;
+    InjectCommonMock(mock);
+    auto remoteDeviceId = context_.Get(TestContextKey::REMOTE_UUID, std::string(""));
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().ProcessIfAbsent(InnerLink::LinkType::P2P, remoteDeviceId, [](InnerLink &link) {
+        link.SetState(InnerLink::LinkState::CONNECTED);
+        link.SetRemoteIpv4("10.0.0.5");
+    });
+
+    P2pV1Processor processor(remoteDeviceId);
+    NegotiateMessage msg;
+    msg.SetLegacyP2pGcIp("10.0.0.5");
+    AuthHandle handle = { .authId = 100, .type = AUTH_LINK_TYPE_WIFI };
+    auto channel = std::make_shared<AuthNegotiateChannel>(handle);
+    auto command = std::make_shared<NegotiateCommand>(msg, channel);
+
+    auto ret = processor.ProcessAuthHandShakeRequest(command);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    std::string remoteIpv4;
+    LinkManager::GetInstance().ProcessIfPresent(
+        InnerLink::LinkType::P2P, remoteDeviceId, [&remoteIpv4](InnerLink &link) {
+            remoteIpv4 = link.GetRemoteIpv4();
+        });
+    EXPECT_EQ(remoteIpv4, "10.0.0.5");
+
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+}
+
+/*
+ * @tc.name: ProcessAuthHandShakeRequest_LocalGcIpEmpty_UpdateIp
+ * @tc.desc: when local gc ip is empty, remote ipv4 is set to the gc ip from handshake request
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pV1ProcessorTest, ProcessAuthHandShakeRequest_LocalGcIpEmpty_UpdateIp, TestSize.Level1)
+{
+    WifiDirectInterfaceMock mock;
+    InjectCommonMock(mock);
+    auto remoteDeviceId = context_.Get(TestContextKey::REMOTE_UUID, std::string(""));
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().ProcessIfAbsent(InnerLink::LinkType::P2P, remoteDeviceId, [](InnerLink &link) {
+        link.SetState(InnerLink::LinkState::CONNECTED);
+        link.SetRemoteIpv4("");
+    });
+
+    P2pV1Processor processor(remoteDeviceId);
+    NegotiateMessage msg;
+    msg.SetLegacyP2pGcIp("10.0.0.5");
+    AuthHandle handle = { .authId = 100, .type = AUTH_LINK_TYPE_WIFI };
+    auto channel = std::make_shared<AuthNegotiateChannel>(handle);
+    auto command = std::make_shared<NegotiateCommand>(msg, channel);
+
+    auto ret = processor.ProcessAuthHandShakeRequest(command);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    std::string remoteIpv4;
+    LinkManager::GetInstance().ProcessIfPresent(
+        InnerLink::LinkType::P2P, remoteDeviceId, [&remoteIpv4](InnerLink &link) {
+            remoteIpv4 = link.GetRemoteIpv4();
+        });
+    EXPECT_EQ(remoteIpv4, "10.0.0.5");
+
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+}
+
+/*
+ * @tc.name: ProcessAuthHandShakeRequest_GcIpEmpty_SkipUpdate
+ * @tc.desc: when gc ip in handshake request is empty, remote ipv4 is not touched
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pV1ProcessorTest, ProcessAuthHandShakeRequest_GcIpEmpty_SkipUpdate, TestSize.Level1)
+{
+    WifiDirectInterfaceMock mock;
+    InjectCommonMock(mock);
+    auto remoteDeviceId = context_.Get(TestContextKey::REMOTE_UUID, std::string(""));
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
+    LinkManager::GetInstance().ProcessIfAbsent(InnerLink::LinkType::P2P, remoteDeviceId, [](InnerLink &link) {
+        link.SetState(InnerLink::LinkState::CONNECTED);
+        link.SetRemoteIpv4("192.168.49.3");
+    });
+
+    P2pV1Processor processor(remoteDeviceId);
+    NegotiateMessage msg;
+    AuthHandle handle = { .authId = 100, .type = AUTH_LINK_TYPE_WIFI };
+    auto channel = std::make_shared<AuthNegotiateChannel>(handle);
+    auto command = std::make_shared<NegotiateCommand>(msg, channel);
+
+    auto ret = processor.ProcessAuthHandShakeRequest(command);
+    EXPECT_EQ(ret, SOFTBUS_OK);
+
+    std::string remoteIpv4;
+    LinkManager::GetInstance().ProcessIfPresent(InnerLink::LinkType::P2P, remoteDeviceId,
+        [&remoteIpv4](InnerLink &link) { remoteIpv4 = link.GetRemoteIpv4(); });
+    EXPECT_EQ(remoteIpv4, "192.168.49.3");
+
+    LinkManager::GetInstance().RemoveLinks(InnerLink::LinkType::P2P);
 }
 } // namespace OHOS::SoftBus

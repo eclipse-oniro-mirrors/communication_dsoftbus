@@ -63,14 +63,22 @@ public:
                 return;
             }
             std::lock_guard commandLock(commandLock_);
+            if (commandList_.size() >= MAX_PENDING_COMMAND_COUNT) {
+                CONN_LOGE(CONN_WIFI_DIRECT, "pending command list is full, drop commandId=%{public}u", command.GetId());
+                return;
+            }
             CONN_LOGI(CONN_WIFI_DIRECT, "push command to list, commandId=%{public}u", command.GetId());
             commandList_.push_back(std::make_shared<Command>(command));
             return;
         }
 
         if (executorManager_.Size() == MAX_EXECUTOR) {
-            CONN_LOGI(CONN_WIFI_DIRECT, "push command to list, commandId=%{public}u", command.GetId());
             std::lock_guard commandLock(commandLock_);
+            if (commandList_.size() >= MAX_PENDING_COMMAND_COUNT) {
+                CONN_LOGE(CONN_WIFI_DIRECT, "pending command list is full, drop commandId=%{public}u", command.GetId());
+                return;
+            }
+            CONN_LOGI(CONN_WIFI_DIRECT, "push command to list, commandId=%{public}u", command.GetId());
             commandList_.push_back(std::make_shared<Command>(command));
             return;
         }
@@ -171,6 +179,7 @@ protected:
     static void DumpNegotiateChannel(const WifiDirectNegotiateChannel &channel);
 
     static constexpr int MAX_EXECUTOR = 8;
+    static constexpr size_t MAX_PENDING_COMMAND_COUNT = 512;
     std::recursive_mutex executorLock_;
     WifiDirectExecutorManager executorManager_;
     std::recursive_mutex commandLock_;
