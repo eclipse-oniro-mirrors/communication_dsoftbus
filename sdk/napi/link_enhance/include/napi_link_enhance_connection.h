@@ -41,7 +41,7 @@ public:
         : deviceId_(deviceId), name_(name) { }
 
     explicit NapiLinkEnhanceConnection(const std::string &deviceId, const std::string &name, const int32_t handle)
-        : deviceId_(deviceId), name_(name), handle_(handle) { }
+        : deviceId_(deviceId), name_(name), handle_(handle), connectHandles_({ (uint32_t)handle }) { }
     ~NapiLinkEnhanceConnection() = default;
     
     static std::vector<NapiLinkEnhanceConnection *> connectionList_;
@@ -58,6 +58,7 @@ public:
     std::string deviceId_ = "";
     std::string name_ = "";
     uint32_t handle_ = 0;
+    std::vector<uint32_t> connectHandles_ = {};
     enum ConnectionState state_ = ConnectionState::STATE_BASE;
 private:
     std::recursive_timed_mutex lock_;

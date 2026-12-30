@@ -32,6 +32,32 @@ thread_local napi_ref NapiLinkEnhanceConnection::consRef_ = nullptr;
 std::vector<NapiLinkEnhanceConnection *> NapiLinkEnhanceConnection::connectionList_;
 std::mutex NapiLinkEnhanceConnection::connectionListMutex_;
 
+static void DisconnectAllHandles(NapiLinkEnhanceConnection *connection)
+{
+    if (connection == nullptr) {
+        COMM_LOGE(COMM_SDK, "connection is null, no handle to release");
+        return;
+    }
+    for (uint32_t handle : connection->connectHandles_) {
+        int32_t ret = GeneralDisconnect(handle);
+        if (ret != SOFTBUS_OK) {
+            COMM_LOGW(COMM_SDK, "disconnect handle fail, handle=%{public}u, ret=%{public}d", handle, ret);
+        }
+    }
+    connection->connectHandles_.clear();
+}
+
+static void EraseHandleFromLedger(NapiLinkEnhanceConnection *connection)
+{
+    for (auto handleIter = connection->connectHandles_.begin();
+        handleIter != connection->connectHandles_.end(); ++handleIter) {
+        if (*handleIter == connection->handle_) {
+            connection->connectHandles_.erase(handleIter);
+            break;
+        }
+    }
+}
+
 static napi_status CheckCreateConnectionParams(napi_env env, napi_callback_info info, napi_value &outResult)
 {
     size_t argc = ARGS_SIZE_THREE;
@@ -133,7 +159,7 @@ void NapiLinkEnhanceConnection::ReleaseConnectionResource(napi_env env, NapiLink
     }
     std::lock_guard<std::mutex> guard(connectionListMutex_);
     for (auto iter = connectionList_.begin(); iter != connectionList_.end(); ++iter) {
-        if ((*iter)->handle_ == connection->handle_) {
+        if (*iter == connection) {
             COMM_LOGI(COMM_SDK, "erase connection, handle=%{public}u", connection->handle_);
             connectionList_.erase(iter);
             break;
@@ -176,7 +202,7 @@ napi_value NapiLinkEnhanceConnection::Constructor(napi_env env, napi_callback_in
             NapiLinkEnhanceConnection *connection = static_cast<NapiLinkEnhanceConnection *>(data);
             if (connection) {
                 ReleaseConnectionResource(env, connection);
-                (void)GeneralDisconnect(connection->handle_);
+                DisconnectAllHandles(connection);
                 delete connection;
             }
         },
@@ -311,6 +337,7 @@ napi_value NapiLinkEnhanceConnection::Connect(napi_env env, napi_callback_info i
         return NapiGetUndefinedRet(env);
     }
     connection->handle_ = (uint32_t)handle;
+    connection->connectHandles_.push_back((uint32_t)handle);
     connection->state_ = ConnectionState::STATE_CONNECTING;
     COMM_LOGI(COMM_SDK, "connect handle=%{public}u", handle);
     return NapiGetUndefinedRet(env);
@@ -333,11 +360,15 @@ napi_value NapiLinkEnhanceConnection::Disconnect(napi_env env, napi_callback_inf
     }
     std::lock_guard<std::mutex> guard(connectionListMutex_);
     for (auto iter = connectionList_.begin(); iter != connectionList_.end(); ++iter) {
-        if ((*iter)->handle_ == connection->handle_) {
+        if (*iter == connection) {
             COMM_LOGI(COMM_SDK, "disconnect conn, handle=%{public}u", connection->handle_);
-            int32_t errCode = ConvertToJsErrcode(GeneralDisconnect(connection->handle_));
+            int32_t ret = GeneralDisconnect(connection->handle_);
+            int32_t errCode = ConvertToJsErrcode(ret);
             if (errCode == LINK_ENHANCE_PERMISSION_DENIED) {
                 HandleSyncErr(env, errCode);
+            }
+            if (ret == SOFTBUS_OK) {
+                EraseHandleFromLedger(connection);
             }
             connectionList_.erase(iter);
             break;
@@ -371,7 +402,7 @@ napi_value NapiLinkEnhanceConnection::Close(napi_env env, napi_callback_info inf
     connection->isEnableDisconnect_ = false;
     connection->lock_.unlock();
     ReleaseConnectionResource(env, connection);
-    (void)GeneralDisconnect(connection->handle_);
+    DisconnectAllHandles(connection);
     return NapiGetUndefinedRet(env);
 }
 
