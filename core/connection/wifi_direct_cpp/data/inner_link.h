@@ -184,7 +184,6 @@ public:
     static std::string ToString(InnerLink::LinkState state);
 
 private:
-    void StopAuthListening(ListenerModule listenerModuleId, bool hasAnotherUsed);
     void AddId(int linkId, uint32_t requestId, int pid, bool isVirtualLink);
     std::map<int, std::shared_ptr<LinkIdStruct>> linkIds_;
     std::shared_ptr<NegotiateChannel> channel_;
