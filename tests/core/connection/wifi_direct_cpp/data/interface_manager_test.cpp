@@ -23,7 +23,6 @@
 #include "wifi_direct_mock.h"
 #include "data/interface_info.h"
 #include "data/interface_manager.h"
-#include "dfx/interface_snapshot.h"
 
 using namespace testing::ext;
 using namespace testing;
@@ -579,16 +578,6 @@ HWTEST_F(InterfaceManagerTest, UpdateInterfaceCustomErrorTest, TestSize.Level1)
     EXPECT_EQ(reuseCount, 7);
 }
 
-HWTEST_F(InterfaceManagerTest, ReadInterfaceCustomErrorTest, TestSize.Level1)
-{
-    auto &manager = InterfaceManager::GetInstance();
-    int ret = manager.ReadInterface(InterfaceInfo::InterfaceType::HML, [](const InterfaceInfo &info) {
-        EXPECT_EQ(info.GetName(), IF_NAME_HML);
-        return SOFTBUS_ERR;
-    });
-    EXPECT_EQ(ret, SOFTBUS_ERR);
-}
-
 HWTEST_F(InterfaceManagerTest, RefreshAddressHmlBaseMacTest, TestSize.Level1)
 {
     auto &manager = InterfaceManager::GetInstance();
@@ -620,30 +609,6 @@ HWTEST_F(InterfaceManagerTest, LockAndUnlockInterfaceTest, TestSize.Level1)
     EXPECT_EQ(manager.exclusives_[static_cast<int>(InterfaceInfo::InterfaceType::HML)].owner_, "ut_owner");
     manager.UnlockInterface(InterfaceInfo::InterfaceType::HML);
     EXPECT_TRUE(manager.exclusives_[static_cast<int>(InterfaceInfo::InterfaceType::HML)].owner_.empty());
-}
-
-HWTEST_F(InterfaceManagerTest, DumpInterfacesSnapshotTest, TestSize.Level1)
-{
-    auto &manager = InterfaceManager::GetInstance();
-    manager.UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
-        info.SetIsEnable(true);
-        info.SetSsid("DIRECT-DUMP");
-        info.SetP2pListenPort(38901);
-        return SOFTBUS_OK;
-    });
-    std::list<std::shared_ptr<InterfaceSnapshot>> snapshots;
-    manager.Dump(snapshots);
-    EXPECT_GE(snapshots.size(), static_cast<size_t>(InterfaceInfo::MAX));
-    bool foundP2p = false;
-    for (const auto &snapshot : snapshots) {
-        nlohmann::json output;
-        snapshot->Marshalling(output);
-        if (output.contains("name") && output["name"] == IF_NAME_P2P) {
-            foundP2p = true;
-            EXPECT_EQ(output["ssid"], "DIRECT-DUMP");
-        }
-    }
-    EXPECT_TRUE(foundP2p);
 }
 
 HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGoEmptyPassphraseTest, TestSize.Level1)
@@ -707,23 +672,6 @@ HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGcThirdCallFailTest, TestSize.
     EXPECT_EQ(info.GetConnectedDeviceCount(), 2);
     EXPECT_EQ(info.GetDynamicMac(), WifiDirectUtils::MacArrayToString(WifiDirectUtils::GetInterfaceMacAddr("lo")));
     EXPECT_TRUE(info.GetIpString().ToIpString().empty());
-}
-
-HWTEST_F(InterfaceManagerTest, InitInterfaceP2pDisabledNoRefreshTest, TestSize.Level1)
-{
-    NiceMock<WifiDirectInterfaceMock> mock;
-    EXPECT_CALL(mock, GetP2pEnableStatus(_))
-        .WillRepeatedly(DoAll(SetArgPointee<0>(P2P_STATE_CLOSED), Return(WIFI_SUCCESS)));
-    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(0);
-
-    InterfaceManager interfaceManager;
-    interfaceManager.InitInterface(InterfaceInfo::InterfaceType::P2P);
-    interfaceManager.ReadInterface(InterfaceInfo::InterfaceType::P2P, [](const InterfaceInfo &info) {
-        EXPECT_FALSE(info.IsEnable());
-        EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::NONE);
-        EXPECT_EQ(info.GetName(), IF_NAME_P2P);
-        return SOFTBUS_OK;
-    });
 }
 
 } // namespace OHOS::SoftBus

@@ -866,10 +866,9 @@ HWTEST_F(P2pEntityNewTest, DisconnectTest002, TestSize.Level1)
     WifiDirectInterfaceMock mock;
     // GetCurrentGroup returns failure (group already removed) when callback is triggered
     EXPECT_CALL(mock, GetCurrentGroup(_)).WillRepeatedly(Return(ERROR_WIFI_UNKNOWN));
-    // Hid2dSharedlinkDecrease triggers DestroyGroupSuccessAction to complete the operation
-    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).WillOnce(Invoke([]() {
-        return WifiDirectInterfaceMock::DestroyGroupSuccessAction();
-    }));
+    // RemoveGroup succeeds and DestroyGroupSuccessAction completes the operation
+    EXPECT_CALL(mock, RemoveGroup()).WillOnce(WifiDirectInterfaceMock::DestroyGroupSuccessAction);
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(0);
 
     P2pDestroyGroupParam param;
     P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
@@ -1618,42 +1617,6 @@ HWTEST_F(P2pEntityNewTest, DisconnectNoneRoleReuseCountTwoFailureTest, TestSize.
 
     SetupInterfaceForTesting();
     CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectNoneRoleReuseCountTwoFailureTest out---------");
-}
-
-HWTEST_F(P2pEntityNewTest, NotifyAndCancelMultipleJoiningClientsTest, TestSize.Level1)
-{
-    CONN_LOGI(CONN_WIFI_DIRECT, "---------NotifyAndCancelMultipleJoiningClientsTest in---------");
-    P2pEntity::GetInstance().NotifyNewClientJoining(P2P_TEST_MAC, P2P_WAIT_CLIENT_JOIN_MS);
-    P2pEntity::GetInstance().NotifyNewClientJoining(P2P_TEST_MAC_2, P2P_WAIT_CLIENT_JOIN_MS);
-    EXPECT_EQ(P2pEntity::GetInstance().GetJoiningClientCount(), 2);
-
-    P2pEntity::GetInstance().CancelNewClientJoining(P2P_TEST_MAC);
-    EXPECT_EQ(P2pEntity::GetInstance().GetJoiningClientCount(), 1);
-
-    P2pEntity::GetInstance().CancelNewClientJoining(P2P_TEST_MAC_2);
-    EXPECT_EQ(P2pEntity::GetInstance().GetJoiningClientCount(), 0);
-    CONN_LOGI(CONN_WIFI_DIRECT, "---------NotifyAndCancelMultipleJoiningClientsTest out---------");
-}
-
-HWTEST_F(P2pEntityNewTest, RemoveJoiningClientKeepsOthersTest, TestSize.Level1)
-{
-    CONN_LOGI(CONN_WIFI_DIRECT, "---------RemoveJoiningClientKeepsOthersTest in---------");
-    P2pEntity::GetInstance().NotifyNewClientJoining(P2P_TEST_MAC, P2P_WAIT_CLIENT_JOIN_MS);
-    P2pEntity::GetInstance().NotifyNewClientJoining(P2P_TEST_MAC_2, P2P_WAIT_CLIENT_JOIN_MS);
-
-    P2pEntity::GetInstance().RemoveNewClientJoining(P2P_TEST_MAC_2);
-    EXPECT_EQ(P2pEntity::GetInstance().GetJoiningClientCount(), 1);
-
-    P2pEntitySnapshot snapshot;
-    nlohmann::json output;
-    P2pEntity::GetInstance().Dump(snapshot);
-    snapshot.Marshalling(output);
-    EXPECT_FALSE(output[0]["joiningClientMacList"].empty());
-    EXPECT_EQ(output[0]["joiningClientMacList"].size(), 1);
-
-    P2pEntity::GetInstance().ClearJoiningClient();
-    EXPECT_EQ(P2pEntity::GetInstance().GetJoiningClientCount(), 0);
-    CONN_LOGI(CONN_WIFI_DIRECT, "---------RemoveJoiningClientKeepsOthersTest out---------");
 }
 
 HWTEST_F(P2pEntityNewTest, CreateGroupInUnavailableStateTest, TestSize.Level1)

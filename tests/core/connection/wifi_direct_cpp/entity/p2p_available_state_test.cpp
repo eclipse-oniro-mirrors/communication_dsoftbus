@@ -161,5 +161,7 @@ HWTEST_F(P2pAvailableStateTest, OnP2pConnectionChangeEvent004, TestSize.Level1)
             return SOFTBUS_OK;
         });
     EXPECT_EQ(reuseCount, 0);
+
+    P2pEntity::GetInstance().ChangeState(P2pAvailableState::Instance(), nullptr);
 }
 }
