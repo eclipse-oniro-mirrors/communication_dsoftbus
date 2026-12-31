@@ -30,5 +30,9 @@ group("fuzztest") {
       "wifidirectprotocol_fuzzer:WifiDirectProtocolFuzzTest",
     ]
   }
-  deps += [ "conngeneralconnection_fuzzer:ConnGeneralConnectionFuzzTest" ]
+  deps += [
+    "conngeneralconnection_fuzzer:ConnGeneralConnectionFuzzTest",
+    "generalclientconnection_fuzzer:GeneralClientConnectionFuzzTest",
+    "generalconnectionserverproxy_fuzzer:GeneralConnectionServerProxyFuzzTest",
+  ]
 }
