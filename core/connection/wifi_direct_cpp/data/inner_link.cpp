@@ -73,17 +73,16 @@ void InnerLink::StopAuthListening(ListenerModule listenerModuleId, bool hasAnoth
 {
     if (GetLinkType() == LinkType::HML) {
         AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_ENHANCED_P2P, listenerModuleId);
-        return;
+    } else {
+        if (!hasAnotherUsed) {
+            AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_P2P, listenerModuleId);
+            InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
+                interface.SetP2pListenPort(0);
+                interface.SetP2pListenModule(-1);
+                return SOFTBUS_OK;
+            });
+        }
     }
-    if (hasAnotherUsed) {
-        return;
-    }
-    AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_P2P, listenerModuleId);
-    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
-        interface.SetP2pListenPort(0);
-        interface.SetP2pListenModule(-1);
-        return SOFTBUS_OK;
-    });
 }
 
 SOFTBUS_DEFAULT_USED_EXPORT InnerLink::LinkType InnerLink::GetLinkType() const
