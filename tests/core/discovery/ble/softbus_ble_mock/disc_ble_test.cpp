@@ -2469,4 +2469,347 @@ HWTEST_F(DiscBleTest, ScanListenerIdMismatch001, TestSize.Level1)
     BleMock::WaitForBleMockSafeDestruction();
     DISC_LOGI(DISC_TEST, "ScanListenerIdMismatch001 end ----");
 }
+
+/*
+ * @tc.name: RemoveTimeoutExistKey001
+ * @tc.desc: inject the same con packet twice so that the second AddRecvMessage hits the
+ *           existing key and RemoveTimeout removes the pending timeout message
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, RemoveTimeoutExistKey001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "RemoveTimeoutExistKey001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    PublishOption option = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->StartScan(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    // the second packet has the same hash key, so the recv message already exists
+    // and RemoveTimeout is called with an existing key before the new timeout starts
+    BleMock::InjectActiveConPacket();
+    BleMock::InjectActiveConPacket();
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "RemoveTimeoutExistKey001 end ----");
+}
+
+/*
+ * @tc.name: RecvMessageProcessTimeout001
+ * @tc.desc: wait for the recv message timeout so that ProcessTimeout removes the message
+ *           and updates the non advertiser while it is advertising
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, RecvMessageProcessTimeout001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "RecvMessageProcessTimeout001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    PublishOption option = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->StartScan(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    BleMock::InjectActiveConPacket();
+    // after the timeout the looper handles PROCESS_TIME_OUT: ProcessTimeout removes
+    // the recv message first, then updates the non advertiser which is advertising
+    std::this_thread::sleep_for(
+        std::chrono::milliseconds(BleMock::BLE_MSG_TIME_OUT_MS + 500));
+
+    EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "RecvMessageProcessTimeout001 end ----");
+}
+
+/*
+ * @tc.name: RecvMessageTimeoutWithoutAdv001
+ * @tc.desc: keep the non advertiser stopped while the recv message times out, so that
+ *           ProcessTimeout only removes the message without updating the advertiser
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, RecvMessageTimeoutWithoutAdv001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "RecvMessageTimeoutWithoutAdv001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+    // make broadcasting fail so the non advertiser stays stopped
+    EXPECT_CALL(bleMock, StartBroadcasting(_, _, _))
+        .WillRepeatedly(Return(SOFTBUS_DISCOVER_TEST_CASE_ERRCODE));
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    PublishOption option = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->StartScan(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    BleMock::InjectActiveConPacket();
+    // the non advertiser is stopped, so ProcessTimeout skips the advertiser update
+    std::this_thread::sleep_for(
+        std::chrono::milliseconds(BleMock::BLE_MSG_TIME_OUT_MS + 500));
+
+    EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "RecvMessageTimeoutWithoutAdv001 end ----");
+}
+
+/*
+ * @tc.name: OnBrStateChanged001
+ * @tc.desc: trigger the br state callback directly so that OnBrStateChanged runs with the
+ *           non advertiser stopped, advertising without br mac need and advertising with
+ *           br mac need
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, OnBrStateChanged001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "OnBrStateChanged001 begin ----");
+    NiceMock<BleMock> bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    // the non advertiser is not advertising, only the counter is read
+    ASSERT_NE(BleMock::btStateListener, nullptr);
+    ASSERT_NE(BleMock::btStateListener->OnBtStateChanged, nullptr);
+    BleMock::btStateListener->OnBtStateChanged(BleMock::BT_STATE_LISTENER_ID, SOFTBUS_BR_STATE_TURN_ON);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    // the non advertiser is advertising but no recv message needs a br mac
+    PublishOption option = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->StartScan(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    BleMock::btStateListener->OnBtStateChanged(BleMock::BT_STATE_LISTENER_ID, SOFTBUS_BR_STATE_TURN_ON);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    // the recv message needs a br mac, the non advertiser is updated
+    BleMock::InjectActiveConPacket();
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    BleMock::btStateListener->OnBtStateChanged(BleMock::BT_STATE_LISTENER_ID, SOFTBUS_BR_STATE_TURN_ON);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    // the br turn off branch is handled as well
+    BleMock::btStateListener->OnBtStateChanged(BleMock::BT_STATE_LISTENER_ID, SOFTBUS_BR_STATE_TURN_OFF);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "OnBrStateChanged001 end ----");
+}
+
+/*
+ * @tc.name: DiscSoftbusBleSetHandleId001
+ * @tc.desc: set the handle id and start the handle type discovery to verify the report
+ *           process driven by the handle id
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, DiscSoftbusBleSetHandleId001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscSoftbusBleSetHandleId001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    DiscSoftbusBleSetHandleId(0x1234);
+    SubscribeOption option = GetSubscribeOptionForCastPlusGetHandle(validRefreshData);
+    EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    // the handle report carries the castplus capability device
+    EXPECT_EQ(g_foundDeviceInfo.capabilityBitmap[0], 1 << CASTPLUS_CAPABILITY_BITMAP);
+    EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+
+    // restore the shared state for the following cases
+    (void)memset_s(&g_foundDeviceInfo, sizeof(g_foundDeviceInfo), 0, sizeof(DeviceInfo));
+    DiscSoftbusBleSetHandleId(0);
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "DiscSoftbusBleSetHandleId001 end ----");
+}
+
+/*
+ * @tc.name: RecvMessageProcessTimeoutMulti001
+ * @tc.desc: inject two packets with different hash keys so that two recv messages exist,
+ *           and both timeout messages are handled one by one after the timeout
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, RecvMessageProcessTimeoutMulti001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "RecvMessageProcessTimeoutMulti001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    PublishOption option = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->StartScan(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    BleMock::InjectActiveConPacket();
+
+    // build a second packet whose last payload byte differs, so its hash key differs
+    // and a second recv message is added to the list
+    uint8_t advData[sizeof(BleMock::activeDiscoveryAdvData)];
+    ASSERT_EQ(memcpy_s(advData, sizeof(advData), BleMock::activeDiscoveryAdvData,
+        sizeof(BleMock::activeDiscoveryAdvData)), EOK);
+    advData[sizeof(advData) - 1] = 0x66;
+    ASSERT_NE(BleMock::scanListener, nullptr);
+    ASSERT_NE(BleMock::scanListener->OnReportScanDataCallback, nullptr);
+    BroadcastReportInfo reportInfo = {};
+    reportInfo.packet.bcData.id = SERVICE_UUID;
+    reportInfo.packet.bcData.type = BC_DATA_TYPE_SERVICE;
+    reportInfo.packet.rspData.id = MANU_COMPANY_ID;
+    reportInfo.packet.rspData.type = BC_DATA_TYPE_MANUFACTURER;
+    reportInfo.packet.bcData.payload = advData;
+    reportInfo.packet.bcData.payloadLen = sizeof(advData);
+    reportInfo.packet.rspData.payload = BleMock::activeDiscoveryRspData;
+    reportInfo.packet.rspData.payloadLen = sizeof(BleMock::activeDiscoveryRspData);
+    BleMock::scanListener->OnReportScanDataCallback(BleMock::SCAN_LISTENER_ID, &reportInfo);
+
+    // both timeout messages are handled, each one removes its own recv message
+    std::this_thread::sleep_for(
+        std::chrono::milliseconds(BleMock::BLE_MSG_TIME_OUT_MS + 500));
+
+    EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "RecvMessageProcessTimeoutMulti001 end ----");
+}
+
+/*
+ * @tc.name: RemoveTimeoutAfterStopScan001
+ * @tc.desc: stop the passive publish right after the duplicated injection, so the recv
+ *           message list and the pending timeout messages are cleared without residue
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, RemoveTimeoutAfterStopScan001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "RemoveTimeoutAfterStopScan001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    PublishOption option = GetPublishOptionForCastPlus();
+    EXPECT_EQ(g_interface->mediumInterface->StartScan(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    BleMock::InjectActiveConPacket();
+    BleMock::InjectActiveConPacket();
+
+    // stopping the passive publish clears the recv message list and the pending
+    // timeout messages of the non advertiser
+    EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    // no residue is left: a new passive publish works normally afterwards
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    EXPECT_EQ(g_interface->mediumInterface->StartScan(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    EXPECT_EQ(g_interface->mediumInterface->StopScan(&option), SOFTBUS_OK);
+    BleMock::TurnOffBt();
+    BleMock::WaitForBleMockSafeDestruction();
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "RemoveTimeoutAfterStopScan001 end ----");
+}
+
+/*
+ * @tc.name: DiscSoftbusBleSetHandleIdInvalid001
+ * @tc.desc: keep the handle id zero so the report process rejects the invalid parameter
+ *           and no device is reported
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DiscBleTest, DiscSoftbusBleSetHandleIdInvalid001, TestSize.Level1)
+{
+    DISC_LOGI(DISC_TEST, "DiscSoftbusBleSetHandleIdInvalid001 begin ----");
+    BleMock bleMock;
+    bleMock.SetupSuccessStub();
+
+    BusCenterMock busMock;
+    busMock.SetupSuccessStub();
+
+    g_interface = DiscSoftBusBleInit(&g_discInnerCallback);
+    EXPECT_NE(g_interface, nullptr);
+    BleMock::TurnOnBt();
+
+    (void)memset_s(&g_foundDeviceInfo, sizeof(g_foundDeviceInfo), 0, sizeof(DeviceInfo));
+    DiscSoftbusBleSetHandleId(0);
+    SubscribeOption option = GetSubscribeOptionForCastPlusGetHandle(validRefreshData);
+    EXPECT_EQ(g_interface->mediumInterface->StartAdvertise(&option), SOFTBUS_OK);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    // a zero handle id is rejected by the report, no device is reported
+    EXPECT_EQ(g_foundDeviceInfo.capabilityBitmap[0], 0);
+
+    EXPECT_EQ(g_interface->mediumInterface->StopAdvertise(&option), SOFTBUS_OK);
+    DiscSoftBusBleDeinit();
+    BleMock::WaitForBleMockSafeDestruction();
+    DISC_LOGI(DISC_TEST, "DiscSoftbusBleSetHandleIdInvalid001 end ----");
+}
 } // namespace OHOS
