@@ -117,6 +117,24 @@ int32_t LnnGetOsTypeByNetworkId(const char *networkId, int32_t *osType)
     return GetTransManagerInterface()->LnnGetOsTypeByNetworkId(networkId, osType);
 }
 
+int32_t LnnGetNetworkIdByUuid(const char *uuid, char *buf, uint32_t len)
+{
+    TransManagerInterface *mock = GetTransManagerInterface();
+    if (mock == nullptr) {
+        return SOFTBUS_NOT_FIND;
+    }
+    return mock->LnnGetNetworkIdByUuid(uuid, buf, len);
+}
+
+int32_t AuthGetAllNetworkId(const char *udid, char **networkIds, uint32_t *networkIdCount)
+{
+    TransManagerInterface *mock = GetTransManagerInterface();
+    if (mock == nullptr) {
+        return SOFTBUS_NOT_FIND;
+    }
+    return mock->AuthGetAllNetworkId(udid, networkIds, networkIdCount);
+}
+
 int32_t TransAsyncGetLaneReserveInfo(
     const SessionParam *param, uint32_t *laneHandle, uint64_t laneId, const AppInfo *info, bool onlyFirstPriority)
 {

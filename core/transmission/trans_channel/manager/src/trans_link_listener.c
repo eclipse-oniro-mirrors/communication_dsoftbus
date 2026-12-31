@@ -18,6 +18,7 @@
 
 #include "bus_center_manager.h"
 #include "lnn_distributed_net_ledger.h"
+#include "softbus_adapter_mem.h"
 #include "softbus_error_code.h"
 #include "softbus_socket.h"
 #include "trans_log.h"
@@ -45,7 +46,15 @@ static int32_t FillNodeInfoAsMeta(const char *metaNodeId, NodeInfo *nodeInfo)
 
     int32_t osType = 0;
     int32_t ret = LnnGetOsTypeByNetworkId(metaNodeId, &osType);
-    TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, TRANS_SVC, "get osType failed, ret=%{public}d", ret);
+    if (ret != SOFTBUS_OK) {
+        TRANS_LOGW(TRANS_SVC, "get osType failed, retry as uuid, ret=%{public}d", ret);
+        char networkId[NETWORK_ID_BUF_LEN] = { 0 };
+        ret = LnnGetNetworkIdByUuid(metaNodeId, networkId, sizeof(networkId));
+        TRANS_CHECK_AND_RETURN_RET_LOGE(
+            ret == SOFTBUS_OK, ret, TRANS_SVC, "get networkId by uuid failed, ret=%{public}d", ret);
+        ret = LnnGetOsTypeByNetworkId(networkId, &osType);
+        TRANS_CHECK_AND_RETURN_RET_LOGE(ret == SOFTBUS_OK, ret, TRANS_SVC, "get osType failed, ret=%{public}d", ret);
+    }
     if (osType != OTHER_OS_TYPE) {
         TRANS_LOGW(TRANS_SVC, "invalid osType=%{public}d", osType);
         return SOFTBUS_INVALID_PARAM;
@@ -62,6 +71,26 @@ static int32_t FillNodeInfoAsMeta(const char *metaNodeId, NodeInfo *nodeInfo)
     return SOFTBUS_OK;
 }
 
+static void TransOnLinkDownAsMetaNode(
+    const char *peerUuid, const NodeInfo *nodeInfo, const char *peerIp, TransConnType connType)
+{
+    char *networkIds = NULL;
+    uint32_t networkIdCount = 0;
+    int32_t ret = AuthGetAllNetworkId(peerUuid, &networkIds, &networkIdCount);
+    if (ret != SOFTBUS_OK || networkIds == NULL || networkIdCount == 0) {
+        TRANS_LOGW(TRANS_SVC, "get all networkId failed, ret=%{public}d, count=%{public}u", ret, networkIdCount);
+        SoftBusFree(networkIds);
+        TransOnLinkDown(
+            nodeInfo->networkId, nodeInfo->uuid, nodeInfo->masterUdid, peerIp, COMBINE_TYPE(WIFI_P2P, connType));
+        return;
+    }
+    for (uint32_t i = 0; i < networkIdCount; i++) {
+        const char *networkId = networkIds + i * NETWORK_ID_BUF_LEN;
+        TransOnLinkDown(networkId, nodeInfo->uuid, nodeInfo->masterUdid, peerIp, COMBINE_TYPE(WIFI_P2P, connType));
+    }
+    SoftBusFree(networkIds);
+}
+
 static void OnWifiDirectDeviceOffline(
     const char *peerMac, const char *peerIp, const char *peerUuid, const char *localIp)
 {
@@ -72,11 +101,13 @@ static void OnWifiDirectDeviceOffline(
     NodeInfo nodeInfo;
     (void)memset_s(&nodeInfo, sizeof(nodeInfo), 0, sizeof(nodeInfo));
 
+    bool isMetaNode = false;
     int32_t ret = LnnGetRemoteNodeInfoById(peerUuid, CATEGORY_UUID, &nodeInfo);
     if (ret != SOFTBUS_OK) {
         TRANS_LOGW(TRANS_SVC, "LnnGetRemoteNodeInfoById failed, retry as meta, ret=%{public}d", ret);
         ret = FillNodeInfoAsMeta(peerUuid, &nodeInfo);
         TRANS_CHECK_AND_RETURN_LOGE(ret == SOFTBUS_OK, TRANS_SVC, "fill as metaNodeId failed, ret=%{public}d", ret);
+        isMetaNode = true;
     }
 
     TransConnType connType = TRANS_CONN_ALL;
@@ -89,6 +120,10 @@ static void OnWifiDirectDeviceOffline(
         connType = TRANS_CONN_P2P;
     }
 
+    if (isMetaNode) {
+        TransOnLinkDownAsMetaNode(peerUuid, &nodeInfo, peerIp, connType);
+        return;
+    }
     TransOnLinkDown(nodeInfo.networkId, nodeInfo.uuid, nodeInfo.masterUdid, peerIp, COMBINE_TYPE(WIFI_P2P, connType));
 }
 
