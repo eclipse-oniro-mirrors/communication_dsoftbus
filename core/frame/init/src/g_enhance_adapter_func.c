@@ -28,9 +28,13 @@
  * do not link the real implementation; targets that do provide it override
  * these stubs.
  */
+#ifndef DSOFTBUS_TEST_BUILD
 __attribute__((weak)) void SoftbusBleAdapterInit(void) { }
 __attribute__((weak)) void SoftbusBleAdapterDeInit(void) { }
-
+#else
+void SoftbusBleAdapterInit(void);
+void SoftbusBleAdapterDeInit(void);
+#endif
 AdapterEnhanceFuncList g_adapterEnhanceFuncList = { NULL };
 
 AdapterEnhanceFuncList *AdapterEnhanceFuncListGet(void)
