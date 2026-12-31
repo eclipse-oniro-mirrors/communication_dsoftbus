@@ -59,18 +59,7 @@ InnerLink::~InnerLink()
     }
     if (listenerModuleId != UNUSE_BUTT) {
         CONN_LOGI(CONN_WIFI_DIRECT, "stop auth listening");
-        if (GetLinkType() == LinkType::HML) {
-            AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_ENHANCED_P2P, listenerModuleId);
-        } else {
-            if (!hasAnotherUsed) {
-                AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_P2P, listenerModuleId);
-                InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
-                    interface.SetP2pListenPort(0);
-                    interface.SetP2pListenModule(-1);
-                    return SOFTBUS_OK;
-                });
-            }
-        }
+        StopAuthListening(listenerModuleId, hasAnotherUsed);
     }
     if (!GetLocalIpv4().empty() && !GetRemoteIpv4().empty() && !GetRemoteBaseMac().empty() &&
         GetLinkType() == LinkType::HML) {
@@ -78,6 +67,23 @@ InnerLink::~InnerLink()
         WifiDirectIpManager::GetInstance().ReleaseIpv4(
             GetLocalInterface(), Ipv4Info(GetLocalIpv4()), Ipv4Info(GetRemoteIpv4()), GetRemoteBaseMac());
     }
+}
+
+void InnerLink::StopAuthListening(ListenerModule listenerModuleId, bool hasAnotherUsed)
+{
+    if (GetLinkType() == LinkType::HML) {
+        AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_ENHANCED_P2P, listenerModuleId);
+        return;
+    }
+    if (hasAnotherUsed) {
+        return;
+    }
+    AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_P2P, listenerModuleId);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
+        interface.SetP2pListenPort(0);
+        interface.SetP2pListenModule(-1);
+        return SOFTBUS_OK;
+    });
 }
 
 SOFTBUS_DEFAULT_USED_EXPORT InnerLink::LinkType InnerLink::GetLinkType() const

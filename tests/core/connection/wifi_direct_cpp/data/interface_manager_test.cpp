@@ -328,11 +328,13 @@ HWTEST_F(InterfaceManagerTest, ReadInterfaceWhenDisabledTest, TestSize.Level1)
     EXPECT_FALSE(isEnabled);
 }
 
+static constexpr int32_t TEST_P2P_GROUP_FREQUENCY_5G = 5180; // 5GHz channel 36
+
 static WifiP2pGroupInfo MakeP2pGroupInfo(bool isGo, const std::string &interfaceName, int clientCount)
 {
     WifiP2pGroupInfo groupInfo {};
     groupInfo.isP2pGroupOwner = isGo ? 1 : 0;
-    groupInfo.frequency = 5180;
+    groupInfo.frequency = TEST_P2P_GROUP_FREQUENCY_5G;
     groupInfo.clientDevicesSize = clientCount;
     (void)strcpy_s(groupInfo.interface, sizeof(groupInfo.interface), interfaceName.c_str());
     (void)strcpy_s(groupInfo.groupName, sizeof(groupInfo.groupName), "DIRECT-ut-group");

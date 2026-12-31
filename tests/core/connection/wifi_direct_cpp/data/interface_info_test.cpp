@@ -13,7 +13,6 @@
  * limitations under the License.
  */
 
-#define protected public
 #include <gtest/gtest.h>
 #include "data/info_container.h"
 #include "data/interface_info.h"
@@ -23,6 +22,11 @@
 using namespace testing::ext;
 
 namespace OHOS::SoftBus {
+class TestableInterfaceInfo : public InterfaceInfo {
+public:
+    using InfoContainer<InterfaceInfoKey>::Set;
+};
+
 class InterfaceInfoTest : public testing::Test {
 public:
     static void SetUpTestCase() { }
@@ -685,7 +689,7 @@ HWTEST_F(InterfaceInfoTest, TlvRoundTripBoolAndIntTest, TestSize.Level1)
 
 HWTEST_F(InterfaceInfoTest, TlvRoundTripStringIpv4AndByteArrayTest, TestSize.Level1)
 {
-    InterfaceInfo info;
+    TestableInterfaceInfo info;
     info.SetName(IF_NAME_P2P);
     info.SetBaseMac("12:34:56:78:9a:bc");
     info.SetDynamicMac("ab:cd:ef:01:23:45");
