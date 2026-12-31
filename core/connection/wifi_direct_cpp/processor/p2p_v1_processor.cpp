@@ -1315,7 +1315,14 @@ int P2pV1Processor::ProcessAuthHandShakeRequest(std::shared_ptr<NegotiateCommand
             link.SetState(InnerLink::LinkState::CONNECTED);
             link.SetNegotiateChannel(channel);
             if (!gcIp.empty()) {
-                link.SetRemoteIpv4(gcIp);
+                auto localGcIp = link.GetRemoteIpv4();
+                if (localGcIp.empty() || localGcIp == gcIp) {
+                    link.SetRemoteIpv4(gcIp);
+                } else {
+                    CONN_LOGW(CONN_WIFI_DIRECT,
+                        "gc ip in hand shake request mismatch local lease, ignore. local=%{public}s, remote=%{public}s",
+                        WifiDirectAnonymizeIp(localGcIp).c_str(), WifiDirectAnonymizeIp(gcIp).c_str());
+                }
             }
             if (connectCommand_ != nullptr) {
                 link.GenerateLink(connectCommand_->GetConnectInfo().info_.requestId,

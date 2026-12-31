@@ -27,6 +27,8 @@
 #include "net_conn_client.h"
 #include "softbus_conn_interface.h"
 #include "softbus_error_code.h"
+#include "command/wifi_direct_command.h"
+#include "event/wifi_direct_event_queue.h"
 #include "wifi_direct_executor.h"
 #include "wifi_direct_manager.cpp"
 #include "wifi_direct_manager.h"
@@ -1249,5 +1251,183 @@ HWTEST_F(WifiDirectManagerCppTest, ExecutorStartBoostQosDefaultTest, TestSize.Le
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
     EXPECT_EQ(OHOS::ConcurrentTask::ConcurrentTaskClient::requestAuthCount_.load(), 0);
     EXPECT_TRUE(g_processorRunCalled.load());
+}
+
+class DummyCommand : public WifiDirectCommand {
+public:
+    explicit DummyCommand(const std::string &id) : id_(id) { }
+    std::string GetRemoteDeviceId() const override
+    {
+        return id_;
+    }
+    std::shared_ptr<WifiDirectProcessor> GetProcessor() override
+    {
+        return nullptr;
+    }
+
+private:
+    std::string id_;
+};
+
+class PendingLimitScheduler : public WifiDirectScheduler {
+public:
+    bool ProcessNextCommand(WifiDirectExecutor *executor, std::shared_ptr<WifiDirectProcessor> &processor) override
+    {
+        return false;
+    }
+    void PreFillCommandList(size_t n)
+    {
+        std::lock_guard<std::recursive_mutex> lk(commandLock_);
+        for (size_t i = 0; i < n; i++) {
+            commandList_.push_back(std::make_shared<DummyCommand>("filler"));
+        }
+    }
+    size_t GetCommandListSize()
+    {
+        std::lock_guard<std::recursive_mutex> lk(commandLock_);
+        return commandList_.size();
+    }
+    void InsertExecutor(const std::string &id)
+    {
+        std::shared_ptr<WifiDirectProcessor> emptyProcessor;
+        auto executor = std::make_shared<WifiDirectExecutor>(id, *this, emptyProcessor, false);
+        executorManager_.Insert(id, executor);
+    }
+    static size_t GetMaxPendingCount()
+    {
+        return MAX_PENDING_COMMAND_COUNT;
+    }
+    static int GetMaxExecutor()
+    {
+        return MAX_EXECUTOR;
+    }
+    void FillExecutors(int count)
+    {
+        for (int i = 0; i < count; i++) {
+            InsertExecutor("filler_dev_" + std::to_string(i));
+        }
+    }
+};
+
+/*
+ * @tc.name: EventQueue_DropCommandWhenFull
+ * @tc.desc: when event queue reaches MAX_EVENT_QUEUE_SIZE, the extra command is dropped
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectManagerCppTest, EventQueue_DropCommandWhenFull, TestSize.Level1)
+{
+    WifiDirectEventQueue queue;
+    for (size_t i = 0; i < WifiDirectEventQueue::MAX_EVENT_QUEUE_SIZE + 1; i++) {
+        queue.Push(std::make_shared<DummyCommand>("device_id"));
+    }
+    size_t count = 0;
+    queue.Process([&count](std::shared_ptr<WifiDirectEventBase> &) {
+        count++;
+    });
+    EXPECT_EQ(count, WifiDirectEventQueue::MAX_EVENT_QUEUE_SIZE);
+}
+
+/*
+ * @tc.name: EventQueue_AcceptCommandAtBoundary
+ * @tc.desc: exactly MAX_EVENT_QUEUE_SIZE commands are all accepted (boundary of the >= guard)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectManagerCppTest, EventQueue_AcceptCommandAtBoundary, TestSize.Level1)
+{
+    WifiDirectEventQueue queue;
+    for (size_t i = 0; i < WifiDirectEventQueue::MAX_EVENT_QUEUE_SIZE; i++) {
+        queue.Push(std::make_shared<DummyCommand>("device_id"));
+    }
+    size_t count = 0;
+    queue.Process([&count](std::shared_ptr<WifiDirectEventBase> &) {
+        count++;
+    });
+    EXPECT_EQ(count, WifiDirectEventQueue::MAX_EVENT_QUEUE_SIZE);
+}
+
+/*
+ * @tc.name: EventQueue_NoLimitForNonCommand
+ * @tc.desc: non-command content is not subject to the MAX_EVENT_QUEUE_SIZE limit
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectManagerCppTest, EventQueue_NoLimitForNonCommand, TestSize.Level1)
+{
+    WifiDirectEventQueue queue;
+    size_t total = WifiDirectEventQueue::MAX_EVENT_QUEUE_SIZE + 50;
+    for (size_t i = 0; i < total; i++) {
+        queue.Push(static_cast<int>(i));
+    }
+    size_t count = 0;
+    queue.Process([&count](std::shared_ptr<WifiDirectEventBase> &) {
+        count++;
+    });
+    EXPECT_EQ(count, total);
+}
+
+/*
+ * @tc.name: Scheduler_DropPendingCommandWhenFull
+ * @tc.desc: when pending command list exceeds MAX_PENDING_COMMAND_COUNT, the new pending command is dropped
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectManagerCppTest, Scheduler_DropPendingCommandWhenFull, TestSize.Level1)
+{
+    PendingLimitScheduler scheduler;
+    scheduler.InsertExecutor("testDeviceId");
+    scheduler.PreFillCommandList(PendingLimitScheduler::GetMaxPendingCount() + 10);
+    DummyCommand command("testDeviceId");
+    scheduler.ProcessNegotiateData("testDeviceId", command);
+    EXPECT_EQ(scheduler.GetCommandListSize(), PendingLimitScheduler::GetMaxPendingCount() + 10);
+}
+
+/*
+ * @tc.name: Scheduler_PushPendingCommandWhenNotFull
+ * @tc.desc: when pending command list is not full, the new pending command is pushed into the list
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectManagerCppTest, Scheduler_PushPendingCommandWhenNotFull, TestSize.Level1)
+{
+    PendingLimitScheduler scheduler;
+    scheduler.InsertExecutor("testDeviceId");
+    scheduler.PreFillCommandList(PendingLimitScheduler::GetMaxPendingCount() - 1);
+    DummyCommand command("testDeviceId");
+    scheduler.ProcessNegotiateData("testDeviceId", command);
+    EXPECT_EQ(scheduler.GetCommandListSize(), PendingLimitScheduler::GetMaxPendingCount());
+}
+
+/*
+ * @tc.name: Scheduler_ExecutorFull_DropPendingCommandWhenFull
+ * @tc.desc: when executors are full and pending list is full, the new pending command is dropped
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectManagerCppTest, Scheduler_ExecutorFull_DropPendingCommandWhenFull, TestSize.Level1)
+{
+    PendingLimitScheduler scheduler;
+    scheduler.FillExecutors(PendingLimitScheduler::GetMaxExecutor());
+    scheduler.PreFillCommandList(PendingLimitScheduler::GetMaxPendingCount());
+    DummyCommand command("new_device_id");
+    scheduler.ProcessNegotiateData("new_device_id", command);
+    EXPECT_EQ(scheduler.GetCommandListSize(), PendingLimitScheduler::GetMaxPendingCount());
+}
+
+/*
+ * @tc.name: Scheduler_ExecutorFull_PushPendingCommandWhenNotFull
+ * @tc.desc: when executors are full and pending list is not full, the new pending command is pushed
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(WifiDirectManagerCppTest, Scheduler_ExecutorFull_PushPendingCommandWhenNotFull, TestSize.Level1)
+{
+    PendingLimitScheduler scheduler;
+    scheduler.FillExecutors(PendingLimitScheduler::GetMaxExecutor());
+    scheduler.PreFillCommandList(PendingLimitScheduler::GetMaxPendingCount() - 1);
+    DummyCommand command("new_device_id");
+    scheduler.ProcessNegotiateData("new_device_id", command);
+    EXPECT_EQ(scheduler.GetCommandListSize(), PendingLimitScheduler::GetMaxPendingCount());
 }
 } // namespace OHOS::SoftBus

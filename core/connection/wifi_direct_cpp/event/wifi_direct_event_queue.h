@@ -17,16 +17,27 @@
 
 #include <queue>
 #include <condition_variable>
+#include <type_traits>
+#include "command/wifi_direct_command.h"
+#include "conn_log.h"
 #include "wifi_direct_event_base.h"
 #include "wifi_direct_event_wrapper.h"
 
 namespace OHOS::SoftBus {
 class WifiDirectEventQueue {
 public:
-    template<typename Content>
+    static constexpr size_t MAX_EVENT_QUEUE_SIZE = 256;
+
+    template <typename Content>
     void Push(const Content &content)
     {
         std::lock_guard<std::mutex> lk(m_);
+        if constexpr (std::is_convertible_v<Content, std::shared_ptr<WifiDirectCommand>>) {
+            if (queue_.size() >= MAX_EVENT_QUEUE_SIZE) {
+                CONN_LOGE(CONN_WIFI_DIRECT, "event queue is full, drop command");
+                return;
+            }
+        }
         queue_.push_back(std::make_shared<WifiDirectEventWrapper<Content>>(content));
         c_.notify_all();
     }

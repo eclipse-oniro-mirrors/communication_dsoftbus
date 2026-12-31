@@ -12,11 +12,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <chrono>
 #include <cstring>
 #include <future>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <securec.h>
+#include <thread>
 
 #include "auth_negotiate_channel.h"
 #include "conn_log.h"
@@ -100,6 +102,7 @@ std::shared_ptr<AuthNegotiateChannel> AuthNegotiateChannelNewTest::CreateChannel
 }
 
 /*
+
  * @tc.name: Constructor_GetDeviceUuidFail
  * @tc.desc: test constructor when AuthGetDeviceUuid fails
  * @tc.type: FUNC
@@ -824,5 +827,178 @@ HWTEST_F(AuthNegotiateChannelNewTest, Register_SyncDBACDataHook, TestSize.Level1
     EXPECT_TRUE(hookCalled);
     EXPECT_EQ(receivedData, testData);
     CONN_LOGI(CONN_WIFI_DIRECT, "----Register_SyncDBACDataHook out----");
+}
+
+/*
+ * @tc.name: ShouldDropDiffAccountMessage_MismatchDrop
+ * @tc.desc: diff account, mac-derived device id mismatches auth device id, message must be dropped
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, ShouldDropDiffAccountMessage_MismatchDrop, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "----ShouldDropDiffAccountMessage_MismatchDrop in----");
+    EXPECT_TRUE(AuthNegotiateChannel::ShouldDropDiffAccountMessage("mac_derived_device_id", "auth_device_id"));
+    CONN_LOGI(CONN_WIFI_DIRECT, "----ShouldDropDiffAccountMessage_MismatchDrop out----");
+}
+
+/*
+ * @tc.name: ShouldDropDiffAccountMessage_AuthDeviceIdEmpty
+ * @tc.desc: diff account, auth device id is empty (auth failed), message must not be dropped
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, ShouldDropDiffAccountMessage_AuthDeviceIdEmpty, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "----ShouldDropDiffAccountMessage_AuthDeviceIdEmpty in----");
+    EXPECT_FALSE(AuthNegotiateChannel::ShouldDropDiffAccountMessage("mac_derived_device_id", ""));
+    CONN_LOGI(CONN_WIFI_DIRECT, "----ShouldDropDiffAccountMessage_AuthDeviceIdEmpty out----");
+}
+
+/*
+ * @tc.name: ShouldDropDiffAccountMessage_MacDeviceIdEmpty
+ * @tc.desc: diff account, mac-derived device id is empty (unknown remote mac), message must not be dropped
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, ShouldDropDiffAccountMessage_MacDeviceIdEmpty, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "----ShouldDropDiffAccountMessage_MacDeviceIdEmpty in----");
+    EXPECT_FALSE(AuthNegotiateChannel::ShouldDropDiffAccountMessage("", "auth_device_id"));
+    CONN_LOGI(CONN_WIFI_DIRECT, "----ShouldDropDiffAccountMessage_MacDeviceIdEmpty out----");
+}
+
+/*
+ * @tc.name: ShouldDropDiffAccountMessage_DeviceIdEqual
+ * @tc.desc: diff account, mac-derived device id equals auth device id, message must not be dropped
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, ShouldDropDiffAccountMessage_DeviceIdEqual, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "----ShouldDropDiffAccountMessage_DeviceIdEqual in----");
+    EXPECT_FALSE(AuthNegotiateChannel::ShouldDropDiffAccountMessage("same_device_id", "same_device_id"));
+    CONN_LOGI(CONN_WIFI_DIRECT, "----ShouldDropDiffAccountMessage_DeviceIdEqual out----");
+}
+
+/*
+ * @tc.name: DispatchAuthMessage_DetectLinkReq
+ * @tc.desc: CMD_DETECT_LINK_REQ branch returns true and spawns ProcessDetectLinkRequest thread
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, DispatchAuthMessage_DetectLinkReq, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    auto channel = CreateChannel(mock);
+    std::promise<void> done;
+    auto future = done.get_future();
+    EXPECT_CALL(mock, IsFeatureSupport(_, _)).WillRepeatedly(Return(false));
+    EXPECT_CALL(mock, AuthPostTransData(_, _))
+        .WillOnce([&done](AuthHandle handle, const AuthTransData *data) {
+            done.set_value();
+            return SOFTBUS_OK;
+        })
+        .WillRepeatedly(Return(SOFTBUS_OK));
+    NegotiateMessage msg(NegotiateMessageType::CMD_DETECT_LINK_REQ);
+    AuthHandle handle = { .authId = TEST_AUTH_ID, .type = AUTH_LINK_TYPE_WIFI };
+    EXPECT_TRUE(AuthNegotiateChannel::DispatchAuthMessage(msg, handle, channel, "test_device_id"));
+    EXPECT_EQ(future.wait_for(std::chrono::milliseconds(2000)), std::future_status::ready);
+}
+
+/*
+ * @tc.name: DispatchAuthMessage_DetectLinkRsp
+ * @tc.desc: CMD_DETECT_LINK_RSP branch returns true and spawns ProcessDetectLinkResponse thread
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, DispatchAuthMessage_DetectLinkRsp, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    auto channel = CreateChannel(mock);
+    NegotiateMessage msg(NegotiateMessageType::CMD_DETECT_LINK_RSP);
+    AuthHandle handle = { .authId = TEST_AUTH_ID, .type = AUTH_LINK_TYPE_WIFI };
+    EXPECT_TRUE(AuthNegotiateChannel::DispatchAuthMessage(msg, handle, channel, "test_device_id"));
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+}
+
+/*
+ * @tc.name: DispatchAuthMessage_GcWifiConfigChanged
+ * @tc.desc: CMD_GC_WIFI_CONFIG_CHANGED branch returns true without processing
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, DispatchAuthMessage_GcWifiConfigChanged, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    auto channel = CreateChannel(mock);
+    NegotiateMessage msg;
+    msg.SetMessageType(LegacyCommandType::CMD_GC_WIFI_CONFIG_CHANGED);
+    AuthHandle handle = { .authId = TEST_AUTH_ID, .type = AUTH_LINK_TYPE_WIFI };
+    EXPECT_TRUE(AuthNegotiateChannel::DispatchAuthMessage(msg, handle, channel, "test_device_id"));
+}
+
+/*
+ * @tc.name: DispatchAuthMessage_GcWifiConfigChangedByLegacyCommandType
+ * @tc.desc: GetLegacyP2pCommandType == CMD_GC_WIFI_CONFIG_CHANGED branch returns true
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, DispatchAuthMessage_GcWifiConfigChangedByLegacyCommandType, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    auto channel = CreateChannel(mock);
+    NegotiateMessage msg;
+    msg.SetLegacyP2pCommandType(LegacyCommandType::CMD_GC_WIFI_CONFIG_CHANGED);
+    AuthHandle handle = { .authId = TEST_AUTH_ID, .type = AUTH_LINK_TYPE_WIFI };
+    EXPECT_TRUE(AuthNegotiateChannel::DispatchAuthMessage(msg, handle, channel, "test_device_id"));
+}
+
+/*
+ * @tc.name: DispatchAuthMessage_RefreshAuthHandle
+ * @tc.desc: CMD_REFRESH_AUTH_HANDLE branch returns true, RefreshAuthHandle finds no HML link
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, DispatchAuthMessage_RefreshAuthHandle, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    auto channel = CreateChannel(mock);
+    NegotiateMessage msg(NegotiateMessageType::CMD_REFRESH_AUTH_HANDLE);
+    AuthHandle handle = { .authId = TEST_AUTH_ID, .type = AUTH_LINK_TYPE_WIFI };
+    EXPECT_TRUE(AuthNegotiateChannel::DispatchAuthMessage(msg, handle, channel, "test_device_id"));
+}
+
+/*
+ * @tc.name: DispatchAuthMessage_DbacSyncData
+ * @tc.desc: CMD_DBAC_SYNC_DATA branch returns true and calls SyncDBACData hook
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, DispatchAuthMessage_DbacSyncData, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    auto channel = CreateChannel(mock);
+    bool hookCalled = false;
+    AuthNegotiateChannel::Register([&hookCalled](const std::vector<uint8_t> &data) { hookCalled = true; });
+    NegotiateMessage msg(NegotiateMessageType::CMD_DBAC_SYNC_DATA);
+    AuthHandle handle = { .authId = TEST_AUTH_ID, .type = AUTH_LINK_TYPE_WIFI };
+    EXPECT_TRUE(AuthNegotiateChannel::DispatchAuthMessage(msg, handle, channel, "test_device_id"));
+    EXPECT_TRUE(hookCalled);
+}
+
+/*
+ * @tc.name: DispatchAuthMessage_FallThrough
+ * @tc.desc: unmatched message type falls through and returns false
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(AuthNegotiateChannelNewTest, DispatchAuthMessage_FallThrough, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    auto channel = CreateChannel(mock);
+    NegotiateMessage msg(NegotiateMessageType::CMD_V3_REQ);
+    AuthHandle handle = { .authId = TEST_AUTH_ID, .type = AUTH_LINK_TYPE_WIFI };
+    EXPECT_FALSE(AuthNegotiateChannel::DispatchAuthMessage(msg, handle, channel, "test_device_id"));
 }
 } // namespace OHOS::SoftBus

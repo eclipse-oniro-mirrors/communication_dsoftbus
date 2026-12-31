@@ -85,6 +85,9 @@ public:
     using SyncDBACDataHook = std::function<void(const std::vector<uint8_t> &data)>;
     static void Register(const SyncDBACDataHook &syncDBACDataHook);
     static void SyncDBACData(const std::vector<uint8_t> &data);
+    static bool ShouldDropDiffAccountMessage(const std::string &macDeviceId, const std::string &authDeviceId);
+    static bool DispatchAuthMessage(const NegotiateMessage &msg, AuthHandle handle,
+        const std::shared_ptr<AuthNegotiateChannel> &channel, const std::string &remoteDeviceId);
     void SetIpv6(bool isIpv6);
     bool IsIpv6() const;
 
