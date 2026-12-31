@@ -60,6 +60,10 @@ public:
     virtual void LnnDestroyHeartbeatFsm(LnnHeartbeatFsm *hbFsm) = 0;
     virtual int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId) = 0;
     virtual bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel) = 0;
+    virtual bool LnnHbChannelIsInit(LnnHeartbeatChannel channel) = 0;
+    virtual int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable) = 0;
+    virtual int32_t LnnHbChannelMgrInit(void) = 0;
+    virtual void LnnHbChannelMgrDeinit(void) = 0;
     virtual void LnnRemoveSendEndMsg(
         LnnHeartbeatFsm *hbFsm, LnnProcessSendOnceMsgPara *msg, bool wakeupFlag, bool *isRemoved) = 0;
     virtual int32_t LnnPostNextSendOnceMsgToHbFsm(
@@ -109,6 +113,10 @@ public:
     MOCK_METHOD1(LnnDestroyHeartbeatFsm, void(LnnHeartbeatFsm *));
     MOCK_METHOD2(LnnHbChannelSetUserId, int32_t(LnnHeartbeatChannel, int32_t));
     MOCK_METHOD1(LnnHbChannelIsEnabled, bool(LnnHeartbeatChannel));
+    MOCK_METHOD1(LnnHbChannelIsInit, bool(LnnHeartbeatChannel));
+    MOCK_METHOD2(LnnHbChannelEnable, int32_t(LnnHeartbeatChannel, bool));
+    MOCK_METHOD0(LnnHbChannelMgrInit, int32_t());
+    MOCK_METHOD0(LnnHbChannelMgrDeinit, void());
     MOCK_METHOD4(LnnRemoveSendEndMsg, void(LnnHeartbeatFsm *, LnnProcessSendOnceMsgPara *, bool, bool *));
     MOCK_METHOD3(
         LnnPostNextSendOnceMsgToHbFsm, int32_t(LnnHeartbeatFsm *, const LnnProcessSendOnceMsgPara *, uint64_t));

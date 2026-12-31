@@ -1250,6 +1250,11 @@ LnnHeartbeatFsm *LnnGetChannelFsm(LnnHeartbeatChannel channel)
     }
     return g_channelFsms[channel];
 }
+
+bool LnnIsChannelFsmExist(LnnHeartbeatChannel channel)
+{
+    return LnnGetChannelFsm(channel) != NULL;
+}
 #endif
 
 SOFTBUS_SYMBOL_EXPORT SOFTBUS_VISIBILITY int32_t LnnStartOfflineTimingStrategy(

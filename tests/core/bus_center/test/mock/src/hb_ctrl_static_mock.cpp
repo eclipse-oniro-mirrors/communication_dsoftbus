@@ -300,5 +300,10 @@ int32_t HbMultiUserHandleLogout(int32_t userId)
 {
     return HeartBeatCtrlStaticInterface()->HbMultiUserHandleLogout(userId);
 }
+
+bool LnnIsChannelFsmExist(LnnHeartbeatChannel channel)
+{
+    return HeartBeatCtrlStaticInterface()->LnnIsChannelFsmExist(channel);
+}
 }
 } // namespace OHOS

@@ -146,10 +146,14 @@ SOFTBUS_VISIBILITY SOFTBUS_SYMBOL_EXPORT bool IsHeartbeatEnable(void)
 }
 
 #ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
-static bool IsHeartbeatEnableForUser(int32_t userId)
+static bool IsHeartbeatEnableForUser(LnnHeartbeatChannel channel, int32_t userId)
 {
     if (userId <= 0) {
         LNN_LOGW(LNN_HEART_BEAT, "invalid userId=%{public}d", userId);
+        return false;
+    }
+    if (!LnnHbChannelIsInit(channel)) {
+        LNN_LOGW(LNN_HEART_BEAT, "channel=%{public}d not init, userId=%{public}d", channel, userId);
         return false;
     }
     UserInfo userInfo;
@@ -354,12 +358,15 @@ static void HbUpdateChannelEnableState(bool isEnable, bool globalUnchanged)
     bool hasChannelEnabled = false;
     for (int32_t i = 0; i < HEARTBEAT_CHANNEL_MAX; i++) {
         LnnHeartbeatChannel channel = (LnnHeartbeatChannel)i;
+        if (!LnnIsChannelFsmExist(channel)) {
+            continue;
+        }
         int32_t userId = HB_INVALID_USER_ID;
         if (LnnHbChannelGetUserId(channel, &userId) != SOFTBUS_OK) {
             LNN_LOGW(LNN_HEART_BEAT, "get userId fail, channel=%{public}d", channel);
         }
         bool wasEnabled = LnnHbChannelIsEnabled(channel);
-        bool channelEnable = IsHeartbeatEnableForUser(userId);
+        bool channelEnable = IsHeartbeatEnableForUser(channel, userId);
         LnnHbChannelEnable(channel, channelEnable);
         if (wasEnabled && !channelEnable) {
             LNN_LOGI(LNN_HEART_BEAT, "channel=%{public}d disabled, userId=%{public}d", channel, userId);
@@ -368,6 +375,7 @@ static void HbUpdateChannelEnableState(bool isEnable, bool globalUnchanged)
             LnnHeartbeatType hbType = HEARTBEAT_TYPE_BLE_V1;
             if (LnnStartHbStrategyFsmForChannel(channel, hbType, userId) != SOFTBUS_OK) {
                 LNN_LOGE(LNN_HEART_BEAT, "start channel %{public}d fsm fail, userId=%{public}d", channel, userId);
+                LnnHbChannelEnable(channel, false);
             } else {
                 LnnStartHeartbeatForChannel(channel, 0);
                 LNN_LOGI(LNN_HEART_BEAT, "channel=%{public}d enabled, userId=%{public}d", channel, userId);

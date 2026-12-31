@@ -28,7 +28,9 @@ void LnnHbChannelMgrDeinit(void);
 
 int32_t LnnHbChannelEnable(LnnHeartbeatChannel channel, bool enable);
 bool LnnHbChannelIsEnabled(LnnHeartbeatChannel channel);
-
+#ifdef DSOFTBUS_FEATURE_MULTI_FOREGROUND_USER
+bool LnnHbChannelIsInit(LnnHeartbeatChannel channel);
+#endif
 int32_t LnnHbChannelSetUserId(LnnHeartbeatChannel channel, int32_t userId);
 int32_t LnnHbChannelGetUserId(LnnHeartbeatChannel channel, int32_t *userId);
 int32_t LnnHbGetChannelByUserId(LnnHeartbeatChannel *channel, int32_t userId);
