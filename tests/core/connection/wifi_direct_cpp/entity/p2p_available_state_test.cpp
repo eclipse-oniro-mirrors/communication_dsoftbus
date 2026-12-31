@@ -12,7 +12,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <chrono>
 #include <cstring>
+#include <future>
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <securec.h>
@@ -96,7 +98,7 @@ HWTEST_F(P2pAvailableStateTest, OnP2pConnectionChangeEvent002, TestSize.Level1)
 }
 
 /*
-* @tc.name: OnP2pConnectionChangeEvent001
+* @tc.name: OnP2pConnectionChangeEvent003
 * @tc.desc: check group owner is true in OnP2pConnectionChangeEvent
 * @tc.type: FUNC
 * @tc.require:
@@ -118,5 +120,46 @@ HWTEST_F(P2pAvailableStateTest, OnP2pConnectionChangeEvent003, TestSize.Level1)
         std::make_shared<P2pAdapter::WifiDirectP2pGroupInfo>(groupInfo);
     EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(WIFI_SUCCESS));
     g_p2pAvailableStateInstance->OnP2pConnectionChangeEvent(info, pGroupInfo);
+}
+
+/*
+* @tc.name: OnP2pConnectionChangeEvent004
+* @tc.desc: check go is created by softbus and gc disconnected abnormally in OnP2pConnectionChangeEvent
+* @tc.type: FUNC
+* @tc.require:
+*/
+HWTEST_F(P2pAvailableStateTest, OnP2pConnectionChangeEvent004, TestSize.Level1)
+{
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P,
+        [](InterfaceInfo &info) {
+            info.SetRole(LinkInfo::LinkMode::GO);
+            info.SetIsCreateGo(true);
+            info.SetReuseCount(1);
+            return SOFTBUS_OK;
+        });
+
+    WifiDirectInterfaceMock mock;
+    WifiP2pLinkedInfo info;
+    P2pAdapter::WifiDirectP2pGroupInfo groupInfo;
+    groupInfo.isGroupOwner = true;
+    P2pEntity::GetInstance().ClearJoiningClient();
+    std::shared_ptr<P2pAdapter::WifiDirectP2pGroupInfo> pGroupInfo =
+        std::make_shared<P2pAdapter::WifiDirectP2pGroupInfo>(groupInfo);
+    std::promise<void> removeGroupDone;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(WIFI_SUCCESS));
+    EXPECT_CALL(mock, RemoveGroup).Times(1).WillOnce(Invoke([&removeGroupDone]() {
+        removeGroupDone.set_value();
+        return WIFI_SUCCESS;
+    }));
+    g_p2pAvailableStateInstance->OnP2pConnectionChangeEvent(info, pGroupInfo);
+    ASSERT_EQ(removeGroupDone.get_future().wait_for(std::chrono::seconds(2)), std::future_status::ready);
+
+    int reuseCount = 0;
+    InterfaceManager::GetInstance().ReadInterface(InterfaceInfo::InterfaceType::P2P,
+        [&reuseCount](const InterfaceInfo &info) {
+            reuseCount = info.GetReuseCount();
+            return SOFTBUS_OK;
+        });
+    EXPECT_EQ(reuseCount, 0);
 }
 }

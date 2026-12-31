@@ -188,6 +188,7 @@ HWTEST_F(P2pEntityNewTest, DisconnectLinkTest003, TestSize.Level1)
     SetupInterfaceForTesting();
     InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
         info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
         return SOFTBUS_OK;
     });
 
@@ -219,6 +220,7 @@ HWTEST_F(P2pEntityNewTest, DisconnectLinkTest004, TestSize.Level1)
     SetupInterfaceForTesting();
     InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
         info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
         return SOFTBUS_OK;
     });
 
@@ -259,6 +261,37 @@ HWTEST_F(P2pEntityNewTest, DisconnectLinkTest005, TestSize.Level1)
 
     EXPECT_NO_FATAL_FAILURE(P2pEntity::GetInstance().DisconnectLink(P2P_TEST_MAC));
     CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectLinkTest005 out---------");
+}
+
+/*
+ * @tc.name: DisconnectLinkTest006
+ * @tc.desc: Test DisconnectLink when GO is not created by softbus (only remove share link)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pEntityNewTest, DisconnectLinkTest006, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectLinkTest006 in---------");
+    SetupInterfaceForTesting();
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(0);
+    EXPECT_CALL(mock, RemoveGroup()).Times(0);
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(WIFI_SUCCESS));
+
+    EXPECT_NO_FATAL_FAILURE(P2pEntity::GetInstance().DisconnectLink(P2P_TEST_MAC));
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::NONE);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectLinkTest006 out---------");
 }
 
 /*

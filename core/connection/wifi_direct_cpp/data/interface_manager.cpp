@@ -93,7 +93,7 @@ SOFTBUS_DEFAULT_USED_EXPORT void InterfaceManager::UnlockInterface(InterfaceInfo
     exclusives_[static_cast<int>(type)].owner_ = "";
 }
 
-SOFTBUS_DEFAULT_USED_EXPORT void InterfaceManager::RefreshP2pInterfaceByExistedGroup(InterfaceInfo &interface)
+void InterfaceManager::RefreshP2pInterfaceByExistedGroup()
 {
     P2pAdapter::WifiDirectP2pGroupInfo groupInfo {};
     auto ret = P2pAdapter::GetGroupInfo(groupInfo);
@@ -101,11 +101,13 @@ SOFTBUS_DEFAULT_USED_EXPORT void InterfaceManager::RefreshP2pInterfaceByExistedG
         CONN_LOGI(CONN_WIFI_DIRECT, "no existed group, ret=%{public}d", ret);
         return;
     }
+    bool isGroupOwner = groupInfo.isGroupOwner;
+    int32_t clientSize = static_cast<int32_t>(groupInfo.clientDevices.size());
     CONN_LOGI(CONN_WIFI_DIRECT, "existed group, isGO=%{public}d, clientSize=%{public}zu",
-        groupInfo.isGroupOwner, groupInfo.clientDevices.size());
+        isGroupOwner, groupInfo.clientDevices.size());
 
     std::string groupConfig;
-    if (groupInfo.isGroupOwner) {
+    if (isGroupOwner) {
         ret = P2pAdapter::GetGroupConfig(groupConfig);
         CONN_CHECK_AND_RETURN_LOGE(ret == SOFTBUS_OK, CONN_WIFI_DIRECT, "get group config fail, ret=%{public}d", ret);
     }
@@ -115,15 +117,21 @@ SOFTBUS_DEFAULT_USED_EXPORT void InterfaceManager::RefreshP2pInterfaceByExistedG
     CONN_CHECK_AND_RETURN_LOGE(ret == SOFTBUS_OK, CONN_WIFI_DIRECT, "get dynamic mac fail, ret=%{public}d", ret);
 
     std::string ip;
-    if (P2pAdapter::GetIpAddress(ip) == SOFTBUS_OK) {
-        interface.SetIpString(Ipv4Info(ip));
-    }
-    interface.SetDynamicMac(dynamicMac);
-    interface.SetConnectedDeviceCount(groupInfo.clientDevices.size());
-    interface.SetRole(groupInfo.isGroupOwner ? LinkInfo::LinkMode::GO : LinkInfo::LinkMode::GC);
-    if (groupInfo.isGroupOwner) {
-        interface.SetP2pGroupConfig(groupConfig);
-    }
+    (void)P2pAdapter::GetIpAddress(ip);
+    LinkInfo::LinkMode role = isGroupOwner ? LinkInfo::LinkMode::GO : LinkInfo::LinkMode::GC;
+
+    (void)UpdateInterface(InterfaceInfo::InterfaceType::P2P, [&](InterfaceInfo &interface) {
+        if (!ip.empty()) {
+            interface.SetIpString(Ipv4Info(ip));
+        }
+        interface.SetDynamicMac(dynamicMac);
+        interface.SetConnectedDeviceCount(clientSize);
+        interface.SetRole(role);
+        if (isGroupOwner) {
+            interface.SetP2pGroupConfig(groupConfig);
+        }
+        return SOFTBUS_OK;
+    });
 }
 
 SOFTBUS_DEFAULT_USED_EXPORT void InterfaceManager::InitInterface(InterfaceInfo::InterfaceType type)
@@ -148,7 +156,7 @@ SOFTBUS_DEFAULT_USED_EXPORT void InterfaceManager::InitInterface(InterfaceInfo::
     interfaces_[type].SetBaseMac(WifiDirectUtils::MacArrayToString(WifiDirectUtils::GetInterfaceMacAddr(name)));
     interfaces_[type].SetCapability(capability);
     if (type == InterfaceInfo::InterfaceType::P2P) {
-        RefreshP2pInterfaceByExistedGroup(interfaces_[type]);
+        RefreshP2pInterfaceByExistedGroup();
     }
 }
 

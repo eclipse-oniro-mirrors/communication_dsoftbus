@@ -41,11 +41,12 @@ public:
 
     static void Init();
     void InitInterface(InterfaceInfo::InterfaceType type);
-    void RefreshP2pInterfaceByExistedGroup(InterfaceInfo &interface);
 
     void Dump(std::list<std::shared_ptr<InterfaceSnapshot>> &snapshots);
 
 private:
+    void RefreshP2pInterfaceByExistedGroup();
+
     class Initiator {
     public:
         Initiator()

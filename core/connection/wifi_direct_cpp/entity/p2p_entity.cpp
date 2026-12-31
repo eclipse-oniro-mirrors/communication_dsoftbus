@@ -88,16 +88,37 @@ P2pEntity::P2pEntity() : timer_("P2pEntity")
     state_ = P2pAvailableState::Instance();
 }
 
+static bool IsGoNotCreatedBySoftbus()
+{
+    bool isGoNotCreatedBySoftbus = false;
+    InterfaceManager::GetInstance().ReadInterface(
+        InterfaceType::P2P, [&isGoNotCreatedBySoftbus](const InterfaceInfo &info) {
+        isGoNotCreatedBySoftbus = info.GetRole() == LinkInfo::LinkMode::GO && !info.GetIsCreateGo();
+        return SOFTBUS_OK;
+    });
+    return isGoNotCreatedBySoftbus;
+}
+
 void P2pEntity::DisconnectLink(const std::string &remoteMac)
 {
     CONN_LOGI(CONN_WIFI_DIRECT, "enter");
+    if (IsGoNotCreatedBySoftbus()) {
+        CONN_LOGI(CONN_WIFI_DIRECT, "go is not created by softbus, only remove share link");
+        P2pAdapter::DestroyGroupParam param{ IF_NAME_P2P };
+        (void)P2pAdapter::P2pShareLinkRemoveGroup(param);
+        return;
+    }
     P2pAdapter::WifiDirectP2pGroupInfo groupInfo {};
     auto ret = P2pAdapter::GetGroupInfo(groupInfo);
     CONN_CHECK_AND_RETURN_LOGE(ret == SOFTBUS_OK, CONN_WIFI_DIRECT, "get group info fail");
     bool isNeedRemove = true;
     if (groupInfo.isGroupOwner) {
         if (groupInfo.clientDevices.size() > 1) {
-            isNeedRemove = false;
+            CONN_LOGI(CONN_WIFI_DIRECT, "group has more than one client, only remove share link, clientSize=%{public}zu",
+                groupInfo.clientDevices.size());
+            P2pAdapter::DestroyGroupParam param{ IF_NAME_P2P };
+            (void)P2pAdapter::P2pShareLinkRemoveGroup(param);
+            return;
         }
         if ((groupInfo.clientDevices.size() == 1 && remoteMac == groupInfo.clientDevices[0].address) ||
             groupInfo.clientDevices.size() == 0) {
@@ -293,7 +314,12 @@ SOFTBUS_DEFAULT_USED_EXPORT P2pOperationResult P2pEntity::Disconnect(const P2pDe
         }
 
         operation = std::make_shared<P2pOperationWrapper<P2pDestroyGroupParam>>(param, P2pOperationType::DESTROY_GROUP);
-        ret = state_->RemoveLink(operation);
+        if (role == LinkInfo::LinkMode::GO && isCreateGo) {
+            CONN_LOGI(CONN_WIFI_DIRECT, "destroy group created by softbus");
+            ret = state_->DestroyGroup(operation);
+        } else {
+            ret = state_->RemoveLink(operation);
+        }
         result.errorCode_ = ret;
         if (ret != SOFTBUS_OK) {
             return result;
