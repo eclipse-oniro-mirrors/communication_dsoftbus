@@ -53,7 +53,7 @@
 | 设备发布、发现、BLE广播/扫描、能力位图、蓝牙适配 | `docs/knowledge/disc/disc_knowledge.md` | `core/disc/` |
 | 连接协议（BLE/BR/SLE/TCP/WiFi Direct）、连接管理、引用计数 | `core/connection/connection_knowledge.md` | `core/connection/` |
 | 设备认证、密钥协商、上下线、拓扑管理、心跳保活、离线检测、系统事件 | `docs/knowledge/lnn/lnn_knowledge.md` | `core/lnn/` |
-| 通道建立/关闭、权限校验、链路切换、UDP/TCP/Proxy/Auth通道 | `core/transmission/transmission_knowledge.md` | `core/transmission/` |
+| 通道建立/关闭、权限校验、链路切换、UDP/TCP/Proxy/Auth通道 | `docs/knowledge/transmission/transmission_knowledge.md` | `core/transmission/` |
 | 增强插件接口层、g_enhance、dlopen/dlsym、FuncList、X-macro 接口表 | `docs/knowledge/frame/frame_knowledge_enhance.md` | `core/frame/` |
 | 内存优化、符号裁剪、SOFTBUS_MOCKABLE、version_script、SO 编译链路 | `docs/knowledge/frame/mem_optimization_knowledge.md` | `core/frame/` |
 
