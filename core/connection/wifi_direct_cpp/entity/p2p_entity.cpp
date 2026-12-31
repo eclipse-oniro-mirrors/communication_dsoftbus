@@ -114,8 +114,8 @@ void P2pEntity::DisconnectLink(const std::string &remoteMac)
     bool isNeedRemove = true;
     if (groupInfo.isGroupOwner) {
         if (groupInfo.clientDevices.size() > 1) {
-            CONN_LOGI(CONN_WIFI_DIRECT, "group has more than one client, only remove share link, clientSize=%{public}zu",
-                groupInfo.clientDevices.size());
+            CONN_LOGI(CONN_WIFI_DIRECT, "group has more than one client, only remove share link, "
+                "clientSize=%{public}zu", groupInfo.clientDevices.size());
             P2pAdapter::DestroyGroupParam param{ IF_NAME_P2P };
             (void)P2pAdapter::P2pShareLinkRemoveGroup(param);
             return;
