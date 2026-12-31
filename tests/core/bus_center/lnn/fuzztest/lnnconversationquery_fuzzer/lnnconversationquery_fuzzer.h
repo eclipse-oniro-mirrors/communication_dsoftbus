@@ -32,6 +32,7 @@
 #include "lnn_lane_interface.h"
 #include "lnn_local_net_ledger.h"
 #include "lnn_node_info.h"
+#include "lnn_sync_info_manager_struct.h"
 #include "securec.h"
 #include "softbus_adapter_mem.h"
 #include "softbus_common.h"

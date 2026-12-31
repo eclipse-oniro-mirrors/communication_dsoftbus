@@ -16,7 +16,9 @@
 #ifndef LNN_CONVERSATION_QUERY_MOCK_H
 #define LNN_CONVERSATION_QUERY_MOCK_H
 
+#include "auth_manager.h"
 #include "lnn_node_info.h"
+#include "lnn_sync_info_manager_struct.h"
 #include "softbus_bus_center.h"
 
 #ifdef __cplusplus
@@ -42,6 +44,16 @@ typedef struct {
     int32_t getAllDevicesUdidRet;
     uint32_t udidCount;
     bool laneManagerNull;
+    int32_t syncInfoSendRet;
+    int32_t laneCheckLinkValidRet;
+    int32_t regSyncInfoHandlerRet;
+    int32_t dataSliceRet;
+    int32_t fragmentWriteRet;
+    int32_t fragmentParseRet;
+    bool aggregateComplete;
+    uint32_t aggregateMsgId;
+    bool isProcExist;
+    bool isRegisterListener;
 } ConversationQueryMockFlags;
 
 void SetConversationQueryMockFlags(const ConversationQueryMockFlags *flags);
@@ -50,6 +62,14 @@ ConversationQueryMockFlags GetConversationQueryMockFlags(void);
 void SetMockRemoteNodeInfo(const NodeInfo *info);
 void SetMockLocalNodeInfo(const NodeInfo *info);
 void SetMockRemoteDevInfo(NodeInfo *info, int32_t num);
+void SetMockAuthManager(const AuthManager *auth);
+
+/* LnnSendSyncInfoMsg call statistics for asserting sync-info channel usage */
+uint32_t GetSyncInfoMsgCallCount(void);
+LnnSyncInfoType GetLastSyncInfoMsgType(void);
+const char *GetLastSyncInfoMsgNetworkId(void);
+/* OnConversationRecvMsg call statistics for asserting message delivery */
+uint32_t GetOnRecvMsgCallCount(void);
 
 #ifdef __cplusplus
 }

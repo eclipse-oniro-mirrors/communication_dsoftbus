@@ -1359,37 +1359,39 @@ HWTEST_F(SoftbusGEnhanceTest, DcWifiDirectExclusiveCancelBySessionNamePackedTest
     EXPECT_EQ(ret, SOFTBUS_OK);
 }
 
-static bool IsMultiScreenDeviceStubTrue(void)
+static bool IsNeedSpecifiedMainScreenStubTrue(const char *bundleName)
 {
+    (void)bundleName;
     return true;
 }
 
-static bool IsMultiScreenDeviceStubFalse(void)
+static bool IsNeedSpecifiedMainScreenStubFalse(const char *bundleName)
 {
+    (void)bundleName;
     return false;
 }
 
 /*
- * @tc.name: IsMultiScreenDevicePackedTest001
- * @tc.desc: IsMultiScreenDevicePacked function test: not registered returns false,
+ * @tc.name: IsNeedSpecifiedMainScreenPackedTest001
+ * @tc.desc: IsNeedSpecifiedMainScreenPacked function test: not registered returns false,
  *           registered returns stub value
  * @tc.type: FUNC
  * @tc.level: Level1
  * @tc.require:
  */
-HWTEST_F(SoftbusGEnhanceTest, IsMultiScreenDevicePackedTest001, TestSize.Level1)
+HWTEST_F(SoftbusGEnhanceTest, IsNeedSpecifiedMainScreenPackedTest001, TestSize.Level1)
 {
     LnnEnhanceFuncList *pfnLnnEnhanceFuncList = LnnEnhanceFuncListGet();
-    pfnLnnEnhanceFuncList->isMultiScreenDevice = nullptr;
-    EXPECT_FALSE(IsMultiScreenDevicePacked());
+    pfnLnnEnhanceFuncList->isNeedSpecifiedMainScreen = nullptr;
+    EXPECT_FALSE(IsNeedSpecifiedMainScreenPacked("test.bundle"));
 
-    pfnLnnEnhanceFuncList->isMultiScreenDevice = IsMultiScreenDeviceStubFalse;
-    EXPECT_FALSE(IsMultiScreenDevicePacked());
+    pfnLnnEnhanceFuncList->isNeedSpecifiedMainScreen = IsNeedSpecifiedMainScreenStubFalse;
+    EXPECT_FALSE(IsNeedSpecifiedMainScreenPacked("test.bundle"));
 
-    pfnLnnEnhanceFuncList->isMultiScreenDevice = IsMultiScreenDeviceStubTrue;
-    EXPECT_TRUE(IsMultiScreenDevicePacked());
+    pfnLnnEnhanceFuncList->isNeedSpecifiedMainScreen = IsNeedSpecifiedMainScreenStubTrue;
+    EXPECT_TRUE(IsNeedSpecifiedMainScreenPacked("test.bundle"));
 
-    pfnLnnEnhanceFuncList->isMultiScreenDevice = nullptr;
+    pfnLnnEnhanceFuncList->isNeedSpecifiedMainScreen = nullptr;
 }
 
 static void ActionListenDeathCallbackStub(const char *pkgName, int32_t pid)

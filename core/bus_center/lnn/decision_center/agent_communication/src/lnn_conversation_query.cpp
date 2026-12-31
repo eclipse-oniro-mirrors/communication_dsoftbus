@@ -43,6 +43,8 @@
 #include "lnn_lane_interface_struct.h"
 #include "lnn_log.h"
 #include "lnn_event.h"
+#include "lnn_select_rule.h"
+#include "lnn_sync_info_manager.h"
 #include "softbus_adapter_timer.h"
 #include "softbus_error_code.h"
 #include "softbus_adapter_mem.h"
@@ -99,7 +101,6 @@ typedef enum {
 } TlvType;
 
 typedef struct {
-    char udid[UDID_BUF_LEN];
     char networkId[NETWORK_ID_BUF_LEN];
     char *data;
     uint32_t length;
@@ -107,6 +108,7 @@ typedef struct {
     ConversationChannelType channel;
     ConversationBusiness info;
     char deviceId[UDID_BUF_LEN];
+    uint32_t msgId;
 } CloudQueryMsgCache;
 
 typedef struct {
@@ -140,6 +142,16 @@ typedef struct {
 } UnPackDeCompressOutput;
 
 typedef struct {
+    ConversationBusiness info;
+    const char *msg;
+    uint32_t msgLen;
+    bool isAckMsg;
+    int32_t errCode;
+    char *rawMsg;
+    uint8_t *decompressData;
+} UnpackedMsg;
+
+typedef struct {
     CloudQueryDataPack *pack;
     bool *isNeedCompress;
     uint32_t *offset;
@@ -153,15 +165,6 @@ typedef struct {
 } FragmentAggregateResult;
 
 typedef struct {
-    const char *udid;
-    const ConversationBusiness *info;
-    const char *actualMsg;
-    uint32_t actualMsgLen;
-    ConversationChannelType channel;
-    uint32_t msgId;
-} ProcessReceivedDataInput;
-
-typedef struct {
     const char *deviceId;
     const ConversationBusiness *info;
     uint32_t len;
@@ -170,15 +173,11 @@ typedef struct {
 } ConDataEventParam;
 
 typedef struct {
-    const char *msg;
-    uint32_t msgLen;
-} SendMsgData;
-
-typedef struct {
     const char *deviceId;
     const ConversationBusiness *info;
     const char *data;
     uint32_t len;
+    uint32_t msgId;
 } SendParam;
 
 static std::mutex g_nearFieldChannelLock;
@@ -340,37 +339,21 @@ static void FreeCacheNodeWithoutLock(CloudQueryMsgCache *node)
     SoftBusFree(node);
 }
 
-static CloudQueryMsgCache *CreateCacheNodeWithoutLock(const char *udid, const char *data, uint32_t length,
+static CloudQueryMsgCache *CreateCacheNodeWithoutLock(const char *deviceId, const char *data, uint32_t length,
     const ConversationBusiness *info, ConversationChannelType channel)
 {
     if (length == 0) {
         LNN_LOGE(LNN_EVENT, "invalid length=0");
         return nullptr;
     }
-    const char *deviceId = nullptr;
-    NodeInfo nodeInfo;
-    memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-    int32_t ret = LnnGetRemoteNodeInfoById(udid, CATEGORY_UDID, &nodeInfo);
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGE(LNN_EVENT, "get remote node failed");
-        ret = LnnRetrieveDeviceInfoByUdidPacked(udid, &nodeInfo);
-    }
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGI(LNN_EVENT, "use default deviceId");
-        deviceId = udid;
-    } else {
-        deviceId = reinterpret_cast<const char *>(nodeInfo.networkId);
-    }
-
     CloudQueryMsgCache *node = static_cast<CloudQueryMsgCache *>(SoftBusCalloc(sizeof(CloudQueryMsgCache)));
     if (node == nullptr) {
         LNN_LOGE(LNN_EVENT, "calloc cache node failed");
         return nullptr;
     }
 
-    if (strcpy_s(node->udid, UDID_BUF_LEN, udid) != EOK ||
-        strcpy_s(node->networkId, NETWORK_ID_BUF_LEN, deviceId) != EOK) {
-        LNN_LOGE(LNN_EVENT, "copy udid failed");
+    if (strcpy_s(node->deviceId, UDID_BUF_LEN, deviceId) != EOK) {
+        LNN_LOGE(LNN_EVENT, "copy deviceId failed");
         FreeCacheNodeWithoutLock(node);
         return nullptr;
     }
@@ -427,7 +410,7 @@ static void FreeTempCacheVec(CloudQueryMsgCacheVec &tempVec)
     tempVec.clear();
 }
 
-static int32_t AddMsgToCache(const char *udid, const char *data, uint32_t length,
+static int32_t AddReceivedMsgCache(const char *deviceId, const char *data, uint32_t length,
     const ConversationBusiness *info, ConversationChannelType channel)
 {
     std::lock_guard<std::mutex> lock(g_recvMsgCacheLock);
@@ -437,7 +420,7 @@ static int32_t AddMsgToCache(const char *udid, const char *data, uint32_t length
         ClearExpiredCacheWithoutLock();
     }
 
-    CloudQueryMsgCache *node = CreateCacheNodeWithoutLock(udid, data, length, info, channel);
+    CloudQueryMsgCache *node = CreateCacheNodeWithoutLock(deviceId, data, length, info, channel);
     if (node == nullptr) {
         LNN_LOGE(LNN_EVENT, "create cache node failed");
         return SOFTBUS_MALLOC_ERR;
@@ -983,9 +966,9 @@ static int32_t WaitForAck(uint32_t msgId)
     return ret;
 }
 
-static void HandleAckReceived(uint32_t msgId, int32_t errCode)
+static void CompleteAckWait(uint32_t msgId, int32_t errCode)
 {
-    LNN_LOGI(LNN_EVENT, "handle ack received, msgId=%{public}u, errCode=%{public}d", msgId, errCode);
+    LNN_LOGI(LNN_EVENT, "complete ack wait, msgId=%{public}u, errCode=%{public}d", msgId, errCode);
     std::unique_lock<std::mutex> lock(g_ackWaitLock);
     for (auto it = g_ackWaitList.begin(); it != g_ackWaitList.end(); ++it) {
         if (it->msgId == msgId) {
@@ -1041,7 +1024,7 @@ static int32_t PullUpHap(const ConversationBusiness *info)
     }
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
     AbilityDisplayOption displayOption;
-    displayOption.isSpecifiedScreen = IsMultiScreenDevicePacked();
+    displayOption.isSpecifiedScreen = IsNeedSpecifiedMainScreenPacked(info->bundleName);
     displayOption.displayId = MAIN_DISPLAY_ID;
     ret = g_adapterLoader.startAbility(info->bundleName, info->abilityName, userId, displayOption);
     if (ret != SOFTBUS_OK) {
@@ -1099,7 +1082,7 @@ static void ProcessCachedMessages(const ConversationBusiness *info)
 
     int32_t processedCount = 0;
     for (auto &item : tempMsgVec) {
-        OnConversationRecvMsg(&item.info, item.networkId,
+        OnConversationRecvMsg(&item.info, item.deviceId,
             reinterpret_cast<const char *>(item.data), item.length);
         processedCount++;
     }
@@ -1214,40 +1197,15 @@ static int32_t PackAndCompressCloudMsg(const char *msg, uint32_t msgLen,
     return ret;
 }
 
-static int32_t GetMsgId(bool isAckMsg, uint32_t ackMsgId, uint32_t *msgId,
-    const char *udid, const ConversationBusiness *info)
+static int32_t LnnSendCtrlMsgByFarField(const SendParam &param, const char *udid,
+    AckMsgInfo *ackInfo = nullptr, LnnEventExtra *extra = nullptr)
 {
-    if (isAckMsg) {
-        *msgId = ackMsgId;
-        return SOFTBUS_OK;
-    }
-    std::unique_lock<std::mutex> lock(g_ackWaitLock);
-    for (auto &item : g_ackWaitList) {
-        if (strcmp(item.udid, udid) == 0 &&
-            strcmp(item.info.bundleName, info->bundleName) == 0 &&
-            strcmp(item.info.abilityName, info->abilityName) == 0) {
-            *msgId = item.msgId;
-            return SOFTBUS_OK;
-        }
-    }
-    char *anonyUdid = nullptr;
-    Anonymize(udid, &anonyUdid);
-    LNN_LOGE(LNN_EVENT, "ack wait item not exists for udid=%{public}s",
-        AnonymizeWrapper(anonyUdid));
-    AnonymizeFree(anonyUdid);
-    return SOFTBUS_NOT_FIND;
-}
-
-static int32_t LnnSendCtrlMsgByFarField(SendMsgData *msgData, const char *udid,
-    const ConversationBusiness *info, AckMsgInfo *ackInfo = nullptr, LnnEventExtra *extra = nullptr)
-{
-    if (udid == nullptr || info == nullptr || msgData == nullptr) {
+    if (udid == nullptr || param.info == nullptr) {
         LNN_LOGE(LNN_EVENT, "invalid param");
         return SOFTBUS_INVALID_PARAM;
     }
 
     bool isAckMsg = (ackInfo != nullptr) ? ackInfo->isAckMsg : false;
-    uint32_t ackMsgId = (ackInfo != nullptr) ? ackInfo->ackMsgId : 0;
 
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
     if (userId != PRIMARY_USER_ID && !isAckMsg) {
@@ -1255,25 +1213,19 @@ static int32_t LnnSendCtrlMsgByFarField(SendMsgData *msgData, const char *udid,
         return SOFTBUS_SOURCE_IS_NOT_PRIMARY_USER;
     }
 
-    if (!isAckMsg && (msgData->msg == nullptr || msgData->msgLen == 0 ||
-        msgData->msgLen > COMMUNICATION_DATA_MAX_LEN)) {
-        LNN_LOGE(LNN_EVENT, "invalid param, msgLen=%{public}u", msgData->msgLen);
+    if (!isAckMsg && (param.data == nullptr || param.len == 0 ||
+        param.len > COMMUNICATION_DATA_MAX_LEN)) {
+        LNN_LOGE(LNN_EVENT, "invalid param, len=%{public}u", param.len);
         return SOFTBUS_INVALID_PARAM;
     }
 
     CloudMsgOutput output = {nullptr, 0};
-    int32_t ret = PackAndCompressCloudMsg(msgData->msg, msgData->msgLen, info, &output, ackInfo);
+    int32_t ret = PackAndCompressCloudMsg(param.data, param.len, param.info, &output, ackInfo);
     if (ret != SOFTBUS_OK) {
         return ret;
     }
 
-    uint32_t msgId = 0;
-    ret = GetMsgId(isAckMsg, ackMsgId, &msgId, udid, info);
-    if (ret != SOFTBUS_OK) {
-        SoftBusFree(output.packData);
-        return ret;
-    }
-
+    uint32_t msgId = isAckMsg ? ackInfo->ackMsgId : param.msgId;
     DataFragmentMsgInfo msgInfo = {output.packData, output.packLen, MAX_SLICE_LEN, msgId};
     ret = DataSlice(udid, &msgInfo, extra, isAckMsg);
     SoftBusFree(output.packData);
@@ -1726,8 +1678,47 @@ static int32_t SendNearFieldFragmentData(const char *networkId, AuthHandle authH
     return ret;
 }
 
-static int32_t SendNearFieldMsg(const char *msg, uint32_t msgLen, const char *networkId,
-    const ConversationBusiness *info, AckMsgInfo *ackInfo = nullptr)
+static int32_t LnnSendCtrlMsgBySyncInfo(const SendParam &param, const char *networkId,
+    AckMsgInfo *ackInfo = nullptr)
+{
+    if (networkId == nullptr || param.info == nullptr) {
+        LNN_LOGE(LNN_EVENT, "invalid param");
+        return SOFTBUS_INVALID_PARAM;
+    }
+
+    bool isAckMsg = (ackInfo != nullptr) ? ackInfo->isAckMsg : false;
+    if (!isAckMsg && (param.data == nullptr || param.len == 0 || param.len > COMMUNICATION_DATA_MAX_LEN)) {
+        LNN_LOGE(LNN_EVENT, "invalid param, len=%{public}u", param.len);
+        return SOFTBUS_INVALID_PARAM;
+    }
+
+    CloudMsgOutput output = {nullptr, 0};
+    int32_t ret = PackAndCompressCloudMsg(param.data, param.len, param.info, &output, ackInfo);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
+
+    uint32_t msgId = isAckMsg ? ackInfo->ackMsgId : param.msgId;
+    uint8_t *fragmentData = nullptr;
+    uint32_t totalLen = 0;
+    ret = CreateFragmentDataForNearField(msgId, &output, &fragmentData, &totalLen);
+    SoftBusFree(output.packData);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
+
+    ret = LnnSendSyncInfoMsg(LNN_INFO_TYPE_CONVERSATION, networkId, fragmentData, totalLen, nullptr);
+    SoftBusFree(fragmentData);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_EVENT, "send msg by sync info failed, ret=%{public}d, isAck=%{public}d", ret, isAckMsg);
+        return ret;
+    }
+
+    LNN_LOGI(LNN_EVENT, "send sync info msg done, ret=%{public}d, isAck=%{public}d", ret, isAckMsg);
+    return ret;
+}
+
+static int32_t SendNearFieldMsg(const SendParam &param, const char *networkId, AckMsgInfo *ackInfo = nullptr)
 {
     char uuid[UUID_BUF_LEN] = {0};
     char udid[UDID_BUF_LEN] = {0};
@@ -1738,9 +1729,9 @@ static int32_t SendNearFieldMsg(const char *msg, uint32_t msgLen, const char *ne
     }
 
     bool isAckMsg = (ackInfo != nullptr) ? ackInfo->isAckMsg : false;
-    uint32_t ackMsgId = (ackInfo != nullptr) ? ackInfo->ackMsgId : 0;
 
-    LNN_LOGI(LNN_LANE, "isAck=%{public}s, ackMsgId=%{public}u", isAckMsg ? "true" : "false", ackMsgId);
+    LNN_LOGI(LNN_LANE, "isAck=%{public}s, ackMsgId=%{public}u", isAckMsg ? "true" : "false",
+        (ackInfo != nullptr) ? ackInfo->ackMsgId : 0);
     AuthHandle authHandle = { 0 };
     AuthDeviceGetLatestIdByUuid(uuid, AUTH_LINK_TYPE_ENHANCED_P2P, &authHandle);
     if (authHandle.authId == AUTH_INVALID_ID) {
@@ -1749,17 +1740,12 @@ static int32_t SendNearFieldMsg(const char *msg, uint32_t msgLen, const char *ne
     }
 
     CloudMsgOutput output = {nullptr, 0};
-    int32_t ret = PackAndCompressCloudMsg(msg, msgLen, info, &output, ackInfo);
+    int32_t ret = PackAndCompressCloudMsg(param.data, param.len, param.info, &output, ackInfo);
     if (ret != SOFTBUS_OK) {
         return ret;
     }
 
-    uint32_t msgId = 0;
-    ret = GetMsgId(isAckMsg, ackMsgId, &msgId, udid, info);
-    if (ret != SOFTBUS_OK) {
-        SoftBusFree(output.packData);
-        return ret;
-    }
+    uint32_t msgId = isAckMsg ? ackInfo->ackMsgId : param.msgId;
 
     uint8_t *fragmentData = nullptr;
     uint32_t totalLen = 0;
@@ -1829,32 +1815,18 @@ static int32_t GetNearFieldNetworkIdByLaneHandle(uint32_t laneHandle, char *netw
     return SOFTBUS_NOT_FIND;
 }
 
-static bool CheckAndSendPrimaryUserAck(const ProcessReceivedDataInput *input)
+static bool CheckAndSendPrimaryUserAck(const char *udid, const ConversationBusiness *info, uint32_t msgId)
 {
     int32_t userId = JudgeDeviceTypeAndGetOsAccountIds();
-    if (userId != PRIMARY_USER_ID && input->channel != CONVERSATION_NEAR_FIELD_WIFI_DIRECT) {
-        AckMsgInfo ackInfo = {true, input->msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER};
-        SendMsgData msgData = {"", 0};
-        int32_t sendRet = LnnSendCtrlMsgByFarField(&msgData, input->udid, input->info, &ackInfo);
+    if (userId != PRIMARY_USER_ID) {
+        AckMsgInfo ackInfo = {true, msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER};
+        SendParam ackParam = {udid, info, "", 0, msgId};
+        int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, udid, &ackInfo);
         LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
-            input->msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER, sendRet);
+            msgId, SOFTBUS_SINK_IS_NOT_PRIMARY_USER, sendRet);
         return true;
     }
     return false;
-}
-
-static const char *GetDeviceIdByUdid(const char *udid, NodeInfo *nodeInfo)
-{
-    int32_t ret = LnnGetRemoteNodeInfoById(udid, CATEGORY_UDID, nodeInfo);
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGE(LNN_EVENT, "get remote node failed");
-        ret = LnnRetrieveDeviceInfoByUdidPacked(udid, nodeInfo);
-    }
-    if (ret != SOFTBUS_OK) {
-        LNN_LOGI(LNN_EVENT, "use default deviceId");
-        return udid;
-    }
-    return reinterpret_cast<const char *>(nodeInfo->networkId);
 }
 
 static bool IsMsgIdInRecentList(const std::vector<uint32_t> &recentMsgIds, uint32_t msgId, const char *udid)
@@ -1901,63 +1873,133 @@ static bool CheckAndUpdateReplay(const char *udid, uint32_t msgId)
     return false;
 }
 
-static int32_t ProcessReceivedCloudQueryData(const ProcessReceivedDataInput *input)
+static bool IsReplayMsg(const char *networkId, uint32_t msgId)
 {
-    if (input->actualMsg == nullptr || input->actualMsgLen == 0) {
-        LNN_LOGI(LNN_EVENT, "received ack message or empty message");
-        return SOFTBUS_OK;
-    }
-    if (CheckAndUpdateReplay(input->udid, input->msgId)) {
-        return SOFTBUS_OK;
-    }
     NodeInfo nodeInfo;
-    memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
-    const char *deviceId = GetDeviceIdByUdid(input->udid, &nodeInfo);
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    if (LnnGetRemoteNodeInfoById(networkId, CATEGORY_NETWORK_ID, &nodeInfo) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_EVENT, "get remote node by networkId failed, skip replay check");
+        return false;
+    }
+    return CheckAndUpdateReplay(nodeInfo.deviceInfo.deviceUdid, msgId);
+}
+
+static int32_t DeliverMsgToBusiness(const char *deviceId, ConversationChannelType channel,
+    const UnpackedMsg *result)
+{
     int32_t ret = SOFTBUS_OK;
-
-    if (CheckAndSendPrimaryUserAck(input)) {
-        return SOFTBUS_OK;
-    }
-
-    if (!IsProcExist(input->info)) {
-        ret = AddMsgToCache(input->udid, input->actualMsg, input->actualMsgLen,
-            input->info, input->channel);
+    if (!IsProcExist(&result->info)) {
+        ret = AddReceivedMsgCache(deviceId, result->msg, result->msgLen, &result->info, channel);
         if (ret != SOFTBUS_OK) {
             LNN_LOGE(LNN_EVENT, "add msg to cache failed, ret=%{public}d", ret);
         }
-        ret = PullUpHap(input->info);
-    } else if (!IsRegisterListener(input->info)) {
-        ret = AddMsgToCache(input->udid, input->actualMsg, input->actualMsgLen,
-            input->info, input->channel);
+        ret = PullUpHap(&result->info);
+    } else if (!IsRegisterListener(&result->info)) {
+        ret = AddReceivedMsgCache(deviceId, result->msg, result->msgLen, &result->info, channel);
         if (ret != SOFTBUS_OK) {
             LNN_LOGE(LNN_EVENT, "add msg to cache failed, ret=%{public}d", ret);
         }
     } else {
-        OnConversationRecvMsg(input->info, deviceId, input->actualMsg, input->actualMsgLen);
+        OnConversationRecvMsg(&result->info, deviceId, result->msg, result->msgLen);
     }
-
-    if (input->channel == CONVERSATION_NEAR_FIELD_WIFI_DIRECT) {
-        AckMsgInfo ackInfo = {true, input->msgId, ret};
-        int32_t sendRet = SendNearFieldMsg("", 0, nodeInfo.networkId, input->info, &ackInfo);
-        LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
-            input->msgId, ret, sendRet);
-    } else {
-        AckMsgInfo ackInfo = {true, input->msgId, ret};
-        SendMsgData msgData = {"", 0};
-        int32_t sendRet = LnnSendCtrlMsgByFarField(&msgData, input->udid, input->info, &ackInfo);
-        LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
-            input->msgId, ret, sendRet);
-    }
-
     return ret;
 }
 
-SOFTBUS_SYMBOL_EXPORT void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
+static void ProcessNearFieldUnpackedMsg(const char *networkId, ConversationChannelType channel,
+    uint32_t msgId, UnpackedMsg *result)
+{
+    if (result->isAckMsg) {
+        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d",
+            msgId, result->errCode);
+        CompleteAckWait(msgId, result->errCode);
+        return;
+    }
+    if (result->msg == nullptr || result->msgLen == 0) {
+        LNN_LOGI(LNN_EVENT, "received empty message, msgId=%{public}u", msgId);
+        return;
+    }
+    if (IsReplayMsg(networkId, msgId)) {
+        return;
+    }
+    int32_t ret = DeliverMsgToBusiness(networkId, channel, result);
+    AckMsgInfo ackInfo = {true, msgId, ret};
+    SendParam ackParam = {networkId, &result->info, "", 0, msgId};
+    int32_t sendRet;
+    if (channel == CONVERSATION_NEAR_FIELD_WIFI_DIRECT) {
+        sendRet = SendNearFieldMsg(ackParam, networkId, &ackInfo);
+    } else {
+        sendRet = LnnSendCtrlMsgBySyncInfo(ackParam, networkId, &ackInfo);
+    }
+    LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
+        msgId, ret, sendRet);
+}
+
+static void ProcessFarFieldReceivedMsg(const char *udid, uint32_t msgId, UnpackedMsg *result)
+{
+    if (result->isAckMsg) {
+        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d",
+            msgId, result->errCode);
+        CompleteAckWait(msgId, result->errCode);
+        return;
+    }
+    if (result->msg == nullptr || result->msgLen == 0) {
+        LNN_LOGI(LNN_EVENT, "received empty message, msgId=%{public}u", msgId);
+        return;
+    }
+    if (CheckAndUpdateReplay(udid, msgId)) {
+        return;
+    }
+    if (CheckAndSendPrimaryUserAck(udid, &result->info, msgId)) {
+        return;
+    }
+    int32_t ret = DeliverMsgToBusiness(udid, CONVERSATION_FAR_FIELD_PUSH, result);
+    AckMsgInfo ackInfo = {true, msgId, ret};
+    SendParam ackParam = {udid, &result->info, "", 0, msgId};
+    int32_t sendRet = LnnSendCtrlMsgByFarField(ackParam, udid, &ackInfo);
+    LNN_LOGI(LNN_EVENT, "send ack done, msgId=%{public}u, errCode=%{public}d, sendRet=%{public}d",
+        msgId, ret, sendRet);
+}
+
+static int32_t UnpackReceivedMsg(const uint8_t *data, uint32_t dataLen, UnpackedMsg *result)
+{
+    ConversationBusiness info;
+    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
+    CloudQueryDataPack pack = {nullptr, 0, false, &info};
+    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
+
+    int32_t ret = UnPackAndDeCompressCloudMsg(data, dataLen, &pack, &output);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
+    result->info = info;
+    result->msg = output.actualMsg;
+    result->msgLen = output.actualMsgLen;
+    result->isAckMsg = pack.isAckMsg;
+    result->errCode = pack.errCode;
+    result->rawMsg = const_cast<char *>(pack.msg);
+    result->decompressData = output.decompressData;
+    return SOFTBUS_OK;
+}
+
+static void FreeUnpackedMsg(UnpackedMsg *result)
+{
+    SoftBusFree(result->rawMsg);
+    if (result->decompressData != nullptr) {
+        SoftBusFree(result->decompressData);
+    }
+}
+
+void OnRecvCloudQueryInfo(const char *udid, const char *data, uint32_t length)
 {
     if (udid == nullptr || data == nullptr || length == 0) {
         LNN_LOGE(LNN_EVENT, "param invalid");
         return;
     }
+    char *anonyUdid = nullptr;
+    Anonymize(udid, &anonyUdid);
+    LNN_LOGI(LNN_EVENT, "recv conversation msg, udid=%{public}s, len=%{public}u",
+        AnonymizeWrapper(anonyUdid), length);
+    AnonymizeFree(anonyUdid);
     uint8_t *assembledData = nullptr;
     uint32_t assembledLen = 0;
     uint32_t msgId = 0;
@@ -1968,36 +2010,16 @@ SOFTBUS_SYMBOL_EXPORT void OnRecvCloudQueryInfo(const char *udid, const char *da
         return;
     }
 
-    ConversationBusiness info;
-    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
-    CloudQueryDataPack pack = {nullptr, 0, false, &info};
-    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
-
-    if (UnPackAndDeCompressCloudMsg(reinterpret_cast<const uint8_t *>(assembledData),
-        assembledLen, &pack, &output) != SOFTBUS_OK) {
+    UnpackedMsg unpackResult;
+    (void)memset_s(&unpackResult, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
+    if (UnpackReceivedMsg(assembledData, assembledLen, &unpackResult) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
-        if (assembledData != nullptr) {
-            SoftBusFree(assembledData);
-        }
+        SoftBusFree(assembledData);
         return;
     }
-
-    if (pack.isAckMsg) {
-        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u, errCode=%{public}d", msgId, pack.errCode);
-        HandleAckReceived(msgId, pack.errCode);
-    } else {
-        ProcessReceivedDataInput input = {udid, &info, output.actualMsg, output.actualMsgLen,
-            CONVERSATION_FAR_FIELD_PUSH, msgId};
-        ProcessReceivedCloudQueryData(&input);
-    }
-
-    if (assembledData != nullptr) {
-        SoftBusFree(assembledData);
-    }
-    if (output.decompressData != nullptr) {
-        SoftBusFree(output.decompressData);
-    }
-    SoftBusFree(const_cast<char*>(pack.msg));
+    ProcessFarFieldReceivedMsg(udid, msgId, &unpackResult);
+    FreeUnpackedMsg(&unpackResult);
+    SoftBusFree(assembledData);
 }
 
 static int32_t GetNearFieldLaneHandleByNetworkId(const char *networkId, uint32_t *laneHandle)
@@ -2049,6 +2071,7 @@ static int32_t AddSendMsgCache(const SendParam &param, const char *networkId)
     }
     newItem->length = param.len;
     newItem->channel = CONVERSATION_NEAR_FIELD_WIFI_DIRECT;
+    newItem->msgId = param.msgId;
     newItem->timestamp = SoftBusGetSysTimeMs();
     char *anonyNetworkId = nullptr;
     Anonymize(networkId, &anonyNetworkId);
@@ -2062,7 +2085,28 @@ static int32_t AddSendMsgCache(const SendParam &param, const char *networkId)
     return SOFTBUS_OK;
 }
 
-static void DelSendMsgCacheByNetworkId(const char *networkId)
+static std::vector<CloudQueryMsgCache> ExtractSendMsgCache(const char *networkId,
+    ConversationChannelType channel)
+{
+    std::vector<CloudQueryMsgCache> msgsToSend;
+
+    std::unique_lock<std::mutex> lock(g_sendMsgCacheLock);
+    for (auto it = g_sendMsgCacheVec.begin(); it != g_sendMsgCacheVec.end();) {
+        if (it->channel != channel || strcmp(it->networkId, networkId) != 0) {
+            ++it;
+            continue;
+        }
+
+        LNN_LOGI(LNN_EVENT, "found cached msg, will send it, len=%{public}u, msgId=%{public}u",
+            it->length, it->msgId);
+        msgsToSend.push_back(std::move(*it));
+        it = g_sendMsgCacheVec.erase(it);
+    }
+
+    return msgsToSend;
+}
+
+static void DelSendMsgCache(const char *networkId)
 {
     if (networkId == nullptr) {
         LNN_LOGE(LNN_EVENT, "param invalid");
@@ -2088,54 +2132,6 @@ static void DelSendMsgCacheByNetworkId(const char *networkId)
         LNN_LOGE(LNN_EVENT, "not found, networkId=%{public}s", AnonymizeWrapper(anonyNetworkId));
     }
     AnonymizeFree(anonyNetworkId);
-}
-
-typedef struct {
-    char *data;
-    uint32_t length;
-    ConversationBusiness info;
-    char deviceId[UDID_BUF_LEN];
-} CachedMsgToSend;
-
-static std::vector<CachedMsgToSend> ExtractCachedMessagesToSend(const char *networkId, ConversationChannelType channel)
-{
-    std::vector<CachedMsgToSend> msgsToSend;
-
-    std::unique_lock<std::mutex> lock(g_sendMsgCacheLock);
-    for (auto it = g_sendMsgCacheVec.begin(); it != g_sendMsgCacheVec.end();) {
-        if (it->channel != channel || strcmp(it->networkId, networkId) != 0) {
-            ++it;
-            continue;
-        }
-
-        LNN_LOGI(LNN_EVENT, "found cached msg, will send it, len=%{public}u", it->length);
-        CachedMsgToSend msgToSend;
-        msgToSend.data = static_cast<char *>(SoftBusCalloc(it->length));
-        if (msgToSend.data == nullptr) {
-            LNN_LOGE(LNN_EVENT, "calloc msg data failed");
-            ++it;
-            continue;
-        }
-        if (memcpy_s(msgToSend.data, it->length, it->data, it->length) != EOK) {
-            LNN_LOGE(LNN_EVENT, "copy msg data failed");
-            SoftBusFree(msgToSend.data);
-            ++it;
-            continue;
-        }
-        msgToSend.length = it->length;
-        msgToSend.info = it->info;
-        if (strcpy_s(msgToSend.deviceId, UDID_BUF_LEN, it->deviceId) != EOK) {
-            LNN_LOGE(LNN_EVENT, "copy deviceId failed");
-            SoftBusFree(msgToSend.data);
-            ++it;
-            continue;
-        }
-        msgsToSend.push_back(msgToSend);
-        SoftBusFree(it->data);
-        it = g_sendMsgCacheVec.erase(it);
-    }
-
-    return msgsToSend;
 }
 
 static bool IsNetworkId(const char *deviceId)
@@ -2179,12 +2175,16 @@ static void OnLaneAllocSuccess(uint32_t laneHandle, const LaneConnInfo *connInfo
         return;
     }
 
-    std::vector<CachedMsgToSend> msgsToSend =
-        ExtractCachedMessagesToSend(networkId, CONVERSATION_NEAR_FIELD_WIFI_DIRECT);
+    std::vector<CloudQueryMsgCache> msgsToSend =
+        ExtractSendMsgCache(networkId, CONVERSATION_NEAR_FIELD_WIFI_DIRECT);
 
-    for (const auto &msg : msgsToSend) {
-        int32_t sendRet = SendNearFieldMsg(msg.data, msg.length, networkId, &msg.info, nullptr);
+    for (auto &msg : msgsToSend) {
+        SendParam param = { msg.deviceId, &msg.info, msg.data, msg.length, msg.msgId };
+        int32_t sendRet = SendNearFieldMsg(param, networkId, nullptr);
         LNN_LOGI(LNN_EVENT, "send cached msg done, ret=%{public}d", sendRet);
+        if (sendRet != SOFTBUS_OK) {
+            CompleteAckWait(msg.msgId, sendRet);
+        }
         SoftBusFree(msg.data);
     }
     char *anonyNetworkId = nullptr;
@@ -2202,20 +2202,25 @@ static void OnLaneAllocFail(uint32_t laneHandle, int32_t reason)
     char networkId[NETWORK_ID_BUF_LEN] = {0};
     int32_t ret = GetNearFieldNetworkIdByLaneHandle(laneHandle, networkId);
     if (ret == SOFTBUS_OK) {
-        LNN_LOGI(LNN_EVENT, "near field lane alloc fail, try far field");
+        LNN_LOGI(LNN_EVENT, "near field lane alloc fail, try sync info and far field");
 
-        std::vector<CachedMsgToSend> msgsToSend =
-            ExtractCachedMessagesToSend(networkId, CONVERSATION_NEAR_FIELD_WIFI_DIRECT);
+        std::vector<CloudQueryMsgCache> msgsToSend =
+            ExtractSendMsgCache(networkId, CONVERSATION_NEAR_FIELD_WIFI_DIRECT);
 
-        for (const auto &msg : msgsToSend) {
+        for (auto &msg : msgsToSend) {
+            SendParam param = { msg.deviceId, &msg.info, msg.data, msg.length, msg.msgId };
+            int32_t sendRet;
             if (IsNetworkId(msg.deviceId)) {
-                LNN_LOGI(LNN_EVENT, "deviceId is networkId, skip far field fallback");
-                SoftBusFree(msg.data);
-                continue;
+                sendRet = LnnSendCtrlMsgBySyncInfo(param, networkId);
+            } else {
+                sendRet = LnnSendCtrlMsgByFarField(param, msg.deviceId, nullptr, nullptr);
+                LNN_LOGI(LNN_EVENT, "send cached msg by far field done, ret=%{public}d", sendRet);
             }
-            SendMsgData msgData = {msg.data, msg.length};
-            int32_t sendRet = LnnSendCtrlMsgByFarField(&msgData, msg.deviceId, &msg.info, nullptr);
-            LNN_LOGI(LNN_EVENT, "send cached msg done, ret=%{public}d", sendRet);
+            if (sendRet != SOFTBUS_OK) {
+                LNN_LOGE(LNN_EVENT, "all channel send failed, wake ack wait, msgId=%{public}u, err=%{public}d",
+                    msg.msgId, sendRet);
+                CompleteAckWait(msg.msgId, sendRet);
+            }
             SoftBusFree(msg.data);
         }
         LNN_LOGI(LNN_EVENT, "send cached msg count=%{public}zu", msgsToSend.size());
@@ -2252,6 +2257,8 @@ static void OnNearFieldDisconnected(AuthHandle authHandle)
     LNN_LOGI(LNN_EVENT, "destroy near field channel, laneHandle=%{public}u, networkId=%{public}s",
         laneHandle, AnonymizeWrapper(anonyNetworkId));
     AnonymizeFree(anonyNetworkId);
+    RemoveLnnCloudEventPacked(MSG_TYPE_HML_TIMEOUT, RemoveMessageHmlLinkTimeOutCustom,
+        const_cast<char *>(networkId));
     DelNearFieldChannelNodeByLaneHandle(laneHandle);
 }
 
@@ -2287,41 +2294,23 @@ static bool ParseAndValidateFragmentHeader(const AuthTransData *data, DataFragme
     return true;
 }
 
-static void ProcessNearFieldReceivedData(AuthManager *auth, const AuthTransData *data,
+static void ProcessNearFieldReceivedData(const char *networkId, const AuthTransData *data,
     const DataFragmentInfo *header)
 {
+    UnpackedMsg result;
+    (void)memset_s(&result, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
     const uint8_t *actualData = reinterpret_cast<const uint8_t *>(data->data) + FRAGMENT_HEADER_LEN;
-    uint32_t actualDataLen = data->len - FRAGMENT_HEADER_LEN;
-
-    ConversationBusiness info;
-    (void)memset_s(&info, sizeof(ConversationBusiness), 0, sizeof(ConversationBusiness));
-    CloudQueryDataPack pack = {nullptr, 0, false, &info};
-    UnPackDeCompressOutput output = {nullptr, 0, nullptr};
-
-    if (UnPackAndDeCompressCloudMsg(actualData, actualDataLen, &pack, &output) != SOFTBUS_OK) {
+    if (UnpackReceivedMsg(actualData, data->len - FRAGMENT_HEADER_LEN, &result) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
         return;
     }
-
-    if (pack.isAckMsg) {
-        LNN_LOGI(LNN_EVENT, "received ack message, msgId=%{public}u", header->msgId);
-        HandleAckReceived(header->msgId, pack.errCode);
-    } else {
-        ProcessReceivedDataInput input = {auth->udid, &info, output.actualMsg,
-            output.actualMsgLen, CONVERSATION_NEAR_FIELD_WIFI_DIRECT, header->msgId};
-        int32_t ret = ProcessReceivedCloudQueryData(&input);
-        LNN_LOGI(LNN_EVENT, "process received messages done, ret=%{public}d", ret);
-    }
-
-    if (output.decompressData != nullptr) {
-        SoftBusFree(output.decompressData);
-    }
-    SoftBusFree(const_cast<char*>(pack.msg));
+    ProcessNearFieldUnpackedMsg(networkId, CONVERSATION_NEAR_FIELD_WIFI_DIRECT, header->msgId, &result);
+    FreeUnpackedMsg(&result);
 }
 
 static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data)
 {
-    LNN_LOGI(LNN_EVENT, "Enter");
+    LNN_LOGI(LNN_EVENT, "recv conversation msg, authId=%{public}" PRId64, authHandle.authId);
     if (!ValidateNearFieldDataRecvParams(data, authHandle)) {
         return;
     }
@@ -2352,8 +2341,53 @@ static void OnNearFieldDataRecv(AuthHandle authHandle, const AuthTransData *data
         return;
     }
     AntiSleepHoldRunningLockPacked(RUNNING_LOCK_TIMEOUT);
-    ProcessNearFieldReceivedData(auth, data, &header);
+    ProcessNearFieldReceivedData(nodeInfo.networkId, data, &header);
     DelDupAuthManager(auth);
+    AntiSleepUnHoldRunningLockPacked();
+}
+
+static void ProcessSyncInfoReceivedData(const char *networkId,
+    const uint8_t *actualData, uint32_t actualDataLen, uint32_t msgId)
+{
+    UnpackedMsg result;
+    (void)memset_s(&result, sizeof(UnpackedMsg), 0, sizeof(UnpackedMsg));
+    if (UnpackReceivedMsg(actualData, actualDataLen, &result) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_EVENT, "unpack and decompress data failed");
+        return;
+    }
+    ProcessNearFieldUnpackedMsg(networkId, CONVERSATION_NEAR_FIELD_SYNC_INFO, msgId, &result);
+    FreeUnpackedMsg(&result);
+}
+
+static void OnRecvConversationSyncInfo(LnnSyncInfoType type, const char *networkId, const uint8_t *msg, uint32_t len)
+{
+    char *anonyNetworkId = nullptr;
+    Anonymize(networkId, &anonyNetworkId);
+    LNN_LOGI(LNN_EVENT, "recv conversation msg, networkId=%{public}s, type=%{public}d, len=%{public}u",
+        AnonymizeWrapper(anonyNetworkId), static_cast<int32_t>(type), len);
+    AnonymizeFree(anonyNetworkId);
+    if (networkId == nullptr || msg == nullptr || len < FRAGMENT_HEADER_LEN) {
+        LNN_LOGE(LNN_EVENT, "invalid sync info msg, len=%{public}u", len);
+        return;
+    }
+    NodeInfo nodeInfo;
+    (void)memset_s(&nodeInfo, sizeof(NodeInfo), 0, sizeof(NodeInfo));
+    if (LnnGetRemoteNodeInfoById(networkId, CATEGORY_NETWORK_ID, &nodeInfo) != SOFTBUS_OK) {
+        LNN_LOGE(LNN_EVENT, "get remote node by networkId failed");
+        return;
+    }
+    if (nodeInfo.aclState != ACL_CAN_WRITE) {
+        LNN_LOGE(LNN_EVENT, "aclState not ready, aclState=%{public}d", nodeInfo.aclState);
+        return;
+    }
+    DataFragmentInfo header = { 0 };
+    if (ParseFragmentHeader(msg, len, &header) != SOFTBUS_OK ||
+        header.size != len - FRAGMENT_HEADER_LEN) {
+        LNN_LOGE(LNN_EVENT, "invalid single fragment, size=%{public}u, len=%{public}u", header.size, len);
+        return;
+    }
+    AntiSleepHoldRunningLockPacked(RUNNING_LOCK_TIMEOUT);
+    ProcessSyncInfoReceivedData(networkId, msg + FRAGMENT_HEADER_LEN, len - FRAGMENT_HEADER_LEN, header.msgId);
     AntiSleepUnHoldRunningLockPacked();
 }
 
@@ -2365,11 +2399,22 @@ int32_t InitConversationQuery(void)
         .onDisconnected = OnNearFieldDisconnected,
     };
     DataFragmentInit();
-    return RegAuthTransListener(MODULE_AGENT_COMMUNICATION, &listener);
+    int32_t ret = RegAuthTransListener(MODULE_AGENT_COMMUNICATION, &listener);
+    if (ret != SOFTBUS_OK) {
+        return ret;
+    }
+    ret = LnnRegSyncInfoHandler(LNN_INFO_TYPE_CONVERSATION, OnRecvConversationSyncInfo);
+    if (ret != SOFTBUS_OK) {
+        LNN_LOGE(LNN_EVENT, "reg conversation sync info handler failed, ret=%{public}d", ret);
+        (void)UnregAuthTransListener(MODULE_AGENT_COMMUNICATION);
+        return ret;
+    }
+    return SOFTBUS_OK;
 }
 
 void DeinitConversationQuery(void)
 {
+    (void)LnnUnregSyncInfoHandler(LNN_INFO_TYPE_CONVERSATION, OnRecvConversationSyncInfo);
     (void)UnregAuthTransListener(MODULE_AGENT_COMMUNICATION);
     LNN_LOGI(LNN_EVENT, "unreg conversation sync looper success");
 }
@@ -2381,6 +2426,8 @@ static int32_t CreateNearFieldChannel(const char *networkId)
         LNN_LOGE(LNN_EVENT, "get lane manager failed");
         return SOFTBUS_INVALID_PARAM;
     }
+    RemoveLnnCloudEventPacked(MSG_TYPE_HML_TIMEOUT, RemoveMessageHmlLinkTimeOutCustom,
+        const_cast<char *>(networkId));
     uint32_t laneHandle = GetLaneManager()->lnnGetLaneHandle(LANE_TYPE_TRANS);
     if (AddNearFieldChannelNode(networkId, laneHandle) != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "add near field channel node failed");
@@ -2453,8 +2500,16 @@ static int32_t LnnSendCtrlMsgByNearField(const SendParam &param, const char *net
     int32_t ret = GetNearFieldLaneHandleByNetworkId(networkId, &laneHandle);
     if (ret == SOFTBUS_OK) {
         LNN_LOGI(LNN_EVENT, "exist hml channel, send the message directly.");
-        ret = SendNearFieldMsg(param.data, param.len, networkId, param.info, nullptr);
+        ret = SendNearFieldMsg(param, networkId, nullptr);
         return ret;
+    }
+    if (LaneCheckLinkValid(networkId, LANE_HML, LANE_T_MSG) != SOFTBUS_OK) {
+        if (IsNetworkId(param.deviceId)) {
+            LNN_LOGI(LNN_EVENT, "hml link not valid, fallback to sync info channel");
+            return LnnSendCtrlMsgBySyncInfo(param, networkId);
+        }
+        LNN_LOGI(LNN_EVENT, "hml link not valid and deviceId not networkId, leave to far field");
+        return SOFTBUS_NETWORK_NOT_SUPPORT;
     }
     ret = AddSendMsgCache(param, networkId);
     if (ret != SOFTBUS_OK) {
@@ -2464,7 +2519,7 @@ static int32_t LnnSendCtrlMsgByNearField(const SendParam &param, const char *net
     ret = CreateNearFieldChannel(networkId);
     if (ret != SOFTBUS_OK) {
         LNN_LOGE(LNN_EVENT, "create near field channel failed");
-        DelSendMsgCacheByNetworkId(networkId);
+        DelSendMsgCache(networkId);
         return ret;
     }
     LNN_LOGI(LNN_EVENT, "create near field channel success, wait for lane alloc callback");
@@ -2490,7 +2545,7 @@ static uint64_t InitConverDataEventExtra(ConDataEventParam *param, LnnEventExtra
     if (param == nullptr || extra == nullptr || param->info == nullptr) {
         return SoftBusGetTimeMs();
     }
- 
+
     extra->statsTime = SoftBusFormatTimestamp(SoftBusGetSysTimeMs());
     extra->channelType = ConvChannelType::CONVERSATION_CHANNEL_NEARBY;
 
@@ -2498,21 +2553,21 @@ static uint64_t InitConverDataEventExtra(ConDataEventParam *param, LnnEventExtra
     extra->peerUdid = param->deviceId;
     extra->bundleName = param->info->bundleName;
     extra->abilityName = param->info->abilityName;
- 
+
     if (Int64ToString(param->peerDevType, param->peerDevTypeStr, INT64_TO_STR_MAX_LEN)) {
         extra->peerDeviceType = param->peerDevTypeStr;
     }
- 
+
     return SoftBusGetTimeMs();
 }
- 
+
 static void DfxRecordPostConversationData(uint64_t beginTime, int32_t ret,
     LnnEventExtra *extra = nullptr)
 {
     if (extra == nullptr) {
         return;
     }
- 
+
     uint64_t endTime = SoftBusGetTimeMs();
     extra->channelRtt = static_cast<int32_t>(endTime - beginTime);
     extra->result = ret;
@@ -2526,7 +2581,7 @@ static int32_t PrintAndGetDeviceNodeInfo(uint32_t len, const char *deviceId, Nod
     LNN_LOGI(LNN_EVENT, "post agent data, deviceId=%{public}s, datalen=%{public}u",
         AnonymizeWrapper(anonyDeviceId), len);
     AnonymizeFree(anonyDeviceId);
- 
+
     return GetDeviceNodeInfo(deviceId, nodeInfo);
 }
 
@@ -2539,9 +2594,7 @@ static int32_t SendToDeviceFound(const SendParam &param, const NodeInfo &nodeInf
     }
     bool onlyNearField = IsNetworkId(param.deviceId);
     if (ret != SOFTBUS_OK && !onlyNearField && IsSupportFarField(&nodeInfo)) {
-        SendMsgData msgData = { param.data, param.len };
-        ret = LnnSendCtrlMsgByFarField(&msgData, nodeInfo.deviceInfo.deviceUdid,
-            param.info, nullptr, &extra);
+        ret = LnnSendCtrlMsgByFarField(param, nodeInfo.deviceInfo.deviceUdid, nullptr, &extra);
         LNN_LOGI(LNN_EVENT, "send by far field ret=%{public}d", ret);
     }
     return ret;
@@ -2550,8 +2603,7 @@ static int32_t SendToDeviceFound(const SendParam &param, const NodeInfo &nodeInf
 static int32_t SendToDeviceNotFound(const SendParam &param, LnnEventExtra &extra)
 {
     LNN_LOGI(LNN_EVENT, "device not found, just try send far field");
-    SendMsgData msgData = { param.data, param.len };
-    return LnnSendCtrlMsgByFarField(&msgData, param.deviceId, param.info, nullptr, &extra);
+    return LnnSendCtrlMsgByFarField(param, param.deviceId, nullptr, &extra);
 }
 
 int32_t LnnPostConversationData(const char *deviceId, const ConversationBusiness *info, const char *data, uint32_t len)
@@ -2573,7 +2625,7 @@ int32_t LnnPostConversationData(const char *deviceId, const ConversationBusiness
     char peerDevTypeStr[INT64_TO_STR_MAX_LEN] = { 0 };
     ConDataEventParam param = { deviceId, info, len, nodeInfo.deviceInfo.deviceTypeId, peerDevTypeStr };
     uint64_t beginTime = InitConverDataEventExtra(&param, &extra);
-    SendParam sendParam = { deviceId, info, data, len };
+    SendParam sendParam = { deviceId, info, data, len, msgId };
     int32_t ret;
     if (nodeRet == SOFTBUS_OK) {
         ret = AddAckWaitItem(msgId, nodeInfo.deviceInfo.deviceUdid, info);
