@@ -27,6 +27,19 @@
 #include "softbus_error_code.h"
 #include "softbus_def.h"
 
+#ifndef __LITEOS__
+static inline void CloseFd(int32_t fd, uint64_t tag)
+{
+    fdsan_close_with_tag(fd, tag);
+}
+#else
+static inline void CloseFd(int32_t fd, uint64_t tag)
+{
+    (void)tag;
+    close(fd);
+}
+#endif
+
 static int32_t SoftBusCreateFile(const char *fileName)
 {
     if (fileName == NULL) {
@@ -60,8 +73,10 @@ static int32_t SoftBusCreateFile(const char *fileName)
         COMM_LOGE(COMM_ADAPTER, "create file failed, errno=%{public}d", errno);
         return SOFTBUS_ERR;
     }
+#ifndef __LITEOS__
     fdsan_exchange_owner_tag(fd, 0, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
-    fdsan_close_with_tag(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+#endif
+    CloseFd(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
     return SOFTBUS_OK;
 }
 
@@ -90,31 +105,33 @@ static int32_t ReadFullFile(const char *fileName, char *readBuf, uint32_t maxLen
         COMM_LOGE(COMM_ADAPTER, "ReadFile open file fail, errno=%{public}s", strerror(errno));
         return SOFTBUS_FILE_ERR;
     }
+#ifndef __LITEOS__
     fdsan_exchange_owner_tag(fd, 0, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+#endif
     int32_t fileLen = lseek(fd, 0, SEEK_END);
     if (fileLen <= 0) {
         COMM_LOGE(COMM_ADAPTER, "ReadFile len error, fileLen=%{public}d, errno=%{public}s", fileLen, strerror(errno));
-        fdsan_close_with_tag(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+        CloseFd(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
         return SOFTBUS_FILE_ERR;
     }
     if (fileLen > (int32_t)maxLen) {
         COMM_LOGE(COMM_ADAPTER, "ReadFile over max len, fileLen=%{public}d, maxLen=%{public}u", fileLen, maxLen);
-        fdsan_close_with_tag(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+        CloseFd(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
         return SOFTBUS_FILE_ERR;
     }
     int32_t ret = lseek(fd, 0, SEEK_SET);
     if (ret < 0) {
         COMM_LOGE(COMM_ADAPTER, "ReadFile lseek file fail, ret=%{public}d, errno=%{public}s", ret, strerror(errno));
-        fdsan_close_with_tag(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+        CloseFd(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
         return SOFTBUS_FILE_ERR;
     }
     ret = read(fd, readBuf, fileLen);
     if (ret < 0) {
         COMM_LOGE(COMM_ADAPTER, "ReadFile read fail, ret=%{public}d, errno=%{public}s", ret, strerror(errno));
-        fdsan_close_with_tag(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+        CloseFd(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
         return SOFTBUS_FILE_ERR;
     }
-    fdsan_close_with_tag(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+    CloseFd(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
     *size = fileLen;
     return SOFTBUS_OK;
 }
@@ -146,16 +163,18 @@ SOFTBUS_SYMBOL_EXPORT int32_t SoftBusWriteFile(const char *fileName, const char 
         COMM_LOGE(COMM_ADAPTER, "WriteFile open file fail errno=%{public}s", strerror(errno));
         return SOFTBUS_FILE_ERR;
     }
+#ifndef __LITEOS__
     fdsan_exchange_owner_tag(fd, 0, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+#endif
     int32_t ret = write(fd, writeBuf, len);
     if (len > INT32_MAX || ret != (int32_t)len) {
         COMM_LOGE(COMM_ADAPTER, "WriteFile write fail, len=%{public}u, ret=%{public}d, errno=%{public}s",
             len, ret, strerror(errno));
-        fdsan_close_with_tag(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+        CloseFd(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
         return SOFTBUS_FILE_ERR;
     }
     fsync(fd);
-    fdsan_close_with_tag(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
+    CloseFd(fd, SOFTBUS_ADAPTER_FILE_FD_OWNER_TAG);
     return SOFTBUS_OK;
 }
 
