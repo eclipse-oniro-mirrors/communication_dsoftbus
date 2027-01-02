@@ -155,6 +155,7 @@ public:
     int32_t GetLocalCustomPort() const;
     void SetLocalCustomPort(int32_t value);
     static void StopCustomListen();
+    static void ClearP2pListenInfo();
 
     int32_t GetRemoteCustomPort() const;
     void SetRemoteCustomPort(int32_t value);
