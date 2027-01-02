@@ -61,13 +61,15 @@ InnerLink::~InnerLink()
         CONN_LOGI(CONN_WIFI_DIRECT, "stop auth listening");
         if (GetLinkType() == LinkType::HML) {
             AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_ENHANCED_P2P, listenerModuleId);
-        } else if (!hasAnotherUsed) {
-            AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_P2P, listenerModuleId);
-            InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
-                interface.SetP2pListenPort(0);
-                interface.SetP2pListenModule(-1);
-                return SOFTBUS_OK;
-            });
+        } else {
+            if (!hasAnotherUsed) {
+                AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_P2P, listenerModuleId);
+                InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
+                    interface.SetP2pListenPort(0);
+                    interface.SetP2pListenModule(-1);
+                    return SOFTBUS_OK;
+                });
+            }
         }
     }
     if (!GetLocalIpv4().empty() && !GetRemoteIpv4().empty() && !GetRemoteBaseMac().empty() &&
