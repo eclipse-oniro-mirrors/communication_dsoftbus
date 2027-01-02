@@ -64,6 +64,7 @@ InnerLink::~InnerLink()
         } else {
             if (!hasAnotherUsed) {
                 AuthNegotiateChannel::StopListening(AUTH_LINK_TYPE_P2P, listenerModuleId);
+                ClearP2pListenInfo();
             }
         }
     }
@@ -334,6 +335,15 @@ void InnerLink::StopCustomListen()
             return SOFTBUS_OK;
         });
     }
+}
+
+void InnerLink::ClearP2pListenInfo()
+{
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
+        interface.SetP2pListenPort(0);
+        interface.SetP2pListenModule(-1);
+        return SOFTBUS_OK;
+    });
 }
 
 SOFTBUS_DEFAULT_USED_EXPORT void InnerLink::SetRemoteCustomPort(int32_t value)

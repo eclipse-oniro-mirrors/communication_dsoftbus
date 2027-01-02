@@ -15,12 +15,14 @@
 #define private   public
 #define protected public
 
+#include <securec.h>
 #include <gtest/gtest.h>
+#include "adapter/p2p_adapter.h"
 #include "wifi_direct_manager.h"
+#include "utils/wifi_direct_utils.h"
 #include "wifi_direct_mock.h"
 #include "data/interface_info.h"
 #include "data/interface_manager.h"
-#include "dfx/interface_snapshot.h"
 
 using namespace testing::ext;
 using namespace testing;
@@ -324,6 +326,354 @@ HWTEST_F(InterfaceManagerTest, ReadInterfaceWhenDisabledTest, TestSize.Level1)
         return SOFTBUS_OK;
     });
     EXPECT_FALSE(isEnabled);
+}
+
+static constexpr int32_t TEST_P2P_GROUP_FREQUENCY_5G = 5180; // 5GHz channel 36
+
+static WifiP2pGroupInfo MakeP2pGroupInfo(bool isGo, const std::string &interfaceName, int clientCount)
+{
+    WifiP2pGroupInfo groupInfo {};
+    groupInfo.isP2pGroupOwner = isGo ? 1 : 0;
+    groupInfo.frequency = TEST_P2P_GROUP_FREQUENCY_5G;
+    groupInfo.clientDevicesSize = clientCount;
+    (void)strcpy_s(groupInfo.interface, sizeof(groupInfo.interface), interfaceName.c_str());
+    (void)strcpy_s(groupInfo.groupName, sizeof(groupInfo.groupName), "DIRECT-ut-group");
+    (void)strcpy_s(groupInfo.passphrase, sizeof(groupInfo.passphrase), "12345678");
+    return groupInfo;
+}
+
+static void RefreshP2pInterface(InterfaceInfo &info)
+{
+    auto &manager = InterfaceManager::GetInstance();
+    manager.UpdateInterface(InterfaceInfo::InterfaceType::P2P, [&info](InterfaceInfo &p2pInfo) {
+        p2pInfo = info;
+        return SOFTBUS_OK;
+    });
+    manager.RefreshP2pInterfaceByExistedGroup();
+    manager.ReadInterface(InterfaceInfo::InterfaceType::P2P, [&info](const InterfaceInfo &p2pInfo) {
+        info = p2pInfo;
+        return SOFTBUS_OK;
+    });
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGetGroupInfoFailTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GC);
+    info.SetDynamicMac("AA:BB:CC:DD:EE:FF");
+    info.SetConnectedDeviceCount(7);
+
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+    EXPECT_EQ(info.GetDynamicMac(), "AA:BB:CC:DD:EE:FF");
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 7);
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceEmptyInterfaceNameTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GC);
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(true, "", 1);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(1)
+        .WillOnce(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGoGetGroupConfigFailTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GC);
+    info.SetDynamicMac("AA:BB:CC:DD:EE:FF");
+    const std::string oldConfig = "oldSsid\nAA:BB:CC:DD:EE:FF\noldKey\n2412\n0";
+    info.SetP2pGroupConfig(oldConfig);
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(true, "lo", 1);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(2)
+        .WillOnce(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)))
+        .WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+    EXPECT_EQ(info.GetDynamicMac(), "AA:BB:CC:DD:EE:FF");
+    EXPECT_EQ(info.GetP2pGroupConfig(), oldConfig);
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGetDynamicMacFailTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GC);
+    info.SetConnectedDeviceCount(99);
+    info.SetDynamicMac("");
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(true, "lo", 2);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(3)
+        .WillOnce(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)))
+        .WillOnce(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)))
+        .WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 99);
+    EXPECT_TRUE(info.GetDynamicMac().empty());
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGcGetInterfaceIpFailTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GO);
+    info.SetIpString(Ipv4Info("192.168.10.5"));
+    info.SetDynamicMac("AA:BB:CC:DD:EE:FF");
+    info.SetConnectedDeviceCount(99);
+    const std::string oldConfig = "oldSsid\nAA:BB:CC:DD:EE:FF\noldKey\n2412\n0";
+    info.SetP2pGroupConfig(oldConfig);
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(false, "p2p_ut_none", 0);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(3)
+        .WillRepeatedly(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+    EXPECT_EQ(info.GetIpString().ToIpString(), "192.168.10.5");
+    EXPECT_TRUE(info.GetDynamicMac().empty());
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 0);
+    EXPECT_EQ(info.GetP2pGroupConfig(), oldConfig);
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGcGetIpCallFailTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GO);
+    info.SetIpString(Ipv4Info("192.168.10.5"));
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(false, "lo", 1);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(3)
+        .WillOnce(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)))
+        .WillOnce(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)))
+        .WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+    EXPECT_EQ(info.GetIpString().ToIpString(), "192.168.10.5");
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 1);
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGcSuccessTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GO);
+    info.SetIpString(Ipv4Info("192.168.10.5"));
+    info.SetConnectedDeviceCount(99);
+    const std::string oldConfig = "oldSsid\nAA:BB:CC:DD:EE:FF\noldKey\n2412\n0";
+    info.SetP2pGroupConfig(oldConfig);
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(false, "lo", 3);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(3)
+        .WillRepeatedly(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+    EXPECT_EQ(info.GetIpString().ToIpString(), "127.0.0.1");
+    EXPECT_FALSE(info.GetDynamicMac().empty());
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 3);
+    EXPECT_EQ(info.GetP2pGroupConfig(), oldConfig);
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGoSuccessTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(true, "lo", 2);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(4)
+        .WillRepeatedly(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)));
+
+    RefreshP2pInterface(info);
+
+    std::string expectedMac = WifiDirectUtils::MacArrayToString(WifiDirectUtils::GetInterfaceMacAddr("lo"));
+    std::string expectedConfig = "DIRECT-ut-group\n" + expectedMac + "\n12345678\n5180";
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GO);
+    EXPECT_EQ(info.GetIpString().ToIpString(), "127.0.0.1");
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 2);
+    EXPECT_EQ(info.GetDynamicMac(), expectedMac);
+    EXPECT_EQ(info.GetP2pGroupConfig(), expectedConfig);
+    EXPECT_EQ(info.GetSsid(), "DIRECT-ut-group");
+    EXPECT_EQ(info.GetPsk(), "12345678");
+    EXPECT_EQ(info.GetCenter20M(), 5180);
+}
+
+HWTEST_F(InterfaceManagerTest, InitInterfaceP2pRefreshSuccessTest, TestSize.Level1)
+{
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(true, "lo", 1);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetP2pEnableStatus(_))
+        .WillRepeatedly(DoAll(SetArgPointee<0>(P2P_STATE_STARTED), Return(WIFI_SUCCESS)));
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(4)
+        .WillRepeatedly(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)));
+
+    InterfaceManager interfaceManager;
+    interfaceManager.InitInterface(InterfaceInfo::InterfaceType::P2P);
+    interfaceManager.ReadInterface(InterfaceInfo::InterfaceType::P2P, [](const InterfaceInfo &info) {
+        EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GO);
+        EXPECT_EQ(info.GetName(), IF_NAME_P2P);
+        EXPECT_EQ(info.GetIpString().ToIpString(), "127.0.0.1");
+        EXPECT_EQ(info.GetSsid(), "DIRECT-ut-group");
+        return SOFTBUS_OK;
+    });
+}
+
+HWTEST_F(InterfaceManagerTest, InitInterfaceP2pNoExistedGroupTest, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetP2pEnableStatus(_))
+        .WillRepeatedly(DoAll(SetArgPointee<0>(P2P_STATE_STARTED), Return(WIFI_SUCCESS)));
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(1).WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    InterfaceManager interfaceManager;
+    interfaceManager.InitInterface(InterfaceInfo::InterfaceType::P2P);
+    interfaceManager.ReadInterface(InterfaceInfo::InterfaceType::P2P, [](const InterfaceInfo &info) {
+        EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::NONE);
+        EXPECT_EQ(info.GetName(), IF_NAME_P2P);
+        return SOFTBUS_OK;
+    });
+}
+
+HWTEST_F(InterfaceManagerTest, InitInterfaceHmlSkipP2pRefreshTest, TestSize.Level1)
+{
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetP2pEnableStatus(_))
+        .WillRepeatedly(DoAll(SetArgPointee<0>(P2P_STATE_STARTED), Return(WIFI_SUCCESS)));
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(0);
+
+    InterfaceManager interfaceManager;
+    interfaceManager.InitInterface(InterfaceInfo::InterfaceType::HML);
+    interfaceManager.ReadInterface(InterfaceInfo::InterfaceType::HML, [](const InterfaceInfo &info) {
+        EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::NONE);
+        EXPECT_EQ(info.GetName(), IF_NAME_HML);
+        return SOFTBUS_OK;
+    });
+}
+
+HWTEST_F(InterfaceManagerTest, UpdateInterfaceCustomErrorTest, TestSize.Level1)
+{
+    auto &manager = InterfaceManager::GetInstance();
+    int ret = manager.UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetReuseCount(7);
+        return SOFTBUS_CONN_FAIL;
+    });
+    EXPECT_EQ(ret, SOFTBUS_CONN_FAIL);
+    int reuseCount = 0;
+    manager.ReadInterface(InterfaceInfo::InterfaceType::P2P, [&reuseCount](const InterfaceInfo &info) {
+        reuseCount = info.GetReuseCount();
+        return SOFTBUS_OK;
+    });
+    EXPECT_EQ(reuseCount, 7);
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshAddressHmlBaseMacTest, TestSize.Level1)
+{
+    auto &manager = InterfaceManager::GetInstance();
+    manager.RefreshAddress(InterfaceInfo::InterfaceType::HML);
+    std::string mac;
+    manager.ReadInterface(InterfaceInfo::InterfaceType::HML, [&mac](const InterfaceInfo &info) {
+        mac = info.GetBaseMac();
+        return SOFTBUS_OK;
+    });
+    EXPECT_EQ(mac, WifiDirectUtils::MacArrayToString(WifiDirectUtils::GetInterfaceMacAddr(IF_NAME_HML)));
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshAddressP2pBaseMacTest, TestSize.Level1)
+{
+    auto &manager = InterfaceManager::GetInstance();
+    manager.RefreshAddress(InterfaceInfo::InterfaceType::P2P);
+    std::string mac;
+    manager.ReadInterface(InterfaceInfo::InterfaceType::P2P, [&mac](const InterfaceInfo &info) {
+        mac = info.GetBaseMac();
+        return SOFTBUS_OK;
+    });
+    EXPECT_EQ(mac, P2pAdapter::GetMacAddress());
+}
+
+HWTEST_F(InterfaceManagerTest, LockAndUnlockInterfaceTest, TestSize.Level1)
+{
+    auto &manager = InterfaceManager::GetInstance();
+    manager.LockInterface(InterfaceInfo::InterfaceType::HML, "ut_owner");
+    EXPECT_EQ(manager.exclusives_[static_cast<int>(InterfaceInfo::InterfaceType::HML)].owner_, "ut_owner");
+    manager.UnlockInterface(InterfaceInfo::InterfaceType::HML);
+    EXPECT_TRUE(manager.exclusives_[static_cast<int>(InterfaceInfo::InterfaceType::HML)].owner_.empty());
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGoEmptyPassphraseTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GC);
+    info.SetDynamicMac("AA:BB:CC:DD:EE:FF");
+    const std::string oldConfig = "oldSsid\nAA:BB:CC:DD:EE:FF\noldKey\n2412\n0";
+    info.SetP2pGroupConfig(oldConfig);
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(true, "lo", 1);
+    groupInfo.passphrase[0] = '\0';
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(4)
+        .WillRepeatedly(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)));
+
+    RefreshP2pInterface(info);
+    std::string expectedMac = WifiDirectUtils::MacArrayToString(WifiDirectUtils::GetInterfaceMacAddr("lo"));
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GO);
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 1);
+    EXPECT_EQ(info.GetDynamicMac(), expectedMac);
+    EXPECT_EQ(info.GetP2pGroupConfig(), "DIRECT-ut-group\n" + expectedMac + "\n\n5180");
+    EXPECT_EQ(info.GetPsk(), "");
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGcZeroClientsTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GO);
+    info.SetConnectedDeviceCount(5);
+    info.SetP2pGroupConfig("oldSsid\nAA:BB:CC:DD:EE:FF\noldKey\n2412\n0");
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(false, "lo", 0);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(3)
+        .WillRepeatedly(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 0);
+    EXPECT_EQ(info.GetIpString().ToIpString(), "127.0.0.1");
+    EXPECT_EQ(info.GetDynamicMac(), WifiDirectUtils::MacArrayToString(WifiDirectUtils::GetInterfaceMacAddr("lo")));
+}
+
+HWTEST_F(InterfaceManagerTest, RefreshP2pInterfaceGcThirdCallFailTest, TestSize.Level1)
+{
+    InterfaceInfo info;
+    info.SetRole(LinkInfo::LinkMode::GO);
+    info.SetConnectedDeviceCount(8);
+    info.SetDynamicMac("");
+
+    WifiP2pGroupInfo groupInfo = MakeP2pGroupInfo(false, "lo", 2);
+    NiceMock<WifiDirectInterfaceMock> mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(3)
+        .WillOnce(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)))
+        .WillOnce(DoAll(SetArgPointee<0>(groupInfo), Return(WIFI_SUCCESS)))
+        .WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    RefreshP2pInterface(info);
+    EXPECT_EQ(info.GetRole(), LinkInfo::LinkMode::GC);
+    EXPECT_EQ(info.GetConnectedDeviceCount(), 2);
+    EXPECT_EQ(info.GetDynamicMac(), WifiDirectUtils::MacArrayToString(WifiDirectUtils::GetInterfaceMacAddr("lo")));
+    EXPECT_TRUE(info.GetIpString().ToIpString().empty());
 }
 
 } // namespace OHOS::SoftBus

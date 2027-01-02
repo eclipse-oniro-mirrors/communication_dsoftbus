@@ -45,6 +45,8 @@ public:
     void Dump(std::list<std::shared_ptr<InterfaceSnapshot>> &snapshots);
 
 private:
+    void RefreshP2pInterfaceByExistedGroup();
+
     class Initiator {
     public:
         Initiator()

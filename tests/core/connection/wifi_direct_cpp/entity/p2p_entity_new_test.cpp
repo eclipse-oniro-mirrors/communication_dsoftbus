@@ -27,6 +27,7 @@
 #include "dfx/p2p_entity_snapshot.h"
 #include "entity/p2p_available_state.h"
 #include "entity/p2p_entity.h"
+#include "entity/p2p_unavailable_state.h"
 #include "softbus_error_code.h"
 #include "wifi_direct_defines.h"
 #include "wifi_direct_mock.h"
@@ -84,6 +85,8 @@ public:
             info.SetBaseMac(P2P_TEST_MAC);
             info.SetIsEnable(true);
             info.SetReuseCount(1);
+            info.SetRole(LinkInfo::LinkMode::NONE);
+            info.SetIsCreateGo(false);
             return SOFTBUS_OK;
         });
     }
@@ -185,6 +188,7 @@ HWTEST_F(P2pEntityNewTest, DisconnectLinkTest003, TestSize.Level1)
     SetupInterfaceForTesting();
     InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
         info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
         return SOFTBUS_OK;
     });
 
@@ -216,6 +220,7 @@ HWTEST_F(P2pEntityNewTest, DisconnectLinkTest004, TestSize.Level1)
     SetupInterfaceForTesting();
     InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
         info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
         return SOFTBUS_OK;
     });
 
@@ -256,6 +261,37 @@ HWTEST_F(P2pEntityNewTest, DisconnectLinkTest005, TestSize.Level1)
 
     EXPECT_NO_FATAL_FAILURE(P2pEntity::GetInstance().DisconnectLink(P2P_TEST_MAC));
     CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectLinkTest005 out---------");
+}
+
+/*
+ * @tc.name: DisconnectLinkTest006
+ * @tc.desc: Test DisconnectLink when GO is not created by softbus (only remove share link)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pEntityNewTest, DisconnectLinkTest006, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectLinkTest006 in---------");
+    SetupInterfaceForTesting();
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, GetCurrentGroup(_)).Times(0);
+    EXPECT_CALL(mock, RemoveGroup()).Times(0);
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(WIFI_SUCCESS));
+
+    EXPECT_NO_FATAL_FAILURE(P2pEntity::GetInstance().DisconnectLink(P2P_TEST_MAC));
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::NONE);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectLinkTest006 out---------");
 }
 
 /*
@@ -823,16 +859,16 @@ HWTEST_F(P2pEntityNewTest, DisconnectTest002, TestSize.Level1)
 
     InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
         info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
         return SOFTBUS_OK;
     });
 
     WifiDirectInterfaceMock mock;
     // GetCurrentGroup returns failure (group already removed) when callback is triggered
     EXPECT_CALL(mock, GetCurrentGroup(_)).WillRepeatedly(Return(ERROR_WIFI_UNKNOWN));
-    // Hid2dSharedlinkDecrease triggers DestroyGroupSuccessAction to complete the operation
-    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).WillOnce(Invoke([]() {
-        return WifiDirectInterfaceMock::DestroyGroupSuccessAction();
-    }));
+    // RemoveGroup succeeds and DestroyGroupSuccessAction completes the operation
+    EXPECT_CALL(mock, RemoveGroup()).WillOnce(WifiDirectInterfaceMock::DestroyGroupSuccessAction);
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(0);
 
     P2pDestroyGroupParam param;
     P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
@@ -864,6 +900,177 @@ HWTEST_F(P2pEntityNewTest, DisconnectTest003, TestSize.Level1)
     P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
     EXPECT_EQ(result.errorCode_, ToSoftBusErrorCode(ERROR_WIFI_UNKNOWN));
     CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest003 out---------");
+}
+
+/*
+ * @tc.name: DisconnectTest004
+ * @tc.desc: Test Disconnect with role GO and isCreateGo false (only share link remove group success)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pEntityNewTest, DisconnectTest004, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest004 in---------");
+    SetupInterfaceForTesting();
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(false);
+        info.SetReuseCount(1);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(WIFI_SUCCESS));
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_OK);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::NONE);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest004 out---------");
+}
+
+/*
+ * @tc.name: DisconnectTest005
+ * @tc.desc: Test Disconnect with role GO and isCreateGo false (only share link remove group failure)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pEntityNewTest, DisconnectTest005, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest005 in---------");
+    SetupInterfaceForTesting();
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(false);
+        info.SetReuseCount(1);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, ToSoftBusErrorCode(ERROR_WIFI_UNKNOWN));
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::NONE);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest005 out---------");
+}
+
+/*
+ * @tc.name: DisconnectTest006
+ * @tc.desc: Test Disconnect with role GO and isCreateGo true (normal remove link flow)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pEntityNewTest, DisconnectTest006, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest006 in---------");
+    SetupInterfaceForTesting();
+    P2pEntity::GetInstance().ChangeState(P2pUnavailableState::Instance(), nullptr);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
+        info.SetReuseCount(1);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(0);
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_CONN_NOT_SUPPORT_FAILED);
+
+    P2pEntity::GetInstance().ChangeState(P2pAvailableState::Instance(), nullptr);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::NONE);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest006 out---------");
+}
+
+/*
+ * @tc.name: DisconnectTest007
+ * @tc.desc: Test Disconnect with role GC and isCreateGo false (normal remove link flow)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pEntityNewTest, DisconnectTest007, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest007 in---------");
+    SetupInterfaceForTesting();
+    P2pEntity::GetInstance().ChangeState(P2pUnavailableState::Instance(), nullptr);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GC);
+        info.SetIsCreateGo(false);
+        info.SetReuseCount(1);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(0);
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_CONN_NOT_SUPPORT_FAILED);
+
+    P2pEntity::GetInstance().ChangeState(P2pAvailableState::Instance(), nullptr);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::NONE);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest007 out---------");
+}
+
+/*
+ * @tc.name: DisconnectTest008
+ * @tc.desc: Test Disconnect with role GC and isCreateGo true (normal remove link flow)
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(P2pEntityNewTest, DisconnectTest008, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest008 in---------");
+    SetupInterfaceForTesting();
+    P2pEntity::GetInstance().ChangeState(P2pUnavailableState::Instance(), nullptr);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GC);
+        info.SetIsCreateGo(true);
+        info.SetReuseCount(1);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(0);
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_CONN_NOT_SUPPORT_FAILED);
+
+    P2pEntity::GetInstance().ChangeState(P2pAvailableState::Instance(), nullptr);
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::NONE);
+        info.SetIsCreateGo(false);
+        return SOFTBUS_OK;
+    });
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectTest008 out---------");
 }
 
 /*
@@ -1268,6 +1475,228 @@ HWTEST_F(P2pEntityNewTest, DumpTest002, TestSize.Level1)
 
     P2pEntity::GetInstance().ClearJoiningClient();
     CONN_LOGI(CONN_WIFI_DIRECT, "---------DumpTest002 out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, DisconnectGoCreatedReuseCountThreeTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGoCreatedReuseCountThreeTest in---------");
+    SetupInterfaceForTesting();
+    CreateTestLink(P2P_TEST_DEVICE_ID, P2P_TEST_MAC, InnerLink::LinkState::CONNECTED);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
+        info.SetReuseCount(3);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(WIFI_SUCCESS));
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_OK);
+
+    SetupInterfaceForTesting();
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGoCreatedReuseCountThreeTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, DisconnectGoCreatedReuseCountThreeFailureTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGoCreatedReuseCountThreeFailureTest in---------");
+    SetupInterfaceForTesting();
+    CreateTestLink(P2P_TEST_DEVICE_ID, P2P_TEST_MAC, InnerLink::LinkState::CONNECTED);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
+        info.SetReuseCount(3);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, ToSoftBusErrorCode(ERROR_WIFI_UNKNOWN));
+
+    SetupInterfaceForTesting();
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGoCreatedReuseCountThreeFailureTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, DisconnectGoNotCreatedReuseCountThreeTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGoNotCreatedReuseCountThreeTest in---------");
+    SetupInterfaceForTesting();
+    CreateTestLink(P2P_TEST_DEVICE_ID, P2P_TEST_MAC, InnerLink::LinkState::CONNECTED);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(false);
+        info.SetReuseCount(3);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(WIFI_SUCCESS));
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_OK);
+
+    SetupInterfaceForTesting();
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGoNotCreatedReuseCountThreeTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, DisconnectGoNotCreatedReuseCountThreeFailureTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGoNotCreatedReuseCountThreeFailureTest in---------");
+    SetupInterfaceForTesting();
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(false);
+        info.SetReuseCount(3);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, ToSoftBusErrorCode(ERROR_WIFI_UNKNOWN));
+
+    SetupInterfaceForTesting();
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGoNotCreatedReuseCountThreeFailureTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, DisconnectGcCreatedReuseCountTwoTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGcCreatedReuseCountTwoTest in---------");
+    SetupInterfaceForTesting();
+    CreateTestLink(P2P_TEST_DEVICE_ID, P2P_TEST_MAC, InnerLink::LinkState::CONNECTED);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GC);
+        info.SetIsCreateGo(true);
+        info.SetReuseCount(2);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(WIFI_SUCCESS));
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_OK);
+
+    SetupInterfaceForTesting();
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectGcCreatedReuseCountTwoTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, DisconnectNoneRoleReuseCountTwoFailureTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectNoneRoleReuseCountTwoFailureTest in---------");
+    SetupInterfaceForTesting();
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::NONE);
+        info.SetIsCreateGo(false);
+        info.SetReuseCount(2);
+        return SOFTBUS_OK;
+    });
+
+    WifiDirectInterfaceMock mock;
+    EXPECT_CALL(mock, Hid2dSharedlinkDecrease).Times(1).WillOnce(Return(ERROR_WIFI_UNKNOWN));
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, ToSoftBusErrorCode(ERROR_WIFI_UNKNOWN));
+
+    SetupInterfaceForTesting();
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DisconnectNoneRoleReuseCountTwoFailureTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, CreateGroupInUnavailableStateTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------CreateGroupInUnavailableStateTest in---------");
+    SetupInterfaceForTesting();
+    P2pEntity::GetInstance().ChangeState(P2pUnavailableState::Instance(), nullptr);
+
+    P2pCreateGroupParam param { P2P_TEST_FREQUENCY, true };
+    P2pOperationResult result = P2pEntity::GetInstance().CreateGroup(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_CONN_NOT_SUPPORT_FAILED);
+
+    P2pEntity::GetInstance().ChangeState(P2pAvailableState::Instance(), nullptr);
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------CreateGroupInUnavailableStateTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, DestroyGroupInUnavailableStateTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DestroyGroupInUnavailableStateTest in---------");
+    SetupInterfaceForTesting();
+    P2pEntity::GetInstance().ChangeState(P2pUnavailableState::Instance(), nullptr);
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().DestroyGroup(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_CONN_NOT_SUPPORT_FAILED);
+
+    P2pEntity::GetInstance().ChangeState(P2pAvailableState::Instance(), nullptr);
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------DestroyGroupInUnavailableStateTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, ConnectInUnavailableStateTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------ConnectInUnavailableStateTest in---------");
+    SetupInterfaceForTesting();
+    P2pEntity::GetInstance().ChangeState(P2pUnavailableState::Instance(), nullptr);
+
+    P2pConnectParam param { P2P_TEST_CONN_INFO, false, false };
+    P2pOperationResult result = P2pEntity::GetInstance().Connect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_CONN_NOT_SUPPORT_FAILED);
+
+    P2pEntity::GetInstance().ChangeState(P2pAvailableState::Instance(), nullptr);
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------ConnectInUnavailableStateTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, RemoveLinkInUnavailableStateTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------RemoveLinkInUnavailableStateTest in---------");
+    SetupInterfaceForTesting();
+    P2pEntity::GetInstance().ChangeState(P2pUnavailableState::Instance(), nullptr);
+
+    InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::InterfaceType::P2P, [](InterfaceInfo &info) {
+        info.SetRole(LinkInfo::LinkMode::GO);
+        info.SetIsCreateGo(true);
+        info.SetReuseCount(1);
+        return SOFTBUS_OK;
+    });
+
+    P2pDestroyGroupParam param;
+    P2pOperationResult result = P2pEntity::GetInstance().Disconnect(param);
+    EXPECT_EQ(result.errorCode_, SOFTBUS_CONN_NOT_SUPPORT_FAILED);
+
+    P2pEntity::GetInstance().ChangeState(P2pAvailableState::Instance(), nullptr);
+    SetupInterfaceForTesting();
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------RemoveLinkInUnavailableStateTest out---------");
+}
+
+HWTEST_F(P2pEntityNewTest, ClearPendingOperationWithMultipleEntriesTest, TestSize.Level1)
+{
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------ClearPendingOperationWithMultipleEntriesTest in---------");
+    P2pDestroyGroupParam destroyParam;
+    P2pCreateGroupParam createParam { P2P_TEST_FREQUENCY, true };
+    P2pEntity::GetInstance().PushOperation(
+        std::make_shared<P2pOperationWrapper<P2pDestroyGroupParam>>(destroyParam, P2pOperationType::DESTROY_GROUP));
+    P2pEntity::GetInstance().PushOperation(
+        std::make_shared<P2pOperationWrapper<P2pCreateGroupParam>>(createParam, P2pOperationType::CREATE_GROUP));
+    EXPECT_TRUE(P2pEntity::GetInstance().HasPendingOperation());
+
+    P2pEntity::GetInstance().ClearPendingOperation();
+    EXPECT_FALSE(P2pEntity::GetInstance().HasPendingOperation());
+    CONN_LOGI(CONN_WIFI_DIRECT, "---------ClearPendingOperationWithMultipleEntriesTest out---------");
 }
 
 } // namespace OHOS::SoftBus

@@ -131,19 +131,32 @@ void P2pAvailableState::OnP2pConnectionChangeEvent(
 
     int reuseCount = 0;
     bool needKeepGroup = false;
+    bool isCreateGo = false;
     InterfaceManager::GetInstance().ReadInterface(
-        InterfaceInfo::P2P, [&reuseCount, &needKeepGroup](const InterfaceInfo &interface) {
+        InterfaceInfo::P2P, [&reuseCount, &needKeepGroup, &isCreateGo](const InterfaceInfo &interface) {
         reuseCount = interface.GetReuseCount();
         needKeepGroup = interface.GetNeedKeepP2pGroup() && reuseCount == 1;
+        isCreateGo = interface.GetRole() == LinkInfo::LinkMode::GO && interface.GetIsCreateGo();
         return SOFTBUS_OK;
     });
     auto joiningClientCount = P2pEntity::GetInstance().GetJoiningClientCount();
-    CONN_LOGI(
-        CONN_WIFI_DIRECT, "joiningClientCount=%{public}zu, reuseCount=%{public}d", joiningClientCount, reuseCount);
+    CONN_LOGI(CONN_WIFI_DIRECT,
+        "joiningClientCount=%{public}zu, reuseCount=%{public}d, isCreateGo=%{public}d", joiningClientCount, reuseCount,
+        isCreateGo);
     if (groupInfo->clientDevices.empty() && joiningClientCount == 0 && reuseCount > 0 && !needKeepGroup) {
         CONN_LOGI(CONN_WIFI_DIRECT, "gc disconnected abnormally");
         P2pAdapter::DestroyGroupParam param{IF_NAME_P2P};
         P2pAdapter::P2pShareLinkRemoveGroup(param);
+        InterfaceManager::GetInstance().UpdateInterface(InterfaceInfo::P2P, [](InterfaceInfo &interface) {
+            interface.SetReuseCount(0);
+            return SOFTBUS_OK;
+        });
+        if (isCreateGo) {
+            CONN_LOGI(CONN_WIFI_DIRECT, "destroy group created by softbus");
+            auto operation =
+                std::make_shared<P2pOperationWrapper<P2pDestroyGroupParam>>(param, P2pOperationType::DESTROY_GROUP);
+            (void)DestroyGroup(operation);
+        }
     }
 }
 
