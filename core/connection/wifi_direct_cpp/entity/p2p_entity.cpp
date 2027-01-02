@@ -314,7 +314,7 @@ SOFTBUS_DEFAULT_USED_EXPORT P2pOperationResult P2pEntity::Disconnect(const P2pDe
         }
 
         operation = std::make_shared<P2pOperationWrapper<P2pDestroyGroupParam>>(param, P2pOperationType::DESTROY_GROUP);
-        if (role == LinkInfo::LinkMode::GO && isCreateGo) {
+        if (role == LinkInfo::LinkMode::GO) {
             CONN_LOGI(CONN_WIFI_DIRECT, "destroy group created by softbus");
             ret = state_->DestroyGroup(operation);
         } else {
